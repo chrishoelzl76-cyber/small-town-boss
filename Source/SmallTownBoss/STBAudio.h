@@ -30,6 +30,7 @@ public:
 	float SayOn(EChannel Channel, int32 VoiceId, const FString& Text, float Volume);
 	static FString FileName(int32 VoiceId, const FString& Text);
 	bool IsSpeaking() const { return IsPlaying(Voice) || Queue.Num() > 0; }
+	int32 Speaker() const { return IsPlaying(Voice) ? VoiceNow : -1; } // Stimme, die gerade zu hören ist
 
 private:
 	UPROPERTY()
@@ -42,6 +43,7 @@ private:
 	TArray<float> Left;
 	TArray<bool> Loops;
 	TArray<FString> Queue;
+	int32 VoiceNow = -1;
 
 	static bool Load(const FString& Name, TArray<uint8>& Out);
 };

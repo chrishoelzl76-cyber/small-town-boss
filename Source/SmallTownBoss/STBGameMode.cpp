@@ -1888,6 +1888,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 			SetupStep = 0;
 		}
 	}
+	AnimateMouths(DeltaSeconds);
 	if (Phase != 1)
 	{
 		UpdateRoom(DeltaSeconds, PC, Bus);

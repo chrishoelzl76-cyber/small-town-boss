@@ -33,6 +33,7 @@ public:
 	// Im Bus: Ich-Perspektive, nur zwischen den Sitzen
 	void SetInside(AActor* Bus);
 	bool IsInside() const { return bInside; }
+	bool bNoLook = false; // Mauszeiger ist am Bildschirm
 	float WalkSpeed = 220.f; // draußen schneller
 
 	// Daheim: Ich-Perspektive, frei durch die Räume

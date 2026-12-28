@@ -146,6 +146,12 @@ void ASTBAudio::Tick(float DeltaSeconds)
 	{
 		const FString Next = Queue[0];
 		Queue.RemoveAt(0);
+		// Dateiname v{Stimme}_...: daraus wissen wir, wessen Mund sich bewegen muss
+		VoiceNow = 0;
+		for (int32 i = 1; i < Next.Len() && Next[i] >= TEXT('0') && Next[i] <= TEXT('9'); ++i)
+		{
+			VoiceNow = VoiceNow * 10 + (Next[i] - TEXT('0'));
+		}
 		Play(Voice, Next, 1.6f);
 	}
 }

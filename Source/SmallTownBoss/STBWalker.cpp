@@ -164,7 +164,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	// Maus: umsehen. W/S gehen, A/D zur Seite.
 	float MouseX = 0.f;
 	float MouseY = 0.f;
-	if (!bCloseUp)
+	if (!bCloseUp && !bNoLook)
 	{
 		PC->GetInputMouseDelta(MouseX, MouseY);
 	}

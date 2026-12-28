@@ -48,6 +48,27 @@ struct FSTBTill
 	TArray<int32> Coins;
 };
 
+// Eine Figur aus Klötzen in der Welt, mit beweglichem Mund
+struct FSTBPuppet
+{
+	int32 Figure = 0;
+	TWeakObjectPtr<AActor> Mouth;
+	TWeakObjectPtr<AActor> Label;
+	TArray<TWeakObjectPtr<AActor>> Parts;
+};
+
+// Ein Tisch im Wirtshaus
+struct FSTBTable
+{
+	int32 State = 0;     // 0 frei, 1 will bestellen, 2 wartet, 3 isst, 4 will zahlen, 5 rauft
+	int32 Figure = -1;
+	int32 Order = 0;     // 0 bis 2 Getränke, 3 und 4 Speisen
+	int32 Price = 0;     // Zeche in Cent
+	int32 Shoves = 0;    // wie oft schon gepackt
+	float Left = 0.f;    // Geduld bzw. Essenszeit in Sekunden
+	bool bSecond = false;
+};
+
 // Ein laufendes Gespräch zwischen zwei Gästen
 struct FSTBConvo
 {
@@ -243,6 +264,64 @@ private:
 	void SayTown(const TCHAR* Text);
 	TArray<FSTBRect> Solids;               // Häuser: hier kann man nicht durch
 	void BuildStreetLife();
+
+	// Figuren: alle mit Mund, der sich beim Sprechen bewegt
+	TArray<FSTBPuppet> Puppets;
+	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
+	void RemovePuppet(int32 Figure, const FVector& Near);
+	void AnimateMouths(float DeltaSeconds);
+	float MouthClock = 0.f;
+
+	// Läden zum Hineingehen und Einkaufen
+	int32 Store = -1;                      // in welchem Laden du bist, -1 = keinem
+	TArray<bool> StoreBuilt;
+	int32 Goods = 0;                       // Anschaffungen: 1 Herd, 2 Sessel, 4 Kühlung
+	bool bFit = false;                     // gestärkt: heute schneller zu Fuß
+	TArray<int32> BoughtToday;             // was nur einmal am Tag wirkt
+	int32 BoughtDay = 0;
+	void EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Walker);
+	void BuildStore(int32 Which);
+	void UpdateStore(APlayerController* PC, ASTBWalker* Walker);
+	void BuyItem(int32 Item, ASTBWalker* Walker);
+
+	// Wirtshaus
+	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus
+	bool bInn = false;                     // du bist im Wirtshaus
+	bool bInnOpen = false;                 // Schicht läuft
+	bool bInnBuilt = false;
+	FSTBTable Tables[3];
+	TArray<int32> Tray;                    // was du gerade trägst
+	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
+	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist
+	int32 GuestsTotal = 0;
+	int32 GuestsCome = 0;
+	int32 GuestsServed = 0;
+	int32 GuestsLost = 0;
+	int32 Brawls = 0;
+	int32 InnDamage = 0;
+	float NextGuest = 0.f;
+	float PourLevel = 0.f;
+	int32 PourKind = -1;
+	int32 PanDish[2] = { -1, -1 };
+	float PanTime[2] = { 0.f, 0.f };
+	int32 PayTable = -1;
+	int32 RoundOrder = -1;                 // Stammtisch hat Durst
+	float RoundTime = 0.f;
+	float BanterTime = 0.f;
+	int32 BanterNext = 0;
+	float LeaveArmed = 0.f;
+	void BuildInn();
+	void EnterInn(APlayerController* PC, ASTBWalker* Walker);
+	void LeaveInn(APlayerController* PC, ASTBWalker* Walker);
+	void ClearInn();
+	void StartInnShift();
+	void UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void UpdateTables(float DeltaSeconds, APlayerController* PC);
+	void UpdatePaying(APlayerController* PC, ASTBWalker* Walker);
+	void GuestSays(int32 Figure, const TCHAR* Text);
+	void EmptyTable(int32 Index);
+	void EndInnDay(APlayerController* PC, ASTBBus* Bus);
+	void FinishDay(APlayerController* PC, ASTBBus* Bus);
 	void UpdateSetup(APlayerController* PC);
 	void UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void GoOutside(ASTBWalker* Walker);
