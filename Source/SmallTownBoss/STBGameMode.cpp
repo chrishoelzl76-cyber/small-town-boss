@@ -380,6 +380,10 @@ void ASTBGameMode::AddRuf(int32 Amount)
 	{
 		++Amount; // "Gutes Mundwerk"
 	}
+	if (Amount < 0 && SkillLevel[0] >= 4)
+	{
+		Amount = (Amount - 1) / 2; // "Dicke Haut"
+	}
 	Ruf = FMath::Clamp(Ruf + Amount, 0, 100);
 	GEngine->AddOnScreenDebugMessage(7, 4.f, Amount > 0 ? FColor::Green : FColor::Red, FString::Printf(TEXT("Ruf %s%d (jetzt %d)"), Amount > 0 ? TEXT("+") : TEXT(""), Amount, Ruf));
 }

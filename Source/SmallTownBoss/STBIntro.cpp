@@ -62,30 +62,76 @@ namespace
 		return Index == 0 ? WakeFirst : Index == 1 ? WakeStory[Story] : Index == 2 ? WakeFood : WakeLast;
 	}
 
-	const TCHAR* const SkillNames[3] = { TEXT("Schmäh"), TEXT("Handwerk"), TEXT("Geschäft") };
-	const TCHAR* const SkillText[3][3] =
+	const TCHAR* const SkillNames[4] = { TEXT("Schmäh"), TEXT("Handwerk"), TEXT("Geschäft"), TEXT("Lebensart") };
+	const TCHAR* const SkillTexts[4][5] =
 	{
-		{ TEXT("Gutes Mundwerk: gute Taten bringen 1 Ruf mehr"), TEXT("Trinkgeldgesicht: pünktlich gibt 3 statt 2 Euro je Gast"), TEXT("Dorfliebling: jeden Morgen 1 Ruf dazu") },
-		{ TEXT("Schrauberhände: dein Bus nutzt sich nur halb so schnell ab"), TEXT("Gut geschmiert: dein Bus bleibt viel seltener liegen"), TEXT("Flinke Beine: zu Fuß immer schnell") },
-		{ TEXT("Startkapital: sofort 1.000 Euro aufs Konto"), TEXT("Guter Riecher: 10 Prozent mehr Umsatz am Tag"), TEXT("Freund der Bank: Wochenraten 20 Prozent niedriger") },
+		{
+			TEXT("Gutes Mundwerk: gute Taten bringen 1 Ruf mehr"),
+			TEXT("Trinkgeldgesicht: pünktlich gibt 3 statt 2 Euro je Gast"),
+			TEXT("Dorfliebling: jeden Morgen 1 Ruf dazu"),
+			TEXT("Dicke Haut: du verlierst nur halb so viel Ruf"),
+			TEXT("Ehrenbürger: jeden Morgen 2 Ruf dazu"),
+		},
+		{
+			TEXT("Schrauberhände: dein Bus nutzt sich nur halb so schnell ab"),
+			TEXT("Gut geschmiert: dein Bus bleibt viel seltener liegen"),
+			TEXT("Flinke Beine: zu Fuß immer schnell"),
+			TEXT("Gute Quellen: Ersatzteile und Busreparatur halb so teuer"),
+			TEXT("Meisterbrief: Nebenarbeiten bringen 150 Euro am Tag"),
+		},
+		{
+			TEXT("Startkapital: sofort 1.000 Euro aufs Konto"),
+			TEXT("Guter Riecher: 10 Prozent mehr Umsatz am Tag"),
+			TEXT("Freund der Bank: Wochenraten 20 Prozent niedriger"),
+			TEXT("Verhandler: 60 Euro weniger Fixkosten am Tag"),
+			TEXT("Großes Geschäft: 20 Prozent mehr Umsatz am Tag"),
+		},
+		{
+			TEXT("Schnell gelernt: ein Viertel mehr Erfahrung"),
+			TEXT("Spritsparer: beim Busfahren nur halb so viel Diesel"),
+			TEXT("Stammkundschaft: jeden Tag 100 Euro extra"),
+			TEXT("Steuerfuchs: nur halbe Abgaben"),
+			TEXT("Lebenskünstler: die Hälfte mehr Erfahrung"),
+		},
 	};
 }
 
 // ------------------------------------------------------------------ Fähigkeiten
 
+const TCHAR* ASTBGameMode::SkillName(int32 Which)
+{
+	return SkillNames[FMath::Clamp(Which, 0, 3)];
+}
+
+const TCHAR* ASTBGameMode::SkillText(int32 Which, int32 Step)
+{
+	return SkillTexts[FMath::Clamp(Which, 0, 3)][FMath::Clamp(Step, 0, 4)];
+}
+
 int32 ASTBGameMode::SkillPoints() const
 {
 	// Ein Punkt zum Start, dann je 200 Erfahrung einer
-	return FMath::Max(0, 1 + XP / XPPerPoint - SkillLevel[0] - SkillLevel[1] - SkillLevel[2]);
+	return FMath::Max(0, 1 + XP / XPPerPoint - SkillSum());
+}
+
+int32 ASTBGameMode::NextPointAt() const
+{
+	return (XP / XPPerPoint + 1) * XPPerPoint;
+}
+
+int32 ASTBGameMode::DayBonus() const
+{
+	return (SkillLevel[1] >= 5 ? 150 : 0) + (SkillLevel[3] >= 3 ? 100 : 0);
 }
 
 void ASTBGameMode::AddXP(int32 Amount)
 {
 	const int32 Before = SkillPoints();
+	Amount = Amount * (SkillLevel[3] >= 5 ? 150 : SkillLevel[3] >= 1 ? 125 : 100) / 100;
 	XP += Amount;
 	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
-	const bool bNewPoint = SkillPoints() > Before && SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillPoints() <= 9;
+	const bool bNewPoint = SkillPoints() > Before && SkillSum() + SkillPoints() <= SkillBranches * SkillSteps;
 	GEngine->AddOnScreenDebugMessage(33, bNewPoint ? 8.f : 3.f, FColor::Yellow, bNewPoint
 		? FString(TEXT("NEUER FÄHIGKEITSPUNKT! Daheim am PC die Taste F drücken."))
 		: FString::Printf(TEXT("+%d Erfahrung"), Amount));
@@ -93,28 +139,19 @@ void ASTBGameMode::AddXP(int32 Amount)
 
 void ASTBGameMode::SaveSkills()
 {
-	const int32 Packed = SkillLevel[0] + SkillLevel[1] * 10 + SkillLevel[2] * 100;
+	// eine Ziffer je Ast
+	const int32 Packed = SkillLevel[0] + SkillLevel[1] * 10 + SkillLevel[2] * 100 + SkillLevel[3] * 1000;
 	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
+// Der Baum selbst wird am Schirm gezeichnet (STBHud), hier nur die Tasten
 bool ASTBGameMode::UpdateSkills(APlayerController* PC)
 {
-	FString Menu = FString::Printf(TEXT("FÄHIGKEITENBAUM   (freie Punkte: %d)\nErfahrung: %d      nächster Punkt bei %d\n"), SkillPoints(), XP, (XP / XPPerPoint + 1) * XPPerPoint);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		Menu += FString::Printf(TEXT("\n  %d  %s  (Stufe %d von 3)\n"), i + 1, SkillNames[i], SkillLevel[i]);
-		for (int32 Level = 0; Level < 3; ++Level)
-		{
-			const TCHAR* Mark = Level < SkillLevel[i] ? TEXT("[x]") : Level == SkillLevel[i] ? TEXT("->") : TEXT("  ");
-			Menu += FString::Printf(TEXT("        %s %s\n"), Mark, SkillText[i][Level]);
-		}
-	}
-	Menu += SetupStep == 3 && Phase == 3 ? TEXT("\nWähle deine erste Fähigkeit: 1, 2 oder 3") : TEXT("\n1, 2, 3: lernen     E: zurück");
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Menu, true, FVector2D(1.3f, 1.3f));
-
-	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
-	if (Choice < 0 || SkillPoints() <= 0 || SkillLevel[Choice] >= 3)
+	GEngine->ClearOnScreenDebugMessages();
+	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1
+		: PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : -1;
+	if (Choice < 0 || SkillPoints() <= 0 || SkillLevel[Choice] >= SkillSteps)
 	{
 		return false;
 	}

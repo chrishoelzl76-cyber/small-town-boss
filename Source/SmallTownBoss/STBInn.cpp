@@ -864,14 +864,18 @@ void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Trade = DayTrade(GuestsServed * Week.PerGuest); // jeder Gast steht für viele über den ganzen Tag
 	const int32 Kitty = Money;
 	const int32 Supplies = Trade / 4;
-	const int32 Fixed = 150;
+	const int32 Fixed = SkillLevel[2] >= 4 ? 90 : 150;
 	const int32 Income = Trade + Kitty;
-	const int32 Taxes = FMath::Max(0, Income) / 10;
-	const int32 Profit = Income - Supplies - Fixed - InnDamage - Taxes;
+	const int32 Taxes = FMath::Max(0, Income) / (SkillLevel[3] >= 4 ? 20 : 10);
+	const int32 Profit = Income - Supplies - Fixed - InnDamage - Taxes + DayBonus();
 	Account += Profit;
 	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
 	Report = FString::Printf(TEXT("SPERRSTUNDE, Tag %d (%s)\n\nZufriedene Gäste:  %d     Verloren:  %d     Raufereien:  %d\n\nUmsatz den Tag über:  %d Euro\nKassa und Trinkgeld:  %d Euro\nWareneinsatz:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nSchäden:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, Week.Name, GuestsServed, GuestsLost, Brawls, Trade, Kitty, Supplies, Fixed, InnDamage, Taxes, Profit);
+	if (DayBonus() > 0)
+	{
+		Report += FString::Printf(TEXT("\nDarin durch deine Fähigkeiten:  %d Euro"), DayBonus());
+	}
 	FinishDay(PC, Bus);
 }

@@ -93,7 +93,7 @@ void ASTBGameMode::RollDayEvent()
 
 int32 ASTBGameMode::DayTrade(int32 Amount) const
 {
-	const int32 Percent = (DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100) + (SkillLevel[2] >= 2 ? 10 : 0);
+	const int32 Percent = (DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100) + (SkillLevel[2] >= 5 ? 20 : SkillLevel[2] >= 2 ? 10 : 0);
 	return Amount * Percent / 100;
 }
 
@@ -104,7 +104,7 @@ void ASTBGameMode::OpenMorning()
 	Ending = 0;
 	if (SkillLevel[0] >= 3)
 	{
-		Ruf = FMath::Min(100, Ruf + 1); // "Dorfliebling"
+		Ruf = FMath::Min(100, Ruf + (SkillLevel[0] >= 5 ? 2 : 1)); // "Dorfliebling", "Ehrenbürger"
 	}
 	const int32 Weekday = (Day - 1) % 6;
 	const int32 Week = (Day - 1) / 6 + 1;

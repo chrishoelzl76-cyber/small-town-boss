@@ -29,6 +29,8 @@ private:
 	class UTexture2D* FilmImage = nullptr;
 	FString FilmLoaded;
 	void DrawFilm(const class ASTBGameMode& Game);
+	void DrawTree(const class ASTBGameMode& Game);
+	float Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size); // gibt die Höhe zurück
 
 	TArray<FSTBButton> Buttons;
 	void Coin(float CenterX, float CenterY, float Radius, int32 Value, float Scale);

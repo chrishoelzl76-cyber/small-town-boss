@@ -187,9 +187,10 @@ void ASTBGameMode::LoadGame()
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	int32 Packed = 0;
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
-	SkillLevel[0] = FMath::Clamp(Packed % 10, 0, 3);
-	SkillLevel[1] = FMath::Clamp(Packed / 10 % 10, 0, 3);
-	SkillLevel[2] = FMath::Clamp(Packed / 100 % 10, 0, 3);
+	SkillLevel[0] = FMath::Clamp(Packed % 10, 0, 5);
+	SkillLevel[1] = FMath::Clamp(Packed / 10 % 10, 0, 5);
+	SkillLevel[2] = FMath::Clamp(Packed / 100 % 10, 0, 5);
+	SkillLevel[3] = FMath::Clamp(Packed / 1000 % 10, 0, 5);
 	StoryId = FMath::Clamp(FCString::Atoi(*Fields[6]), 0, 2);
 	Day = FMath::Max(1, FCString::Atoi(*Fields[1]));
 	Account = FCString::Atoi(*Fields[2]);
@@ -211,7 +212,7 @@ int32 ASTBGameMode::WeekDue(int32 Week) const
 
 void ASTBGameMode::NewGame()
 {
-	SkillLevel[0] = SkillLevel[1] = SkillLevel[2] = 0;
+	SkillLevel[0] = SkillLevel[1] = SkillLevel[2] = SkillLevel[3] = 0;
 	bSkillMenu = false;
 	SaveSkills();
 	XP = 0;
@@ -847,10 +848,10 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Cash = Money - Cleaning;     // Kassa samt Trinkgeld, abzüglich Ersatzteile und Strafen
 	const int32 Punctual = 200 * OnTime / Today.Count;
 	const int32 Income = Contract + Tickets + Cash + Punctual;
-	const int32 Diesel = 150;
-	const int32 Fixed = 250;
-	const int32 Taxes = FMath::Max(0, Income) / 10;
-	const int32 Profit = Income - Diesel - Fixed - Taxes;
+	const int32 Diesel = SkillLevel[3] >= 2 ? 75 : 150;
+	const int32 Fixed = SkillLevel[2] >= 4 ? 190 : 250;
+	const int32 Taxes = FMath::Max(0, Income) / (SkillLevel[3] >= 4 ? 20 : 10);
+	const int32 Profit = Income - Diesel - Fixed - Taxes + DayBonus();
 	Account += Profit;
 	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
@@ -860,6 +861,10 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 		Day, Today.Name, FMath::Min(Progress, Today.Count), Today.Count, Contract, Tickets, OnTime, Today.Count, Punctual, Cash, Diesel, Fixed, Taxes, Profit);
 
 	Report += Dirt;
+	if (DayBonus() > 0)
+	{
+		Report += FString::Printf(TEXT("\nDazu durch deine Fähigkeiten:  %d Euro"), DayBonus());
+	}
 	Report += FString::Printf(TEXT("\nZustand vom Bus: %d %%"), BusHealth);
 
 	FinishDay(PC, Bus);
@@ -1043,7 +1048,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
 			Routes[2].Name, Routes[2].Info, Routes[2].Pay,
-			BusHealth, (100 - BusHealth) * 4);
+			BusHealth, (100 - BusHealth) * (SkillLevel[1] >= 4 ? 2 : 4));
 		if (Branch == 0)
 		{
 			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, MenuText, true, FVector2D(1.4f, 1.4f));
@@ -1051,7 +1056,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 
 		if (Branch == 0 && PC->WasInputKeyJustPressed(EKeys::Five))
 		{
-			const int32 Cost = (100 - BusHealth) * 4;
+			const int32 Cost = (100 - BusHealth) * (SkillLevel[1] >= 4 ? 2 : 4);
 			if (Account < Cost)
 			{
 				Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);

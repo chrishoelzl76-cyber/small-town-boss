@@ -109,6 +109,18 @@ class ASTBGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	// Für den Baum am Schirm
+	static constexpr int32 SkillBranches = 4;
+	static constexpr int32 SkillSteps = 5;
+	static const TCHAR* SkillName(int32 Which);
+	static const TCHAR* SkillText(int32 Which, int32 Step);
+	bool IsSkillScreen() const { return (bSkillMenu && bAtPC && Phase == 0) || (Phase == 3 && SetupStep == 3); }
+	bool IsFirstSkill() const { return Phase == 3; }
+	int32 GetSkill(int32 Which) const { return SkillLevel[Which]; }
+	int32 GetXP() const { return XP; }
+	int32 NextPointAt() const;
+	int32 SkillPoints() const;
+
 	// Für das Bild am Schirm während des Films
 	bool IsFilm() const { return Phase == 6; }
 	FString FilmPicture() const;
@@ -281,11 +293,12 @@ private:
 	// Spielstart und Stadt zu Fuß
 	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche, 3 erste Fähigkeit
 
-	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, je drei Stufen
-	int32 SkillLevel[3] = { 0, 0, 0 };
+	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, 3 Lebensart, je fünf Stufen
+	int32 SkillLevel[4] = { 0, 0, 0, 0 };
 	bool bSkillMenu = false;
 	int32 XP = 0;                              // Erfahrungspunkte aus der Arbeit
-	int32 SkillPoints() const;
+	int32 SkillSum() const { return SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillLevel[3]; }
+	int32 DayBonus() const; // was die Fähigkeiten jeden Tag einbringen
 	void AddXP(int32 Amount);
 	bool UpdateSkills(APlayerController* PC);   // true = etwas gelernt
 	void SaveSkills();

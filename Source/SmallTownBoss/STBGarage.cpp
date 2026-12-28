@@ -826,14 +826,19 @@ void ASTBGameMode::EndGarageDay(APlayerController* PC, ASTBBus* Bus)
 {
 	const int32 Trade = DayTrade((JobsDone + Tows) * 90); // dazu Kleinkram und Stammkunden über den Tag
 	const int32 Kitty = Money;
-	const int32 Fixed = 150;
+	const int32 PartBill = SkillLevel[1] >= 4 ? PartCost / 2 : PartCost;
+	const int32 Fixed = SkillLevel[2] >= 4 ? 90 : 150;
 	const int32 Income = Trade + Kitty;
-	const int32 Taxes = FMath::Max(0, Income - PartCost) / 10;
-	const int32 Profit = Income - PartCost - Fixed - Taxes;
+	const int32 Taxes = FMath::Max(0, Income - PartBill) / (SkillLevel[3] >= 4 ? 20 : 10);
+	const int32 Profit = Income - PartBill - Fixed - Taxes + DayBonus();
 	Account += Profit;
 	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
 	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (Werkstatt)\n\nReparierte Autos:  %d     Verloren:  %d     Abgeschleppt:  %d\n\nKassa, Abschleppen und Trinkgeld:  %d Euro\nKleinkram über den Tag:  %d Euro\nErsatzteile:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
-		Day, JobsDone, JobsLost, Tows, Kitty, Trade, PartCost, Fixed, Taxes, Profit);
+		Day, JobsDone, JobsLost, Tows, Kitty, Trade, PartBill, Fixed, Taxes, Profit);
+	if (DayBonus() > 0)
+	{
+		Report += FString::Printf(TEXT("\nDarin durch deine Fähigkeiten:  %d Euro"), DayBonus());
+	}
 	FinishDay(PC, Bus);
 }

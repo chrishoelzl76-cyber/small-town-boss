@@ -68,6 +68,11 @@ void ASTBHud::DrawHUD()
 		DrawFilm(*Game);
 		return;
 	}
+	if (Game && Canvas && Game->IsSkillScreen() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	{
+		DrawTree(*Game);
+		return;
+	}
 	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
 		return;
@@ -177,4 +182,80 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		DrawText(Lines[i], FLinearColor::White, (W - TextW) * 0.5f, Top + Row * i, Font, Size);
 	}
 	DrawText(TEXT("LEERTASTE: weiter     ENTER: überspringen"), FLinearColor(0.6f, 0.6f, 0.6f), W * 0.02f, H - Row, Font, Size * 0.75f);
+}
+
+float ASTBHud::Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size)
+{
+	UFont* Font = GEngine->GetMediumFont();
+	TArray<FString> Words;
+	Text.ParseIntoArray(Words, TEXT(" "), true);
+	FString Line;
+	float Down = 0.f;
+	const float Row = 18.f * Size;
+	for (const FString& Word : Words)
+	{
+		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		float TextW = 0.f;
+		float TextH = 0.f;
+		GetTextSize(Longer, TextW, TextH, Font, Size);
+		if (TextW > MaxWidth && !Line.IsEmpty())
+		{
+			DrawText(Line, Color, X, Y + Down, Font, Size);
+			Down += Row;
+			Line = Word;
+		}
+		else
+		{
+			Line = Longer;
+		}
+	}
+	DrawText(Line, Color, X, Y + Down, Font, Size);
+	return Down + Row;
+}
+
+// Der Fähigkeitenbaum: vier Äste nebeneinander, von unten nach oben wachsend
+void ASTBHud::DrawTree(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const float Left = (W - 1600.f * S) * 0.5f;
+	const float Up = (H - 900.f * S) * 0.5f;
+	DrawRect(FLinearColor(0.015f, 0.02f, 0.015f, 0.96f), 0.f, 0.f, W, H);
+
+	UFont* Font = GEngine->GetMediumFont();
+	const FLinearColor Gold(0.95f, 0.65f, 0.05f);
+	const FLinearColor Grey(0.45f, 0.45f, 0.45f);
+	DrawText(TEXT("FÄHIGKEITENBAUM"), Gold, Left + 40.f * S, Up + 20.f * S, Font, 2.4f * S);
+	DrawText(FString::Printf(TEXT("Freie Punkte: %d     Erfahrung: %d     Nächster Punkt bei %d"), Game.SkillPoints(), Game.GetXP(), Game.NextPointAt()),
+		FLinearColor::White, Left + 640.f * S, Up + 30.f * S, Font, 1.4f * S);
+
+	const float Column = 390.f * S;
+	const float Box = 370.f * S;
+	const float Tall = 112.f * S;
+	const float Gap = 22.f * S;
+	const float Bottom = Up + 760.f * S;
+	for (int32 Which = 0; Which < ASTBGameMode::SkillBranches; ++Which)
+	{
+		const float X = Left + 25.f * S + Column * Which;
+		const int32 Have = Game.GetSkill(Which);
+		for (int32 Step = 0; Step < ASTBGameMode::SkillSteps; ++Step)
+		{
+			const float Y = Bottom - Tall - (Tall + Gap) * Step;
+			const bool bGot = Step < Have;
+			const bool bNext = Step == Have && Game.SkillPoints() > 0;
+			// Ast nach oben
+			if (Step > 0)
+			{
+				DrawRect(bGot ? Gold : FLinearColor(0.15f, 0.15f, 0.15f), X + Box * 0.5f - 4.f * S, Y + Tall, 8.f * S, Gap);
+			}
+			DrawRect(bNext ? FLinearColor::White : bGot ? Gold : FLinearColor(0.18f, 0.18f, 0.18f), X, Y, Box, Tall);
+			const float Rim = 4.f * S;
+			DrawRect(bGot ? FLinearColor(0.2f, 0.12f, 0.01f) : FLinearColor(0.04f, 0.05f, 0.04f), X + Rim, Y + Rim, Box - 2.f * Rim, Tall - 2.f * Rim);
+			Wrapped(Game.SkillText(Which, Step), bGot || bNext ? FLinearColor::White : Grey, X + 14.f * S, Y + 14.f * S, Box - 28.f * S, 1.15f * S);
+		}
+		DrawText(FString::Printf(TEXT("%d  %s   %d/5"), Which + 1, Game.SkillName(Which), Have), Have > 0 ? Gold : FLinearColor::White, X + 14.f * S, Bottom + 20.f * S, Font, 1.6f * S);
+	}
+	DrawText(Game.IsFirstSkill() ? TEXT("Wähle deine erste Fähigkeit: Taste 1, 2, 3 oder 4") : TEXT("Taste 1 bis 4: im Ast eine Stufe höher      E: zurück"),
+		FLinearColor::White, Left + 40.f * S, Up + 840.f * S, Font, 1.4f * S);
 }
