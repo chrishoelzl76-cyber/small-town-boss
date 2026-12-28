@@ -244,6 +244,7 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 			const float Y = Bottom - Tall - (Tall + Gap) * Step;
 			const bool bGot = Step < Have;
 			const bool bNext = Step == Have && Game.SkillPoints() > 0;
+			Buttons.Add(FSTBButton{ X, Y, Box, Tall, SkillButton + Which * 10 + Step });
 			// Ast nach oben
 			if (Step > 0)
 			{
@@ -256,6 +257,14 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 		}
 		DrawText(FString::Printf(TEXT("%d  %s   %d/5"), Which + 1, Game.SkillName(Which), Have), Have > 0 ? Gold : FLinearColor::White, X + 14.f * S, Bottom + 20.f * S, Font, 1.6f * S);
 	}
-	DrawText(Game.IsFirstSkill() ? TEXT("Wähle deine erste Fähigkeit: Taste 1, 2, 3 oder 4") : TEXT("Taste 1 bis 4: im Ast eine Stufe höher      E: zurück"),
+	DrawText(Game.IsFirstSkill() ? TEXT("Klick auf ein weißes Feld: deine erste Fähigkeit") : TEXT("Klick auf ein weißes Feld zum Lernen.      Umschalt+F oder E: schließen"),
 		FLinearColor::White, Left + 40.f * S, Up + 840.f * S, Font, 1.4f * S);
+	if (!Game.IsFirstSkill())
+	{
+		const float CloseX = Left + 1340.f * S;
+		const float CloseY = Up + 825.f * S;
+		DrawRect(FLinearColor(0.35f, 0.04f, 0.02f), CloseX, CloseY, 220.f * S, 55.f * S);
+		DrawText(TEXT("SCHLIESSEN"), FLinearColor::White, CloseX + 40.f * S, CloseY + 14.f * S, Font, 1.4f * S);
+		Buttons.Add(FSTBButton{ CloseX, CloseY, 220.f * S, 55.f * S, BackButton });
+	}
 }

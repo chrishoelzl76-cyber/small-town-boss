@@ -20,6 +20,7 @@ public:
 	static constexpr int32 GiveButton = -1;
 	static constexpr int32 BackButton = -2;
 	static constexpr int32 CardButton = -3;
+	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe (weit über jedem Münzwert)
 
 	virtual void DrawHUD() override;
 	int32 ButtonAt(float X, float Y) const; // 0 = daneben, sonst Münzwert in Cent oder eine Taste

@@ -1,6 +1,7 @@
 ﻿// Der Einstieg: Film zur gewählten Geschichte, Aufwachen im Kinderzimmer, Fähigkeitenbaum.
 #include "STBGameMode.h"
 #include "STBAudio.h"
+#include "STBHud.h"
 #include "STBLines.h"
 #include "STBWalker.h"
 #include "Camera/CameraActor.h"
@@ -9,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Kismet/GameplayStatics.h"
 
 using namespace STBLines;
 
@@ -133,7 +135,7 @@ void ASTBGameMode::AddXP(int32 Amount)
 	GConfig->Flush(false, GGameUserSettingsIni);
 	const bool bNewPoint = SkillPoints() > Before && SkillSum() + SkillPoints() <= SkillBranches * SkillSteps;
 	GEngine->AddOnScreenDebugMessage(33, bNewPoint ? 8.f : 3.f, FColor::Yellow, bNewPoint
-		? FString(TEXT("NEUER FÄHIGKEITSPUNKT! Daheim am PC die Taste F drücken."))
+		? FString(TEXT("NEUER FÄHIGKEITSPUNKT! Mit Umschalt+F den Baum öffnen."))
 		: FString::Printf(TEXT("+%d Erfahrung"), Amount));
 }
 
@@ -149,8 +151,22 @@ void ASTBGameMode::SaveSkills()
 bool ASTBGameMode::UpdateSkills(APlayerController* PC)
 {
 	GEngine->ClearOnScreenDebugMessages();
-	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1
+	int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1
 		: PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : -1;
+
+	// Mausklick auf ein Feld: nur die nächste Stufe im Ast lässt sich lernen
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+	if (Code >= ASTBHud::SkillButton)
+	{
+		const int32 Which = (Code - ASTBHud::SkillButton) / 10;
+		if (Which < SkillBranches && (Code - ASTBHud::SkillButton) % 10 == SkillLevel[Which])
+		{
+			Choice = Which;
+		}
+	}
 	if (Choice < 0 || SkillPoints() <= 0 || SkillLevel[Choice] >= SkillSteps)
 	{
 		return false;
@@ -162,6 +178,40 @@ bool ASTBGameMode::UpdateSkills(APlayerController* PC)
 	}
 	SaveSkills();
 	SaveGame();
+	return true;
+}
+
+bool ASTBGameMode::UpdateTree(APlayerController* PC)
+{
+	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	const bool bKeys = bShift && PC->WasInputKeyJustPressed(EKeys::F);
+	if (!bSkillMenu)
+	{
+		if (!bKeys || Phase == 3 || Phase == 6 || Phase == 7)
+		{
+			return false;
+		}
+		bSkillMenu = true;
+		bCursorBefore = bCursor;
+		SetCursor(PC, true);
+		GEngine->ClearOnScreenDebugMessages();
+		UGameplayStatics::SetGamePaused(this, true);
+		return true;
+	}
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const bool bClickClose = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY)
+		&& Hud->ButtonAt(MouseX, MouseY) == ASTBHud::BackButton;
+	if (bKeys || bClickClose || PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		bSkillMenu = false;
+		SetCursor(PC, bCursorBefore);
+		UGameplayStatics::SetGamePaused(this, false);
+		return true; // diese Taste ist verbraucht
+	}
+	UpdateSkills(PC);
 	return true;
 }
 

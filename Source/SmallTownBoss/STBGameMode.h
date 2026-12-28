@@ -114,7 +114,7 @@ public:
 	static constexpr int32 SkillSteps = 5;
 	static const TCHAR* SkillName(int32 Which);
 	static const TCHAR* SkillText(int32 Which, int32 Step);
-	bool IsSkillScreen() const { return (bSkillMenu && bAtPC && Phase == 0) || (Phase == 3 && SetupStep == 3); }
+	bool IsSkillScreen() const { return bSkillMenu || (Phase == 3 && SetupStep == 3); }
 	bool IsFirstSkill() const { return Phase == 3; }
 	int32 GetSkill(int32 Which) const { return SkillLevel[Which]; }
 	int32 GetXP() const { return XP; }
@@ -295,7 +295,9 @@ private:
 
 	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, 3 Lebensart, je fünf Stufen
 	int32 SkillLevel[4] = { 0, 0, 0, 0 };
-	bool bSkillMenu = false;
+	bool bSkillMenu = false;  // Baum offen (Umschalt+F), das Spiel steht solange
+	bool bCursorBefore = false;
+	bool UpdateTree(APlayerController* PC); // true = der Baum ist offen, sonst nichts tun
 	int32 XP = 0;                              // Erfahrungspunkte aus der Arbeit
 	int32 SkillSum() const { return SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillLevel[3]; }
 	int32 DayBonus() const; // was die Fähigkeiten jeden Tag einbringen

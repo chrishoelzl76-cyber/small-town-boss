@@ -31,6 +31,7 @@ namespace
 ASTBGameMode::ASTBGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bTickEvenWhenPaused = true; // der Fähigkeitenbaum hält das Spiel an
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // nach der Kamera, damit die Hand ruhig bleibt
 	DefaultPawnClass = ASTBBus::StaticClass();
 	HUDClass = ASTBHud::StaticClass();
@@ -1884,6 +1885,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 	ASTBBus* Bus = BusRef.Get();
 	if (!Bus)
+	{
+		return;
+	}
+	if (bStarted && UpdateTree(PC))
 	{
 		return;
 	}

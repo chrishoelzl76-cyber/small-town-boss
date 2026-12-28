@@ -300,8 +300,10 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 {
 	if (SetupStep == 3)
 	{
+		SetCursor(PC, true);
 		if (UpdateSkills(PC))
 		{
+			SetCursor(PC, false);
 			GEngine->ClearOnScreenDebugMessages();
 			StartFilm(PC);
 		}
@@ -1010,24 +1012,6 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		GEngine->ClearOnScreenDebugMessages();
 	}
 
-	if (bAtPC && bSkillMenu)
-	{
-		if (PC->WasInputKeyJustPressed(EKeys::E))
-		{
-			bSkillMenu = false;
-			GEngine->ClearOnScreenDebugMessages();
-			return;
-		}
-		UpdateSkills(PC);
-		return;
-	}
-	bSkillMenu = false;
-	if (bAtPC && PC->WasInputKeyJustPressed(EKeys::F))
-	{
-		bSkillMenu = true;
-		GEngine->ClearOnScreenDebugMessages();
-		return;
-	}
 	if (bAtPC && bShop)
 	{
 		UpdateShop(PC);
@@ -1038,12 +1022,12 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	const int32 Week = (Day - 1) / 6 + 1;
 	if (bAtPC && Branch != 0)
 	{
-		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s wartet: Geh durch die Haustür, die Straße entlang zum Schild %s.\n\nF: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
+		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s wartet: Geh durch die Haustür, die Straße entlang zum Schild %s.\n\nUmschalt+F: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
 			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekDue(Week)), ToSaturday, Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"), Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT")), true, FVector2D(1.4f, 1.4f));
 	}
 	if (bAtPC)
 	{
-		const FString MenuText = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n4  Bus ausbauen\n5  Toni richtet den Bus (Zustand %d %%, kostet %d Euro)\n\nF: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
+		const FString MenuText = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n4  Bus ausbauen\n5  Toni richtet den Bus (Zustand %d %%, kostet %d Euro)\n\nUmschalt+F: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
 			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekDue(Week)), ToSaturday,
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
