@@ -184,6 +184,7 @@ void ASTBGameMode::LoadGame()
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
+	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	int32 Packed = 0;
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
 	SkillLevel[0] = FMath::Clamp(Packed % 10, 0, 3);
@@ -213,6 +214,8 @@ void ASTBGameMode::NewGame()
 	SkillLevel[0] = SkillLevel[1] = SkillLevel[2] = 0;
 	bSkillMenu = false;
 	SaveSkills();
+	XP = 0;
+	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	Upgrades = 0;
 	Goods = 0;
 	bFit = false;
@@ -742,10 +745,12 @@ void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
 	}
 	const float Late = ShiftSeconds - Excused - Timetable[Progress];
 	++Progress;
+	AddXP(10); // jeder Halt
 	if (Late <= 0.f)
 	{
 		// Pünktlich: jeder im Bus gibt 2 Euro
 		++OnTime;
+		AddXP(5); // pünktlich gibt extra
 		const int32 Each = SkillLevel[0] >= 2 ? 3 : 2;
 		Money += Riders.Num() * Each;
 		AddRuf(1);
@@ -847,6 +852,7 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Taxes = FMath::Max(0, Income) / 10;
 	const int32 Profit = Income - Diesel - Fixed - Taxes;
 	Account += Profit;
+	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
 	const FString Dirt = Cleaning > 0 ? FString::Printf(TEXT("\n(Darin Reinigung wegen der Goaß: -%d Euro)"), Cleaning) : FString();
 

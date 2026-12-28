@@ -422,6 +422,7 @@ void ASTBGameMode::UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTB
 	const int32 Fee = TowTime < 75.f ? 180 : 120;
 	Money += Fee;
 	++Tows;
+	AddXP(20); // abgeschleppt
 	Tell(FString::Printf(TEXT("Abgeschleppt: %d Euro%s"), Fee, TowTime < 75.f ? TEXT(" (schnell da gewesen)") : TEXT("")), FColor::Green);
 	Tow = 0;
 	DropModel(Truck);
@@ -580,6 +581,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		if (PayLift >= 0 && RunTill(PC, Lifts[PayLift].Figure))
 		{
 			++JobsDone;
+			AddXP(20); // Auto repariert
 			AddRuf(1);
 			EmptyLift(PayLift);
 			SetCursor(PC, false);
@@ -829,6 +831,7 @@ void ASTBGameMode::EndGarageDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Taxes = FMath::Max(0, Income - PartCost) / 10;
 	const int32 Profit = Income - PartCost - Fixed - Taxes;
 	Account += Profit;
+	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
 	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (Werkstatt)\n\nReparierte Autos:  %d     Verloren:  %d     Abgeschleppt:  %d\n\nKassa, Abschleppen und Trinkgeld:  %d Euro\nKleinkram über den Tag:  %d Euro\nErsatzteile:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, JobsDone, JobsLost, Tows, Kitty, Trade, PartCost, Fixed, Taxes, Profit);

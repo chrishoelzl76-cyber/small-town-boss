@@ -14,6 +14,8 @@ using namespace STBLines;
 
 namespace
 {
+	constexpr int32 XPPerPoint = 200; // so viel Erfahrung gibt einen Punkt
+
 	const FVector BedRoom(-7000.f, -7000.f, 0.f); // wie das Kinderzimmer
 
 	struct FSTBShot
@@ -73,8 +75,20 @@ namespace
 
 int32 ASTBGameMode::SkillPoints() const
 {
-	// Ein Punkt zum Start, dann alle drei Tage einer
-	return FMath::Max(0, 1 + (Day - 1) / 3 - SkillLevel[0] - SkillLevel[1] - SkillLevel[2]);
+	// Ein Punkt zum Start, dann je 200 Erfahrung einer
+	return FMath::Max(0, 1 + XP / XPPerPoint - SkillLevel[0] - SkillLevel[1] - SkillLevel[2]);
+}
+
+void ASTBGameMode::AddXP(int32 Amount)
+{
+	const int32 Before = SkillPoints();
+	XP += Amount;
+	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	const bool bNewPoint = SkillPoints() > Before && SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillPoints() <= 9;
+	GEngine->AddOnScreenDebugMessage(33, bNewPoint ? 8.f : 3.f, FColor::Yellow, bNewPoint
+		? FString(TEXT("NEUER FÄHIGKEITSPUNKT! Daheim am PC die Taste F drücken."))
+		: FString::Printf(TEXT("+%d Erfahrung"), Amount));
 }
 
 void ASTBGameMode::SaveSkills()
@@ -86,7 +100,7 @@ void ASTBGameMode::SaveSkills()
 
 bool ASTBGameMode::UpdateSkills(APlayerController* PC)
 {
-	FString Menu = FString::Printf(TEXT("FÄHIGKEITENBAUM   (freie Punkte: %d)\n"), SkillPoints());
+	FString Menu = FString::Printf(TEXT("FÄHIGKEITENBAUM   (freie Punkte: %d)\nErfahrung: %d      nächster Punkt bei %d\n"), SkillPoints(), XP, (XP / XPPerPoint + 1) * XPPerPoint);
 	for (int32 i = 0; i < 3; ++i)
 	{
 		Menu += FString::Printf(TEXT("\n  %d  %s  (Stufe %d von 3)\n"), i + 1, SkillNames[i], SkillLevel[i]);

@@ -284,7 +284,9 @@ private:
 	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, je drei Stufen
 	int32 SkillLevel[3] = { 0, 0, 0 };
 	bool bSkillMenu = false;
+	int32 XP = 0;                              // Erfahrungspunkte aus der Arbeit
 	int32 SkillPoints() const;
+	void AddXP(int32 Amount);
 	bool UpdateSkills(APlayerController* PC);   // true = etwas gelernt
 	void SaveSkills();
 	int32 WeekDue(int32 Week) const;

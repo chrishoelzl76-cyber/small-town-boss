@@ -461,6 +461,7 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 	if (bDone)
 	{
 		++GuestsServed;
+		AddXP(8); // Gast bedient
 		AddRuf(1);
 		EmptyTable(PayTable);
 		SetCursor(PC, false);
@@ -868,6 +869,7 @@ void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Taxes = FMath::Max(0, Income) / 10;
 	const int32 Profit = Income - Supplies - Fixed - InnDamage - Taxes;
 	Account += Profit;
+	AddXP(30); // Tag geschafft
 	LastProfit = Profit;
 	Report = FString::Printf(TEXT("SPERRSTUNDE, Tag %d (%s)\n\nZufriedene Gäste:  %d     Verloren:  %d     Raufereien:  %d\n\nUmsatz den Tag über:  %d Euro\nKassa und Trinkgeld:  %d Euro\nWareneinsatz:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nSchäden:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, Week.Name, GuestsServed, GuestsLost, Brawls, Trade, Kitty, Supplies, Fixed, InnDamage, Taxes, Profit);
