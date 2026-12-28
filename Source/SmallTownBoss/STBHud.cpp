@@ -78,7 +78,7 @@ void ASTBHud::DrawHUD()
 	if (Game && Canvas && Game->IsSkillScreen() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
 	{
 		DrawTree(*Game);
-		Fade(Game->IsFirstSkill() ? FString(TEXT("faehigkeit")) : FString());
+		Fade(FString());
 		return;
 	}
 	if (Game && Canvas && Game->IsSetup() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
@@ -244,12 +244,7 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 	const float S = FMath::Min(W / 1600.f, H / 900.f);
 	const float Left = (W - 1600.f * S) * 0.5f;
 	const float Up = (H - 900.f * S) * 0.5f;
-	// Beim neuen Spiel scheint das Titelbild durch, im Spiel selbst nicht
-	if (Game.IsFirstSkill())
-	{
-		DrawBackdrop();
-	}
-	DrawRect(FLinearColor(0.015f, 0.02f, 0.015f, Game.IsFirstSkill() ? 0.82f : 0.96f), 0.f, 0.f, W, H);
+	DrawRect(FLinearColor(0.015f, 0.02f, 0.015f, 0.96f), 0.f, 0.f, W, H);
 
 	UFont* Font = GEngine->GetMediumFont();
 	const FLinearColor Gold(0.95f, 0.65f, 0.05f);
@@ -285,16 +280,13 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 		}
 		DrawText(FString::Printf(TEXT("%d  %s   %d/5"), Which + 1, Game.SkillName(Which), Have), Have > 0 ? Gold : FLinearColor::White, X + 14.f * S, Bottom + 20.f * S, Font, 1.6f * S);
 	}
-	DrawText(Game.IsFirstSkill() ? TEXT("Klick auf ein weißes Feld: deine erste Fähigkeit") : TEXT("Klick auf ein weißes Feld zum Lernen.      Umschalt+F oder E: schließen"),
+	DrawText(TEXT("Klick auf ein weißes Feld zum Lernen.      Umschalt+F oder E: schließen"),
 		FLinearColor::White, Left + 40.f * S, Up + 840.f * S, Font, 1.4f * S);
-	if (!Game.IsFirstSkill())
-	{
-		const float CloseX = Left + 1340.f * S;
-		const float CloseY = Up + 825.f * S;
-		DrawRect(FLinearColor(0.35f, 0.04f, 0.02f), CloseX, CloseY, 220.f * S, 55.f * S);
-		DrawText(TEXT("SCHLIESSEN"), FLinearColor::White, CloseX + 40.f * S, CloseY + 14.f * S, Font, 1.4f * S);
-		Buttons.Add(FSTBButton{ CloseX, CloseY, 220.f * S, 55.f * S, BackButton });
-	}
+	const float CloseX = Left + 1340.f * S;
+	const float CloseY = Up + 825.f * S;
+	DrawRect(FLinearColor(0.35f, 0.04f, 0.02f), CloseX, CloseY, 220.f * S, 55.f * S);
+	DrawText(TEXT("SCHLIESSEN"), FLinearColor::White, CloseX + 40.f * S, CloseY + 14.f * S, Font, 1.4f * S);
+	Buttons.Add(FSTBButton{ CloseX, CloseY, 220.f * S, 55.f * S, BackButton });
 }
 
 void ASTBHud::DrawBackdrop()

@@ -299,17 +299,6 @@ void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
 
 void ASTBGameMode::UpdateSetup(APlayerController* PC)
 {
-	if (SetupStep == 3)
-	{
-		SetCursor(PC, true);
-		if (UpdateSkills(PC))
-		{
-			SetCursor(PC, false);
-			GEngine->ClearOnScreenDebugMessages();
-			StartFilm(PC);
-		}
-		return;
-	}
 	// Während der Auswahl bleibt die Figur stehen, die Maus ist sichtbar
 	SetCursor(PC, true);
 	if (ASTBWalker* Walker = HomeWalker.Get())
@@ -349,8 +338,10 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 		Branch = Choice;
 		GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Branche"), Branch, GGameUserSettingsIni);
 		NewGame();
-		SetupStep = 3;
+		// Gleich weiter zum Film; den ersten Punkt vergibt man später mit Umschalt+F
+		SetCursor(PC, false);
 		GEngine->ClearOnScreenDebugMessages();
+		StartFilm(PC);
 	}
 }
 

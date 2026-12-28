@@ -120,9 +120,8 @@ public:
 	static constexpr int32 SkillSteps = 5;
 	const TCHAR* SkillName(int32 Which) const;
 	const TCHAR* SkillText(int32 Which, int32 Step) const;
-	bool IsSkillScreen() const { return bSkillMenu || (Phase == 3 && SetupStep == 3); }
-	bool IsFirstSkill() const { return Phase == 3; }
-	bool IsSetup() const { return Phase == 3 && SetupStep < 3; }
+	bool IsSkillScreen() const { return bSkillMenu; }
+	bool IsSetup() const { return Phase == 3; }
 	int32 GetSetupStep() const { return SetupStep; }
 	int32 GetSkill(int32 Which) const { return SkillLevel[Which]; }
 	int32 GetXP() const { return XP; }
@@ -299,7 +298,7 @@ private:
 	int32 MamaLine = 0;
 
 	// Spielstart und Stadt zu Fuß
-	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche, 3 erste Fähigkeit
+	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche
 
 	// Fähigkeitenbaum, je fünf Stufen: 0 Schmäh und 3 Lebensart für alle, 1 Handwerk und 2 Geschäft je nach Branche
 	int32 SkillLevel[4] = { 0, 0, 0, 0 };
