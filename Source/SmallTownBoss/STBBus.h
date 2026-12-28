@@ -8,6 +8,7 @@ class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class USpringArmComponent;
 
 // Was auf einem Sitz zu sehen ist
 struct FSTBSeat
@@ -22,6 +23,8 @@ struct FSTBSeat
 	int32 Mood = 3;
 	int32 Pose = 0;      // 0 sitzt, 1 schunkelt, 2 schläft
 	int32 Who = -1;
+	int32 Anim = 0;      // 0 nichts, 1 lacht, 2 streitet, 3 steht auf, 4 winkt
+	float Look = 0.f;    // Kopf zum Gesprächspartner drehen (Grad)
 	FLinearColor Coat = FLinearColor::Black;
 	FLinearColor Hair = FLinearColor::Black;
 };
@@ -36,6 +39,10 @@ struct FSTBPerson
 	UStaticMeshComponent* BrowR = nullptr;
 	UStaticMeshComponent* EyeL = nullptr;
 	UStaticMeshComponent* EyeR = nullptr;
+	UStaticMeshComponent* PupilL = nullptr;
+	UStaticMeshComponent* PupilR = nullptr;
+	USceneComponent* ArmL = nullptr;
+	USceneComponent* ArmR = nullptr;
 	TArray<UStaticMeshComponent*> All;
 	TArray<UStaticMeshComponent*> Coat;
 	TArray<UStaticMeshComponent*> HairParts;
@@ -75,6 +82,7 @@ public:
 	void SetSuitcase(bool bShow, float X, float Y);
 	void SetStroller(bool bShow, float X, float Y);
 	void SetNight(bool bNewNight);
+	void SetBall(bool bShow, const FVector& At); // Papierkugel
 	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
 
 	// Motorraum am Heck
@@ -144,6 +152,16 @@ private:
 
 	UPROPERTY()
 	UPointLightComponent* CabinLight;
+
+	UPROPERTY()
+	UStaticMeshComponent* Ball;
+
+	UPROPERTY()
+	USpringArmComponent* CameraArm;
+
+	float LookYaw = 0.f;   // mit der Maus umsehen
+	float LookPitch = 0.f;
+	bool ShowsInside() const { return bInterior || bDriverView; }
 
 	TArray<FSTBPerson> People;
 	float Clock = 0.f;

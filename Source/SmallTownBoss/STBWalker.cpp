@@ -47,6 +47,7 @@ ASTBWalker::ASTBWalker()
 	AddPart(TEXT("WrenchJawB"), Shoulder, FVector(71, 0, -26), FVector(12, 5, 5), Steel, Cube.Object);
 
 	USpringArmComponent* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
+	CameraArm = Arm;
 	Arm->SetupAttachment(Root);
 	Arm->TargetArmLength = 450.f;
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, 80.f));
@@ -130,13 +131,24 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		return;
 	}
 
-	const float Turn = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
-	const float Walk = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::S) ? 1.f : 0.f);
-	AddActorWorldRotation(FRotator(0.f, Turn * 130.f * DeltaSeconds, 0.f));
-
-	if (Walk != 0.f)
+	// Maus: umsehen. W/S gehen, A/D zur Seite.
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	if (!bCloseUp)
 	{
-		const FVector Next = GetActorLocation() + GetActorForwardVector() * Walk * 250.f * DeltaSeconds;
+		PC->GetInputMouseDelta(MouseX, MouseY);
+	}
+	AddActorWorldRotation(FRotator(0.f, MouseX * 2.5f, 0.f));
+	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f, -55.f, 45.f);
+	EyeCamera->SetRelativeRotation(FRotator(-10.f + LookPitch, 0.f, 0.f));
+	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-18.f + LookPitch, -60.f, 10.f), 0.f, 0.f));
+
+	const float Side = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
+	const float Walk = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::S) ? 1.f : 0.f);
+
+	if (Walk != 0.f || Side != 0.f)
+	{
+		const FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * 220.f * DeltaSeconds;
 		bool bBlocked = false;
 		if (bInside && Obstacle.IsValid())
 		{
@@ -154,7 +166,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		}
 		Step += DeltaSeconds * 8.f;
 	}
-	const float Leg = Walk != 0.f ? FMath::Sin(Step) * 30.f : 0.f;
+	const float Leg = Walk != 0.f || Side != 0.f ? FMath::Sin(Step) * 30.f : 0.f;
 	HipL->SetRelativeRotation(FRotator(Leg, 0.f, 0.f));
 	HipR->SetRelativeRotation(FRotator(-Leg, 0.f, 0.f));
 

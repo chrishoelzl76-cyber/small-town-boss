@@ -60,4 +60,102 @@ namespace STBLines
 	static const TCHAR* const NewsEscaped = TEXT("Radio Radau. Ein Dieb ist aus dem Linienbus entkommen. Halten Sie Ihre Börsen fest.");
 	static const TCHAR* const NewsGood = TEXT("Radio Radau. Die Leute sagen, der neue Busfahrer ist gar nicht so übel.");
 	static const TCHAR* const NewsBad = TEXT("Radio Radau. Bei der Gemeinde stapeln sich die Beschwerden über einen gewissen Bus.");
+	// Small Talk je Figur, Reihenfolge wie oben
+	struct FList { const TCHAR* const* Lines; int32 Num; };
+	static const TCHAR* const Greet_Resi[] = { TEXT("Ja wer ist denn da?"), TEXT("Bist du gewachsen?"), TEXT("Komm rein, es zieht."), TEXT("Ich hab grad an dich gedacht.") };
+	static const TCHAR* const Greet_Monika[] = { TEXT("Da bist du ja."), TEXT("Schuhe aus, ich hab gerade gewischt."), TEXT("Guten Morgen, mein Chef."), TEXT("Du schaust müde aus."), TEXT("Schön, dass du anrufst, auch wenn ich die Erste war.") };
+	static const TCHAR* const Greet_Josef[] = { TEXT("Servus."), TEXT("Na."), TEXT("Auch schon auf?"), TEXT("Was ist kaputt?"), TEXT("Du bist früh dran, ist was passiert?") };
+	static const TCHAR* const Greet_Sepp[] = { TEXT("Morgen."), TEXT("Du schon wieder."), TEXT("Pass auf, da liegt was."), TEXT("Riechst du das? Das ist Arbeit.") };
+	static const TCHAR* const Greet_Gruber[] = { TEXT("Na endlich."), TEXT("Ich warte nicht gern."), TEXT("Sie sind also das."), TEXT("Grüß Gott, falls man das hier noch sagt.") };
+	static const TCHAR* const Greet_Karl[] = { TEXT("Guten Tag, es ist 8 Uhr 03."), TEXT("Ah, die Kundschaft."), TEXT("Ich habe Sie erwartet, statistisch."), TEXT("Schönes Wetter, laut Aufzeichnung wie vor zwölf Jahren.") };
+	static const TCHAR* const Greet_Kevin[] = { TEXT("Yo."), TEXT("Bin ich zu spät oder ihr zu früh?"), TEXT("Hast du WLAN?"), TEXT("Ich brauch nur kurz eine Steckdose.") };
+	static const TCHAR* const Greet_Nicole[] = { TEXT("Oje, deine Haare."), TEXT("Schatzi, endlich."), TEXT("Termin? Nein? Egal, sitz."), TEXT("Du strahlst, was ist passiert?") };
+	static const TCHAR* const Greet_Mia[] = { TEXT("Hallooo!"), TEXT("Du schon wieder."), TEXT("Rate, was ich in der Tasche hab."), TEXT("Bist du der Chef? Du schaust nicht so aus.") };
+	static const TCHAR* const Greet_Tobi[] = { TEXT("Servus!"), TEXT("Hallo, Chauffeur!") };
+	static const TCHAR* const Greet_Guest[] = { TEXT("Grüß Gott."), TEXT("Servus, Chef.") };
+	static const TCHAR* const Greet_Thief[] = { TEXT("Hm.") };
+	static const TCHAR* const Greet_Franzi[] = { TEXT("Trara, da bin ich!"), TEXT("Guten Morgen, ist es schon Nachmittag?"), TEXT("Chef meines Herzens!"), TEXT("Hast du mich vermisst? Sag ja.") };
+	static const FList Greet[] = { { Greet_Resi, 4 }, { Greet_Monika, 5 }, { Greet_Josef, 5 }, { Greet_Sepp, 4 }, { Greet_Gruber, 4 }, { Greet_Karl, 4 }, { Greet_Kevin, 4 }, { Greet_Nicole, 4 }, { Greet_Mia, 4 }, { Greet_Tobi, 2 }, { Greet_Guest, 2 }, { Greet_Thief, 1 }, { Greet_Franzi, 4 } };
+	static const TCHAR* const Daily_Resi[] = { TEXT("Nimm a Keks."), TEXT("Wie bitte? Lauter!"), TEXT("Ich muss noch aufs Grab."), TEXT("Hören tu ich schlecht, sehen tu ich alles."), TEXT("Meine Brille such ich seit Dienstag.") };
+	static const TCHAR* const Daily_Monika[] = { TEXT("Hast du was gegessen?"), TEXT("Die Wäsche wäscht sich nicht allein."), TEXT("Ich hab dir ein Jausenbrot eingepackt."), TEXT("Der Papa sagt nichts, aber er hat gefragt, wie es läuft."), TEXT("Heute gibt es Knödel, also sei pünktlich.") };
+	static const TCHAR* const Daily_Josef[] = { TEXT("Passt schon."), TEXT("Was kostet das wieder?"), TEXT("Halt mal die Lampe."), TEXT("Ich hab das früher selber repariert."), TEXT("Nach der Schicht bin ich nicht zum Reden aufgelegt.") };
+	static const TCHAR* const Daily_Sepp[] = { TEXT("Die Goaß fährt gratis."), TEXT("Früher war des besser."), TEXT("Um fünf melk ich, da schläfst du noch."), TEXT("Der Traktor hat seinen eigenen Kopf."), TEXT("Ich red lieber mit den Viechern.") };
+	static const TCHAR* const Daily_Gruber[] = { TEXT("Das melde ich."), TEXT("Ich habe das fotografiert."), TEXT("Zu meiner Zeit gab es Manieren."), TEXT("Ich schreibe einen Leserbrief."), TEXT("Ich sage ja nur.") };
+	static const TCHAR* const Daily_Karl[] = { TEXT("Sie sind zwei Minuten zu spät."), TEXT("Dazu habe ich eine Mappe."), TEXT("Die Hausnummern hier sind eine Katastrophe."), TEXT("Ich sammle alte Fahrscheine."), TEXT("Ordnung ist das halbe Leben, die andere Hälfte ist Ablage.") };
+	static const TCHAR* const Daily_Kevin[] = { TEXT("Kann ich morgen zahlen?"), TEXT("Chill, das läuft."), TEXT("Ich hab seit Mittwoch nicht geschlafen."), TEXT("Meine App hat nur noch drei Fehler, große."), TEXT("Nudeln mit nichts, ein Klassiker.") };
+	static const TCHAR* const Daily_Nicole[] = { TEXT("Nur die Spitzen, sagen alle."), TEXT("Erzähl, ich schneid eh langsam."), TEXT("So kannst du nicht zur Bank."), TEXT("Mein Sohn braucht schon wieder Schuhe."), TEXT("Die Föhnwelle kommt zurück, ich schwör.") };
+	static const TCHAR* const Daily_Mia[] = { TEXT("Warum hast du so ein altes Auto?"), TEXT("Ich hab einen Wackelzahn, schau."), TEXT("Hausübung hab ich fast. Fast nicht."), TEXT("Wenn ich groß bin, gehört mir das alles."), TEXT("Warum sind Erwachsene so langsam?") };
+	static const TCHAR* const Daily_Tobi[] = { TEXT("Ich hab heute einen Einser. Fast."), TEXT("Mein Pausenbrot war mit Essiggurkerl."), TEXT("Wir haben eine neue Lehrerin.") };
+	static const TCHAR* const Daily_Guest[] = { TEXT("Ich muss zur Arbeit, leider."), TEXT("Heute Abend gibt es Schnitzel."), TEXT("Mein Auto ist schon wieder kaputt.") };
+	static const TCHAR* const Daily_Thief[] = { TEXT("Ich hab zu tun.") };
+	static const TCHAR* const Daily_Franzi[] = { TEXT("Ein Lied geht noch."), TEXT("Schreib’s an, Chef."), TEXT("Meine Stimme braucht Flüssigkeit."), TEXT("Ich hab einen neuen Refrain, er besteht aus Juhu."), TEXT("Proben ist was für Unsichere.") };
+	static const FList Daily[] = { { Daily_Resi, 5 }, { Daily_Monika, 5 }, { Daily_Josef, 5 }, { Daily_Sepp, 5 }, { Daily_Gruber, 5 }, { Daily_Karl, 5 }, { Daily_Kevin, 5 }, { Daily_Nicole, 5 }, { Daily_Mia, 5 }, { Daily_Tobi, 3 }, { Daily_Guest, 3 }, { Daily_Thief, 1 }, { Daily_Franzi, 5 } };
+	static const TCHAR* const Gossip_Resi[] = { TEXT("Die Hanni will aufhören."), TEXT("Der Kranz war ein armer Bub, weißt du."), TEXT("Der Postler hebt alles auf, wirklich alles."), TEXT("Beim Ziegler liegt mehr, als man glaubt.") };
+	static const TCHAR* const Gossip_Monika[] = { TEXT("Ich misch mich nicht ein, aber die Gruber war schon wieder bei der Bank."), TEXT("Der Kranz hat ein neues Auto."), TEXT("In der Praxis darf ich nichts sagen, also hast du es nicht von mir."), TEXT("Die Bäckerin schaut besorgt aus.") };
+	static const TCHAR* const Gossip_Josef[] = { TEXT("In der Firma wird umgestellt."), TEXT("Der Autohändler schläft angeblich im Büro."), TEXT("Der Sepp verkauft vielleicht."), TEXT("Frag deine Mutter, die weiß das.") };
+	static const TCHAR* const Gossip_Sepp[] = { TEXT("Der Kranz schleicht um meine Felder."), TEXT("Der Tierarzt kommt öfter, als die Kuh krank ist."), TEXT("Die neue Doktorin kann anpacken."), TEXT("Am See sind schon die Vermesser.") };
+	static const TCHAR* const Gossip_Gruber[] = { TEXT("Die Jugend an der Tankstelle plant etwas."), TEXT("Der Postler liest Ansichtskarten, ich weiß es."), TEXT("Die Frau Doktor grüßt nur kurz."), TEXT("Beim Kranz gehen Gemeinderäte ein und aus.") };
+	static const TCHAR* const Gossip_Karl[] = { TEXT("Der Herr Kranz bekommt viele Briefe vom Grundbuchamt."), TEXT("Die Bank verschickt heuer mehr Mahnungen."), TEXT("Jemand aus der Stadt schreibt dem Sänger."), TEXT("Ich sage nichts, Briefgeheimnis, aber es war rosa.") };
+	static const TCHAR* const Gossip_Kevin[] = { TEXT("Der Kranz will auch so eine App."), TEXT("Die Tankwartin kennt alle Nummerntafeln."), TEXT("Am Berg gibt es genau einen Fleck mit Empfang."), TEXT("Der Autohändler hat mich nach Fotofiltern gefragt.") };
+	static const TCHAR* const Gossip_Nicole[] = { TEXT("Die Bürgermeisterin färbt."), TEXT("Der Kranz auch, aber das stirbt mit mir."), TEXT("Beim Inspektor wird es oben dünn."), TEXT("Die Pichler hat geweint, beim Waschen.") };
+	static const TCHAR* const Gossip_Mia[] = { TEXT("Die Frau Gruber redet mit ihren Blumen."), TEXT("Hinter der Bäckerei ist ein Loch im Zaun."), TEXT("Der Onkel mit der Glitzerjacke schläft auf der Bank."), TEXT("Ich hab den Mann mit dem Plan vom See gesehen.") };
+	static const TCHAR* const Gossip_Tobi[] = { TEXT("Der Pfarrer hat beim Bäcker drei Krapfen gegessen."), TEXT("Der Mario hat sein Auto gegen den Brunnen geschoben.") };
+	static const TCHAR* const Gossip_Guest[] = { TEXT("Beim Wirt soll gestern wer unter dem Tisch gelegen sein."), TEXT("Die Gemeinde hat kein Geld, aber einen neuen Springbrunnen."), TEXT("Der Kranz kauft schon wieder ein Grundstück.") };
+	static const TCHAR* const Gossip_Thief[] = { TEXT("Ich weiß von nichts.") };
+	static const TCHAR* const Gossip_Franzi[] = { TEXT("Nachts sieht ein Sänger vieles, meistens doppelt."), TEXT("Die Leni singt in der Backstube, falsch."), TEXT("Der Mario übt Verkaufsgespräche vor dem Spiegel."), TEXT("Beim Stadtfest sucht der Kranz die Band aus.") };
+	static const FList Gossip[] = { { Gossip_Resi, 4 }, { Gossip_Monika, 4 }, { Gossip_Josef, 4 }, { Gossip_Sepp, 4 }, { Gossip_Gruber, 4 }, { Gossip_Karl, 4 }, { Gossip_Kevin, 4 }, { Gossip_Nicole, 4 }, { Gossip_Mia, 4 }, { Gossip_Tobi, 2 }, { Gossip_Guest, 3 }, { Gossip_Thief, 1 }, { Gossip_Franzi, 4 } };
+	static const TCHAR* const Friend_Resi[] = { TEXT("Dein Opa hat mir etwas gegeben."), TEXT("Den Brief kriegst du, wenn du so weit bist."), TEXT("Ich war auch einmal jung und dumm, es war herrlich."), TEXT("Heb dir einen Sonntag frei für mich.") };
+	static const TCHAR* const Friend_Monika[] = { TEXT("Ich hätte damals mein Café aufmachen sollen."), TEXT("Du darfst auch einmal scheitern."), TEXT("Dein Zimmer bleibt dein Zimmer."), TEXT("Setz dich, die Arbeit läuft nicht davon.") };
+	static const TCHAR* const Friend_Josef[] = { TEXT("Die wollen mich in der Firma loswerden."), TEXT("Sag der Mama noch nichts."), TEXT("Ich hätte mich das nicht getraut, was du machst."), TEXT("Wenn du wen zum Anpacken brauchst, ich hab Zeit.") };
+	static const TCHAR* const Friend_Sepp[] = { TEXT("Lang halt ich den Hof nicht mehr."), TEXT("Meine Kinder wollen ihn nicht."), TEXT("Wenn du einmal groß bist mit deinen Betrieben, denk an die Höfe."), TEXT("Komm, ich zeig dir das Kälbchen.") };
+	static const TCHAR* const Friend_Gruber[] = { TEXT("Es besucht mich ja sonst keiner."), TEXT("Bleiben Sie noch auf einen Kaffee?"), TEXT("Mein Mann hat immer am Fenster gesessen."), TEXT("Sagen Sie ruhig Traude.") };
+	static const TCHAR* const Friend_Karl[] = { TEXT("Ich habe das alte Grundbuch kopiert."), TEXT("Ihr Großvater hat etwas unterschrieben."), TEXT("Sie sind der erste Mensch, der nach Mappe 17 fragt."), TEXT("Seit der Pension meiner Frau bin ich viel allein spazieren.") };
+	static const TCHAR* const Friend_Kevin[] = { TEXT("Meine Eltern glauben, das Studium läuft."), TEXT("Der Kranz hat mir Geld für die App geboten."), TEXT("Du bist der Einzige, der mich anschreiben lässt."), TEXT("Ich will was bauen, das hier bleibt.") };
+	static const TCHAR* const Friend_Nicole[] = { TEXT("Der Salon gehört bald wem anderen, außer ich."), TEXT("Allein mit Kind ist viel."), TEXT("Passt du Samstag auf ihn auf?"), TEXT("Bei dir muss ich nicht gut gelaunt sein.") };
+	static const TCHAR* const Friend_Mia[] = { TEXT("Mein Kater Schnurrli ist weg."), TEXT("Ich zeig dir meinen Geheimweg, aber schwör."), TEXT("Die anderen in der Schule lachen über meine Brille."), TEXT("Du darfst zu meinem Geburtstag kommen.") };
+	static const TCHAR* const Friend_Tobi[] = { TEXT("Ich will auch einmal Bus fahren."), TEXT("Meine Schwester nervt, sag es ihr nicht.") };
+	static const TCHAR* const Friend_Guest[] = { TEXT("Ich wohne schon mein ganzes Leben hier."), TEXT("Eigentlich wollte ich Kapitän werden.") };
+	static const TCHAR* const Friend_Thief[] = { TEXT("Wir sind keine Freunde.") };
+	static const TCHAR* const Friend_Franzi[] = { TEXT("Einmal auf die große Bühne, mehr will ich nicht."), TEXT("Ich hab Lampenfieber, sag es keinem."), TEXT("Du hast mich nie ausgelacht, nur meistens."), TEXT("Kommst du, wenn ich spiele?") };
+	static const FList Friend[] = { { Friend_Resi, 4 }, { Friend_Monika, 4 }, { Friend_Josef, 4 }, { Friend_Sepp, 4 }, { Friend_Gruber, 4 }, { Friend_Karl, 4 }, { Friend_Kevin, 4 }, { Friend_Nicole, 4 }, { Friend_Mia, 4 }, { Friend_Tobi, 2 }, { Friend_Guest, 2 }, { Friend_Thief, 1 }, { Friend_Franzi, 4 } };
+	static const int32 VoiceType[] = { 81, 81, 80, 80, 81, 80, 80, 81, 82, 82, 80, 80, 80 }; // 80 Mann, 81 Frau, 82 Kind
+
+	// Gespräche untereinander: Art 0 Plausch, 1 Streit, 2 Gaudi
+	struct FChat { int32 Kind; bool bAdult; int32 Num; const TCHAR* Lines[4]; };
+	static const FChat Chats[] =
+	{
+		{ 0, false, 3, { TEXT("Hast du schon gehört? Der Wirt braut jetzt selber."), TEXT("Um Gottes willen. Und wer soll das trinken?"), TEXT("Na du, wie ich dich kenne.") } },
+		{ 0, false, 3, { TEXT("Wie geht's daheim?"), TEXT("Frag nicht. Die Waschmaschine tanzt durch die Küche."), TEXT("Dann lass sie, endlich bewegt sich was.") } },
+		{ 0, false, 3, { TEXT("Warst du beim Kirtag?"), TEXT("Ja, aber ich weiß nichts mehr davon."), TEXT("Dann war es schön.") } },
+		{ 0, false, 3, { TEXT("Der Bus riecht heute komisch."), TEXT("Das ist die Goaß."), TEXT("Ich dachte, das bist du.") } },
+		{ 0, false, 2, { TEXT("Glaubst du, der neue Fahrer hat einen Führerschein?"), TEXT("Einen Führerschein schon. Ob er ihm gehört, ist die Frage.") } },
+		{ 1, false, 4, { TEXT("Rutsch ein Stück, du sitzt auf meiner Jacke!"), TEXT("Deine Jacke sitzt unter mir, das ist ein Unterschied!"), TEXT("Gib sie her!"), TEXT("Hol sie dir!") } },
+		{ 1, false, 3, { TEXT("Fenster zu!"), TEXT("Fenster auf! Ich ersticke!"), TEXT("Dann ersticken Sie leise!") } },
+		{ 1, false, 3, { TEXT("Du schuldest mir noch zwanzig Euro!"), TEXT("Die habe ich dir in Bier bezahlt!"), TEXT("Das Bier war von mir!") } },
+		{ 1, false, 4, { TEXT("Der schönste Garten in Bad Radau ist meiner."), TEXT("Dein Garten? Das ist ein Komposthaufen mit Zaun!"), TEXT("Sag das noch einmal!"), TEXT("Komposthaufen!") } },
+		{ 1, true, 3, { TEXT("Nimm deinen Ellbogen weg, du Trottel!"), TEXT("Selber Trottel, du sitzt wie ein Sack Erdäpfel!"), TEXT("Halt die Pappn!") } },
+		{ 2, false, 4, { TEXT("Kennst du den? Geht ein Bürgermeister zur Arbeit."), TEXT("Und?"), TEXT("Nichts und. Das war schon der Witz."), TEXT("Hahaha! Der ist gut!") } },
+		{ 2, false, 3, { TEXT("Schau, der Pfarrer rennt dem Hendl nach!"), TEXT("Hahaha! Er holt es nicht ein!"), TEXT("Lauf, Hochwürden, lauf!") } },
+		{ 2, false, 3, { TEXT("Alle miteinander! Schifoan!"), TEXT("Schifoan!"), TEXT("Schifoan ist das Leiwandste!") } },
+	};
+	static const FChat KidChats[] =
+	{
+		{ 2, false, 3, { TEXT("Wer am längsten die Luft anhält!"), TEXT("Los! Eins, zwei, drei!"), TEXT("Du hast geschummelt!") } },
+		{ 1, false, 4, { TEXT("Das ist mein Sitz!"), TEXT("Gar nicht wahr!"), TEXT("Doch!"), TEXT("Nein!") } },
+		{ 2, false, 3, { TEXT("Ich sehe was, was du nicht siehst."), TEXT("Eine Kuh!"), TEXT("Woher weißt du das? Hihi!") } },
+	};
+	static const TCHAR* const Shouts[] = { TEXT("He, Chauffeur! Geht's ein bisserl schneller?"), TEXT("Hallo! Die Heizung! Mir frieren die Zehen ab!"), TEXT("Fahrer! Mach Musik!"), TEXT("Sind wir bald da?"), TEXT("Zugabe! Noch eine Runde!"), TEXT("Aufpassen, da vorne ist eine Kurve!"), TEXT("Wer hat da hinten Leberkäs gegessen?"), TEXT("Halt! Ich glaub, ich hab den Herd angelassen!"), TEXT("Juhuu!"), TEXT("Hahaha!"), TEXT("Ja sag einmal, was ist denn da los?"), TEXT("Schneller, der Wirt sperrt zu!") };
+	static const TCHAR* const NoDeal[] = { TEXT("Ach, dafür kennen wir uns noch zu wenig."), TEXT("Frag mich das ein anderes Mal.") };
+	static const TCHAR* const PlayerTalk[] = { TEXT("Servus, wie geht's?"), TEXT("Was gibt's Neues?"), TEXT("Erzähl mir was von dir.") };
+	static const TCHAR* const Mischief[] = { TEXT("Rutsch ein Stück!"), TEXT("Au! Wer war das?"), TEXT("He, das war ein Papierflieger!"), TEXT("Hahaha! Getroffen!") };
+
+	struct FQuestion { const TCHAR* Ask; const TCHAR* Mine[3]; const TCHAR* Back[3]; };
+	static const FQuestion Questions[] =
+	{
+		{ TEXT("Chauffeur, wie lange dauert das noch?"), { TEXT("Gleich sind wir da, versprochen."), TEXT("So lange, wie es dauert."), TEXT("Steig aus und schieb, dann geht es schneller.") }, { TEXT("Na, da bin ich gespannt."), TEXT("Frechheit! Aber lustig."), TEXT("Das merk ich mir!") } },
+		{ TEXT("Darf man im Bus eine Jause essen?"), { TEXT("Freilich, aber nicht bröseln."), TEXT("Nur wenn ich die Hälfte krieg."), TEXT("Das ist ein Bus, kein Wirtshaus!") }, { TEXT("Du bist ein Guter."), TEXT("Hahaha! Abgemacht."), TEXT("Ist ja gut, ist ja gut.") } },
+		{ TEXT("Sag einmal, bist du überhaupt ausgeschlafen?"), { TEXT("Wie ein Murmeltier."), TEXT("Ich fahr immer mit einem Auge zu."), TEXT("Das geht dich nichts an.") }, { TEXT("Das beruhigt mich."), TEXT("Jessas, ich steig hinten ein nächstes Mal!"), TEXT("Na bumm, gute Laune heute.") } },
+		{ TEXT("Kannst du kurz beim Würstelstand halten?"), { TEXT("Am Rückweg vielleicht."), TEXT("Nur wenn du mir eine Käsekrainer zahlst."), TEXT("Nein. Sitzen bleiben.") }, { TEXT("Ich nehm dich beim Wort."), TEXT("Du bist ja ein Halsabschneider! Hahaha!"), TEXT("Du verstehst gar keinen Spaß.") } },
+		{ TEXT("Ist das nicht der Bus von deinem Opa?"), { TEXT("Ja, und er läuft noch."), TEXT("Er läuft nicht, er hinkt."), TEXT("Schau aus dem Fenster und sei still.") }, { TEXT("Dein Opa wäre stolz."), TEXT("Hahaha! Wie dein Opa."), TEXT("So was von unhöflich!") } },
+	};
 }

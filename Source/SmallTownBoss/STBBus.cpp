@@ -86,32 +86,76 @@ ASTBBus::ASTBBus()
 		EngineParts.Add(Bolt);
 	}
 
-	// Innenraum (nur sichtbar, wenn man aufsteht)
-	const FLinearColor Floor(0.05f, 0.035f, 0.025f);
-	const FLinearColor Panel(0.35f, 0.28f, 0.16f);
-	const FLinearColor Cloth(0.03f, 0.1f, 0.06f);
-	auto Inside = [&](const FString& PartName, const FVector& Offset, const FVector& Size, const FLinearColor& Color)
+	// Innenraum wie im Konzeptbild: Holz, Creme, rotbraunes Leder, Messing und Gepäcknetze
+	const FLinearColor Floor(0.09f, 0.045f, 0.02f);
+	const FLinearColor Plank(0.05f, 0.025f, 0.012f);
+	const FLinearColor Wood(0.22f, 0.09f, 0.025f);
+	const FLinearColor Ivory(0.72f, 0.6f, 0.38f);
+	const FLinearColor Leatherette(0.2f, 0.025f, 0.012f);
+	const FLinearColor Brass(0.6f, 0.38f, 0.09f);
+	const FLinearColor Lamp(1.0f, 0.85f, 0.45f);
+	auto Inside = [&](const FString& PartName, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape)
 	{
-		InteriorParts.Add(AddPart(FName(*PartName), Chassis, Offset, Size, Color, Cube.Object));
+		UStaticMeshComponent* Part = AddPart(FName(*PartName), Chassis, Offset, Size, Color, Shape);
+		Part->SetCastShadow(false); // sonst wird es drinnen finster
+		InteriorParts.Add(Part);
 	};
-	Inside(TEXT("Floor"), FVector(0, 0, -75), FVector(900, 260, 10), Floor);
-	Inside(TEXT("WallL"), FVector(0, -127, -40), FVector(900, 6, 60), Panel);
-	Inside(TEXT("WallR"), FVector(-90, 127, -40), FVector(720, 6, 60), Panel);
-	Inside(TEXT("WallBack"), FVector(-447, 0, -25), FVector(6, 260, 90), Panel);
-	Inside(TEXT("RailL"), FVector(0, -127, 105), FVector(900, 6, 10), Red);
-	Inside(TEXT("RailR"), FVector(0, 127, 105), FVector(900, 6, 10), Red);
+	Inside(TEXT("Floor"), FVector(0, 0, -75), FVector(900, 260, 10), Floor, Cube.Object);
 	for (int32 i = 0; i < 5; ++i)
 	{
-		const float X = -445.f + i * 180.f;
-		Inside(FString::Printf(TEXT("PostL%d"), i), FVector(X, -127, 45), FVector(10, 6, 115), Red);
-		Inside(FString::Printf(TEXT("PostR%d"), i), FVector(X, 127, 45), FVector(10, 6, 115), Red);
+		Inside(FString::Printf(TEXT("Plank%d"), i), FVector(0, -40.f + i * 20.f, -69.5f), FVector(890, 2, 1), Plank, Cube.Object);
+	}
+	Inside(TEXT("WallL"), FVector(0, -127, -40), FVector(900, 6, 60), Wood, Cube.Object);
+	Inside(TEXT("WallR"), FVector(-90, 127, -40), FVector(720, 6, 60), Wood, Cube.Object);
+	Inside(TEXT("WallBack"), FVector(-447, 0, -25), FVector(6, 260, 90), Wood, Cube.Object);
+	Inside(TEXT("TrimL"), FVector(0, -123, -9), FVector(900, 5, 6), Brass, Cube.Object);
+	Inside(TEXT("TrimR"), FVector(-90, 123, -9), FVector(720, 5, 6), Brass, Cube.Object);
+	Inside(TEXT("FrameL"), FVector(0, -127, 99), FVector(900, 8, 22), Ivory, Cube.Object);
+	Inside(TEXT("FrameR"), FVector(0, 127, 99), FVector(900, 8, 22), Ivory, Cube.Object);
+	Inside(TEXT("FrameBack"), FVector(-447, 0, 99), FVector(8, 260, 22), Ivory, Cube.Object);
+	Inside(TEXT("Ceiling"), FVector(-20, 0, 138), FVector(860, 180, 6), Ivory, Cube.Object);
+	Inside(TEXT("CurveL"), FVector(-20, -110, 124), FVector(860, 6, 48), Ivory, Cube.Object);
+	Inside(TEXT("CurveR"), FVector(-20, 110, 124), FVector(860, 6, 48), Ivory, Cube.Object);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float X = -445.f + i * 160.f;
+		Inside(FString::Printf(TEXT("PostL%d"), i), FVector(X, -127, 40), FVector(12, 7, 100), Ivory, Cube.Object);
+		Inside(FString::Printf(TEXT("PostR%d"), i), FVector(X, 127, 40), FVector(12, 7, 100), Ivory, Cube.Object);
+	}
+	for (const float Side : { -1.f, 1.f })
+	{
+		const TCHAR* Which = Side < 0.f ? TEXT("L") : TEXT("R");
+		// Gepäcknetz mit Paketen, Haltestange und Schlaufen
+		Inside(FString::Printf(TEXT("Rack%s"), Which), FVector(-70, Side * 108, 80), FVector(740, 34, 3), Brass, Cube.Object);
+		Inside(FString::Printf(TEXT("RackEdge%s"), Which), FVector(-70, Side * 91, 87), FVector(740, 3, 3), Brass, Cube.Object);
+		Inside(FString::Printf(TEXT("Rail%s"), Which), FVector(-60, Side * 46, 118), FVector(5, 5, 740), Brass, Cylinder.Object);
+		InteriorParts.Last()->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const float X = -360.f + i * 140.f;
+			Inside(FString::Printf(TEXT("Strap%s%d"), Which, i), FVector(X, Side * 46, 108), FVector(3, 3, 18), Plank, Cube.Object);
+			Inside(FString::Printf(TEXT("Loop%s%d"), Which, i), FVector(X, Side * 46, 96), FVector(4, 14, 10), Plank, Sphere.Object);
+			const FLinearColor Parcel = i % 3 == 0 ? Wood : i % 3 == 1 ? FLinearColor(0.35f, 0.2f, 0.07f) : FLinearColor(0.05f, 0.09f, 0.05f);
+			Inside(FString::Printf(TEXT("Parcel%s%d"), Which, i), FVector(X + Side * 30, Side * 108, 92), FVector(46 + (i % 2) * 18, 28, 20 + (i % 3) * 5), Parcel, Cube.Object);
+		}
+	}
+	for (int32 i = 0; i < 4; ++i)
+	{
+		Inside(FString::Printf(TEXT("CeilLamp%d"), i), FVector(-330.f + i * 200.f, 0, 133), FVector(36, 36, 8), Lamp, Sphere.Object);
 	}
 	for (int32 Seat = 0; Seat < SeatCount; ++Seat)
 	{
 		const FVector At = GetSeatOffset(Seat);
-		Inside(FString::Printf(TEXT("Seat%d"), Seat), FVector(At.X, At.Y, -45), FVector(45, 55, 10), Cloth);
-		Inside(FString::Printf(TEXT("SeatBack%d"), Seat), FVector(At.X - 24, At.Y, -10), FVector(8, 55, 70), Cloth);
+		Inside(FString::Printf(TEXT("Seat%d"), Seat), FVector(At.X, At.Y, -45), FVector(48, 60, 12), Leatherette, Cube.Object);
+		Inside(FString::Printf(TEXT("SeatBack%d"), Seat), FVector(At.X - 26, At.Y, -12), FVector(11, 60, 62), Leatherette, Cube.Object);
+		Inside(FString::Printf(TEXT("SeatTop%d"), Seat), FVector(At.X - 26, At.Y, 19), FVector(11, 60, 14), Leatherette, Cylinder.Object);
+		InteriorParts.Last()->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
+		InteriorParts.Last()->SetRelativeScale3D(FVector(0.14f, 0.14f, 0.60f));
+		Inside(FString::Printf(TEXT("Grip%d"), Seat), FVector(At.X - 26, At.Y, 30), FVector(5, 44, 4), Brass, Cube.Object);
+		Inside(FString::Printf(TEXT("Leg%d"), Seat), FVector(At.X, At.Y, -61), FVector(8, 40, 20), Plank, Cube.Object);
 	}
+	Ball = AddPart(TEXT("PaperBall"), Chassis, FVector::ZeroVector, FVector(14, 14, 14), FLinearColor(0.85f, 0.85f, 0.8f), Sphere.Object);
+
 	People.SetNum(SeatCount);
 	for (int32 Seat = 0; Seat < SeatCount; ++Seat)
 	{
@@ -185,6 +229,7 @@ ASTBBus::ASTBBus()
 	}
 
 	USpringArmComponent* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
+	CameraArm = Arm;
 	Arm->SetupAttachment(Body);
 	Arm->TargetArmLength = 1500.f;
 	Arm->SetRelativeLocation(FVector(0.f, 0.f, 150.f));
@@ -235,6 +280,7 @@ void ASTBBus::BeginPlay()
 	SetSuitcase(false, 0.f, 0.f);
 	SetStroller(false, 0.f, 0.f);
 	SetNight(false);
+	SetBall(false, FVector::ZeroVector);
 	ApplyView();
 }
 
@@ -296,10 +342,8 @@ FVector ASTBBus::GetSeatOffset(int32 Seat) const
 void ASTBBus::SetInterior(bool bOn)
 {
 	bInterior = bOn;
-	for (UStaticMeshComponent* Part : InteriorParts)
-	{
-		Part->SetVisibility(bOn);
-	}
+	LookYaw = 0.f;
+	LookPitch = 0.f;
 	ApplyView();
 }
 
@@ -314,12 +358,20 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 	const FLinearColor Cloth(0.5f, 0.02f, 0.02f);
 	const FLinearColor Straw(0.12f, 0.07f, 0.02f);
 	const FLinearColor Uniform(0.02f, 0.03f, 0.08f);
+	const FLinearColor Brass(0.25f, 0.14f, 0.03f);
 
 	P.Body = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("Person%d"), Seat)));
 	P.Body->SetupAttachment(Chassis);
 	P.Head = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("Neck%d"), Seat)));
 	P.Head->SetupAttachment(P.Body);
-	P.Head->SetRelativeLocation(FVector(0.f, 0.f, 28.f));
+	P.Head->SetRelativeLocation(FVector(0.f, 0.f, 36.f));
+	P.Head->SetRelativeScale3D(FVector(1.35f)); // Comic-Stil wie im Konzeptbild: große Köpfe
+	P.ArmL = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("ArmL%d"), Seat)));
+	P.ArmL->SetupAttachment(P.Body);
+	P.ArmL->SetRelativeLocation(FVector(0.f, -25.f, 12.f));
+	P.ArmR = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("ArmR%d"), Seat)));
+	P.ArmR->SetupAttachment(P.Body);
+	P.ArmR->SetRelativeLocation(FVector(0.f, 25.f, 12.f));
 
 	int32 Number = 0;
 	auto Add = [&](USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape)
@@ -337,18 +389,26 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 		Add(P.Body, FVector(16, Side * 10, -34), FVector(38, 15, 14), Trousers, Cube);
 		Add(P.Body, FVector(34, Side * 10, -52), FVector(13, 13, 34), Trousers, Cube);
 		Add(P.Body, FVector(40, Side * 10, -66), FVector(22, 13, 8), Shoe, Cube);
-		P.Coat.Add(Add(P.Body, FVector(3, Side * 25, -7), FVector(12, 11, 42), Dark, Cylinder));
-		Add(P.Body, FVector(14, Side * 21, -27), FVector(10, 10, 10), Skin, Sphere);
+		USceneComponent* Arm = Side < 0.f ? P.ArmL : P.ArmR;
+		P.Coat.Add(Add(Arm, FVector(3, 0, -19), FVector(13, 12, 42), Dark, Cylinder));
+		Add(Arm, FVector(13, -Side * 4, -39), FVector(12, 12, 12), Skin, Sphere);
 	}
+	// Halstuch
+	Add(P.Body, FVector(3, 0, 22), FVector(28, 30, 10), Cloth, Sphere);
 
-	// Gesicht
-	Add(P.Head, FVector(0, 0, 0), FVector(28, 27, 30), Skin, Sphere);
-	P.EyeL = Add(P.Head, FVector(13, -6, 2), FVector(4, 5, 5), Dark, Sphere);
-	P.EyeR = Add(P.Head, FVector(13, 6, 2), FVector(4, 5, 5), Dark, Sphere);
-	Add(P.Head, FVector(15, 0, -2), FVector(6, 5, 6), Skin, Sphere);
-	P.Mouth = Add(P.Head, FVector(13, 0, -8), FVector(2, 9, 2), Lips, Cube);
-	P.BrowL = Add(P.Head, FVector(13.5f, -6, 7), FVector(2, 8, 2), Dark, Cube);
-	P.BrowR = Add(P.Head, FVector(13.5f, 6, 7), FVector(2, 8, 2), Dark, Cube);
+	// Gesicht mit großen Augen
+	const FLinearColor White(0.85f, 0.85f, 0.82f);
+	Add(P.Head, FVector(0, 0, 0), FVector(28, 28, 30), Skin, Sphere);
+	P.EyeL = Add(P.Head, FVector(11.5f, -6, 2), FVector(6, 9, 10), White, Sphere);
+	P.EyeR = Add(P.Head, FVector(11.5f, 6, 2), FVector(6, 9, 10), White, Sphere);
+	P.PupilL = Add(P.Head, FVector(14, -5.5f, 1.5f), FVector(3, 5, 6), Dark, Sphere);
+	P.PupilR = Add(P.Head, FVector(14, 5.5f, 1.5f), FVector(3, 5, 6), Dark, Sphere);
+	Add(P.Head, FVector(15, 0, -3), FVector(7, 7, 6), FLinearColor(0.6f, 0.24f, 0.17f), Sphere);
+	Add(P.Head, FVector(1, -14, 0), FVector(6, 5, 9), Skin, Sphere);
+	Add(P.Head, FVector(1, 14, 0), FVector(6, 5, 9), Skin, Sphere);
+	P.Mouth = Add(P.Head, FVector(12.5f, 0, -8.5f), FVector(3, 9, 2), Lips, Sphere);
+	P.BrowL = Add(P.Head, FVector(13.5f, -6, 9), FVector(2, 9, 2.5f), Dark, Cube);
+	P.BrowR = Add(P.Head, FVector(13.5f, 6, 9), FVector(2, 9, 2.5f), Dark, Cube);
 	P.HairParts.Add(P.BrowL);
 	P.HairParts.Add(P.BrowR);
 
@@ -366,7 +426,7 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 	Hair(2, FVector(-3, 18, -3), FVector(11, 11, 17));
 
 	// Kopfbedeckungen
-	P.Hats[0].Add(Add(P.Head, FVector(-3, 0, 8), FVector(32, 33, 23), Cloth, Sphere));
+	P.Hats[0].Add(Add(P.Head, FVector(-4, 0, 8), FVector(31, 34, 24), FLinearColor(0.45f, 0.28f, 0.12f), Sphere));
 	P.Hats[1].Add(Add(P.Head, FVector(0, 0, 13), FVector(44, 44, 3), Straw, Cylinder));
 	P.Hats[1].Add(Add(P.Head, FVector(0, 0, 19), FVector(27, 27, 12), Straw, Cylinder));
 	P.Hats[2].Add(Add(P.Head, FVector(0, 0, 15), FVector(30, 30, 9), Uniform, Cylinder));
@@ -374,13 +434,18 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 	P.Hats[3].Add(Add(P.Head, FVector(-1, 0, 9), FVector(32, 32, 22), Dark, Sphere));
 
 	// Brille und Bart
-	P.Glasses.Add(Add(P.Head, FVector(15.5f, 0, 5), FVector(1, 22, 1.5f), Dark, Cube));
-	for (const float Side : { -6.f, 6.f })
+	// runde, große Brille
+	for (const float Side : { -6.5f, 6.5f })
 	{
-		P.Glasses.Add(Add(P.Head, FVector(15.5f, Side, -1), FVector(1, 9, 1.5f), Dark, Cube));
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const float A = i * PI / 4.f;
+			UStaticMeshComponent* Rim = Add(P.Head, FVector(16.f, Side + FMath::Cos(A) * 5.8f, 2.f + FMath::Sin(A) * 5.8f), FVector(1, 1.4f, 4.8f), Brass, Cube);
+			Rim->SetRelativeRotation(FRotator(0.f, 0.f, i * 45.f));
+			P.Glasses.Add(Rim);
+		}
 	}
-	P.Glasses.Add(Add(P.Head, FVector(15.5f, -11, 2), FVector(1, 1.5f, 7), Dark, Cube));
-	P.Glasses.Add(Add(P.Head, FVector(15.5f, 11, 2), FVector(1, 1.5f, 7), Dark, Cube));
+	P.Glasses.Add(Add(P.Head, FVector(16, 0, 3), FVector(1, 2, 1.4f), Brass, Cube));
 	UStaticMeshComponent* Moustache = Add(P.Head, FVector(14.5f, 0, -5), FVector(3, 13, 3), Dark, Cube);
 	UStaticMeshComponent* Chin = Add(P.Head, FVector(9, 0, -12), FVector(11, 17, 11), Dark, Sphere);
 	P.Beard.Add(Moustache);
@@ -450,7 +515,7 @@ void ASTBBus::SetSuitcase(bool bShow, float X, float Y)
 	SuitcaseRoot->SetRelativeLocation(FVector(X, Y, 0.f));
 	for (UStaticMeshComponent* Part : SuitcaseParts)
 	{
-		Part->SetVisibility(bShow && bInterior);
+		Part->SetVisibility(bShow && ShowsInside());
 	}
 }
 
@@ -459,13 +524,19 @@ void ASTBBus::SetStroller(bool bShow, float X, float Y)
 	StrollerRoot->SetRelativeLocation(FVector(X, Y, 0.f));
 	for (UStaticMeshComponent* Part : StrollerParts)
 	{
-		Part->SetVisibility(bShow && bInterior);
+		Part->SetVisibility(bShow && ShowsInside());
 	}
 }
 
 void ASTBBus::SetNight(bool bNewNight)
 {
-	CabinLight->SetVisibility(bNewNight);
+	CabinLight->SetIntensity(bNewNight ? 2500.f : 1200.f);
+}
+
+void ASTBBus::SetBall(bool bShow, const FVector& At)
+{
+	Ball->SetVisibility(bShow && ShowsInside());
+	Ball->SetRelativeLocation(At);
 }
 
 void ASTBBus::UpdatePeople(float Dt)
@@ -482,23 +553,41 @@ void ASTBBus::UpdatePeople(float Dt)
 		const float Scale = S.bChild ? 0.74f : 1.f;
 		const float Jump = Seat == UpsetSeat ? FMath::Abs(FMath::Sin(UpsetTime * 8.f)) * 18.f * FMath::Min(1.f, UpsetTime) : 0.f;
 		const float Breathe = FMath::Sin(Clock * 2.f + Seat) * 0.6f;
-		P.Body->SetRelativeLocation(GetSeatOffset(Seat) + FVector(Lurch * 0.3f, 0.f, (S.bChild ? -11.f : 0.f) + Jump + Breathe));
+		// Lachen, streiten, aufstehen, winken
+		const float Fast = Clock * 9.f + Seat;
+		const float Laugh = S.Anim == 1 ? FMath::Abs(FMath::Sin(Fast)) * 6.f : 0.f;
+		const float Stand = S.Anim == 3 ? 22.f : 0.f;
+		P.Body->SetRelativeLocation(GetSeatOffset(Seat) + FVector(Lurch * 0.3f, 0.f, (S.bChild ? -11.f : 0.f) + Jump + Breathe + Laugh + Stand));
 		P.Body->SetRelativeScale3D(FVector(Scale));
-		P.Body->SetRelativeRotation(FRotator(-Lurch * 0.6f, 0.f, S.Pose == 1 ? FMath::Sin(Clock * 2.2f) * 12.f : 0.f));
+		const float Sway = S.Pose == 1 ? FMath::Sin(Clock * 2.2f) * 12.f : S.Anim == 2 ? FMath::Sin(Fast) * 6.f : 0.f;
+		P.Body->SetRelativeRotation(FRotator(-Lurch * 0.6f + (S.Anim == 2 ? -8.f : 0.f), S.Look * 0.35f, Sway));
 
-		// Kopf: schaut ab und zu zur Seite, im Schlaf hängt er
+		float Left = 10.f;
+		float Right = 10.f;
+		if (S.Anim == 2) { Left = 75.f + FMath::Sin(Fast) * 45.f; Right = 75.f - FMath::Sin(Fast * 1.3f) * 45.f; }
+		else if (S.Anim == 1) { Left = 35.f + Laugh * 4.f; Right = 35.f + Laugh * 4.f; }
+		else if (S.Anim == 3) { Left = 155.f + FMath::Sin(Fast) * 15.f; Right = 155.f - FMath::Sin(Fast) * 15.f; }
+		else if (S.Anim == 4) { Right = 150.f + FMath::Sin(Fast * 1.5f) * 30.f; }
+		P.ArmL->SetRelativeRotation(FRotator(Left, 0.f, 0.f));
+		P.ArmR->SetRelativeRotation(FRotator(Right, 0.f, 0.f));
+
+		// Kopf: schaut zum Gesprächspartner oder ab und zu herum, im Schlaf hängt er
 		P.Talk = FMath::Max(0.f, P.Talk - Dt);
-		const float LookYaw = S.Pose == 2 || P.Talk > 0.f ? 0.f : FMath::Clamp(FMath::Sin(Clock * 0.5f + Seat * 1.7f) * 2.f - 1.f, 0.f, 1.f) * (Seat % 2 == 0 ? 30.f : -30.f);
-		P.Head->SetRelativeRotation(FRotator(S.Pose == 2 ? -25.f : 0.f, LookYaw, S.Pose == 2 ? 15.f : 0.f));
+		const float Idle = FMath::Clamp(FMath::Sin(Clock * 0.5f + Seat * 1.7f) * 2.f - 1.f, 0.f, 1.f) * (Seat % 2 == 0 ? 30.f : -30.f);
+		const float LookAt = S.Pose == 2 ? 0.f : S.Look != 0.f ? S.Look : P.Talk > 0.f ? 0.f : Idle;
+		const float Nod = P.Talk > 0.f ? FMath::Sin(Clock * 7.f) * 5.f : 0.f;
+		P.Head->SetRelativeRotation(FRotator(S.Pose == 2 ? -25.f : S.Anim == 1 ? 14.f : Nod, LookAt, S.Pose == 2 ? 15.f : 0.f));
 
 		// Mund, Augen und Augenbrauen zeigen die Laune
-		const float Open = P.Talk > 0.f ? 0.02f + 0.06f * FMath::Abs(FMath::Sin(Clock * 14.f)) : 0.02f;
-		const float Wide = S.Mood >= 4 ? 0.13f : S.Mood <= 1 ? 0.06f : 0.09f;
-		P.Mouth->SetRelativeScale3D(FVector(0.02f, Wide, Open));
-		const bool bShut = S.Pose == 2 || FMath::Fmod(Clock + Seat * 0.7f, 4.f) < 0.12f;
-		P.EyeL->SetRelativeScale3D(FVector(0.04f, 0.05f, bShut ? 0.008f : 0.05f));
-		P.EyeR->SetRelativeScale3D(FVector(0.04f, 0.05f, bShut ? 0.008f : 0.05f));
-		const float Angry = S.Mood <= 1 ? 22.f : S.Mood == 2 ? 10.f : 0.f;
+		const float Open = S.Anim == 1 ? 0.07f : P.Talk > 0.f ? 0.02f + 0.07f * FMath::Abs(FMath::Sin(Clock * 14.f)) : 0.02f;
+		const float Wide = S.Anim == 1 || S.Mood >= 4 ? 0.14f : S.Mood <= 1 ? 0.06f : 0.09f;
+		P.Mouth->SetRelativeScale3D(FVector(0.03f, Wide, Open));
+		const bool bShut = S.Pose == 2 || S.Anim == 1 || FMath::Fmod(Clock + Seat * 0.7f, 4.f) < 0.12f;
+		P.EyeL->SetRelativeScale3D(FVector(0.06f, 0.09f, bShut ? 0.012f : 0.10f));
+		P.EyeR->SetRelativeScale3D(FVector(0.06f, 0.09f, bShut ? 0.012f : 0.10f));
+		P.PupilL->SetRelativeScale3D(FVector(0.03f, 0.05f, bShut ? 0.008f : 0.06f));
+		P.PupilR->SetRelativeScale3D(FVector(0.03f, 0.05f, bShut ? 0.008f : 0.06f));
+		const float Angry = S.Anim == 2 || S.Mood <= 1 ? 22.f : S.Mood == 2 ? 10.f : 0.f;
 		P.BrowL->SetRelativeRotation(FRotator(0.f, 0.f, Angry));
 		P.BrowR->SetRelativeRotation(FRotator(0.f, 0.f, -Angry));
 	}
@@ -509,7 +598,7 @@ void ASTBBus::SetGoat(bool bShow, float X, float Y, float Yaw)
 	GoatRoot->SetRelativeLocationAndRotation(FVector(X, Y, 0.f), FRotator(0.f, Yaw, 0.f));
 	for (UStaticMeshComponent* Part : GoatParts)
 	{
-		Part->SetVisibility(bShow && bInterior);
+		Part->SetVisibility(bShow && ShowsInside());
 	}
 }
 
@@ -524,6 +613,10 @@ void ASTBBus::ApplyView()
 	for (UStaticMeshComponent* Part : CockpitParts)
 	{
 		Part->SetVisibility(bDriverView || bInterior);
+	}
+	for (UStaticMeshComponent* Part : InteriorParts)
+	{
+		Part->SetVisibility(ShowsInside());
 	}
 }
 
@@ -562,8 +655,18 @@ void ASTBBus::Tick(float DeltaSeconds)
 	if (PC->WasInputKeyJustPressed(EKeys::C))
 	{
 		bDriverView = !bDriverView;
+		LookYaw = 0.f;
+		LookPitch = 0.f;
 		ApplyView();
 	}
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	PC->GetInputMouseDelta(MouseX, MouseY);
+	LookYaw = FMath::UnwindDegrees(LookYaw + MouseX * 2.5f);
+	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f, -40.f, 40.f);
+	DriverCamera->SetRelativeRotation(FRotator(-6.f + LookPitch, LookYaw, 0.f));
+	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-18.f + LookPitch, -60.f, 5.f), LookYaw, 0.f));
 
 	const bool bForwardKey = PC->IsInputKeyDown(EKeys::W);
 	const bool bBackKey = PC->IsInputKeyDown(EKeys::S);

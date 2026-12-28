@@ -53,10 +53,14 @@ private:
 	UCameraComponent* EyeCamera;
 
 	UPROPERTY()
+	class USpringArmComponent* CameraArm;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> Parts;
 
 	TArray<FLinearColor> PartColors;
 	float Step = 0.f;
+	float LookPitch = 0.f; // mit der Maus nach oben und unten
 	float SwingTime = 0.f;
 	bool bCloseUp = false;
 	bool bInside = false;

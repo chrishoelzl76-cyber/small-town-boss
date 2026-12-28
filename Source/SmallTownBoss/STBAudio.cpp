@@ -88,7 +88,7 @@ bool ASTBAudio::IsPlaying(EChannel Channel) const
 	return Comps[Channel] != nullptr;
 }
 
-float ASTBAudio::Say(int32 VoiceId, const FString& Text)
+FString ASTBAudio::FileName(int32 VoiceId, const FString& Text)
 {
 	// Der Dateiname ergibt sich aus dem Satz selbst.
 	uint32 Hash = 2166136261u;
@@ -96,7 +96,12 @@ float ASTBAudio::Say(int32 VoiceId, const FString& Text)
 	{
 		Hash = (Hash ^ static_cast<uint32>(Text[i])) * 16777619u;
 	}
-	const FString Name = FString::Printf(TEXT("v%d_%08x"), VoiceId, Hash);
+	return FString::Printf(TEXT("v%d_%08x"), VoiceId, Hash);
+}
+
+float ASTBAudio::Say(int32 VoiceId, const FString& Text)
+{
+	const FString Name = FileName(VoiceId, Text);
 	TArray<uint8> Bytes;
 	if (!Load(Name, Bytes))
 	{
@@ -107,6 +112,12 @@ float ASTBAudio::Say(int32 VoiceId, const FString& Text)
 		Queue.Add(Name);
 	}
 	return Bytes.Num() / float(BytesPerSecond);
+}
+
+float ASTBAudio::SayOn(EChannel Channel, int32 VoiceId, const FString& Text, float Volume)
+{
+	Play(Channel, FileName(VoiceId, Text), Volume);
+	return Comps[Channel] ? Data[Channel].Num() / float(BytesPerSecond) : 0.f;
 }
 
 void ASTBAudio::Tick(float DeltaSeconds)
@@ -135,6 +146,6 @@ void ASTBAudio::Tick(float DeltaSeconds)
 	{
 		const FString Next = Queue[0];
 		Queue.RemoveAt(0);
-		Play(Voice, Next, 1.f);
+		Play(Voice, Next, 1.6f);
 	}
 }

@@ -46,6 +46,9 @@ void ASTBGameMode::StartPlay()
 	BuildWorkshop();
 	BuildHands();
 	Audio = GetWorld()->SpawnActor<ASTBAudio>();
+	Hearts.Init(0, FigureCount);
+	Talks.Init(0, FigureCount);
+	LineCount.Init(0, FigureCount * 4);
 	Super::StartPlay();
 }
 
@@ -371,6 +374,7 @@ void ASTBGameMode::Speak(int32 RiderIndex, const FString& Text, ASTBBus* Bus)
 	const int32 Figure = Riders[RiderIndex].Figure;
 	GEngine->AddOnScreenDebugMessage(6, 6.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Figure].Name, *Text));
 	const float Seconds = Audio ? Audio->Say(Figure, Text) : 0.f;
+	Animate(RiderIndex, 0, 0.f);
 	Bus->Speak(Riders[RiderIndex].Seat, Seconds > 0.f ? Seconds : 2.f);
 }
 
@@ -683,9 +687,274 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 		Seat.Coat = Who.Coat;
 		Seat.Hair = Who.Hair;
 		Seat.Mood = Rider.Mood;
+		Seat.Anim = Rider.Anim;
+		if (Rider.LookSeat >= 0 && Rider.LookSeat != Rider.Seat)
+		{
+			const FVector To = Bus->GetSeatOffset(Rider.LookSeat) - Bus->GetSeatOffset(Rider.Seat);
+			Seat.Look = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(To.Y), static_cast<float>(To.X))), -110.f, 110.f);
+		}
 		Seat.Pose = Rider.bAsleep ? 2 : Rider.Figure == Franzi ? 1 : 0;
 	}
 	Bus->SetPassengers(Shown);
+}
+
+void ASTBGameMode::Animate(int32 RiderIndex, int32 Anim, float Seconds)
+{
+	if (Riders.IsValidIndex(RiderIndex) && Anim != 0)
+	{
+		Riders[RiderIndex].Anim = Anim;
+		Riders[RiderIndex].AnimTime = Seconds;
+	}
+}
+
+void ASTBGameMode::Quiet()
+{
+	Convos[0].Chat = -1;
+	Convos[1].Chat = -1;
+	ChatTime = 8.f;
+	for (FSTBRider& Rider : Riders)
+	{
+		Rider.Anim = 0;
+		Rider.LookSeat = -1;
+	}
+}
+
+float ASTBGameMode::Chatter(int32 RiderIndex, const FString& Text, int32 VoiceId, int32 Slot, ASTBBus* Bus)
+{
+	if (!Audio || !Riders.IsValidIndex(RiderIndex))
+	{
+		return 2.f;
+	}
+	const ASTBAudio::EChannel Channel = Slot == 0 ? ASTBAudio::Chat1 : ASTBAudio::Chat2;
+	float Seconds = Audio->SayOn(Channel, VoiceId, Text, 1.1f);
+	Seconds = Seconds > 0.f ? Seconds : 2.f;
+	Bus->Speak(Riders[RiderIndex].Seat, Seconds);
+	GEngine->AddOnScreenDebugMessage(20 + Slot, Seconds + 1.f, FColor::Silver, FString::Printf(TEXT("%s: %s"), Figures[Riders[RiderIndex].Figure].Name, *Text));
+	return Seconds;
+}
+
+void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
+{
+	const bool bKidsAboard = HasKids();
+	TalkBonus = FMath::Max(0.f, TalkBonus - DeltaSeconds);
+	for (FSTBRider& Rider : Riders)
+	{
+		if (Rider.AnimTime > 0.f && (Rider.AnimTime -= DeltaSeconds) <= 0.f)
+		{
+			Rider.Anim = 0;
+			Rider.LookSeat = -1;
+		}
+	}
+
+	// Stimmengewirr: je voller, desto lauter
+	if (Audio)
+	{
+		if (Riders.Num() == 0)
+		{
+			Audio->Stop(ASTBAudio::Murmur);
+		}
+		else
+		{
+			if (!Audio->IsPlaying(ASTBAudio::Murmur))
+			{
+				Audio->Play(ASTBAudio::Murmur, TEXT("gewirr"), 0.3f, true);
+			}
+			const float Loud = 0.15f + 0.08f * FMath::Min(Riders.Num(), 8);
+			Audio->SetVolume(ASTBAudio::Murmur, ChoiceTime > 0.f ? 0.1f : Loud);
+		}
+	}
+
+	// Papierkugel fliegt
+	if (BallTime > 0.f)
+	{
+		BallTime -= DeltaSeconds;
+		const float Share = FMath::Clamp(1.f - BallTime / 0.9f, 0.f, 1.f);
+		const FVector From = Bus->GetSeatOffset(BallFrom) + FVector(0.f, 0.f, 45.f);
+		const FVector To = Bus->GetSeatOffset(BallTo) + FVector(0.f, 0.f, 45.f);
+		Bus->SetBall(BallTime > 0.f, From + (To - From) * Share + FVector(0.f, 0.f, FMath::Sin(Share * PI) * 70.f));
+		const int32 Hit = BallTime <= 0.f ? RiderAt(BallTo) : INDEX_NONE;
+		if (Hit != INDEX_NONE)
+		{
+			Chatter(Hit, Pick(Mischief, 4), VoiceType[Riders[Hit].Figure], 1, Bus);
+			Animate(Hit, 2, 2.5f);
+			Bus->Upset(BallTo);
+		}
+	}
+
+	// Frage an den Fahrer: antworten mit 1, 2 oder 3
+	if (bAtWheel && !Bus->IsBroken())
+	{
+		if (QuestionOpen > 0.f)
+		{
+			QuestionOpen -= DeltaSeconds;
+			const int32 Asker = RiderAt(QuestionSeat);
+			const FQuestion& Q = Questions[QuestionIndex];
+			if (Asker != INDEX_NONE && QuestionOpen > 0.f)
+			{
+				GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("1: %s   2: %s   3: %s"), Q.Mine[0], Q.Mine[1], Q.Mine[2]));
+				const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : 0;
+				if (Choice != 0)
+				{
+					QuestionOpen = 0.f;
+					SayAsDriver(Q.Mine[Choice - 1]);
+					// nach deinem Satz, nicht gleichzeitig
+					Audio->Say(VoiceType[Riders[Asker].Figure], Q.Back[Choice - 1]);
+					Bus->Speak(QuestionSeat, 3.f);
+					GEngine->AddOnScreenDebugMessage(6, 6.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Riders[Asker].Figure].Name, Q.Back[Choice - 1]));
+					if (Choice == 1)
+					{
+						Riders[Asker].Mood = FMath::Min(5, Riders[Asker].Mood + 1);
+						Animate(Asker, 4, 2.f);
+					}
+					else if (Choice == 2)
+					{
+						Animate(Asker, 1, 2.5f);
+					}
+					else
+					{
+						Animate(Asker, 2, 3.f);
+						Annoy(Asker, 1, Bus);
+					}
+				}
+			}
+		}
+		else if ((QuestionTime -= DeltaSeconds) <= 0.f && Riders.Num() > 0)
+		{
+			QuestionTime = FMath::FRandRange(22.f, 40.f);
+			const int32 Asker = FMath::RandRange(0, Riders.Num() - 1);
+			if (!Riders[Asker].bAsleep && Riders[Asker].Figure != Thief && !Figures[Riders[Asker].Figure].bChild)
+			{
+				QuestionIndex = FMath::RandRange(0, 4);
+				QuestionSeat = Riders[Asker].Seat;
+				QuestionOpen = 10.f;
+				Animate(Asker, 4, 3.f);
+				Chatter(Asker, Questions[QuestionIndex].Ask, VoiceType[Riders[Asker].Figure], 0, Bus);
+			}
+		}
+	}
+	else
+	{
+		QuestionOpen = 0.f;
+	}
+
+	// Laufende Gespräche weiterführen
+	for (int32 Slot = 0; Slot < 2; ++Slot)
+	{
+		FSTBConvo& Convo = Convos[Slot];
+		if (Convo.Chat < 0 || (Convo.Wait -= DeltaSeconds) > 0.f)
+		{
+			continue;
+		}
+		const FChat& Chat = Convo.bKids ? KidChats[Convo.Chat] : Chats[Convo.Chat];
+		const int32 A = RiderAt(Convo.SeatA);
+		const int32 B = RiderAt(Convo.SeatB);
+		if (A == INDEX_NONE || B == INDEX_NONE || Convo.Next >= Chat.Num)
+		{
+			// Am Ende einer Gaudi lachen alle beide.
+			if (Chat.Kind == 2)
+			{
+				Animate(A, 1, 2.5f);
+				Animate(B, 1, 2.5f);
+			}
+			Convo.Chat = -1;
+			continue;
+		}
+		const int32 Who = Convo.Next % 2 == 0 ? A : B;
+		const int32 Other = Convo.Next % 2 == 0 ? B : A;
+		Convo.Wait = Chatter(Who, Chat.Lines[Convo.Next], VoiceType[Riders[Who].Figure], Slot, Bus) * 0.9f;
+		Riders[Who].LookSeat = Riders[Other].Seat;
+		Riders[Other].LookSeat = Riders[Who].Seat;
+		if (Chat.Kind == 1)
+		{
+			Animate(Who, 2, Convo.Wait + 1.f);
+			Animate(Other, 2, Convo.Wait + 1.f);
+			Bus->Upset(Riders[Who].Seat);
+		}
+		else
+		{
+			Riders[Who].AnimTime = Riders[Other].AnimTime = Convo.Wait + 1.f;
+		}
+		++Convo.Next;
+	}
+
+	// Neues anfangen. Während man selbst mit jemandem redet, sind die anderen ruhiger.
+	ChatTime -= DeltaSeconds;
+	if (ChatTime > 0.f || ChoiceTime > 0.f || Riders.Num() == 0)
+	{
+		return;
+	}
+	ChatTime = FMath::FRandRange(1.0f, 2.8f);
+	const int32 Slot = Convos[0].Chat < 0 ? 0 : 1;
+	if (Convos[Slot].Chat >= 0)
+	{
+		return;
+	}
+	auto Free = [&](int32 i)
+	{
+		const FSTBRider& R = Riders[i];
+		return !R.bAsleep && !R.bLeaving && R.Figure != Thief
+			&& !(Convos[0].Chat >= 0 && (Convos[0].SeatA == R.Seat || Convos[0].SeatB == R.Seat))
+			&& !(Convos[1].Chat >= 0 && (Convos[1].SeatA == R.Seat || Convos[1].SeatB == R.Seat));
+	};
+	TArray<int32> Awake;
+	for (int32 i = 0; i < Riders.Num(); ++i)
+	{
+		if (Free(i))
+		{
+			Awake.Add(i);
+		}
+	}
+	if (Awake.Num() == 0)
+	{
+		return;
+	}
+	const int32 First = Awake[FMath::RandRange(0, Awake.Num() - 1)];
+	const bool bChild = Figures[Riders[First].Figure].bChild;
+	TArray<int32> Partners; // Kinder reden mit Kindern, Große mit Großen
+	for (const int32 i : Awake)
+	{
+		if (i != First && Figures[Riders[i].Figure].bChild == bChild)
+		{
+			Partners.Add(i);
+		}
+	}
+	const float Dice = FMath::FRand();
+	if (Dice < 0.55f && Partners.Num() > 0)
+	{
+		const int32 Second = Partners[FMath::RandRange(0, Partners.Num() - 1)];
+		const int32 Count = bChild ? UE_ARRAY_COUNT(KidChats) : UE_ARRAY_COUNT(Chats);
+		int32 Chat = FMath::RandRange(0, Count - 1);
+		if (!bChild && Chats[Chat].bAdult && bKidsAboard)
+		{
+			Chat = 0; // mit Kindern an Bord nichts Derbes
+		}
+		Convos[Slot].Chat = Chat;
+		Convos[Slot].bKids = bChild;
+		Convos[Slot].Next = 0;
+		Convos[Slot].SeatA = Riders[First].Seat;
+		Convos[Slot].SeatB = Riders[Second].Seat;
+		Convos[Slot].Wait = 0.f;
+	}
+	else if (Dice < 0.72f)
+	{
+		Animate(First, FMath::RandBool() ? 3 : 4, 2.5f);
+		Chatter(First, Pick(Shouts, 12), VoiceType[Riders[First].Figure], Slot, Bus);
+	}
+	else if (Dice < 0.85f && Riders.Num() > 1 && BallTime <= 0.f)
+	{
+		BallFrom = Riders[First].Seat;
+		BallTo = Riders[(First + 1 + FMath::RandRange(0, Riders.Num() - 2)) % Riders.Num()].Seat;
+		BallTime = 0.9f;
+		Animate(First, 4, 1.f);
+	}
+	else
+	{
+		// Vor sich hin erzählen
+		const int32 Figure = Riders[First].Figure;
+		const FList& List = FMath::RandBool() ? Daily[Figure] : Gossip[Figure];
+		Chatter(First, List.Lines[FMath::RandRange(0, List.Num - 1)], Figure, Slot, Bus);
+		Animate(First, FMath::RandBool() ? 1 : 4, 2.f);
+	}
 }
 
 void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
@@ -821,6 +1090,7 @@ void ASTBGameMode::UpdateGestures(float DeltaSeconds, APlayerController* PC, AST
 	{
 		const TCHAR* Mild[] = { TEXT("Ruhe auf den billigen Plätzen!"), TEXT("Na servas, so ein Benehmen!"), TEXT("Jetzt reicht's aber!") };
 		SayAsDriver(bKids ? Pick(Mild, 3) : Pick(Rough, 5));
+		Quiet();
 		if (Target != INDEX_NONE)
 		{
 			Bus->Upset(Riders[Target].Seat);
@@ -878,6 +1148,7 @@ void ASTBGameMode::UpdateGestures(float DeltaSeconds, APlayerController* PC, AST
 	{
 		AnnounceCooldown = 30.f;
 		SayAsDriver(TEXT("Liebe Fahrgäste, bitte Ruhe bewahren. Wir sind gleich da."));
+		Quiet();
 		for (FSTBRider& Rider : Riders)
 		{
 			Rider.Mood = FMath::Min(5, Rider.Mood + 1);
@@ -988,7 +1259,7 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 		const FSTBRider& Seen = Riders[Target];
 		Look = FString::Printf(TEXT("Vor dir: %s (%s). E: reden."), Figures[Seen.Figure].Name, Seen.bAsleep ? TEXT("schläft") : Seen.bLeaving ? TEXT("will raus") : Seen.Mood >= 4 ? TEXT("gut drauf") : Seen.Mood >= 2 ? TEXT("geht so") : TEXT("grantig"));
 	}
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Im Bus: W/S gehen, A/D drehen, G hinsetzen (vorne). B schimpfen, M Finger, R rauchen, N Durchsage, K Radio.   Ruf: %d"), Ruf));
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Im Bus: W/S gehen, A/D drehen, G hinsetzen (vorne). B schimpfen, M Finger, R rauchen, N Durchsage, K Radio, Maus umsehen.   Ruf: %d"), Ruf));
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Look);
 
 	if (PC->WasInputKeyJustPressed(EKeys::E))
@@ -1034,77 +1305,86 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 		}
 		else if (Target != INDEX_NONE && !Riders[Target].bLeaving)
 		{
-			const FFigure& Who = Figures[Riders[Target].Figure];
+			const int32 Figure = Riders[Target].Figure;
 			ChoiceSeat = Riders[Target].Seat;
-			ChoiceTime = 12.f;
-			Speak(Target, Pick(Who.Talk, 4), Bus);
+			ChoiceTime = 25.f;
+			const FList& List = Greet[Figure];
+			Speak(Target, List.Lines[FMath::RandRange(0, List.Num - 1)], Bus);
+			Animate(Target, 4, 1.5f);
 		}
 	}
 
-	// Antwort wählen
+	// Small Talk: Thema wählen, so lange man will. Weggehen beendet das Gespräch.
 	ChoiceTime -= GetWorld()->GetDeltaSeconds();
-	const int32 Partner = ChoiceTime > 0.f ? RiderAt(ChoiceSeat) : INDEX_NONE;
+	int32 Partner = ChoiceTime > 0.f ? RiderAt(ChoiceSeat) : INDEX_NONE;
+	if (Partner != INDEX_NONE && (Riders[Partner].bLeaving || FVector::Dist2D(Walker->GetActorLocation(), BusTransform.TransformPosition(Bus->GetSeatOffset(ChoiceSeat))) > 300.f))
+	{
+		ChoiceTime = 0.f;
+		Partner = INDEX_NONE;
+	}
 	if (Partner != INDEX_NONE)
 	{
-		const FFigure& Who = Figures[Riders[Partner].Figure];
-		GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, Who.bChild
-			? TEXT("1: Wir sind gleich da.   2: Ab in die erste Reihe!   3: Das sag ich deinen Eltern!")
-			: TEXT("1: freundlich   2: schlagfertig   3: grantig"));
-		const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : 0;
-		if (Choice != 0)
+		const int32 Figure = Riders[Partner].Figure;
+		const FFigure& Who = Figures[Figure];
+		GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("%s (Freundschaft %d/5)   1: Wie geht's?   2: Was gibt's Neues?   3: Erzähl von dir   4: %s"), Who.Name, Hearts[Figure], Who.bChild ? TEXT("Ab in die erste Reihe!") : TEXT("Frecher Spruch")));
+		const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : PC->WasInputKeyJustPressed(EKeys::Four) ? 4 : 0;
+		if (Choice >= 1 && Choice <= 3)
 		{
-			ChoiceTime = 0.f;
-			if (Who.bChild && Choice == 1)
+			ChoiceTime = 25.f;
+			SayAsDriver(PlayerTalk[Choice - 1]);
+			if (Choice == 3 && Hearts[Figure] < 1)
 			{
-				SayAsDriver(TEXT("Wir sind gleich da."));
-				Speak(Partner, Pick(Who.Happy, 2), Bus);
-				Riders[Partner].Mood = FMath::Min(5, Riders[Partner].Mood + 1);
-			}
-			else if (Who.bChild && Choice == 2)
-			{
-				SayAsDriver(TEXT("Ab in die erste Reihe!"));
-				Speak(Partner, TEXT("Ja, ich darf ganz vorne sitzen!"), Bus);
-				// Auf den ersten Sitz, wer dort sitzt, tauscht.
-				const int32 Front = RiderAt(0);
-				if (Front != INDEX_NONE)
-				{
-					Riders[Front].Seat = Riders[Partner].Seat;
-				}
-				Riders[Partner].Seat = 0;
-			}
-			else if (Who.bChild)
-			{
-				SayAsDriver(TEXT("Das sag ich deinen Eltern!"));
-				Speak(Partner, TEXT("Nein, bitte nicht!"), Bus);
-				Riders[Partner].Mood = FMath::Max(1, Riders[Partner].Mood - 1);
-			}
-			else if (Choice == 1)
-			{
-				SayAsDriver(TEXT("Aber gern, für Sie immer."));
-				Speak(Partner, Pick(Who.Happy, 2), Bus);
-				Riders[Partner].Mood = FMath::Min(5, Riders[Partner].Mood + 1);
-			}
-			else if (Choice == 2)
-			{
-				SayAsDriver(TEXT("Beschwerden bitte in den Auspuff sprechen."));
-				if (FMath::RandBool())
-				{
-					Speak(Partner, TEXT("Ha! Der war gut."), Bus);
-					Riders[Partner].Mood = FMath::Min(5, Riders[Partner].Mood + 1);
-				}
-				else
-				{
-					Speak(Partner, Pick(Who.Angry, 3), Bus);
-					Annoy(Partner, 1, Bus);
-				}
+				const TCHAR* Text = Pick(NoDeal, 2);
+				Audio->Say(VoiceType[Figure], Text);
+				Bus->Speak(ChoiceSeat, 2.f);
+				GEngine->AddOnScreenDebugMessage(6, 6.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Who.Name, Text));
 			}
 			else
 			{
-				SayAsDriver(bKids ? TEXT("Wem's nicht passt, der geht zu Fuß.") : TEXT("Halt die Pappn oder geh zu Fuß!"));
+				const FList& List = Choice == 1 ? Daily[Figure] : Choice == 2 ? Gossip[Figure] : Friend[Figure];
+				const int32 Slot = Figure * 4 + Choice;
+				Speak(Partner, List.Lines[LineCount[Slot]++ % List.Num], Bus);
+				Animate(Partner, FMath::RandBool() ? 1 : 0, 1.5f);
+				// Wer öfter plaudert, gewinnt Freunde.
+				if (++Talks[Figure] % 2 == 0)
+				{
+					Hearts[Figure] = FMath::Min(5, Hearts[Figure] + 1);
+				}
+				if (TalkBonus <= 0.f)
+				{
+					TalkBonus = 8.f;
+					Riders[Partner].Mood = FMath::Min(5, Riders[Partner].Mood + 1);
+				}
+			}
+		}
+		else if (Choice == 4 && Who.bChild)
+		{
+			ChoiceTime = 0.f;
+			SayAsDriver(TEXT("Ab in die erste Reihe!"));
+			Speak(Partner, TEXT("Ja, ich darf ganz vorne sitzen!"), Bus);
+			// Auf den ersten Sitz, wer dort sitzt, tauscht.
+			const int32 Front = RiderAt(0);
+			if (Front != INDEX_NONE)
+			{
+				Riders[Front].Seat = Riders[Partner].Seat;
+			}
+			Riders[Partner].Seat = 0;
+		}
+		else if (Choice == 4)
+		{
+			SayAsDriver(TEXT("Beschwerden bitte in den Auspuff sprechen."));
+			if (FMath::RandBool())
+			{
+				ChoiceTime = 25.f;
+				Speak(Partner, TEXT("Ha! Der war gut."), Bus);
+				Animate(Partner, 1, 2.5f);
+				Riders[Partner].Mood = FMath::Min(5, Riders[Partner].Mood + 1);
+			}
+			else
+			{
 				Speak(Partner, (!bKids && FMath::RandBool()) ? Pick(Who.Adult, 2) : Pick(Who.Angry, 3), Bus);
-				Bus->Upset(Riders[Partner].Seat);
-				AddRuf(-1);
-				Annoy(Partner, 2, Bus);
+				Animate(Partner, 2, 3.f);
+				Annoy(Partner, 1, Bus);
 			}
 		}
 	}
@@ -1149,9 +1429,11 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	ASTBWalker* OnFeet = Cast<ASTBWalker>(PC->GetPawn());
+	const ASTBWalker* OnFeetNow = OnFeet;
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateRiders(DeltaSeconds, PC, Bus);
 	UpdateSound(DeltaSeconds, PC, Bus);
+	UpdateCrowd(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
 	UpdateGestures(DeltaSeconds, PC, Bus, OnFeet);
 	if (OnFeet)
 	{
@@ -1181,7 +1463,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Vollbremsung, C Sicht, G aufstehen, B schimpfen, M Finger, R rauchen, N Durchsage, H Hupe, K Radio, Z Tag/Nacht.");
+	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Vollbremsung, C Sicht, G aufstehen, B schimpfen, M Finger, R rauchen, N Durchsage, H Hupe, K Radio, Z Tag/Nacht, Maus umsehen.");
 	if (Bus->IsDoorOpen())
 	{
 		Hint = TEXT("Tür offen. E schließt die Tür.");

@@ -24,8 +24,22 @@ struct FSTBRider
 	int32 Mood = 3;   // 0 bis 5, bei 0 steigt er aus
 	bool bLeaving = false;
 	bool bAsleep = false;
+	int32 Anim = 0;        // 1 lacht, 2 streitet, 3 steht auf, 4 winkt
+	float AnimTime = 0.f;
+	int32 LookSeat = -1;   // mit wem er gerade redet
 	float Awake = 25.f; // nur für den Nachtschwärmer: bis er einschläft
 	float Chatter = 8.f;
+};
+
+// Ein laufendes Gespräch zwischen zwei Gästen
+struct FSTBConvo
+{
+	int32 Chat = -1;     // Eintrag in der Liste, -1 = frei
+	bool bKids = false;
+	int32 Next = 0;
+	int32 SeatA = 0;
+	int32 SeatB = 0;
+	float Wait = 0.f;
 };
 
 UCLASS()
@@ -92,6 +106,25 @@ private:
 	float SuitcaseShownX = 0.f;
 	float StrollerShownX = 0.f;
 
+	// Leben im Bus: Gespräche, Zurufe, Unfug
+	FSTBConvo Convos[2];
+	TArray<int32> Hearts;          // Freundschaft je Figur, 0 bis 5
+	TArray<int32> Talks;           // wie oft schon geplaudert
+	TArray<int32> LineCount;       // damit sich Sätze nicht gleich wiederholen
+	float ChatTime = 2.f;
+	float QuestionTime = 20.f;     // bis zur nächsten Frage an den Fahrer
+	float QuestionOpen = 0.f;
+	int32 QuestionIndex = 0;
+	int32 QuestionSeat = -1;
+	float TalkBonus = 0.f;
+	float BallTime = 0.f;
+	int32 BallFrom = 0;
+	int32 BallTo = 0;
+
+	void UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
+	float Chatter(int32 RiderIndex, const FString& Text, int32 VoiceId, int32 Slot, ASTBBus* Bus);
+	void Animate(int32 RiderIndex, int32 Anim, float Seconds);
+	void Quiet();
 	int32 RiderAt(int32 Seat) const;
 	int32 FindFigure(int32 Figure) const;
 	bool HasKids() const;

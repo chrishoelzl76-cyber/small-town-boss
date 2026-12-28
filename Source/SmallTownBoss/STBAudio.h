@@ -13,7 +13,7 @@ class ASTBAudio : public AActor
 	GENERATED_BODY()
 
 public:
-	enum EChannel { Voice, Radio, Engine, Horn, Door, Goat, ChannelCount };
+	enum EChannel { Voice, Radio, Engine, Horn, Door, Goat, Chat1, Chat2, Murmur, ChannelCount };
 
 	ASTBAudio();
 	virtual void Tick(float DeltaSeconds) override;
@@ -26,6 +26,9 @@ public:
 
 	// Sätze nacheinander sprechen (Figur 0.., 90 = du, 91 = Radio). Gibt die Länge in Sekunden zurück.
 	float Say(int32 VoiceId, const FString& Text);
+	// Sofort auf einem eigenen Kanal, damit mehrere durcheinander reden können.
+	float SayOn(EChannel Channel, int32 VoiceId, const FString& Text, float Volume);
+	static FString FileName(int32 VoiceId, const FString& Text);
 	bool IsSpeaking() const { return IsPlaying(Voice) || Queue.Num() > 0; }
 
 private:
