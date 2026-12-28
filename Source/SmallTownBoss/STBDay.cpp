@@ -119,6 +119,8 @@ namespace
 		{ Nicole, 2250.f, -780.f }, { Karl, 3100.f, -780.f }, { Sepp, 4600.f, -780.f },
 		{ Leni, 1750.f, 780.f }, { Hanni, 3350.f, 780.f }, { Moser, 5600.f, 780.f },
 		{ Toni, 1500.f, -780.f }, { Benedikt, 4000.f, -780.f }, { Kranz, 5500.f, -780.f },
+		{ Walter, 2800.f, 780.f }, { Gerti, 4400.f, 780.f }, { Alex, 1300.f, 780.f },
+		{ Mehmet, 2650.f, -780.f }, { Jessi, 3550.f, -780.f }, { Hubert, 5050.f, -780.f },
 	};
 
 	// Figur aus Klötzen; Facing: wohin sie schaut (+1 oder -1 entlang Y)
