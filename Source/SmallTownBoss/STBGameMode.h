@@ -122,6 +122,8 @@ public:
 	const TCHAR* SkillText(int32 Which, int32 Step) const;
 	bool IsSkillScreen() const { return bSkillMenu || (Phase == 3 && SetupStep == 3); }
 	bool IsFirstSkill() const { return Phase == 3; }
+	bool IsSetup() const { return Phase == 3 && SetupStep < 3; }
+	int32 GetSetupStep() const { return SetupStep; }
 	int32 GetSkill(int32 Which) const { return SkillLevel[Which]; }
 	int32 GetXP() const { return XP; }
 	int32 NextPointAt() const;

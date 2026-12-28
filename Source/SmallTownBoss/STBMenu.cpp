@@ -147,6 +147,7 @@ bool ASTBGameMode::UpdateMenu(APlayerController* PC, ASTBBus* Bus)
 		return true;
 	}
 
+	UE_LOG(LogTemp, Display, TEXT("STB: Menü, Punkt %d auf Seite %d"), Code - ASTBHud::MenuButton, MenuPage);
 	UGameUserSettings* Settings = UGameUserSettings::GetGameUserSettings();
 	switch (Code - ASTBHud::MenuButton)
 	{

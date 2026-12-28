@@ -78,6 +78,11 @@ void ASTBHud::DrawHUD()
 		DrawTree(*Game);
 		return;
 	}
+	if (Game && Canvas && Game->IsSetup() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	{
+		DrawSetup(*Game);
+		return;
+	}
 	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
 		return;
@@ -334,4 +339,53 @@ void ASTBHud::DrawMenu(const ASTBGameMode& Game)
 		Buttons.Add(FSTBButton{ Left, Y, Box, Tall, MenuButton + Actions[i] });
 		Y += Tall + 12.f * S;
 	}
+}
+
+// Die Auswahl beim neuen Spiel: groß in der Mitte, mit Maus oder Zifferntaste
+void ASTBHud::DrawSetup(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 1.f), 0.f, 0.f, W, H);
+
+	const int32 Step = Game.GetSetupStep();
+	const TCHAR* Title = Step == 0 ? TEXT("Wer bist du?") : Step == 1 ? TEXT("Deine Geschichte") : TEXT("Womit fängst du an?");
+	TArray<FString> Choices;
+	if (Step == 0)
+	{
+		Choices.Add(TEXT("Frau"));
+		Choices.Add(TEXT("Mann"));
+	}
+	else if (Step == 1)
+	{
+		Choices.Add(TEXT("Das Erbe: Opas Betrieb und 80.000 Euro Schulden (Start: 500 Euro)"));
+		Choices.Add(TEXT("Der Heimkehrer: pleite aus der Großstadt, schlechter Ruf (Start: 200 Euro)"));
+		Choices.Add(TEXT("Der Lottogewinn: 500.000 Euro, und alle wissen es"));
+	}
+	else
+	{
+		Choices.Add(TEXT("Bus und Taxi"));
+		Choices.Add(TEXT("Wirtshaus"));
+		Choices.Add(TEXT("Werkstatt und Abschleppdienst"));
+	}
+
+	UFont* Font = GEngine->GetMediumFont();
+	const float Box = 1100.f * S;
+	const float Tall = 80.f * S;
+	const float Left = (W - Box) / 2.f;
+	DrawText(Title, FLinearColor(0.95f, 0.65f, 0.05f), Left, 170.f * S, Font, 2.8f * S);
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	float Y = 290.f * S;
+	for (int32 i = 0; i < Choices.Num(); ++i)
+	{
+		const bool bOver = bMouse && MouseX >= Left && MouseX <= Left + Box && MouseY >= Y && MouseY <= Y + Tall;
+		DrawRect(bOver ? FLinearColor(0.55f, 0.03f, 0.02f, 0.95f) : FLinearColor(0.12f, 0.12f, 0.12f, 0.9f), Left, Y, Box, Tall);
+		DrawText(FString::Printf(TEXT("%d   %s"), i + 1, *Choices[i]), FLinearColor::White, Left + 25.f * S, Y + 25.f * S, Font, 1.6f * S);
+		Buttons.Add(FSTBButton{ Left, Y, Box, Tall, SetupButton + i });
+		Y += Tall + 20.f * S;
+	}
+	DrawText(TEXT("Anklicken oder Zifferntaste drücken"), FLinearColor(0.6f, 0.6f, 0.6f), Left, Y + 20.f * S, Font, 1.2f * S);
 }

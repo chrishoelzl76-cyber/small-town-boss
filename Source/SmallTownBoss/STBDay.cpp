@@ -1,5 +1,6 @@
 ﻿// Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern.
 #include "STBGameMode.h"
+#include "STBHud.h"
 #include "STBAudio.h"
 #include "STBLines.h"
 #include "STBBus.h"
@@ -309,16 +310,28 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 		}
 		return;
 	}
-	const TCHAR* Text = SetupStep == 0 ? TEXT("SMALL TOWN BOSS\nVom Kinderzimmer zum Chef\n\nWer bist du?\n  1  Frau\n  2  Mann")
-		: SetupStep == 1 ? TEXT("Deine Geschichte:\n  1  Das Erbe: Opas Betrieb und 80.000 Euro Schulden (Start: 500 Euro)\n  2  Der Heimkehrer: pleite aus der Großstadt, schlechter Ruf (Start: 200 Euro)\n  3  Der Lottogewinn: 500.000 Euro, und alle wissen es")
-		: TEXT("Womit fängst du an?\n  1  Bus und Taxi\n  2  Wirtshaus\n  3  Werkstatt und Abschleppdienst");
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.5f, 1.5f));
+	// Während der Auswahl bleibt die Figur stehen, die Maus ist sichtbar
+	SetCursor(PC, true);
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->bFrozen = true;
+	}
+	GEngine->ClearOnScreenDebugMessages();
 
-	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+	if (Code >= ASTBHud::SetupButton)
+	{
+		Choice = Code - ASTBHud::SetupButton;
+	}
 	if (Choice < 0)
 	{
 		return;
 	}
+	UE_LOG(LogTemp, Display, TEXT("STB: Auswahl Schritt %d, Antwort %d"), SetupStep, Choice);
 	if (SetupStep == 0 && Choice < 2)
 	{
 		bFahrerin = Choice == 0;
