@@ -482,9 +482,10 @@ void ASTBGameMode::Board(int32 StopIndex, ASTBBus* Bus)
 			}
 		}
 		// Ab dem dritten Fahrgast kann ein Dieb dabei sein, nachts öfter.
-		if (!bSchool && Boarded >= 2 && FindFigure(Thief) == INDEX_NONE && FMath::FRand() < (bNight ? 0.45f : 0.2f))
+		if (!bSchool && Boarded >= 4 && !bThiefSeen && FindFigure(Thief) == INDEX_NONE && FMath::FRand() < (bNight ? 0.08f : 0.025f))
 		{
 			Figure = Thief;
+			bThiefSeen = true;
 		}
 		AddRider(Figure, StopIndex, Bus);
 		++Boarded;

@@ -7,7 +7,6 @@ class ASTBBus;
 class ASTBWalker;
 class ASTBAudio;
 class ADirectionalLight;
-class ACameraActor;
 
 struct FSTBStop
 {
@@ -141,8 +140,11 @@ private:
 	bool bNewGameArmed = false;
 	FString Report;
 
-	UPROPERTY()
-	ACameraActor* RoomCamera = nullptr;
+	TWeakObjectPtr<ASTBWalker> HomeWalker; // du, solange du daheim bist
+	bool bAtPC = false;                    // Routenwahl am PC offen
+	bool bThiefSeen = false;               // höchstens ein Dieb je Schicht
+	int32 PapaLine = 0;
+	int32 MamaLine = 0;
 
 	UPROPERTY()
 	AActor* Marker = nullptr;

@@ -4,8 +4,7 @@
 #include "STBLines.h"
 #include "STBBus.h"
 #include "STBShapes.h"
-#include "Camera/CameraActor.h"
-#include "Camera/CameraComponent.h"
+#include "STBWalker.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
@@ -125,10 +124,15 @@ void ASTBGameMode::BuildRoom()
 	const FLinearColor Wall(0.55f, 0.42f, 0.2f);
 	const FLinearColor Black(0.01f, 0.01f, 0.01f);
 
-	Box(0, 0, 0, FVector(600, 640, 6), Wood);                                        // Boden
+	Box(-300, 0, 0, FVector(1200, 640, 6), Wood);                                    // Boden
 	Box(300, 0, 150, FVector(10, 640, 300), Wall);                                   // Wand vorne
-	Box(0, -320, 150, FVector(600, 10, 300), Wall);                                  // Wand links
-	Box(0, 320, 150, FVector(600, 10, 300), Wall);                                   // Wand rechts
+	Box(-300, -320, 150, FVector(1200, 10, 300), Wall);                              // Wand links
+	Box(-300, 320, 150, FVector(1200, 10, 300), Wall);                               // Wand rechts
+	Box(-900, 0, 150, FVector(10, 640, 300), Wall);                                  // Wand mit Haustür
+	// Wand zwischen Kinderzimmer und Küche, mit Durchgang
+	Box(-300, -90, 150, FVector(10, 460, 300), Wall);
+	Box(-300, 290, 150, FVector(10, 60, 300), Wall);
+	Box(-300, 200, 265, FVector(10, 120, 70), Wall);
 
 	// Schreibtisch mit PC
 	Box(255, -20, 75, FVector(75, 190, 6), Wood);
@@ -162,11 +166,39 @@ void ASTBGameMode::BuildRoom()
 	Box(130, -300, 188, FVector(12, 20, 30), FLinearColor(0.4f, 0.05f, 0.3f));
 	Box(185, -300, 185, FVector(40, 22, 24), FLinearColor(0.9f, 0.5f, 0.0f));       // Modellbus
 
-	RoomCamera = World->SpawnActor<ACameraActor>(RoomAt + FVector(-190.f, 0.f, 175.f), FRotator(-12.f, 0.f, 0.f));
-	if (RoomCamera)
+	// Küche und Wohnzimmer
+	const FLinearColor White(0.75f, 0.75f, 0.72f);
+	const FLinearColor Red(0.35f, 0.03f, 0.02f);
+	Box(-600, -60, 76, FVector(160, 110, 8), Wood);                                  // Esstisch
+	for (const float LegX : { -670.f, -530.f })
 	{
-		RoomCamera->GetCameraComponent()->bConstrainAspectRatio = false;
+		Box(LegX, -105, 38, FVector(10, 10, 72), Wood);
+		Box(LegX, -15, 38, FVector(10, 10, 72), Wood);
 	}
+	Box(-600, -60, 84, FVector(34, 34, 8), White);                                   // Schüssel
+	Box(-625, -290, 45, FVector(350, 55, 90), White);                                // Küchenzeile
+	Box(-560, -290, 93, FVector(80, 45, 6), Black);                                  // Herd
+	Box(-560, -290, 108, FVector(34, 34, 24), Red);                                  // Topf
+	Box(-850, -270, 90, FVector(70, 70, 180), White);                                // Kühlschrank
+	Box(-790, 230, 30, FVector(110, 110, 50), Red);                                  // Papas Sessel
+	Box(-840, 230, 80, FVector(20, 110, 70), Red);
+	Box(-893, 0, 108, FVector(6, 110, 210), FLinearColor(0.1f, 0.04f, 0.01f));       // Haustür
+	Box(-888, 40, 105, FVector(6, 10, 10), FLinearColor(0.8f, 0.6f, 0.1f));
+
+	// Mama und Papa
+	auto Person = [&Box, Red](float X, float Y, float Facing, const FLinearColor& Coat, const FLinearColor& Hair)
+	{
+		const FLinearColor Skin(0.65f, 0.35f, 0.22f);
+		Box(X, Y, 45, FVector(30, 36, 86), FLinearColor(0.02f, 0.03f, 0.08f));
+		Box(X, Y, 118, FVector(34, 56, 62), Coat);
+		Box(X, Y, 168, FVector(38, 38, 38), Skin);
+		Box(X, Y, 191, FVector(42, 42, 12), Hair);
+		Box(X + Facing * 19.f, Y - 8, 172, FVector(3, 6, 6), FLinearColor(0.01f, 0.01f, 0.01f));
+		Box(X + Facing * 19.f, Y + 8, 172, FVector(3, 6, 6), FLinearColor(0.01f, 0.01f, 0.01f));
+		Box(X + Facing * 19.f, Y, 157, FVector(3, 14, 3), Red);
+	};
+	Person(-520, -200, -1.f, Figures[Monika].Coat, Figures[Monika].Hair);
+	Person(-730, 230, 1.f, Figures[Josef].Coat, Figures[Josef].Hair);
 
 	// Zeiger über der nächsten Haltestelle
 	Marker = STBShapes::Box(World, FVector(0.f, 0.f, -500.f), FVector(70, 70, 900), FLinearColor(0.05f, 0.9f, 0.3f), false);
@@ -180,6 +212,7 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	Money = 0;
 	Boarded = 0;
 	bSeppSeen = false;
+	bThiefSeen = false;
 	bGoatLoose = false;
 	bStolen = false;
 	SuitcaseState = 0;
@@ -263,10 +296,39 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 		Marker->SetActorLocation(FVector(0.f, 0.f, -500.f));
 	}
 	GEngine->ClearOnScreenDebugMessages();
-	if (RoomCamera)
+
+	// Du stehst im Kinderzimmer und kannst herumgehen
+	bAtPC = false;
+	if (HomeWalker.IsValid())
 	{
-		PC->SetViewTarget(RoomCamera);
+		HomeWalker->Destroy();
 	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASTBWalker* Walker = GetWorld()->SpawnActor<ASTBWalker>(ASTBWalker::StaticClass(), RoomAt + FVector(-120.f, 0.f, 90.f), FRotator::ZeroRotator, Params);
+	if (!Walker)
+	{
+		return;
+	}
+	HomeWalker = Walker;
+	PC->Possess(Walker);
+	auto Rect = [](float X0, float Y0, float X1, float Y1)
+	{
+		const float Ox = static_cast<float>(RoomAt.X);
+		const float Oy = static_cast<float>(RoomAt.Y);
+		return FSTBRect{ Ox + X0, Oy + Y0, Ox + X1, Oy + Y1 };
+	};
+	const TArray<FSTBRect> Floor = { Rect(-280, -295, 275, 295), Rect(-340, 160, -260, 240), Rect(-870, -295, -320, 295) };
+	const TArray<FSTBRect> Furniture = {
+		Rect(195, -130, 300, 90),    // Schreibtisch
+		Rect(-25, 160, 245, 300),    // Bett
+		Rect(-700, -135, -500, 15),  // Esstisch
+		Rect(-820, -300, -430, -240),// Küchenzeile
+		Rect(-900, -300, -790, -215),// Kühlschrank
+		Rect(-870, 150, -690, 300),  // Sessel mit Papa
+		Rect(-550, -235, -490, -165) // Mama
+	};
+	Walker->SetHome(Floor, Furniture);
 }
 
 void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bus)
@@ -294,7 +356,12 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	// Am ersten Tag kommt die Panne früh, sonst zufällig oder gar nicht.
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
 	Bus->bParked = false;
-	PC->SetViewTarget(Bus);
+	PC->Possess(Bus);
+	if (HomeWalker.IsValid())
+	{
+		HomeWalker->Destroy();
+	}
+	HomeWalker = nullptr;
 	GEngine->ClearOnScreenDebugMessages();
 	SetNightTime(Routes[Route].StartHour >= 20, Bus);
 	Tell(FString::Printf(TEXT("%s: Fahr die Halte der Reihe nach und halte den Fahrplan ein. Der grüne Turm zeigt den nächsten."), Routes[Route].Name), FColor::Green);
@@ -460,10 +527,10 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 
 void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
 {
-	// Falls die Ansicht noch nicht sitzt (ganz am Anfang)
-	if (RoomCamera && PC->GetViewTarget() != RoomCamera)
+	ASTBWalker* Walker = HomeWalker.Get();
+	if (!Walker)
 	{
-		PC->SetViewTarget(RoomCamera);
+		return;
 	}
 	if (Phase == 2)
 	{
@@ -471,37 +538,104 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		if (PC->WasInputKeyJustPressed(EKeys::Enter))
 		{
 			Phase = 0;
+			GEngine->ClearOnScreenDebugMessages();
 		}
 		return;
+	}
+
+	// Was ist vor mir?
+	const FVector Here = Walker->GetActorLocation() - RoomAt;
+	const FVector Forward = Walker->GetActorForwardVector();
+	const FVector2D Spots[] = { FVector2D(240.f, -20.f), FVector2D(-520.f, -200.f), FVector2D(-730.f, 230.f), FVector2D(110.f, 200.f), FVector2D(-890.f, 0.f) };
+	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route wählen)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (Opas Notizbuch)"), TEXT("E: Haustür") };
+	int32 Target = INDEX_NONE;
+	float Best = 190.f;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float Dx = static_cast<float>(Spots[i].X - Here.X);
+		const float Dy = static_cast<float>(Spots[i].Y - Here.Y);
+		const float Distance = FMath::Sqrt(Dx * Dx + Dy * Dy);
+		if (Distance < Best && Dx * static_cast<float>(Forward.X) + Dy * static_cast<float>(Forward.Y) > 0.4f * Distance)
+		{
+			Best = Distance;
+			Target = i;
+		}
+	}
+	if (bAtPC && Target != 0)
+	{
+		bAtPC = false; // weggegangen
+		GEngine->ClearOnScreenDebugMessages();
 	}
 
 	const int32 ToSaturday = (6 - (Day - 1) % 6) - 1;
 	const int32 Week = (Day - 1) / 6 + 1;
-	const FString Text = FString::Printf(TEXT("DEIN KINDERZIMMER, Tag %d (Woche %d)\nKonto:  %d Euro      Opas Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s\n\nRoute am PC wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n(Zweimal ENTF: neues Spiel)"),
-		Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday, Story(Day),
-		Routes[0].Name, Routes[0].Info, Routes[0].Pay,
-		Routes[1].Name, Routes[1].Info, Routes[1].Pay,
-		Routes[2].Name, Routes[2].Info, Routes[2].Pay);
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.4f, 1.4f));
-
-	if (PC->WasInputKeyJustPressed(EKeys::Delete))
+	if (bAtPC)
 	{
-		if (bNewGameArmed)
+		const FString Menu = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Opas Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
+			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday,
+			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
+			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
+			Routes[2].Name, Routes[2].Info, Routes[2].Pay);
+		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Menu, true, FVector2D(1.4f, 1.4f));
+
+		if (PC->WasInputKeyJustPressed(EKeys::Delete))
 		{
-			NewGame();
-			bNewGameArmed = false;
-			Tell(TEXT("Neues Spiel."), FColor::Yellow);
+			if (bNewGameArmed)
+			{
+				NewGame();
+				bNewGameArmed = false;
+				Tell(TEXT("Neues Spiel."), FColor::Yellow);
+			}
+			else
+			{
+				bNewGameArmed = true;
+				Tell(TEXT("Wirklich alles löschen? Drück nochmal ENTF."), FColor::Red);
+			}
+			return;
 		}
-		else
+		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
-			bNewGameArmed = true;
-			Tell(TEXT("Wirklich alles löschen? Drück nochmal ENTF."), FColor::Red);
+			bAtPC = false;
+			GEngine->ClearOnScreenDebugMessages();
+			return;
+		}
+		const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+		if (Choice >= 0)
+		{
+			StartShift(Choice, PC, Bus);
 		}
 		return;
 	}
-	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
-	if (Choice >= 0)
+
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, TEXT("Daheim: W/A/S/D gehen, Maus umsehen, E benutzen. Am PC wählst du deine Route."));
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Target == INDEX_NONE ? TEXT("") : Prompts[Target]);
+	if (Target == INDEX_NONE || !PC->WasInputKeyJustPressed(EKeys::E))
 	{
-		StartShift(Choice, PC, Bus);
+		return;
+	}
+	if (Target == 0)
+	{
+		bAtPC = true;
+		GEngine->ClearOnScreenDebugMessages();
+	}
+	else if (Target == 1 || Target == 2)
+	{
+		const int32 Who = Target == 1 ? Monika : Josef;
+		int32& Line = Target == 1 ? MamaLine : PapaLine;
+		const TCHAR* Text = Figures[Who].Talk[Line % 4];
+		++Line;
+		Tell(FString::Printf(TEXT("%s: %s"), Figures[Who].Name, Text), FColor::Green);
+		if (Audio)
+		{
+			Audio->Say(Who, Text);
+		}
+	}
+	else if (Target == 3)
+	{
+		Tell(Story(Day), FColor::Cyan);
+	}
+	else
+	{
+		Tell(TEXT("Draußen wartet der Bus. Such dir zuerst am PC eine Route aus."), FColor::White);
 	}
 }

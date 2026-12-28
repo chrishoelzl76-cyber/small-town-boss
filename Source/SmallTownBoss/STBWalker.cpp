@@ -81,6 +81,36 @@ void ASTBWalker::SetInside(AActor* Bus)
 	}
 }
 
+void ASTBWalker::SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture)
+{
+	bHome = true;
+	Floor = NewFloor;
+	Furniture = NewFurniture;
+	FollowCamera->SetActive(false);
+	EyeCamera->SetActive(true);
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		Part->SetVisibility(false);
+	}
+}
+
+bool ASTBWalker::CanStand(const FVector& At) const
+{
+	bool bOnFloor = false;
+	for (const FSTBRect& Area : Floor)
+	{
+		bOnFloor = bOnFloor || Area.Has(At);
+	}
+	for (const FSTBRect& Thing : Furniture)
+	{
+		if (Thing.Has(At))
+		{
+			return false;
+		}
+	}
+	return bOnFloor;
+}
+
 void ASTBWalker::AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape)
 {
 	UStaticMeshComponent* Part = CreateDefaultSubobject<UStaticMeshComponent>(Name);
@@ -160,7 +190,15 @@ void ASTBWalker::Tick(float DeltaSeconds)
 			const FVector Local = Obstacle->GetActorTransform().InverseTransformPosition(Next);
 			bBlocked = FMath::Abs(Local.X) < 485.f && FMath::Abs(Local.Y) < 160.f;
 		}
-		if (!bBlocked)
+		if (bHome)
+		{
+			// An Wänden und Möbeln entlanggleiten
+			const FVector Here = GetActorLocation();
+			if (CanStand(Next)) { SetActorLocation(Next); }
+			else if (CanStand(FVector(Next.X, Here.Y, Here.Z))) { SetActorLocation(FVector(Next.X, Here.Y, Here.Z)); }
+			else if (CanStand(FVector(Here.X, Next.Y, Here.Z))) { SetActorLocation(FVector(Here.X, Next.Y, Here.Z)); }
+		}
+		else if (!bBlocked)
 		{
 			SetActorLocation(Next);
 		}
