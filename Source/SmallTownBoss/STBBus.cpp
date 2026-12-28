@@ -1,4 +1,5 @@
 ﻿#include "STBBus.h"
+#include "STBWalker.h"
 #include "STBShapes.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
@@ -790,8 +791,8 @@ void ASTBBus::Tick(float DeltaSeconds)
 	{
 		PC->GetInputMouseDelta(MouseX, MouseY);
 	}
-	LookYaw = FMath::UnwindDegrees(LookYaw + MouseX * 2.5f);
-	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f, -40.f, 40.f);
+	LookYaw = FMath::UnwindDegrees(LookYaw + MouseX * 2.5f * ASTBWalker::MouseFactor);
+	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f * ASTBWalker::MouseFactor, -40.f, 40.f);
 	DriverCamera->SetRelativeRotation(FRotator(-6.f + LookPitch, LookYaw, 0.f));
 	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-18.f + LookPitch, -60.f, 5.f), LookYaw, 0.f));
 

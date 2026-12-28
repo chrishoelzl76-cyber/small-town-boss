@@ -309,7 +309,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		float LookX = 0.f;
 		float LookY = 0.f;
 		PC->GetInputMouseDelta(LookX, LookY);
-		LookPitch = FMath::Clamp(LookPitch + LookY * 2.5f, -40.f, 30.f);
+		LookPitch = FMath::Clamp(LookPitch + LookY * 2.5f * ASTBWalker::MouseFactor, -40.f, 30.f);
 		EyeCamera->SetRelativeRotation(FRotator(-10.f + LookPitch, 0.f, 0.f));
 		const float Gas = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::S) ? 1.f : 0.f);
 		const float Wheel = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
@@ -340,8 +340,8 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	{
 		PC->GetInputMouseDelta(MouseX, MouseY);
 	}
-	AddActorWorldRotation(FRotator(0.f, MouseX * 2.5f, 0.f));
-	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f, -55.f, 45.f);
+	AddActorWorldRotation(FRotator(0.f, MouseX * 2.5f * ASTBWalker::MouseFactor, 0.f));
+	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f * ASTBWalker::MouseFactor, -55.f, 45.f);
 	EyeCamera->SetRelativeRotation(FRotator(-10.f + LookPitch, 0.f, 0.f));
 	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-18.f + LookPitch, -60.f, 10.f), 0.f, 0.f));
 

@@ -22,6 +22,7 @@ public:
 	void Stop(EChannel Channel);
 	void SetVolume(EChannel Channel, float Volume);
 	void SetPitch(EChannel Channel, float Pitch);
+	void SetMaster(float Volume); // Regler in den Einstellungen
 	bool IsPlaying(EChannel Channel) const;
 
 	// Sätze nacheinander sprechen (Figur 0.., 90 = du, 91 = Radio). Gibt die Länge in Sekunden zurück.
@@ -44,6 +45,8 @@ private:
 	TArray<bool> Loops;
 	TArray<FString> Queue;
 	int32 VoiceNow = -1;
+	float Master = 1.f;
+	TArray<float> Loud; // Lautstärke je Kanal ohne Regler
 
 	static bool Load(const FString& Name, TArray<uint8>& Out);
 };

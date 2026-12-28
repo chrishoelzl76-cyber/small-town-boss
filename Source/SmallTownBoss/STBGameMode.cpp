@@ -1888,6 +1888,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (bStarted && UpdateMenu(PC, Bus))
+	{
+		return;
+	}
 	if (bStarted && UpdateTree(PC))
 	{
 		return;
@@ -1905,6 +1909,9 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 			Phase = 3; // Spielstart: Figur, Geschichte, Branche
 			SetupStep = 0;
 		}
+		LoadSettings();
+		OpenMenu(PC, true); // zuerst der Startbildschirm
+		return;
 	}
 	AnimateMouths(DeltaSeconds);
 	UpdateMatePlayer(PC);

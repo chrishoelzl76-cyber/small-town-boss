@@ -20,6 +20,7 @@ public:
 	static constexpr int32 GiveButton = -1;
 	static constexpr int32 BackButton = -2;
 	static constexpr int32 CardButton = -3;
+	static constexpr int32 MenuButton = 200000;
 	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe (weit über jedem Münzwert)
 
 	virtual void DrawHUD() override;
@@ -31,6 +32,7 @@ private:
 	FString FilmLoaded;
 	void DrawFilm(const class ASTBGameMode& Game);
 	void DrawTree(const class ASTBGameMode& Game);
+	void DrawMenu(const class ASTBGameMode& Game);
 	float Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size); // gibt die Höhe zurück
 
 	TArray<FSTBButton> Buttons;

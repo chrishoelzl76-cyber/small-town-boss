@@ -63,6 +63,11 @@ void ASTBHud::DrawHUD()
 	Super::DrawHUD();
 	Buttons.Reset();
 	const ASTBGameMode* Game = Cast<ASTBGameMode>(GetWorld()->GetAuthGameMode());
+	if (Game && Canvas && Game->IsMenu() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	{
+		DrawMenu(*Game);
+		return;
+	}
 	if (Game && Canvas && Game->IsFilm() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
 	{
 		DrawFilm(*Game);
@@ -266,5 +271,58 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 		DrawRect(FLinearColor(0.35f, 0.04f, 0.02f), CloseX, CloseY, 220.f * S, 55.f * S);
 		DrawText(TEXT("SCHLIESSEN"), FLinearColor::White, CloseX + 40.f * S, CloseY + 14.f * S, Font, 1.4f * S);
 		Buttons.Add(FSTBButton{ CloseX, CloseY, 220.f * S, 55.f * S, BackButton });
+	}
+}
+
+void ASTBHud::DrawMenu(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 1.f), 0.f, 0.f, W, H);
+	if (FilmLoaded != TEXT("titel"))
+	{
+		FilmLoaded = TEXT("titel");
+		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), TEXT("titel.jpg")));
+	}
+	if (FilmImage)
+	{
+		const float Screen = W / H;
+		const float Picture = 16.f / 9.f;
+		const float Wide = FMath::Min(1.f, Screen / Picture);
+		const float High = FMath::Min(1.f, Picture / Screen);
+		DrawTexture(FilmImage, 0.f, 0.f, W, H, (1.f - Wide) * 0.5f, (1.f - High) * 0.5f, Wide, High, FLinearColor::White, BLEND_Opaque);
+	}
+
+	UFont* Font = GEngine->GetMediumFont();
+	const float Left = 90.f * S;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), Left - 40.f * S, 0.f, 600.f * S, H);
+	DrawText(TEXT("SMALL TOWN BOSS"), FLinearColor(0.95f, 0.65f, 0.05f), Left, 60.f * S, Font, 3.2f * S);
+
+	float Y = 150.f * S;
+	// Der Hinweis kann mehrere Zeilen haben
+	TArray<FString> Note;
+	Game.MenuNote().ParseIntoArray(Note, TEXT("\n"), true);
+	for (const FString& Line : Note)
+	{
+		Y += Wrapped(Line, FLinearColor::White, Left, Y, 500.f * S, 1.3f * S);
+	}
+	Y += 25.f * S;
+
+	TArray<int32> Actions;
+	TArray<FString> Labels;
+	Game.MenuEntries(Actions, Labels);
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	for (int32 i = 0; i < Actions.Num(); ++i)
+	{
+		const float Tall = 52.f * S;
+		const float Box = 480.f * S;
+		const bool bOver = bMouse && MouseX >= Left && MouseX <= Left + Box && MouseY >= Y && MouseY <= Y + Tall;
+		DrawRect(bOver ? FLinearColor(0.55f, 0.03f, 0.02f, 0.95f) : FLinearColor(0.12f, 0.12f, 0.12f, 0.9f), Left, Y, Box, Tall);
+		DrawText(Labels[i], FLinearColor::White, Left + 20.f * S, Y + 13.f * S, Font, 1.5f * S);
+		Buttons.Add(FSTBButton{ Left, Y, Box, Tall, MenuButton + Actions[i] });
+		Y += Tall + 12.f * S;
 	}
 }

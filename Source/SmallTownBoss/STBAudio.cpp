@@ -18,6 +18,7 @@ ASTBAudio::ASTBAudio()
 	Data.SetNum(ChannelCount);
 	Left.Init(0.f, ChannelCount);
 	Loops.Init(false, ChannelCount);
+	Loud.Init(1.f, ChannelCount);
 }
 
 bool ASTBAudio::Load(const FString& Name, TArray<uint8>& Out)
@@ -51,7 +52,9 @@ void ASTBAudio::Play(EChannel Channel, const FString& Name, float Volume, bool b
 	Waves[Channel] = Wave;
 	Loops[Channel] = bLoop;
 	Left[Channel] = Data[Channel].Num() / float(BytesPerSecond) + 0.25f;
-	Comps[Channel] = UGameplayStatics::SpawnSound2D(this, Wave, Volume, 1.f, 0.f, nullptr, false, false);
+	Loud[Channel] = Volume;
+	// nie ganz 0, sonst startet der Ton gar nicht und Szenen laufen ohne Länge
+	Comps[Channel] = UGameplayStatics::SpawnSound2D(this, Wave, FMath::Max(0.001f, Volume * Master), 1.f, 0.f, nullptr, false, false);
 }
 
 void ASTBAudio::Stop(EChannel Channel)
@@ -69,9 +72,19 @@ void ASTBAudio::Stop(EChannel Channel)
 
 void ASTBAudio::SetVolume(EChannel Channel, float Volume)
 {
+	Loud[Channel] = Volume;
 	if (Comps[Channel])
 	{
-		Comps[Channel]->SetVolumeMultiplier(Volume);
+		Comps[Channel]->SetVolumeMultiplier(FMath::Max(0.001f, Volume * Master));
+	}
+}
+
+void ASTBAudio::SetMaster(float Volume)
+{
+	Master = Volume;
+	for (int32 i = 0; i < ChannelCount; ++i)
+	{
+		SetVolume(static_cast<EChannel>(i), Loud[i]);
 	}
 }
 

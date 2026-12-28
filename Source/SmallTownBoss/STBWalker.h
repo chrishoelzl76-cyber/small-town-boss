@@ -45,6 +45,7 @@ public:
 	// Im Bus: Ich-Perspektive, nur zwischen den Sitzen
 	void SetInside(AActor* Bus);
 	bool IsInside() const { return bInside; }
+	static inline float MouseFactor = 1.f; // aus den Einstellungen
 	bool bNoLook = false; // Mauszeiger ist am Bildschirm
 	bool bFrozen = false; // während Film und Aufwachen
 	float WalkSpeed = 220.f; // draußen schneller

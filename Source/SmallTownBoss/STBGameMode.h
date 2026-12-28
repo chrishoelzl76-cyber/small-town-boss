@@ -109,6 +109,12 @@ class ASTBGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	// Startbildschirm und Pausenmenü (Tab), gezeichnet in STBHud
+	enum ESTBMenuAction { MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit, MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow };
+	bool IsMenu() const { return MenuPage >= 0; }
+	FString MenuNote() const;
+	void MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) const;
+
 	// Für den Baum am Schirm
 	static constexpr int32 SkillBranches = 4;
 	static constexpr int32 SkillSteps = 5;
@@ -297,6 +303,14 @@ private:
 	int32 SkillLevel[4] = { 0, 0, 0, 0 };
 	bool bSkillMenu = false;  // Baum offen (Umschalt+F), das Spiel steht solange
 	bool bCursorBefore = false;
+	int32 MenuPage = -1;      // -1 zu, 0 Hauptmenü, 1 Sicherheitsfrage, 2 Einstellungen, 3 Steuerung
+	bool bMenuAtStart = false;
+	int32 VolumeStep = 5;     // 0..5, je 20 Prozent
+	int32 MouseStep = 2;
+	void LoadSettings();
+	void OpenMenu(APlayerController* PC, bool bAtStart);
+	void CloseMenu(APlayerController* PC);
+	bool UpdateMenu(APlayerController* PC, ASTBBus* Bus); // true = Menü offen
 	bool UpdateTree(APlayerController* PC); // true = der Baum ist offen, sonst nichts tun
 	int32 XP = 0;                              // Erfahrungspunkte aus der Arbeit
 	int32 SkillSum() const { return SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillLevel[3]; }
