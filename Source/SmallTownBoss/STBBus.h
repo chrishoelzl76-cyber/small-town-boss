@@ -26,6 +26,13 @@ public:
 	void TowTo(const FVector& Location, float Yaw);
 	float GetDrivenDistance() const { return Driven; }
 
+	// Innenraum und Fahrgäste
+	static constexpr int32 SeatCount = 10;
+	void SetInterior(bool bOn);
+	void SetPassengers(const TArray<bool>& IsChild);
+	FVector GetSeatOffset(int32 Seat) const; // relativ zum Bus
+	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
+
 	// Motorraum am Heck
 	static constexpr int32 BoltCount = 4;
 	void SetEngineOpen(bool bOpen);
@@ -75,6 +82,20 @@ private:
 
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> WrenchParts;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> InteriorParts;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Torsos;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Heads;
+
+	TArray<bool> KidFlags;
+	bool bInterior = false;
+	int32 UpsetSeat = -1;
+	float UpsetTime = 0.f;
 
 	TArray<FLinearColor> PartColors;
 	void UpdateEffects(float Dt);

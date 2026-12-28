@@ -8,6 +8,7 @@
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/SkyLight.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -15,6 +16,7 @@
 ASTBGameMode::ASTBGameMode()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // nach der Kamera, damit die Hand ruhig bleibt
 	DefaultPawnClass = ASTBBus::StaticClass();
 }
 
@@ -30,6 +32,7 @@ void ASTBGameMode::StartPlay()
 	SpawnLight();
 	BuildTown();
 	BuildWorkshop();
+	BuildHands();
 	Super::StartPlay();
 }
 
@@ -297,6 +300,187 @@ void ASTBGameMode::UpdateOnFoot(APlayerController* PC, ASTBWalker* Walker, ASTBB
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::Orange, Text);
 }
 
+void ASTBGameMode::BuildHands()
+{
+	UWorld* World = GetWorld();
+	const FLinearColor Skin(0.65f, 0.35f, 0.22f);
+	// Hand mit ausgestrecktem Mittelfinger
+	HandParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(3, 8, 7), Skin, false));
+	HandParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(2, 1.8f, 8), Skin, false));
+	HandParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(3, 1.8f, 2.5f), Skin, false));
+	HandParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(3, 1.8f, 2.5f), Skin, false));
+	// Tschick: Papier, Glut und drei Rauchwölkchen
+	CigaretteParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(7, 0.8f, 0.8f), FLinearColor(0.8f, 0.8f, 0.75f), false));
+	CigaretteParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(1.2f, 0.9f, 0.9f), FLinearColor(1.0f, 0.15f, 0.0f), false));
+	for (int32 i = 0; i < 3; ++i)
+	{
+		CigaretteParts.Add(STBShapes::Box(World, FVector::ZeroVector, FVector(1.5f, 1.5f, 1.5f), FLinearColor(0.5f, 0.5f, 0.5f), false));
+	}
+	for (AActor* Part : HandParts) { Part->SetActorHiddenInGame(true); }
+	for (AActor* Part : CigaretteParts) { Part->SetActorHiddenInGame(true); }
+}
+
+void ASTBGameMode::ShowPassengers(ASTBBus* Bus)
+{
+	TArray<bool> IsChild;
+	for (const int32 From : Riders)
+	{
+		IsChild.Add(From == 2); // Stops[2] ist die Schule
+	}
+	Bus->SetPassengers(IsChild);
+}
+
+void ASTBGameMode::UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, ASTBWalker* Walker)
+{
+	const bool bKids = Riders.Contains(2);
+	const bool bInBus = !Walker || Walker->IsInside();
+
+	// Wen erwischt es? Zu Fuß den nächsten Fahrgast, am Steuer irgendeinen.
+	int32 Target = INDEX_NONE;
+	const int32 Seated = FMath::Min(Riders.Num(), ASTBBus::SeatCount);
+	if (bInBus && Seated > 0)
+	{
+		if (Walker)
+		{
+			float Best = 1.e9f;
+			for (int32 Seat = 0; Seat < Seated; ++Seat)
+			{
+				const FVector At = Bus->GetActorTransform().TransformPosition(Bus->GetSeatOffset(Seat));
+				const float Distance = FVector::Dist2D(Walker->GetActorLocation() + Walker->GetActorForwardVector() * 80.f, At);
+				if (Distance < Best)
+				{
+					Best = Distance;
+					Target = Seat;
+				}
+			}
+		}
+		else
+		{
+			Target = FMath::RandRange(0, Seated - 1);
+		}
+	}
+	const bool bChild = Target != INDEX_NONE && Riders[Target] == 2;
+
+	FString Said;
+	FString Answer;
+	if (PC->WasInputKeyJustPressed(EKeys::B))
+	{
+		const TCHAR* Rough[] = { TEXT("Setz di nieder, du Dillo!"), TEXT("Du Vollkoffer!"), TEXT("Schleich di, du Gfrast!"), TEXT("Halt die Pappn, du Wappler!"), TEXT("Geh scheißen!") };
+		const TCHAR* Mild[] = { TEXT("Ruhe auf den billigen Plätzen!"), TEXT("Na servas, so ein Benehmen!"), TEXT("Jetzt reicht's aber!") };
+		const TCHAR* Adults[] = { TEXT("Selber Trottel!"), TEXT("Das meld ich der Gemeinde!"), TEXT("Dein Opa war höflicher!"), TEXT("Für das Geld auch noch frech?") };
+		const TCHAR* Kids[] = { TEXT("Das sag ich meiner Mama!"), TEXT("Selber!"), TEXT("Bäääh!") };
+		Said = bKids ? Mild[FMath::RandRange(0, 2)] : Rough[FMath::RandRange(0, 4)];
+		if (Target != INDEX_NONE)
+		{
+			Answer = bChild ? Kids[FMath::RandRange(0, 2)] : Adults[FMath::RandRange(0, 3)];
+		}
+	}
+	else if (PC->WasInputKeyJustPressed(EKeys::M) && FingerTime <= 0.f)
+	{
+		FingerTime = 2.f;
+		if (Target != INDEX_NONE)
+		{
+			Answer = bChild ? TEXT("Hihi, das darf man nicht!") : TEXT("Eine Frechheit!");
+		}
+	}
+	else if (PC->WasInputKeyJustPressed(EKeys::R) && SmokingTime <= 0.f)
+	{
+		if (bKids && bInBus)
+		{
+			Said = TEXT("Nein, nicht vor den Kindern.");
+		}
+		else
+		{
+			SmokingTime = 6.f;
+			if (Target != INDEX_NONE)
+			{
+				Answer = TEXT("Hust! Im Bus ist Rauchverbot!");
+			}
+		}
+	}
+
+	if (!Said.IsEmpty())
+	{
+		GEngine->AddOnScreenDebugMessage(5, 4.f, FColor::Cyan, FString::Printf(TEXT("Du: %s"), *Said));
+	}
+	if (!Answer.IsEmpty())
+	{
+		Bus->Upset(Target);
+		GEngine->AddOnScreenDebugMessage(6, 4.f, FColor::Green, FString::Printf(TEXT("%s: %s"), bChild ? TEXT("Kind") : TEXT("Fahrgast"), *Answer));
+		if (!bChild && ++Complaints >= 3)
+		{
+			Complaints = 0;
+			Money -= 20;
+			GEngine->AddOnScreenDebugMessage(7, 6.f, FColor::Red, TEXT("Drei Beschwerden bei der Gemeinde: 20 Euro Strafe."));
+		}
+	}
+
+	// Hand und Tschick vor die Kamera setzen
+	const FVector Eye = PC->PlayerCameraManager->GetCameraLocation();
+	const FRotator View = PC->PlayerCameraManager->GetCameraRotation();
+	const FRotationMatrix Axes(View);
+	const FVector Ahead = Axes.GetUnitAxis(EAxis::X);
+	const FVector Right = Axes.GetUnitAxis(EAxis::Y);
+	const FVector Up = Axes.GetUnitAxis(EAxis::Z);
+
+	FingerTime = FMath::Max(0.f, FingerTime - DeltaSeconds);
+	const FVector Palm = Eye + Ahead * 45.f + Right * 14.f - Up * 9.f;
+	const FVector HandOffsets[] = { FVector::ZeroVector, Up * 7.f, Up * 4.f - Right * 2.5f, Up * 4.f + Right * 2.5f };
+	for (int32 i = 0; i < HandParts.Num(); ++i)
+	{
+		HandParts[i]->SetActorHiddenInGame(FingerTime <= 0.f);
+		HandParts[i]->SetActorLocationAndRotation(Palm + HandOffsets[i], View);
+	}
+
+	SmokingTime = FMath::Max(0.f, SmokingTime - DeltaSeconds);
+	const FVector Mouth = Eye + Ahead * 30.f + Right * 5.f - Up * 9.f;
+	for (int32 i = 0; i < CigaretteParts.Num(); ++i)
+	{
+		CigaretteParts[i]->SetActorHiddenInGame(SmokingTime <= 0.f);
+		FVector At = Mouth;
+		if (i == 1)
+		{
+			At += Ahead * 4.f;
+		}
+		else if (i >= 2)
+		{
+			const float Age = FMath::Frac(SmokingTime * 0.5f + i / 3.f);
+			At += Ahead * (6.f + (1.f - Age) * 8.f) + Up * (1.f - Age) * 12.f;
+		}
+		CigaretteParts[i]->SetActorLocationAndRotation(At, View);
+	}
+}
+
+void ASTBGameMode::StandUp(APlayerController* PC, ASTBBus* Bus)
+{
+	FVector Spot = Bus->GetActorTransform().TransformPosition(FVector(230.f, 0.f, 0.f));
+	Spot.Z = Bus->GetActorLocation().Z + 20.f; // Fußboden plus halbe Körpergröße
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	// Blick nach hinten zu den Fahrgästen
+	ASTBWalker* Walker = GetWorld()->SpawnActor<ASTBWalker>(ASTBWalker::StaticClass(), Spot, FRotator(0.f, Bus->GetActorRotation().Yaw + 180.f, 0.f), Params);
+	if (!Walker)
+	{
+		return;
+	}
+	Bus->SetInterior(true);
+	PC->Possess(Walker);
+	Walker->SetInside(Bus);
+	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, TEXT(""));
+}
+
+void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	const FVector Local = Bus->GetActorTransform().InverseTransformPosition(Walker->GetActorLocation());
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, TEXT("Im Bus: W/S gehen, A/D drehen. B schimpfen, M Mittelfinger, R rauchen. G: hinsetzen (vorne beim Fahrersitz)."));
+	if (PC->WasInputKeyJustPressed(EKeys::G) && Local.X > 150.f)
+	{
+		Bus->SetInterior(false);
+		PC->Possess(Bus);
+		Walker->Destroy();
+	}
+}
+
 void ASTBGameMode::AddWaiting(int32 StopIndex, int32 Count)
 {
 	FSTBStop& Stop = Stops[StopIndex];
@@ -326,9 +510,24 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
-	if (ASTBWalker* Walker = Cast<ASTBWalker>(PC->GetPawn()))
+	ASTBWalker* OnFeet = Cast<ASTBWalker>(PC->GetPawn());
+	ShowPassengers(Bus);
+	UpdateGestures(DeltaSeconds, PC, Bus, OnFeet);
+	if (OnFeet)
 	{
-		UpdateOnFoot(PC, Walker, Bus);
+		if (OnFeet->IsInside())
+		{
+			UpdateInside(PC, OnFeet, Bus);
+		}
+		else
+		{
+			UpdateOnFoot(PC, OnFeet, Bus);
+		}
+		return;
+	}
+	if (FMath::Abs(Bus->GetSpeed()) < 5.f && PC->WasInputKeyJustPressed(EKeys::G))
+	{
+		StandUp(PC, Bus);
 		return;
 	}
 
@@ -342,7 +541,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Handbremse, C Sicht. Halte bei einem gelben Schild.");
+	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Handbremse, C Sicht, G aufstehen, B schimpfen, M Finger, R rauchen.");
 	if (Bus->IsDoorOpen())
 	{
 		Hint = TEXT("Tür offen. E schließt die Tür.");

@@ -23,6 +23,10 @@ public:
 	void SetCloseUp(bool bOn, const FVector& Eye, const FVector& LookAt);
 	void Swing() { SwingTime = 0.3f; } // Schlag mit dem Schraubenschlüssel
 
+	// Im Bus: Ich-Perspektive, nur zwischen den Sitzen
+	void SetInside(AActor* Bus);
+	bool IsInside() const { return bInside; }
+
 	// Der Bus, durch den man nicht laufen soll
 	TWeakObjectPtr<AActor> Obstacle;
 
@@ -46,12 +50,16 @@ private:
 	UCameraComponent* CloseCamera;
 
 	UPROPERTY()
+	UCameraComponent* EyeCamera;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> Parts;
 
 	TArray<FLinearColor> PartColors;
 	float Step = 0.f;
 	float SwingTime = 0.f;
 	bool bCloseUp = false;
+	bool bInside = false;
 
 	void AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape);
 };

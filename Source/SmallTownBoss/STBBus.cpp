@@ -85,6 +85,39 @@ ASTBBus::ASTBBus()
 		EngineParts.Add(Bolt);
 	}
 
+	// Innenraum (nur sichtbar, wenn man aufsteht)
+	const FLinearColor Floor(0.05f, 0.035f, 0.025f);
+	const FLinearColor Panel(0.35f, 0.28f, 0.16f);
+	const FLinearColor Cloth(0.03f, 0.1f, 0.06f);
+	auto Inside = [&](const FString& PartName, const FVector& Offset, const FVector& Size, const FLinearColor& Color)
+	{
+		InteriorParts.Add(AddPart(FName(*PartName), Chassis, Offset, Size, Color, Cube.Object));
+	};
+	Inside(TEXT("Floor"), FVector(0, 0, -75), FVector(900, 260, 10), Floor);
+	Inside(TEXT("WallL"), FVector(0, -127, -40), FVector(900, 6, 60), Panel);
+	Inside(TEXT("WallR"), FVector(-90, 127, -40), FVector(720, 6, 60), Panel);
+	Inside(TEXT("WallBack"), FVector(-447, 0, -25), FVector(6, 260, 90), Panel);
+	Inside(TEXT("RailL"), FVector(0, -127, 105), FVector(900, 6, 10), Red);
+	Inside(TEXT("RailR"), FVector(0, 127, 105), FVector(900, 6, 10), Red);
+	for (int32 i = 0; i < 5; ++i)
+	{
+		const float X = -445.f + i * 180.f;
+		Inside(FString::Printf(TEXT("PostL%d"), i), FVector(X, -127, 45), FVector(10, 6, 115), Red);
+		Inside(FString::Printf(TEXT("PostR%d"), i), FVector(X, 127, 45), FVector(10, 6, 115), Red);
+	}
+	for (int32 Seat = 0; Seat < SeatCount; ++Seat)
+	{
+		const FVector At = GetSeatOffset(Seat);
+		Inside(FString::Printf(TEXT("Seat%d"), Seat), FVector(At.X, At.Y, -45), FVector(45, 55, 10), Cloth);
+		Inside(FString::Printf(TEXT("SeatBack%d"), Seat), FVector(At.X - 24, At.Y, -10), FVector(8, 55, 70), Cloth);
+	}
+	const FLinearColor Coats[] = { FLinearColor(0.05f, 0.1f, 0.4f), FLinearColor(0.35f, 0.05f, 0.05f), FLinearColor(0.1f, 0.25f, 0.08f), FLinearColor(0.4f, 0.25f, 0.02f), FLinearColor(0.2f, 0.05f, 0.25f) };
+	for (int32 Seat = 0; Seat < SeatCount; ++Seat)
+	{
+		Torsos.Add(AddPart(FName(*FString::Printf(TEXT("Torso%d"), Seat)), Chassis, FVector::ZeroVector, FVector(30, 42, 55), Coats[Seat % 5], Cube.Object));
+		Heads.Add(AddPart(FName(*FString::Printf(TEXT("Head%d"), Seat)), Chassis, FVector::ZeroVector, FVector(28, 28, 30), FLinearColor(0.65f, 0.35f, 0.22f), Sphere.Object));
+	}
+
 	// Schraubenschlüssel, der an der roten Schraube ansetzt
 	const FLinearColor Steel(0.5f, 0.52f, 0.56f);
 	WrenchPivot = CreateDefaultSubobject<USceneComponent>(TEXT("WrenchPivot"));
@@ -145,6 +178,8 @@ void ASTBBus::BeginPlay()
 	SetBroken(false);
 	SetEngineOpen(false);
 	SetWrench(-1, 0);
+	SetInterior(false);
+	SetPassengers(TArray<bool>());
 	ApplyView();
 }
 
@@ -197,22 +232,60 @@ void ASTBBus::TowTo(const FVector& Location, float Yaw)
 	SteerAngle = 0.f;
 }
 
+FVector ASTBBus::GetSeatOffset(int32 Seat) const
+{
+	// Zwei Reihen zu je fünf Sitzen, der Mittelgang bleibt frei
+	return FVector(120.f - (Seat / 2) * 115.f, Seat % 2 == 0 ? -90.f : 90.f, 0.f);
+}
+
+void ASTBBus::SetInterior(bool bOn)
+{
+	bInterior = bOn;
+	for (UStaticMeshComponent* Part : InteriorParts)
+	{
+		Part->SetVisibility(bOn);
+	}
+	ApplyView();
+}
+
+void ASTBBus::SetPassengers(const TArray<bool>& IsChild)
+{
+	KidFlags = IsChild;
+	for (int32 Seat = 0; Seat < Torsos.Num(); ++Seat)
+	{
+		Torsos[Seat]->SetVisibility(Seat < KidFlags.Num());
+		Heads[Seat]->SetVisibility(Seat < KidFlags.Num());
+	}
+}
+
 void ASTBBus::ApplyView()
 {
 	ChaseCamera->SetActive(!bDriverView);
 	DriverCamera->SetActive(bDriverView);
 	for (UStaticMeshComponent* Part : OutsideParts)
 	{
-		Part->SetVisibility(!bDriverView);
+		Part->SetVisibility(!bDriverView && !bInterior);
 	}
 	for (UStaticMeshComponent* Part : CockpitParts)
 	{
-		Part->SetVisibility(bDriverView);
+		Part->SetVisibility(bDriverView || bInterior);
 	}
 }
 
 void ASTBBus::UpdateEffects(float Dt)
 {
+	// Fahrgäste sitzen; wer sich aufregt, springt kurz hoch.
+	UpsetTime = FMath::Max(0.f, UpsetTime - Dt);
+	for (int32 Seat = 0; Seat < KidFlags.Num() && Seat < Torsos.Num(); ++Seat)
+	{
+		const float Scale = KidFlags[Seat] ? 0.7f : 1.f;
+		const float Jump = Seat == UpsetSeat ? FMath::Abs(FMath::Sin(UpsetTime * 8.f)) * 22.f * FMath::Min(1.f, UpsetTime) : 0.f;
+		const FVector At = GetSeatOffset(Seat);
+		Torsos[Seat]->SetRelativeLocation(At + FVector(0.f, 0.f, -40.f + 28.f * Scale + Jump));
+		Torsos[Seat]->SetRelativeScale3D(FVector(0.30f, 0.42f, 0.55f) * Scale);
+		Heads[Seat]->SetRelativeLocation(At + FVector(0.f, 0.f, -40.f + 68.f * Scale + Jump));
+	}
+
 	if (bBroken)
 	{
 		SmokeTime += Dt;

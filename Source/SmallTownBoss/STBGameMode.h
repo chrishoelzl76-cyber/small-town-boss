@@ -36,6 +36,18 @@ private:
 	bool bCloseUp = false;
 	TWeakObjectPtr<ASTBBus> BusRef;
 
+	// Leben im Bus
+	TArray<AActor*> HandParts;
+	TArray<AActor*> CigaretteParts;
+	float FingerTime = 0.f;
+	float SmokingTime = 0.f;
+	int32 Complaints = 0;
+
+	void BuildHands();
+	void UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, class ASTBWalker* Walker);
+	void UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void StandUp(APlayerController* PC, ASTBBus* Bus);
+	void ShowPassengers(ASTBBus* Bus);
 	void UpdateOnFoot(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void LeaveBus(APlayerController* PC, ASTBBus* Bus);
 	void EnterBus(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);

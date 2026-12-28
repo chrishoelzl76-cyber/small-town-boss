@@ -59,6 +59,25 @@ ASTBWalker::ASTBWalker()
 	CloseCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("CloseCamera"));
 	CloseCamera->SetupAttachment(Root);
 	CloseCamera->bAutoActivate = false;
+
+	EyeCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("EyeCamera"));
+	EyeCamera->SetupAttachment(Root);
+	EyeCamera->SetRelativeLocation(FVector(0.f, 0.f, 65.f));
+	EyeCamera->SetRelativeRotation(FRotator(-12.f, 0.f, 0.f));
+	EyeCamera->SetFieldOfView(95.f);
+	EyeCamera->bAutoActivate = false;
+}
+
+void ASTBWalker::SetInside(AActor* Bus)
+{
+	bInside = true;
+	Obstacle = Bus;
+	FollowCamera->SetActive(false);
+	EyeCamera->SetActive(true);
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		Part->SetVisibility(false);
+	}
 }
 
 void ASTBWalker::AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape)
@@ -119,7 +138,12 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	{
 		const FVector Next = GetActorLocation() + GetActorForwardVector() * Walk * 250.f * DeltaSeconds;
 		bool bBlocked = false;
-		if (Obstacle.IsValid())
+		if (bInside && Obstacle.IsValid())
+		{
+			const FVector Local = Obstacle->GetActorTransform().InverseTransformPosition(Next);
+			bBlocked = Local.X < -420.f || Local.X > 340.f || FMath::Abs(Local.Y) > 55.f;
+		}
+		else if (Obstacle.IsValid())
 		{
 			const FVector Local = Obstacle->GetActorTransform().InverseTransformPosition(Next);
 			bBlocked = FMath::Abs(Local.X) < 485.f && FMath::Abs(Local.Y) < 160.f;
