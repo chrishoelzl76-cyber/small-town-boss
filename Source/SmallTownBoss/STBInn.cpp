@@ -117,6 +117,8 @@ FSTBPuppet ASTBGameMode::SpawnPuppet(const FVector& Base, float Yaw, int32 Figur
 		Box(0, 0, 45, FVector(30, 36, 86), Trousers);
 	}
 	Box(0, 0, 118 - Drop, FVector(34, 56, 62), Figures[Figure].Coat);
+	Box(0, -35, 116 - Drop, FVector(14, 12, 60), Figures[Figure].Coat);
+	Puppet.Arm = Box(0, 35, 116 - Drop, FVector(14, 12, 60), Figures[Figure].Coat);
 	Box(0, 0, 168 - Drop, FVector(38, 38, 38), Skin);
 	Box(0, 0, 191 - Drop, FVector(42, 42, 12), Figures[Figure].Hair);
 	Box(19, -8, 172 - Drop, FVector(3, 6, 6), Dark);

@@ -55,6 +55,9 @@ struct FSTBStroll
 	FVector Pos = FVector::ZeroVector;
 	float Target = 0.f; // wohin auf dem Gehsteig
 	float Wait = 0.f;   // Sekunden Pause
+	float Wave = 0.f;   // winkt noch so lange
+	float Angry = 0.f;  // schimpft noch so lange
+	float Calm = 0.f;   // bis zum nächsten Winken
 };
 
 // Eine Figur aus Klötzen in der Welt, mit beweglichem Mund
@@ -67,9 +70,12 @@ struct FSTBPuppet
 	FVector Base = FVector::ZeroVector; // wo sie steht
 	float Yaw = 0.f;
 	bool bModel = false;                // echtes Figurenmodell statt Klötze
-	bool bWalking = false;
+	int32 Motion = 0;                   // 0 stehen, 1 gehen, 2 winken, 3 schimpfen
 	TWeakObjectPtr<UAnimSequence> Idle;
 	TWeakObjectPtr<UAnimSequence> Walk;
+	TWeakObjectPtr<UAnimSequence> Wave;
+	TWeakObjectPtr<UAnimSequence> Angry;
+	TWeakObjectPtr<AActor> Arm;         // der rechte Arm der Klotzfigur
 };
 
 // Etwas aus Klötzen, das man verschieben kann (Autos, Abschleppwagen)
@@ -517,7 +523,8 @@ private:
 	TArray<bool> TownAway;
 	TArray<FSTBStroll> TownStroll;
 	void MoveTown(float DeltaSeconds);
-	void PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, bool bWalking); // STBModels.cpp
+	void PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Motion); // STBModels.cpp
+	void UpsetPerson(int32 Figure);
 	TArray<int32> GiftDay;
 	void SaveLife();
 	void LoadLife();

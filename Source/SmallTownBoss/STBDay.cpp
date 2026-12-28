@@ -348,9 +348,23 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		}
 		FVector Pos = Stroll.Pos;
 		float Yaw = Puppet->Yaw;
-		bool bWalking = false;
+		int32 Motion = 0;
+		Stroll.Wave -= DeltaSeconds;
+		Stroll.Angry -= DeltaSeconds;
+		Stroll.Calm -= DeltaSeconds;
+		// wer dich kommen sieht, winkt (nicht dauernd)
+		if (Stroll.Calm <= 0.f && Stroll.Angry <= 0.f && FVector::Dist2D(Player, Pos) < 550.f)
+		{
+			Stroll.Wave = 2.5f;
+			Stroll.Calm = 40.f;
+		}
 		const bool bNear = FVector::Dist2D(Player, Pos) < 320.f;
-		if (bNear || ChatWith == Person.Figure || Speaking == Person.Figure)
+		if (Stroll.Angry > 0.f || Stroll.Wave > 0.f)
+		{
+			Motion = Stroll.Angry > 0.f ? 3 : 2;
+			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw);
+		}
+		else if (bNear || ChatWith == Person.Figure || Speaking == Person.Figure)
 		{
 			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw); // schaut dich an
 		}
@@ -372,15 +386,36 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 			{
 				Pos.X += Left > 0.f ? Step : -Step;
 				Yaw = Left > 0.f ? 0.f : 180.f;
-				bWalking = true;
+				Motion = 1;
 			}
 		}
 		Stroll.Pos = Pos;
-		PosePuppet(*Puppet, Pos, Yaw, bWalking);
+		PosePuppet(*Puppet, Pos, Yaw, Motion);
+		if (AActor* Arm = Puppet->Arm.Get())
+		{
+			// Klotzfiguren heben den Arm: winken seitlich, schimpfen mit der Faust nach vorne
+			const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
+			const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
+			const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
+			Arm->SetActorLocationAndRotation(Pos + FRotator(0.f, Yaw, 0.f).RotateVector(ArmAt), Lean);
+		}
 		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
 		{
 			// das Schild dreht sich zu dir
 			TownNames[i]->SetActorLocationAndRotation(FVector(Pos.X, Pos.Y, 215.f), FRotator(0.f, static_cast<float>((Player - Pos).Rotation().Yaw), 0.f));
+		}
+	}
+}
+
+void ASTBGameMode::UpsetPerson(int32 Figure)
+{
+	for (int32 i = 0; i < TownStroll.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
+	{
+		if (Townsfolk[i].Figure == Figure)
+		{
+			TownStroll[i].Angry = 4.f;
+			TownStroll[i].Wave = 0.f;
+			TownStroll[i].Calm = 60.f; // Beleidigte winken eine Weile nicht
 		}
 	}
 }

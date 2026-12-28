@@ -282,6 +282,7 @@ bool ASTBGameMode::UpdatePolice(APlayerController* PC, ASTBWalker* Walker, const
 			ChatWith = Other;
 			SayTown(Figures[Other].Angry[FMath::RandRange(0, 2)]);
 			ChatWith = -1;
+			UpsetPerson(Other);
 			Hearts[Other] = FMath::Max(0, Hearts[Other] - 1);
 			AddRuf(-1);
 		}
@@ -294,6 +295,7 @@ bool ASTBGameMode::UpdatePolice(APlayerController* PC, ASTBWalker* Walker, const
 	++Offences;
 	OffenceDay = Day;
 	AddRuf(-3);
+	UpsetPerson(Hubert);
 	ChatWith = Hubert;
 	SayTown(Figures[Hubert].Angry[FMath::Min(Offences - 1, 2)]);
 	ChatWith = -1;
