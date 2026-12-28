@@ -1,21 +1,33 @@
 ﻿// Der Spielkreislauf: jeden Morgen Post mit Frist, Tagesereignis und Szenen aus der gewählten Geschichte.
 #include "STBGameMode.h"
+#include "STBAudio.h"
+#include "STBLines.h"
+#include "STBShapes.h"
+#include "STBWalker.h"
 #include "Engine/Engine.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
+using namespace STBLines;
+
 namespace
 {
+	const FVector DoorStep(-7850.f, -7000.f, -3.f); // in der Haustür vom Elternhaus
+
 	enum ESTBStoryId
 	{
 		StoryNotebook, StoryAnschreiben, StoryOffer, StorySecret,
 		StoryReunion, StoryFirstJob, StoryAlexLoan, StoryLie, StoryRepay, StoryTruth,
-		StoryClub, StoryInventor, StoryAdvisor, StoryCrash, StoryFriends
+		StoryClub, StoryInventor, StoryAdvisor, StoryCrash, StoryFriends,
+		// Besuche, die immer wieder kommen können
+		VisitKid, VisitNeighbour, VisitBrigade, VisitMechanic, VisitPriest, VisitBaker, VisitTeacher, VisitLotto
 	};
 
 	struct FSTBStoryScene
 	{
 		ESTBStoryId Id;
+		int32 Visitor; // Figur an der Haustür, -1 = steht nur in der Post
 		int32 Story;
 		int32 Day;
 		bool bChoice;
@@ -26,23 +38,33 @@ namespace
 
 	const FSTBStoryScene Scenes[] =
 	{
-		{ StoryNotebook, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
-		{ StoryAnschreiben, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
-		{ StoryOffer, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
-		{ StorySecret, 0, 30, false, TEXT("Jetzt verstehst du das Notizbuch: Opa hat heimlich Leuten geholfen, der halben Stadt.\nDie Leute erzählen es dir selber. (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryNotebook, -1, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
+		{ StoryAnschreiben, Resi, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
+		{ StoryOffer, Kranz, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
+		{ StorySecret, Sepp, 0, 30, false, TEXT("Jetzt verstehst du das Notizbuch: Opa hat heimlich Leuten geholfen, der halben Stadt.\nDie Leute erzählen es dir selber. (Ruf +8)"), TEXT(""), TEXT("") },
 
-		{ StoryReunion, 1, 3, true, TEXT("Klassentreffen. Alle fragen, was du in der Großstadt gemacht hast.\nSagst du die Wahrheit?"), TEXT("Ehrlich: es ist schiefgegangen (Ruf +8)"), TEXT("Prahlen: Geschäftsführer, was sonst (Ruf +15)") },
-		{ StoryFirstJob, 1, 6, true, TEXT("Ausgerechnet Rudi Kranz hat Arbeit für dich. Die Bedingungen sind mies."), TEXT("Annehmen (+600 Euro, Ruf -3)"), TEXT("Ablehnen (Ruf +3)") },
-		{ StoryAlexLoan, 1, 10, true, TEXT("Alex: \"Ich hab 2.000 Euro gespart. Zahlst sie mir halt zurück.\""), TEXT("Annehmen (+2.000 Euro, in drei Wochen zurück)"), TEXT("Du schaffst das allein (Ruf +2)") },
-		{ StoryLie, 1, 15, false, TEXT("Ein alter Kollege war beim Imbiss und hat erzählt, was wirklich war."), TEXT(""), TEXT("") },
-		{ StoryRepay, 1, 28, false, TEXT("Zahltag bei Alex."), TEXT(""), TEXT("") },
-		{ StoryTruth, 1, 32, false, TEXT("Das ganze Dorf redet über die Großstadt. Und dann sagt die Wirtin: \"Na und? Jetzt bist du da.\" (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryReunion, Dominik, 1, 3, true, TEXT("Klassentreffen. Alle fragen, was du in der Großstadt gemacht hast.\nSagst du die Wahrheit?"), TEXT("Ehrlich: es ist schiefgegangen (Ruf +8)"), TEXT("Prahlen: Geschäftsführer, was sonst (Ruf +15)") },
+		{ StoryFirstJob, Kranz, 1, 6, true, TEXT("Ausgerechnet Rudi Kranz hat Arbeit für dich. Die Bedingungen sind mies."), TEXT("Annehmen (+600 Euro, Ruf -3)"), TEXT("Ablehnen (Ruf +3)") },
+		{ StoryAlexLoan, Alex, 1, 10, true, TEXT("Alex: \"Ich hab 2.000 Euro gespart. Zahlst sie mir halt zurück.\""), TEXT("Annehmen (+2.000 Euro, in drei Wochen zurück)"), TEXT("Du schaffst das allein (Ruf +2)") },
+		{ StoryLie, Lisa, 1, 15, false, TEXT("Ein alter Kollege war beim Imbiss und hat erzählt, was wirklich war."), TEXT(""), TEXT("") },
+		{ StoryRepay, Alex, 1, 28, false, TEXT("Zahltag bei Alex."), TEXT(""), TEXT("") },
+		{ StoryTruth, Hanni, 1, 32, false, TEXT("Das ganze Dorf redet über die Großstadt. Und dann sagt die Wirtin: \"Na und? Jetzt bist du da.\" (Ruf +8)"), TEXT(""), TEXT("") },
 
-		{ StoryClub, 2, 3, true, TEXT("Die Feuerwehr, die Blasmusik und ein Cousin dritten Grades stehen vor der Tür."), TEXT("Jedem etwas geben (-5.000 Euro, Ruf +10)"), TEXT("Tür zu (Ruf -4)") },
-		{ StoryInventor, 2, 8, true, TEXT("Ein Erfinder braucht 20.000 Euro für die selbstfahrende Schubkarre."), TEXT("Investieren (-20.000 Euro)"), TEXT("Nein danke") },
-		{ StoryAdvisor, 2, 14, true, TEXT("Ein charmanter Berater hat eine todsichere Anlage: \"Nur heute. Alle vertrauen mir.\"\nSein Ausweis ist an der Ecke überklebt."), TEXT("400.000 Euro anlegen"), TEXT("Höflich hinauswerfen (Ruf +5)") },
-		{ StoryCrash, 2, 18, false, TEXT("Der Berater ist weg. Am Friseurtisch liegt nur noch seine Visitenkarte."), TEXT(""), TEXT("") },
-		{ StoryFriends, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryClub, Ferdl, 2, 3, true, TEXT("Die Feuerwehr, die Blasmusik und ein Cousin dritten Grades stehen vor der Tür."), TEXT("Jedem etwas geben (-5.000 Euro, Ruf +10)"), TEXT("Tür zu (Ruf -4)") },
+		{ StoryInventor, Ziegler, 2, 8, true, TEXT("Ein Erfinder braucht 20.000 Euro für die selbstfahrende Schubkarre."), TEXT("Investieren (-20.000 Euro)"), TEXT("Nein danke") },
+		{ StoryAdvisor, Mario, 2, 14, true, TEXT("Ein charmanter Berater hat eine todsichere Anlage: \"Nur heute. Alle vertrauen mir.\"\nSein Ausweis ist an der Ecke überklebt."), TEXT("400.000 Euro anlegen"), TEXT("Höflich hinauswerfen (Ruf +5)") },
+		{ StoryCrash, Nicole, 2, 18, false, TEXT("Der Berater ist weg. Am Friseurtisch liegt nur noch seine Visitenkarte."), TEXT(""), TEXT("") },
+		{ StoryFriends, Benedikt, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
+
+		// Story -1: an irgendeinem Tag
+		{ VisitKid, Mia, -1, 0, true, TEXT("Mia: \"Ich verkauf Lose für die Volksschule. Du nimmst doch eins, oder?\""), TEXT("Ein Los (-5 Euro, Ruf +2)"), TEXT("Heute nicht (Ruf -1)") },
+		{ VisitNeighbour, Gruber, -1, 0, true, TEXT("Frau Gruber: \"Ihr Bus steht schon wieder halb vor meinem Fenster!\""), TEXT("Entschuldigen, mit Kuchen (-10 Euro, Ruf +3)"), TEXT("Er steht dort gut (Ruf -3)") },
+		{ VisitBrigade, Ferdl, -1, 0, true, TEXT("Ferdl: \"Die Feuerwehr sammelt für eine neue Spritze. Die alte spritzt nach hinten.\""), TEXT("Spenden (-30 Euro, Ruf +4)"), TEXT("Nächstes Mal (Ruf -1)") },
+		{ VisitMechanic, Toni, -1, 0, true, TEXT("Toni: \"Kannst du mir 50 Euro leihen? Morgen. Oder nächste Woche.\""), TEXT("Klar (-50 Euro, Ruf +2)"), TEXT("Geht gerade nicht") },
+		{ VisitPriest, Benedikt, -1, 0, true, TEXT("Pfarrer Benedikt: \"Das Kirchendach tropft genau auf die Orgel.\""), TEXT("Etwas geben (-40 Euro, Ruf +5)"), TEXT("Nichts geben") },
+		{ VisitBaker, Leni, -1, 0, false, TEXT("Leni: \"Die Semmeln von gestern. Iss, du schaust verhungert aus.\"\nDu bist heute schneller zu Fuß."), TEXT(""), TEXT("") },
+		{ VisitTeacher, Sabine, -1, 0, true, TEXT("Frau Sabine: \"Die Klasse muss zum See, und der Gemeinde fehlt das Geld. Fährst du gratis?\""), TEXT("Natürlich (-30 Euro Diesel, Ruf +5)"), TEXT("Ich bin kein Verein (Ruf -2)") },
+		{ VisitLotto, Gerti, -1, 0, true, TEXT("Gerti: \"Ich hab ein Gefühl. Heute gewinnst du. Ein Los um 10 Euro?\""), TEXT("Her damit (-10 Euro, vielleicht 60 zurück)"), TEXT("Ich glaub nicht an Gefühle") },
 	};
 
 	const TCHAR* const EventTexts[] =
@@ -69,8 +91,8 @@ int32 ASTBGameMode::DayTrade(int32 Amount) const
 
 void ASTBGameMode::OpenMorning()
 {
+	CloseDoor();
 	Phase = 4;
-	Scene = -1;
 	Ending = 0;
 	const int32 Weekday = (Day - 1) % 6;
 	const int32 Week = (Day - 1) / 6 + 1;
@@ -113,108 +135,137 @@ void ASTBGameMode::OpenMorning()
 		return;
 	}
 
-	// Die nächste fällige Szene, höchstens eine je Morgen
+	// Die nächste fällige Szene, höchstens eine je Morgen. Meistens steht wer vor der Tür.
+	TArray<int32> Anyday;
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Scenes)); ++i)
 	{
 		const FSTBStoryScene& Next = Scenes[i];
-		if (Next.Story != StoryId || Day < Next.Day || (StoryDone & (1 << Next.Id)) != 0)
+		if (Next.Story < 0)
+		{
+			Anyday.Add(i);
+			continue;
+		}
+		if (Visit >= 0 || Next.Story != StoryId || Day < Next.Day || (StoryDone & (1 << Next.Id)) != 0)
 		{
 			continue;
 		}
-		Scene = i;
-		Mail += FString::Printf(TEXT("\n\n--------\n%s"), Next.Text);
-		switch (Next.Id)
+		if (Next.Visitor < 0)
 		{
-		case StorySecret:
-		case StoryTruth:
-		case StoryFriends:
-			AddRuf(8);
-			break;
-		case StoryLie:
-			if ((StoryChoice & (1 << StoryReunion)) == 0)
-			{
-				AddRuf(-25);
-				Mail += TEXT("\nDeine Geschichte vom Geschäftsführer ist geplatzt. (Ruf -25)");
-			}
-			else
-			{
-				AddRuf(5);
-				Mail += TEXT("\nWar eh nichts Neues, du warst ja ehrlich. (Ruf +5)");
-			}
-			break;
-		case StoryRepay:
-			if ((StoryChoice & (1 << StoryAlexLoan)) != 0)
-			{
-				Account -= 2000;
-				Mail += TEXT("\nDu gibst Alex die 2.000 Euro zurück.");
-			}
-			else
-			{
-				Mail += TEXT("\nAlex will nur auf ein Bier. Du schuldest nichts.");
-			}
-			break;
-		case StoryCrash:
-			if ((StoryChoice & (1 << StoryAdvisor)) != 0)
-			{
-				Mail += TEXT("\nDeine 400.000 Euro sind mit ihm verreist. Jetzt zeigt sich, wer bleibt.");
-			}
-			else
-			{
-				Mail += TEXT("\nDein Geld hat er nicht. Dafür das vom Obmann der Schützen.");
-			}
-			break;
-		default:
-			break;
-		}
-		if (Next.bChoice)
-		{
-			Mail += FString::Printf(TEXT("\n\n  J  %s\n  N  %s"), Next.Yes, Next.No);
-		}
-		else
-		{
+			Mail += FString::Printf(TEXT("\n\n--------\n%s"), Next.Text);
 			StoryDone |= 1 << Next.Id;
 			SaveGame();
+			continue;
 		}
-		break;
+		Visit = i;
 	}
-	if (Scene < 0 || !Scenes[Scene].bChoice)
+	if (Visit < 0 && Day >= 2 && Anyday.Num() > 0 && FMath::FRand() < 0.6f)
 	{
-		Mail += TEXT("\n\nENTER: aufstehen");
+		Visit = Anyday[FMath::RandRange(0, Anyday.Num() - 1)];
 	}
+	if (Visit >= 0)
+	{
+		Mail += TEXT("\n\nKLOPF KLOPF! Jemand steht vor der Haustür.");
+	}
+	Mail += TEXT("\n\nENTER: aufstehen");
+}
+
+// Tür auf: die Person steht da und sagt, was sie will
+void ASTBGameMode::OpenDoor()
+{
+	bVisitOpen = true;
+	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.7f); }
+	const int32 Who = Scenes[Visit].Visitor;
+	DoorGap = STBShapes::Box(GetWorld(), DoorStep + FVector(-39.f, 0.f, 111.f), FVector(4, 108, 208), FLinearColor(0.45f, 0.65f, 0.9f), false);
+	SpawnPuppet(DoorStep, 0.f, Who, false);
+	GEngine->ClearOnScreenDebugMessages();
+	// einen Schritt zurück, damit man die Person ganz sieht
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->SetActorLocationAndRotation(DoorStep + FVector(170.f, 0.f, 93.f), FRotator(0.f, 180.f, 0.f));
+	}
+	const TCHAR* Hello = Greet[Who].Lines[FMath::RandRange(0, Greet[Who].Num - 1)];
+	if (Audio)
+	{
+		Audio->Say(Who, Hello);
+	}
+}
+
+void ASTBGameMode::CloseDoor()
+{
+	if (bVisitOpen && Visit >= 0)
+	{
+		RemovePuppet(Scenes[Visit].Visitor, DoorStep + FVector(0.f, 0.f, 130.f));
+	}
+	if (DoorGap.IsValid())
+	{
+		DoorGap->Destroy();
+	}
+	bVisitOpen = false;
+	Visit = -1;
 }
 
 void ASTBGameMode::UpdateMorning(APlayerController* PC)
 {
 	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Mail, true, FVector2D(1.4f, 1.4f));
-	const bool bAsk = Phase == 4 && Scene >= 0 && Scenes[Scene].bChoice;
-	if (!bAsk)
+	if (PC->WasInputKeyJustPressed(EKeys::Enter))
 	{
-		if (PC->WasInputKeyJustPressed(EKeys::Enter))
+		GEngine->ClearOnScreenDebugMessages();
+		if (Phase == 5 && Ending == 1)
 		{
-			GEngine->ClearOnScreenDebugMessages();
-			if (Phase == 5 && Ending == 1)
-			{
-				Phase = 3; // verkauft: neues Spiel
-				SetupStep = 0;
-			}
-			else
-			{
-				Phase = 0;
-			}
+			Phase = 3; // verkauft: neues Spiel
+			SetupStep = 0;
 		}
-		return;
+		else
+		{
+			Phase = 0;
+			if (Visit >= 0 && Audio) { Audio->Play(ASTBAudio::Door, TEXT("klingel"), 0.8f); }
+		}
 	}
+}
 
-	const bool bYes = PC->WasInputKeyJustPressed(EKeys::J);
-	if (!bYes && !PC->WasInputKeyJustPressed(EKeys::N))
+void ASTBGameMode::UpdateVisit(APlayerController* PC)
+{
+	const FSTBStoryScene& Now = Scenes[Visit];
+	const ESTBStoryId Id = Now.Id;
+	FString Text = Now.Text;
+
+	// Manche Szenen hängen davon ab, was du früher gesagt hast
+	const bool bHonest = (StoryChoice & (1 << StoryReunion)) != 0;
+	const bool bBorrowed = (StoryChoice & (1 << StoryAlexLoan)) != 0;
+	const bool bInvested = (StoryChoice & (1 << StoryAdvisor)) != 0;
+	if (Id == StoryLie) { Text += bHonest ? TEXT("\nWar eh nichts Neues, du warst ja ehrlich. (Ruf +5)") : TEXT("\nDeine Geschichte vom Geschäftsführer ist geplatzt. (Ruf -25)"); }
+	if (Id == StoryRepay) { Text += bBorrowed ? TEXT("\nDu gibst Alex die 2.000 Euro zurück.") : TEXT("\nAlex will nur auf ein Bier. Du schuldest nichts."); }
+	if (Id == StoryCrash) { Text += bInvested ? TEXT("\nDeine 400.000 Euro sind mit ihm verreist. Jetzt zeigt sich, wer bleibt.") : TEXT("\nDein Geld hat er nicht. Dafür das vom Obmann der Schützen."); }
+
+	Text += Now.bChoice ? FString::Printf(TEXT("\n\n  J  %s\n  N  %s"), Now.Yes, Now.No) : FString(TEXT("\n\nENTER: Tür zumachen"));
+	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.4f, 1.4f));
+
+	const bool bYes = Now.bChoice && PC->WasInputKeyJustPressed(EKeys::J);
+	const bool bNo = Now.bChoice && !bYes && PC->WasInputKeyJustPressed(EKeys::N);
+	const bool bClose = !Now.bChoice && PC->WasInputKeyJustPressed(EKeys::Enter);
+	if (!bYes && !bNo && !bClose)
 	{
 		return;
 	}
-	const ESTBStoryId Id = Scenes[Scene].Id;
-	StoryDone |= 1 << Id;
-	if (bYes) { StoryChoice |= 1 << Id; }
+	if (Now.Story >= 0)
+	{
+		StoryDone |= 1 << Id;
+		if (bYes) { StoryChoice |= 1 << Id; }
+	}
+	const int32 Who = Now.Visitor;
 	switch (Id)
 	{
+	case StorySecret:
+	case StoryTruth:
+	case StoryFriends:
+		AddRuf(8);
+		break;
+	case StoryLie:
+		AddRuf(bHonest ? 5 : -25);
+		break;
+	case StoryRepay:
+		if (bBorrowed) { Account -= 2000; }
+		break;
 	case StoryAnschreiben:
 		if (bYes) { Account -= 40; AddRuf(4); }
 		else { AddRuf(-2); }
@@ -222,6 +273,7 @@ void ASTBGameMode::UpdateMorning(APlayerController* PC)
 	case StoryOffer:
 		if (bYes)
 		{
+			CloseDoor();
 			Phase = 5;
 			Ending = 1;
 			Mail = TEXT("VERKAUFT.\n\nKranz zahlt, die Schulden sind weg. Über dem Betrieb hängt jetzt sein Schild.\nIm Wirtshaus redet keiner mehr mit dir.\n\nENTER: noch einmal von vorne");
@@ -252,10 +304,47 @@ void ASTBGameMode::UpdateMorning(APlayerController* PC)
 		if (bYes) { Account -= FMath::Min(400000, FMath::Max(0, Account)); }
 		else { AddRuf(5); }
 		break;
+	case VisitKid:
+		if (bYes) { Account -= 5; AddRuf(2); }
+		else { AddRuf(-1); }
+		break;
+	case VisitNeighbour:
+		if (bYes) { Account -= 10; AddRuf(3); }
+		else { AddRuf(-3); }
+		break;
+	case VisitBrigade:
+		if (bYes) { Account -= 30; AddRuf(4); }
+		else { AddRuf(-1); }
+		break;
+	case VisitMechanic:
+		if (bYes) { Account -= 50; AddRuf(2); }
+		break;
+	case VisitPriest:
+		if (bYes) { Account -= 40; AddRuf(5); }
+		break;
+	case VisitBaker:
+		bFit = true;
+		break;
+	case VisitTeacher:
+		if (bYes) { Account -= 30; AddRuf(5); }
+		else { AddRuf(-2); }
+		break;
+	case VisitLotto:
+		if (bYes)
+		{
+			const bool bWon = FMath::FRand() < 0.15f;
+			Account += bWon ? 50 : -10;
+			Tell(bWon ? TEXT("Gewonnen! 60 Euro.") : TEXT("Niete. Gertis Gefühl war Hunger."), bWon ? FColor::Green : FColor::White);
+		}
+		break;
 	default:
 		break;
 	}
-	SaveGame();
-	Phase = 0;
+	CloseDoor();
 	GEngine->ClearOnScreenDebugMessages();
+	SaveGame();
+	if (Audio && !Audio->IsSpeaking())
+	{
+		Audio->Say(Who, Figures[Who].Happy[FMath::RandRange(0, 1)]);
+	}
 }

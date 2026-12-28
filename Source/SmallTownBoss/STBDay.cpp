@@ -221,6 +221,7 @@ void ASTBGameMode::NewGame()
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
 	bHaveSave = true;
+	CloseDoor();
 	SaveGame();
 }
 
@@ -1037,7 +1038,13 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		return;
 	}
 
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, TEXT("Daheim: W/A/S/D gehen, Maus umsehen, E benutzen. Am PC wählst du deine Route."));
+	// Besuch an der Haustür: zuerst aufmachen, dann entscheiden
+	if (bVisitOpen)
+	{
+		UpdateVisit(PC);
+		return;
+	}
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, Visit >= 0 ? TEXT("KLOPF KLOPF! Jemand steht vor der Tür. Geh zur Haustür und drück E.") : TEXT("Daheim: W/A/S/D gehen, Maus umsehen, E benutzen. Am PC wählst du deine Route."));
 	if (ChatWith >= 0)
 	{
 		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
@@ -1061,6 +1068,10 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	else if (Target == 3)
 	{
 		Tell(Story(StoryId, Day), FColor::Cyan);
+	}
+	else if (Visit >= 0)
+	{
+		OpenDoor();
 	}
 	else
 	{

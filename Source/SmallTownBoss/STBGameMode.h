@@ -346,7 +346,12 @@ private:
 	int32 StoryChoice = 0;                 // Bit gesetzt: mit Ja beantwortet
 	int32 DayEvent = 0;                    // 0 normal, 1 Markttag, 2 Regen, 3 Feuerwehrfest, 4 Glatteis
 	int32 LastProfit = 0;                  // gestern übrig geblieben
-	int32 Scene = -1;                      // Szene in der heutigen Post
+	int32 Visit = -1;                      // wer heute an der Haustür klopft (Eintrag in der Liste)
+	bool bVisitOpen = false;               // Tür ist offen, die Person steht da
+	TWeakObjectPtr<AActor> DoorGap;
+	void OpenDoor();
+	void UpdateVisit(APlayerController* PC);
+	void CloseDoor();
 	int32 Ending = 0;                      // 1 verkauft, 2 schuldenfrei, 3 angekommen
 	FString Mail;
 	void OpenMorning();
