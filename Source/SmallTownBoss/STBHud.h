@@ -35,6 +35,10 @@ private:
 	void DrawTree(const class ASTBGameMode& Game);
 	void DrawMenu(const class ASTBGameMode& Game);
 	void DrawSetup(const class ASTBGameMode& Game);
+	void DrawBackdrop();             // das Bild hinter Startbildschirm und Auswahl
+	void Fade(const FString& Screen); // jeder neue Schirm blendet aus dem Schwarz auf
+	FString FadeScreen;
+	float FadeStart = 0.f;
 	float Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size); // gibt die Höhe zurück
 
 	TArray<FSTBButton> Buttons;
