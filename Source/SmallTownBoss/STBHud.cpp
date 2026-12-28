@@ -2,7 +2,10 @@
 #include "STBGameMode.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
+#include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "ImageUtils.h"
+#include "Misc/Paths.h"
 
 int32 ASTBHud::ButtonAt(float X, float Y) const
 {
@@ -60,6 +63,11 @@ void ASTBHud::DrawHUD()
 	Super::DrawHUD();
 	Buttons.Reset();
 	const ASTBGameMode* Game = Cast<ASTBGameMode>(GetWorld()->GetAuthGameMode());
+	if (Game && Canvas && Game->IsFilm() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	{
+		DrawFilm(*Game);
+		return;
+	}
 	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
 		return;
@@ -106,4 +114,67 @@ void ASTBHud::DrawHUD()
 	}
 	Key(X + 20.f * S, Y + 316.f * S, 230.f * S, 50.f * S, BackButton, TEXT("Eine zurücknehmen"), FLinearColor(0.25f, 0.25f, 0.28f), S);
 	Key(X + W - 250.f * S, Y + 316.f * S, 230.f * S, 50.f * S, GiveButton, TEXT("Rückgeld geben"), FLinearColor(0.02f, 0.35f, 0.12f), S);
+}
+
+// Der Film am Anfang: Bilder, die langsam näher kommen, darunter der erzählte Text
+void ASTBHud::DrawFilm(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	DrawRect(FLinearColor::Black, 0.f, 0.f, W, H);
+
+	const FString Name = Game.FilmPicture();
+	if (Name != FilmLoaded)
+	{
+		FilmLoaded = Name;
+		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), Name + TEXT(".jpg")));
+	}
+	const float Progress = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
+	if (FilmImage)
+	{
+		// Ausschnitt passend zum Fenster, dazu eine langsame Kamerafahrt
+		const float Zoom = 1.f + 0.12f * Progress;
+		const float Screen = W / H;
+		const float Picture = 16.f / 9.f;
+		const float Wide = FMath::Min(1.f, Screen / Picture) / Zoom;
+		const float High = FMath::Min(1.f, Picture / Screen) / Zoom;
+		const float Fade = FMath::Clamp(FMath::Min(Progress, 1.f - Progress) * 12.f, 0.f, 1.f);
+		DrawTexture(FilmImage, 0.f, 0.f, W, H, (1.f - Wide) * 0.5f, (1.f - High) * 0.5f, Wide, High, FLinearColor(Fade, Fade, Fade, 1.f), BLEND_Opaque);
+	}
+
+	// Text umbrechen, höchstens so breit wie das Bild
+	UFont* Font = GEngine->GetMediumFont();
+	const float Size = FMath::Max(1.f, H / 520.f);
+	TArray<FString> Words;
+	Game.FilmText().ParseIntoArray(Words, TEXT(" "), true);
+	TArray<FString> Lines;
+	FString Line;
+	for (const FString& Word : Words)
+	{
+		const FString Longer = Line.IsEmpty() ? Word : Line + TEXT(" ") + Word;
+		float TextW = 0.f;
+		float TextH = 0.f;
+		GetTextSize(Longer, TextW, TextH, Font, Size);
+		if (TextW > W * 0.8f && !Line.IsEmpty())
+		{
+			Lines.Add(Line);
+			Line = Word;
+		}
+		else
+		{
+			Line = Longer;
+		}
+	}
+	Lines.Add(Line);
+	const float Row = 22.f * Size;
+	const float Top = H - Row * (Lines.Num() + 2);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), 0.f, Top - Row * 0.5f, W, H - Top + Row * 0.5f);
+	for (int32 i = 0; i < Lines.Num(); ++i)
+	{
+		float TextW = 0.f;
+		float TextH = 0.f;
+		GetTextSize(Lines[i], TextW, TextH, Font, Size);
+		DrawText(Lines[i], FLinearColor::White, (W - TextW) * 0.5f, Top + Row * i, Font, Size);
+	}
+	DrawText(TEXT("LEERTASTE: weiter     ENTER: überspringen"), FLinearColor(0.6f, 0.6f, 0.6f), W * 0.02f, H - Row, Font, Size * 0.75f);
 }

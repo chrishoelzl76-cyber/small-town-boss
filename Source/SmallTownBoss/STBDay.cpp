@@ -184,6 +184,11 @@ void ASTBGameMode::LoadGame()
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
+	int32 Packed = 0;
+	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
+	SkillLevel[0] = FMath::Clamp(Packed % 10, 0, 3);
+	SkillLevel[1] = FMath::Clamp(Packed / 10 % 10, 0, 3);
+	SkillLevel[2] = FMath::Clamp(Packed / 100 % 10, 0, 3);
 	StoryId = FMath::Clamp(FCString::Atoi(*Fields[6]), 0, 2);
 	Day = FMath::Max(1, FCString::Atoi(*Fields[1]));
 	Account = FCString::Atoi(*Fields[2]);
@@ -196,8 +201,18 @@ void ASTBGameMode::LoadGame()
 	}
 }
 
+int32 ASTBGameMode::WeekDue(int32 Week) const
+{
+	// "Freund der Bank": kleinere Raten
+	const int32 Rate = WeekRate(Week);
+	return SkillLevel[2] >= 3 ? Rate * 80 / 100 : Rate;
+}
+
 void ASTBGameMode::NewGame()
 {
+	SkillLevel[0] = SkillLevel[1] = SkillLevel[2] = 0;
+	bSkillMenu = false;
+	SaveSkills();
 	Upgrades = 0;
 	Goods = 0;
 	bFit = false;
@@ -265,7 +280,7 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	GEngine->ClearOnScreenDebugMessages();
 	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
 	Walker->SetHome(Ground, Solids);
-	Walker->WalkSpeed = bFit ? 620.f : 450.f;
+	Walker->WalkSpeed = bFit || SkillLevel[1] >= 3 ? 620.f : 450.f;
 	Walker->SetActorLocationAndRotation(HomeDoor, FRotator(0.f, -125.f, 0.f));
 }
 
@@ -279,6 +294,15 @@ void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
 
 void ASTBGameMode::UpdateSetup(APlayerController* PC)
 {
+	if (SetupStep == 3)
+	{
+		if (UpdateSkills(PC))
+		{
+			GEngine->ClearOnScreenDebugMessages();
+			StartFilm(PC);
+		}
+		return;
+	}
 	const TCHAR* Text = SetupStep == 0 ? TEXT("SMALL TOWN BOSS\nVom Kinderzimmer zum Chef\n\nWer bist du?\n  1  Frau\n  2  Mann")
 		: SetupStep == 1 ? TEXT("Deine Geschichte:\n  1  Das Erbe: Opas Betrieb und 80.000 Euro Schulden (Start: 500 Euro)\n  2  Der Heimkehrer: pleite aus der Großstadt, schlechter Ruf (Start: 200 Euro)\n  3  Der Lottogewinn: 500.000 Euro, und alle wissen es")
 		: TEXT("Womit fängst du an?\n  1  Bus und Taxi\n  2  Wirtshaus\n  3  Werkstatt und Abschleppdienst");
@@ -306,9 +330,8 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 		Branch = Choice;
 		GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Branche"), Branch, GGameUserSettingsIni);
 		NewGame();
-		Phase = 0;
+		SetupStep = 3;
 		GEngine->ClearOnScreenDebugMessages();
-		Tell(Story(StoryId, 1), FColor::Cyan);
 	}
 }
 
@@ -329,6 +352,11 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	int32 Person = INDEX_NONE;
 	int32 Place = INDEX_NONE;
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 600.f;
+	if (bAtBus != Bus->IsDoorOpen())
+	{
+		Bus->ToggleDoor(); // die Tür schwingt auf, wenn du davorstehst
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.6f); }
+	}
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
@@ -670,7 +698,7 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	// Am ersten Tag kommt die Panne früh, sonst zufällig oder gar nicht.
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
 	// Ein gepflegter Bus bleibt nicht liegen, ein vergammelter fast sicher.
-	if (Day != 1 && BusHealth > 60)
+	if (Day != 1 && BusHealth > (SkillLevel[1] >= 2 ? 30 : 60))
 	{
 		NextBreakdown = Bus->GetDrivenDistance() + 1000000000.f;
 	}
@@ -679,6 +707,10 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 		NextBreakdown = Bus->GetDrivenDistance() + FMath::FRandRange(10000.f, 30000.f);
 	}
 	Bus->bParked = false;
+	if (Bus->IsDoorOpen())
+	{
+		Bus->ToggleDoor(); // Tür zu, sonst fährt der Bus nicht
+	}
 	PC->Possess(Bus);
 	Bus->SetDriverView(true); // wie im Bus-Simulator am Steuer, C wechselt die Sicht
 	if (HomeWalker.IsValid())
@@ -714,9 +746,10 @@ void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
 	{
 		// Pünktlich: jeder im Bus gibt 2 Euro
 		++OnTime;
-		Money += Riders.Num() * 2;
+		const int32 Each = SkillLevel[0] >= 2 ? 3 : 2;
+		Money += Riders.Num() * Each;
 		AddRuf(1);
-		Tell(FString::Printf(TEXT("Pünktlich! Trinkgeld: %d Euro"), Riders.Num() * 2), FColor::Green);
+		Tell(FString::Printf(TEXT("Pünktlich! Trinkgeld: %d Euro"), Riders.Num() * Each), FColor::Green);
 	}
 	else if (Late <= 8.f)
 	{
@@ -804,7 +837,7 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const FShiftRoute& Today = Routes[Route];
 	const int32 Contract = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
 	const int32 Tickets = DayTrade(DayRides * 30); // jeder Fahrgast steht für viele über den ganzen Tag
-	BusHealth = FMath::Max(0, BusHealth - (DayEvent == 4 ? 25 : 15));
+	BusHealth = FMath::Max(0, BusHealth - (DayEvent == 4 ? 25 : 15) / (SkillLevel[1] >= 1 ? 2 : 1));
 	const int32 Cleaning = 20 * Piles.Num(); // nicht geputzt: Reinigung
 	const int32 Cash = Money - Cleaning;     // Kassa samt Trinkgeld, abzüglich Ersatzteile und Strafen
 	const int32 Punctual = 200 * OnTime / Today.Count;
@@ -835,7 +868,7 @@ void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 		const int32 Week = Day / 6;
 		const int32 Allowance = FMath::Min(50, FMath::Max(0, Account));
 		Account -= Allowance;
-		int32 Due = FMath::Min(Debt, Arrears + WeekRate(Week));
+		int32 Due = FMath::Min(Debt, Arrears + WeekDue(Week));
 		if (Week == 24 && Debt > 0)
 		{
 			// Zahltag: Die Stadt hilft, wenn der Ruf passt.
@@ -894,6 +927,16 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	if (Phase == 3)
 	{
 		UpdateSetup(PC);
+		return;
+	}
+	if (Phase == 6)
+	{
+		UpdateFilm(DeltaSeconds, PC);
+		return;
+	}
+	if (Phase == 7)
+	{
+		UpdateWake(DeltaSeconds, PC);
 		return;
 	}
 	if (Phase == 0 && Store >= 0)
@@ -956,6 +999,24 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		GEngine->ClearOnScreenDebugMessages();
 	}
 
+	if (bAtPC && bSkillMenu)
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::E))
+		{
+			bSkillMenu = false;
+			GEngine->ClearOnScreenDebugMessages();
+			return;
+		}
+		UpdateSkills(PC);
+		return;
+	}
+	bSkillMenu = false;
+	if (bAtPC && PC->WasInputKeyJustPressed(EKeys::F))
+	{
+		bSkillMenu = true;
+		GEngine->ClearOnScreenDebugMessages();
+		return;
+	}
 	if (bAtPC && bShop)
 	{
 		UpdateShop(PC);
@@ -966,13 +1027,13 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	const int32 Week = (Day - 1) / 6 + 1;
 	if (bAtPC && Branch != 0)
 	{
-		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s wartet: Geh durch die Haustür, die Straße entlang zum Schild %s.\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
-			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday, Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"), Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT")), true, FVector2D(1.4f, 1.4f));
+		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s wartet: Geh durch die Haustür, die Straße entlang zum Schild %s.\n\nF: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
+			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekDue(Week)), ToSaturday, Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"), Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT")), true, FVector2D(1.4f, 1.4f));
 	}
 	if (bAtPC)
 	{
-		const FString MenuText = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n4  Bus ausbauen\n5  Toni richtet den Bus (Zustand %d %%, kostet %d Euro)\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
-			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday,
+		const FString MenuText = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n4  Bus ausbauen\n5  Toni richtet den Bus (Zustand %d %%, kostet %d Euro)\n\nF: Fähigkeiten      E: zurück      (Zweimal ENTF: neues Spiel)"),
+			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekDue(Week)), ToSaturday,
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
 			Routes[2].Name, Routes[2].Info, Routes[2].Pay,

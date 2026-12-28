@@ -50,8 +50,19 @@ ASTBBus::ASTBBus()
 	OutsideParts.Add(AddPart(TEXT("Lower"), Chassis, FVector(0, 0, -50), FVector(900, 260, 140), Red, Cube.Object));
 	OutsideParts.Add(AddPart(TEXT("Windows"), Chassis, FVector(0, 0, 60), FVector(880, 262, 80), Glass, Cube.Object));
 	OutsideParts.Add(AddPart(TEXT("Roof"), Chassis, FVector(0, 0, 120), FVector(900, 260, 40), Red, Cube.Object));
-	DoorPanel = AddPart(TEXT("Door"), Chassis, FVector(320, 133, -10), FVector(110, 6, 210), Cream, Cube.Object);
-	OutsideParts.Add(DoorPanel);
+	// Vordertür: dunkle Öffnung und zwei Flügel mit Fenster an Scharnieren
+	DoorGap = AddPart(TEXT("DoorGap"), Chassis, FVector(320, 131.5f, -10), FVector(108, 1, 208), Black, Cube.Object);
+	OutsideParts.Add(DoorGap);
+	HingeRear = CreateDefaultSubobject<USceneComponent>(TEXT("HingeRear"));
+	HingeRear->SetupAttachment(Chassis);
+	HingeRear->SetRelativeLocation(FVector(265.f, 134.f, -10.f));
+	HingeFront = CreateDefaultSubobject<USceneComponent>(TEXT("HingeFront"));
+	HingeFront->SetupAttachment(Chassis);
+	HingeFront->SetRelativeLocation(FVector(375.f, 134.f, -10.f));
+	AddPart(TEXT("LeafRear"), HingeRear, FVector(27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object);
+	AddPart(TEXT("LeafFront"), HingeFront, FVector(-27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object);
+	AddPart(TEXT("PaneRear"), HingeRear, FVector(27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object);
+	AddPart(TEXT("PaneFront"), HingeFront, FVector(-27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object);
 	AddPart(TEXT("WheelFL"), Body, FVector(290, -125, -110), FVector(100, 40, 80), Black, Cube.Object);
 	AddPart(TEXT("WheelFR"), Body, FVector(290, 125, -110), FVector(100, 40, 80), Black, Cube.Object);
 	AddPart(TEXT("WheelRL"), Body, FVector(-290, -125, -110), FVector(100, 40, 80), Black, Cube.Object);
@@ -747,7 +758,9 @@ void ASTBBus::UpdateEffects(float Dt)
 	}
 
 	DoorSlide = FMath::FInterpConstantTo(DoorSlide, bDoorOpen ? 1.f : 0.f, Dt, 1.5f);
-	DoorPanel->SetRelativeLocation(FVector(320.f - DoorSlide * 115.f, 133.f + DoorSlide * 6.f, -10.f));
+	HingeRear->SetRelativeRotation(FRotator(0.f, DoorSlide * 95.f, 0.f));
+	HingeFront->SetRelativeRotation(FRotator(0.f, DoorSlide * -95.f, 0.f));
+	DoorGap->SetHiddenInGame(DoorSlide < 0.02f);
 }
 
 void ASTBBus::Tick(float DeltaSeconds)

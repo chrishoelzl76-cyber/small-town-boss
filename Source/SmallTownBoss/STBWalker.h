@@ -46,6 +46,7 @@ public:
 	void SetInside(AActor* Bus);
 	bool IsInside() const { return bInside; }
 	bool bNoLook = false; // Mauszeiger ist am Bildschirm
+	bool bFrozen = false; // während Film und Aufwachen
 	float WalkSpeed = 220.f; // draußen schneller
 	bool bTruck = false;     // am Steuer vom Abschleppwagen
 	bool bMate = false;      // zweite Person: Pfeiltasten oder Gamepad

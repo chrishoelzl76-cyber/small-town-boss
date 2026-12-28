@@ -1,0 +1,279 @@
+﻿// Der Einstieg: Film zur gewählten Geschichte, Aufwachen im Kinderzimmer, Fähigkeitenbaum.
+#include "STBGameMode.h"
+#include "STBAudio.h"
+#include "STBLines.h"
+#include "STBWalker.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+
+using namespace STBLines;
+
+namespace
+{
+	const FVector BedRoom(-7000.f, -7000.f, 0.f); // wie das Kinderzimmer
+
+	struct FSTBShot
+	{
+		const TCHAR* Picture; // Datei im Ordner Intro, "betrieb" = Bild zur Branche
+		const TCHAR* Text;    // wird vom Radio erzählt
+	};
+
+	const FSTBShot Films[3][4] =
+	{
+		{
+			{ TEXT("stadt"), TEXT("Das ist Bad Radau. Eine Kirche, ein Wirtshaus und kein Geheimnis, das länger als einen Tag hält.") },
+			{ TEXT("fest"), TEXT("Jetzt ist der Opa tot. Alle warten bei der Testamentseröffnung auf das Sparbuch.") },
+			{ TEXT("betrieb"), TEXT("Du bekommst einen Schlüsselbund, seinen alten Betrieb und einen Ordner voller Mahnungen.") },
+			{ TEXT("titel"), TEXT("Achtzigtausend Euro Schulden, und niemand weiß, wofür. Jetzt bist du der Chef.") },
+		},
+		{
+			{ TEXT("bus"), TEXT("Du wolltest in der Großstadt groß werden. Zurück kommst du mit einem Koffer und zweihundert Euro.") },
+			{ TEXT("stadt"), TEXT("Es regnet. Der Erste, der dich in Bad Radau erkennt, lacht.") },
+			{ TEXT("betrieb"), TEXT("Also fängst du klein an. Mit dem, was da ist, und dem, was keiner mehr wollte.") },
+			{ TEXT("titel"), TEXT("Die ganze Stadt redet über dich. Zeig ihnen, dass sie sich irren.") },
+		},
+		{
+			{ TEXT("zimmer"), TEXT("Ein Abend im Kinderzimmer. Du schaust am Computer auf die Zahlen, und unten schreit der Papa.") },
+			{ TEXT("haus"), TEXT("Fünfhunderttausend Euro. Am nächsten Morgen weiß es schon die Bäckerei.") },
+			{ TEXT("betrieb"), TEXT("Du willst trotzdem selber etwas aufbauen. Geld ersetzt aber kein Können.") },
+			{ TEXT("fest"), TEXT("Verwandte, Vereine und Erfinder stehen Schlange. Wer mag dich, und wer dein Geld?") },
+		},
+	};
+
+	const TCHAR* const WakeFirst = TEXT("Guten Morgen! Aufstehen, du Murmeltier, es ist schon halb acht.");
+	const TCHAR* const WakeStory[3] =
+	{
+		TEXT("Heute ist der Tag. Dein Opa hätte gewollt, dass du pünktlich aufsperrst."),
+		TEXT("Schön, dass du wieder da bist. Wie lange bleibst du eigentlich?"),
+		TEXT("Unten stehen schon drei Leute, die alle behaupten, mit dir verwandt zu sein."),
+	};
+	const TCHAR* const WakeFood = TEXT("Hast du was gegessen?");
+	const TCHAR* const WakeLast = TEXT("Dann raus aus den Federn. Ich mach dir ein Jausenbrot.");
+	constexpr int32 WakeCount = 4;
+
+	const TCHAR* WakeText(int32 Index, int32 Story)
+	{
+		return Index == 0 ? WakeFirst : Index == 1 ? WakeStory[Story] : Index == 2 ? WakeFood : WakeLast;
+	}
+
+	const TCHAR* const SkillNames[3] = { TEXT("Schmäh"), TEXT("Handwerk"), TEXT("Geschäft") };
+	const TCHAR* const SkillText[3][3] =
+	{
+		{ TEXT("Gutes Mundwerk: gute Taten bringen 1 Ruf mehr"), TEXT("Trinkgeldgesicht: pünktlich gibt 3 statt 2 Euro je Gast"), TEXT("Dorfliebling: jeden Morgen 1 Ruf dazu") },
+		{ TEXT("Schrauberhände: dein Bus nutzt sich nur halb so schnell ab"), TEXT("Gut geschmiert: dein Bus bleibt viel seltener liegen"), TEXT("Flinke Beine: zu Fuß immer schnell") },
+		{ TEXT("Startkapital: sofort 1.000 Euro aufs Konto"), TEXT("Guter Riecher: 10 Prozent mehr Umsatz am Tag"), TEXT("Freund der Bank: Wochenraten 20 Prozent niedriger") },
+	};
+}
+
+// ------------------------------------------------------------------ Fähigkeiten
+
+int32 ASTBGameMode::SkillPoints() const
+{
+	// Ein Punkt zum Start, dann alle drei Tage einer
+	return FMath::Max(0, 1 + (Day - 1) / 3 - SkillLevel[0] - SkillLevel[1] - SkillLevel[2]);
+}
+
+void ASTBGameMode::SaveSkills()
+{
+	const int32 Packed = SkillLevel[0] + SkillLevel[1] * 10 + SkillLevel[2] * 100;
+	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+bool ASTBGameMode::UpdateSkills(APlayerController* PC)
+{
+	FString Menu = FString::Printf(TEXT("FÄHIGKEITENBAUM   (freie Punkte: %d)\n"), SkillPoints());
+	for (int32 i = 0; i < 3; ++i)
+	{
+		Menu += FString::Printf(TEXT("\n  %d  %s  (Stufe %d von 3)\n"), i + 1, SkillNames[i], SkillLevel[i]);
+		for (int32 Level = 0; Level < 3; ++Level)
+		{
+			const TCHAR* Mark = Level < SkillLevel[i] ? TEXT("[x]") : Level == SkillLevel[i] ? TEXT("->") : TEXT("  ");
+			Menu += FString::Printf(TEXT("        %s %s\n"), Mark, SkillText[i][Level]);
+		}
+	}
+	Menu += SetupStep == 3 && Phase == 3 ? TEXT("\nWähle deine erste Fähigkeit: 1, 2 oder 3") : TEXT("\n1, 2, 3: lernen     E: zurück");
+	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Menu, true, FVector2D(1.3f, 1.3f));
+
+	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	if (Choice < 0 || SkillPoints() <= 0 || SkillLevel[Choice] >= 3)
+	{
+		return false;
+	}
+	++SkillLevel[Choice];
+	if (Choice == 2 && SkillLevel[2] == 1)
+	{
+		Account += 1000;
+	}
+	SaveSkills();
+	SaveGame();
+	return true;
+}
+
+// ------------------------------------------------------------------ Film
+
+FString ASTBGameMode::FilmPicture() const
+{
+	const FString Name = Films[FMath::Clamp(StoryId, 0, 2)][FMath::Clamp(FilmShot, 0, 3)].Picture;
+	if (Name == TEXT("betrieb"))
+	{
+		return Branch == 1 ? TEXT("wirtshaus") : Branch == 2 ? TEXT("werkstatt") : TEXT("radau");
+	}
+	return Name;
+}
+
+FString ASTBGameMode::FilmText() const
+{
+	return Films[FMath::Clamp(StoryId, 0, 2)][FMath::Clamp(FilmShot, 0, 3)].Text;
+}
+
+void ASTBGameMode::StartFilm(APlayerController* PC)
+{
+	Phase = 6;
+	FilmShot = 0;
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->bFrozen = true;
+	}
+	ShowShot();
+}
+
+void ASTBGameMode::ShowShot()
+{
+	SceneTime = 0.f;
+	float Voice = 0.f;
+	if (Audio)
+	{
+		Audio->Stop(ASTBAudio::Voice);
+		Voice = Audio->Say(RadioVoice, FilmText());
+	}
+	SceneLength = FMath::Max(7.f, Voice + 1.5f);
+}
+
+void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
+{
+	GEngine->ClearOnScreenDebugMessages();
+	SceneTime += DeltaSeconds;
+	const bool bSkipAll = PC->WasInputKeyJustPressed(EKeys::Enter);
+	if (!bSkipAll && SceneTime < SceneLength && !PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+	{
+		return;
+	}
+	if (!bSkipAll && FilmShot < 3)
+	{
+		++FilmShot;
+		ShowShot();
+		return;
+	}
+	if (Audio)
+	{
+		Audio->Stop(ASTBAudio::Voice);
+	}
+	StartWake(PC);
+}
+
+// ------------------------------------------------------------------ Aufwachen
+
+void ASTBGameMode::StartWake(APlayerController* PC)
+{
+	Phase = 7;
+	// Mama ist heute nicht in der Küche, sie kommt zur Tür herein
+	RemovePuppet(Monika, BedRoom + FVector(-520.f, -200.f, 130.f));
+	WakeMum = SpawnPuppet(BedRoom + FVector(-330.f, 200.f, -3.f), 15.f, Monika, false);
+
+	// Du liegst im Bett und schaust zur Tür
+	const FVector Pillow = BedRoom + FVector(195.f, 240.f, 105.f);
+	const FRotator ToDoor = (BedRoom + FVector(-150.f, 170.f, 120.f) - Pillow).Rotation();
+	ACameraActor* Camera = GetWorld()->SpawnActor<ACameraActor>(Pillow, ToDoor);
+	if (Camera)
+	{
+		Camera->GetCameraComponent()->bConstrainAspectRatio = false;
+		WakeCamera = Camera;
+		PC->SetViewTargetWithBlend(Camera);
+	}
+	WakeLine = -1;
+	SceneTime = 0.f;
+	SceneLength = 1.5f; // erst einen Moment Ruhe
+}
+
+void ASTBGameMode::SayWakeLine()
+{
+	SceneTime = 0.f;
+	float Voice = 0.f;
+	if (Audio)
+	{
+		Voice = Audio->Say(Monika, WakeText(WakeLine, FMath::Clamp(StoryId, 0, 2)));
+	}
+	SceneLength = FMath::Max(4.f, Voice + 0.8f);
+}
+
+void ASTBGameMode::UpdateWake(float DeltaSeconds, APlayerController* PC)
+{
+	SceneTime += DeltaSeconds;
+
+	// Mama geht von der Tür ans Bett
+	if (WakeMum.Mouth.IsValid())
+	{
+		const FVector Mouth = WakeMum.Mouth->GetActorLocation();
+		const FVector Goal = BedRoom + FVector(60.f, 135.f, Mouth.Z);
+		const FVector Way(Goal.X - Mouth.X, Goal.Y - Mouth.Y, 0.f);
+		if (Way.Size2D() > 8.f)
+		{
+			const FVector Move = Way * FMath::Min(1.f, 130.f * DeltaSeconds / static_cast<float>(Way.Size2D()));
+			for (const TWeakObjectPtr<AActor>& Part : WakeMum.Parts)
+			{
+				if (Part.IsValid())
+				{
+					Part->SetActorLocation(Part->GetActorLocation() + Move);
+				}
+			}
+		}
+	}
+
+	const bool bNext = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+	if (WakeLine < WakeCount)
+	{
+		if (SceneTime >= SceneLength || bNext)
+		{
+			++WakeLine;
+			if (WakeLine < WakeCount)
+			{
+				SayWakeLine();
+			}
+		}
+	}
+
+	FString Text = WakeLine >= 0 && WakeLine < WakeCount
+		? FString::Printf(TEXT("Mama: \"%s\"\n\nLEERTASTE: weiter"), WakeText(WakeLine, FMath::Clamp(StoryId, 0, 2)))
+		: WakeLine >= WakeCount ? FString(TEXT("E: aufstehen")) : FString(TEXT("..."));
+	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.5f, 1.5f));
+
+	if (PC->WasInputKeyJustPressed(EKeys::Enter) || (WakeLine >= WakeCount && PC->WasInputKeyJustPressed(EKeys::E)))
+	{
+		EndWake(PC);
+	}
+}
+
+void ASTBGameMode::EndWake(APlayerController* PC)
+{
+	// vom Bett zurück in die Küche
+	RemovePuppet(Monika, WakeMum.Mouth.IsValid() ? WakeMum.Mouth->GetActorLocation() : BedRoom);
+	WakeMum = FSTBPuppet();
+	SpawnPuppet(BedRoom + FVector(-520.f, -200.f, -3.f), 180.f, Monika, false);
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->bFrozen = false;
+		Walker->SetActorLocationAndRotation(BedRoom + FVector(40.f, 60.f, 90.f), FRotator(0.f, 180.f, 0.f));
+		PC->SetViewTargetWithBlend(Walker);
+	}
+	if (WakeCamera.IsValid())
+	{
+		WakeCamera->Destroy();
+	}
+	Phase = 0;
+	GEngine->ClearOnScreenDebugMessages();
+}

@@ -21,7 +21,9 @@ namespace
 		StoryReunion, StoryFirstJob, StoryAlexLoan, StoryLie, StoryRepay, StoryTruth,
 		StoryClub, StoryInventor, StoryAdvisor, StoryCrash, StoryFriends,
 		// Besuche, die immer wieder kommen können
-		VisitKid, VisitNeighbour, VisitBrigade, VisitMechanic, VisitPriest, VisitBaker, VisitTeacher, VisitLotto
+		VisitKid, VisitNeighbour, VisitBrigade, VisitMechanic, VisitPriest, VisitBaker, VisitTeacher, VisitLotto,
+		// später dazugekommen (hinten anhängen, die Nummern stehen im Spielstand)
+		StoryDeadline, StoryBakery, StoryBigBuy, StoryRegroup, StoryParty
 	};
 
 	struct FSTBStoryScene
@@ -41,6 +43,7 @@ namespace
 		{ StoryNotebook, -1, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
 		{ StoryAnschreiben, Resi, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
 		{ StoryOffer, Kranz, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
+		{ StoryDeadline, Pichler, 0, 20, false, TEXT("Frau Pichler: \"Bis Ende Woche vier will ich die 5.000 Euro sehen. Ich vergess nichts.\""), TEXT(""), TEXT("") },
 		{ StorySecret, Sepp, 0, 30, false, TEXT("Jetzt verstehst du das Notizbuch: Opa hat heimlich Leuten geholfen, der halben Stadt.\nDie Leute erzählen es dir selber. (Ruf +8)"), TEXT(""), TEXT("") },
 
 		{ StoryReunion, Dominik, 1, 3, true, TEXT("Klassentreffen. Alle fragen, was du in der Großstadt gemacht hast.\nSagst du die Wahrheit?"), TEXT("Ehrlich: es ist schiefgegangen (Ruf +8)"), TEXT("Prahlen: Geschäftsführer, was sonst (Ruf +15)") },
@@ -50,10 +53,15 @@ namespace
 		{ StoryRepay, Alex, 1, 28, false, TEXT("Zahltag bei Alex."), TEXT(""), TEXT("") },
 		{ StoryTruth, Hanni, 1, 32, false, TEXT("Das ganze Dorf redet über die Großstadt. Und dann sagt die Wirtin: \"Na und? Jetzt bist du da.\" (Ruf +8)"), TEXT(""), TEXT("") },
 
+		{ StoryParty, Moser, 1, 38, false, TEXT("Die Bürgermeisterin: \"Zu deiner Eröffnungsfeier kommt das halbe Dorf. Die andere Hälfte schaut beim Fenster raus.\" (Ruf +10)"), TEXT(""), TEXT("") },
+
+		{ StoryBakery, Leni, 2, 2, false, TEXT("Leni: \"Fünfhunderttausend! Nein, von mir weiß es keiner. Nur die ganze Schlange.\""), TEXT(""), TEXT("") },
 		{ StoryClub, Ferdl, 2, 3, true, TEXT("Die Feuerwehr, die Blasmusik und ein Cousin dritten Grades stehen vor der Tür."), TEXT("Jedem etwas geben (-5.000 Euro, Ruf +10)"), TEXT("Tür zu (Ruf -4)") },
+		{ StoryBigBuy, Toni, 2, 5, true, TEXT("Toni: \"Mit so viel Geld fängst du nicht klein an. Alles neu und alles groß, oder?\""), TEXT("Groß einkaufen (-50.000 Euro, Ruf +6)"), TEXT("Klein anfangen (Ruf +2)") },
 		{ StoryInventor, Ziegler, 2, 8, true, TEXT("Ein Erfinder braucht 20.000 Euro für die selbstfahrende Schubkarre."), TEXT("Investieren (-20.000 Euro)"), TEXT("Nein danke") },
 		{ StoryAdvisor, Mario, 2, 14, true, TEXT("Ein charmanter Berater hat eine todsichere Anlage: \"Nur heute. Alle vertrauen mir.\"\nSein Ausweis ist an der Ecke überklebt."), TEXT("400.000 Euro anlegen"), TEXT("Höflich hinauswerfen (Ruf +5)") },
 		{ StoryCrash, Nicole, 2, 18, false, TEXT("Der Berater ist weg. Am Friseurtisch liegt nur noch seine Visitenkarte."), TEXT(""), TEXT("") },
+		{ StoryRegroup, Walter, 2, 24, false, TEXT("Walter: \"Geld kommt und geht, zwei Hände hast du noch. Morgen sperrst du auf, ich helf dir.\" (Ruf +8)"), TEXT(""), TEXT("") },
 		{ StoryFriends, Benedikt, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
 
 		// Story -1: an irgendeinem Tag
@@ -85,7 +93,7 @@ void ASTBGameMode::RollDayEvent()
 
 int32 ASTBGameMode::DayTrade(int32 Amount) const
 {
-	const int32 Percent = DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100;
+	const int32 Percent = (DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100) + (SkillLevel[2] >= 2 ? 10 : 0);
 	return Amount * Percent / 100;
 }
 
@@ -94,6 +102,10 @@ void ASTBGameMode::OpenMorning()
 	CloseDoor();
 	Phase = 4;
 	Ending = 0;
+	if (SkillLevel[0] >= 3)
+	{
+		Ruf = FMath::Min(100, Ruf + 1); // "Dorfliebling"
+	}
 	const int32 Weekday = (Day - 1) % 6;
 	const int32 Week = (Day - 1) / 6 + 1;
 	Mail = FString::Printf(TEXT("GUTEN MORGEN. Tag %d, Woche %d\nGestern übrig: %d Euro.   Konto: %d Euro.   Ruf: %d\n%s"), Day, Week, LastProfit, Account, Ruf, EventTexts[FMath::Clamp(DayEvent, 0, 4)]);
@@ -258,7 +270,15 @@ void ASTBGameMode::UpdateVisit(APlayerController* PC)
 	case StorySecret:
 	case StoryTruth:
 	case StoryFriends:
+	case StoryRegroup:
 		AddRuf(8);
+		break;
+	case StoryParty:
+		AddRuf(10);
+		break;
+	case StoryBigBuy:
+		if (bYes) { Account -= FMath::Min(50000, FMath::Max(0, Account)); AddRuf(6); }
+		else { AddRuf(2); }
 		break;
 	case StoryLie:
 		AddRuf(bHonest ? 5 : -25);

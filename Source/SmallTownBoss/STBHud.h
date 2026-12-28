@@ -25,6 +25,11 @@ public:
 	int32 ButtonAt(float X, float Y) const; // 0 = daneben, sonst Münzwert in Cent oder eine Taste
 
 private:
+	UPROPERTY()
+	class UTexture2D* FilmImage = nullptr;
+	FString FilmLoaded;
+	void DrawFilm(const class ASTBGameMode& Game);
+
 	TArray<FSTBButton> Buttons;
 	void Coin(float CenterX, float CenterY, float Radius, int32 Value, float Scale);
 	void Label(const FString& Text, const FLinearColor& Color, float X, float Y, float Size);

@@ -298,6 +298,11 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		ServerPlace(GetActorLocation(), static_cast<float>(GetActorRotation().Yaw));
 	}
 
+	if (bFrozen)
+	{
+		return;
+	}
+
 	if (bTruck)
 	{
 		// W Gas, S Bremse und rückwärts, A/D lenken. Die Maus schaut nur hinauf und hinunter.

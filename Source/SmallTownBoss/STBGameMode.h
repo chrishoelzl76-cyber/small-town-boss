@@ -109,6 +109,12 @@ class ASTBGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	// Für das Bild am Schirm während des Films
+	bool IsFilm() const { return Phase == 6; }
+	FString FilmPicture() const;
+	FString FilmText() const;
+	float FilmProgress() const { return SceneLength > 0.f ? SceneTime / SceneLength : 0.f; }
+
 	// Online-Gast: dieselbe Stadt auf seinem Rechner bauen (nur Kulisse, ohne Spielablauf)
 	static bool BuildGuestWorld(UWorld* World, TArray<FSTBRect>& OutSolids);
 
@@ -273,7 +279,30 @@ private:
 	int32 MamaLine = 0;
 
 	// Spielstart und Stadt zu Fuß
-	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche
+	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche, 3 erste Fähigkeit
+
+	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, je drei Stufen
+	int32 SkillLevel[3] = { 0, 0, 0 };
+	bool bSkillMenu = false;
+	int32 SkillPoints() const;
+	bool UpdateSkills(APlayerController* PC);   // true = etwas gelernt
+	void SaveSkills();
+	int32 WeekDue(int32 Week) const;
+
+	// Film am Anfang und Aufwachen
+	int32 FilmShot = 0;
+	float SceneTime = 0.f;
+	float SceneLength = 0.f;
+	int32 WakeLine = -1;
+	FSTBPuppet WakeMum;
+	TWeakObjectPtr<AActor> WakeCamera;
+	void StartFilm(APlayerController* PC);
+	void ShowShot();
+	void UpdateFilm(float DeltaSeconds, APlayerController* PC);
+	void StartWake(APlayerController* PC);
+	void SayWakeLine();
+	void UpdateWake(float DeltaSeconds, APlayerController* PC);
+	void EndWake(APlayerController* PC);
 	int32 StoryId = 0;                     // 0 Erbe, 1 Heimkehrer, 2 Lottogewinn
 	bool bHaveSave = false;
 	bool bOutside = false;

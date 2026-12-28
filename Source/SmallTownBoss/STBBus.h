@@ -115,7 +115,13 @@ private:
 	UCameraComponent* DriverCamera;
 
 	UPROPERTY()
-	UStaticMeshComponent* DoorPanel;
+	UStaticMeshComponent* DoorGap; // dunkle Öffnung hinter den Flügeln
+
+	UPROPERTY()
+	USceneComponent* HingeRear;
+
+	UPROPERTY()
+	USceneComponent* HingeFront;
 
 	UPROPERTY()
 	UStaticMeshComponent* SteeringWheel;
