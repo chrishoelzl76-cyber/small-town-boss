@@ -8,7 +8,10 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/TextRenderActor.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -54,22 +57,102 @@ namespace
 		return 0;
 	}
 
-	const TCHAR* Story(int32 Day)
+	const TCHAR* Story(int32 Id, int32 Day)
 	{
+		if (Id == 1)
+		{
+			if (Day == 1) { return TEXT("Du steigst im Regen aus dem Bus, und der Erste, der dich erkennt, lacht."); }
+			if (Day <= 6) { return TEXT("Mama fragt, wie lange du bleibst. Das Bett ist zu kurz."); }
+			if (Day <= 18) { return TEXT("Rudi Kranz bietet dir Arbeit an. Die Bedingungen sind mies."); }
+			return TEXT("Im Dorf reden sie, was in der Großstadt wirklich passiert ist.");
+		}
+		if (Id == 2)
+		{
+			if (Day == 1) { return TEXT("Die Ziehung am PC im Kinderzimmer. Unten schreit Papa. 500.000 Euro!"); }
+			if (Day <= 6) { return TEXT("Geheim halten? Am nächsten Morgen weiß es schon die Bäckerei."); }
+			if (Day <= 18) { return TEXT("Vereine, Verwandte und Erfinder stehen Schlange. Alle wollen Geld."); }
+			return TEXT("Ein charmanter Berater hat eine sichere Anlage. Schau genau hin.");
+		}
 		if (Day == 1) { return TEXT("Testamentseröffnung: Alle erwarten ein Sparbuch. Opa hinterlässt dir Schlüssel, einen alten Bus und 80.000 Euro Schulden."); }
 		if (Day == 2) { return TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge. Wofür hat er so viel Geld gebraucht?"); }
 		if (Day <= 4) { return TEXT("Oma Resi: Beim Opa hab ich immer anschreiben dürfen, gell?"); }
 		if (Day <= 6) { return TEXT("Am Samstag will die Bank die erste Rate. Frau Pichler vergisst nichts."); }
-		if (Day <= 12) { return TEXT("Rudi Kranz: Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen. Überleg nicht zu lang."); }
+		if (Day <= 12) { return TEXT("Rudi Kranz: Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen."); }
 		if (Day <= 24) { return TEXT("Frau Pichler: Bis zum Herbst will ich 5.000 Euro auf meinem Tisch sehen."); }
 		if (Day <= 48) { return TEXT("Die Namen im Notizbuch: Leute, denen Opa heimlich geholfen hat."); }
 		return TEXT("Die Stadt redet über dich. Diesmal gut, wenn dein Ruf passt.");
+	}
+
+	// Stadt zu Fuß
+	const FVector HomeDoor(800.f, 1000.f, 90.f);
+	const FVector BusSpot(0.f, 200.f, 90.f);
+
+	struct FTownPlace
+	{
+		const TCHAR* Sign;
+		float X;
+		float Side; // +1 Nordseite, -1 Südseite
+		FLinearColor Color;
+		const TCHAR* Closed;
+	};
+
+	const FTownPlace Places[] =
+	{
+		{ TEXT("BÄCKEREI"), 2000.f, 1.f, FLinearColor(0.8f, 0.45f, 0.1f), TEXT("Die Semmeln duften. Einkaufen kommt noch.") },
+		{ TEXT("WIRTSHAUS"), 3600.f, 1.f, FLinearColor(0.3f, 0.05f, 0.02f), TEXT("Zugesperrt. Das Wirtshaus wird als Nächstes spielbar.") },
+		{ TEXT("BANK"), 5200.f, 1.f, FLinearColor(0.02f, 0.1f, 0.4f), TEXT("Frau Pichler: Schön, dass Sie vorbeischauen. Geschäfte kommen noch.") },
+		{ TEXT("TRAFIK"), 6800.f, 1.f, FLinearColor(0.05f, 0.3f, 0.08f), TEXT("Heute nur Lotto. Einkaufen kommt noch.") },
+		{ TEXT("FRISEUR"), 2000.f, -1.f, FLinearColor(0.6f, 0.05f, 0.3f), TEXT("Nicoles Salon. Termine kommen noch.") },
+		{ TEXT("IMBISS"), 3600.f, -1.f, FLinearColor(0.7f, 0.1f, 0.02f), TEXT("Eine Leberkässemmel geht immer. Einkaufen kommt noch.") },
+	};
+
+	struct FTownPerson
+	{
+		int32 Figure;
+		float X;
+		float Y;
+	};
+
+	const FTownPerson Townsfolk[] =
+	{
+		{ Resi, 2250.f, 780.f }, { Franzi, 3850.f, 780.f }, { Gruber, 5000.f, 780.f },
+		{ Nicole, 2250.f, -780.f }, { Karl, 3100.f, -780.f }, { Sepp, 4600.f, -780.f },
+	};
+
+	// Figur aus Klötzen; Facing: wohin sie schaut (+1 oder -1 entlang Y)
+	void SpawnTownPerson(UWorld* World, const FVector& Base, float Facing, const FLinearColor& Coat, const FLinearColor& Hair)
+	{
+		const FLinearColor Skin(0.65f, 0.35f, 0.22f);
+		const FLinearColor Dark(0.01f, 0.01f, 0.01f);
+		auto Box = [World, &Base](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+		{
+			STBShapes::Box(World, Base + FVector(X, Y, Z), Size, Color, false);
+		};
+		Box(0, 0, 45, FVector(36, 30, 86), FLinearColor(0.02f, 0.03f, 0.08f));
+		Box(0, 0, 118, FVector(56, 34, 62), Coat);
+		Box(0, 0, 168, FVector(38, 38, 38), Skin);
+		Box(0, 0, 191, FVector(42, 42, 12), Hair);
+		Box(-8, Facing * 19.f, 172, FVector(6, 3, 6), Dark);
+		Box(8, Facing * 19.f, 172, FVector(6, 3, 6), Dark);
+	}
+
+	void SpawnLabel(UWorld* World, const FVector& At, float Yaw, const TCHAR* Text, float Size)
+	{
+		ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At, FRotator(0.f, Yaw, 0.f));
+		if (Label)
+		{
+			UTextRenderComponent* Render = Label->GetTextRender();
+			Render->SetText(FText::FromString(Text));
+			Render->SetWorldSize(Size);
+			Render->SetHorizontalAlignment(EHTA_Center);
+			Render->SetTextRenderColor(FColor::White);
+		}
 	}
 }
 
 void ASTBGameMode::SaveGame() const
 {
-	FString Data = FString::Printf(TEXT("1;%d;%d;%d;%d;%d"), Day, Account, Debt, Arrears, Ruf);
+	FString Data = FString::Printf(TEXT("2;%d;%d;%d;%d;%d;%d"), Day, Account, Debt, Arrears, Ruf, StoryId);
 	for (int32 i = 0; i < Hearts.Num(); ++i)
 	{
 		Data += FString::Printf(TEXT(";%d"), Hearts[i]);
@@ -86,31 +169,203 @@ void ASTBGameMode::LoadGame()
 	}
 	TArray<FString> Fields;
 	Data.ParseIntoArray(Fields, TEXT(";"), true);
-	if (Fields.Num() < 6)
+	if (Fields.Num() < 7 || FCString::Atoi(*Fields[0]) != 2)
 	{
-		return;
+		return; // alter Teststand: neu beginnen
 	}
+	bHaveSave = true;
+	StoryId = FMath::Clamp(FCString::Atoi(*Fields[6]), 0, 2);
 	Day = FMath::Max(1, FCString::Atoi(*Fields[1]));
 	Account = FCString::Atoi(*Fields[2]);
 	Debt = FCString::Atoi(*Fields[3]);
 	Arrears = FCString::Atoi(*Fields[4]);
 	Ruf = FMath::Clamp(FCString::Atoi(*Fields[5]), 0, 100);
-	for (int32 i = 0; i < Hearts.Num() && i + 6 < Fields.Num(); ++i)
+	for (int32 i = 0; i < Hearts.Num() && i + 7 < Fields.Num(); ++i)
 	{
-		Hearts[i] = FCString::Atoi(*Fields[i + 6]);
+		Hearts[i] = FCString::Atoi(*Fields[i + 7]);
 	}
 }
 
 void ASTBGameMode::NewGame()
 {
+	// Startwerte je Geschichte (Tab "Zahlen")
 	Day = 1;
-	Account = 500;
-	Debt = 80000;
+	Account = StoryId == 0 ? 500 : StoryId == 1 ? 200 : 500000;
+	Debt = StoryId == 0 ? 80000 : 0;
 	Arrears = 0;
-	Ruf = 50;
+	Ruf = StoryId == 0 ? 50 : StoryId == 1 ? 20 : 60;
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
+	bHaveSave = true;
 	SaveGame();
+}
+
+void ASTBGameMode::BuildStreetLife()
+{
+	UWorld* World = GetWorld();
+	for (const FTownPlace& Place : Places)
+	{
+		// Tafel und Vordach am Haus, Schrift zur Straße
+		const float Y = Place.Side * 1040.f;
+		STBShapes::Box(World, FVector(Place.X, Y, 330.f), FVector(620, 20, 130), Place.Color, false);
+		STBShapes::Box(World, FVector(Place.X, Y - Place.Side * 40.f, 240.f), FVector(700, 90, 14), Place.Color, false);
+		STBShapes::Box(World, FVector(Place.X, Y, 110.f), FVector(130, 12, 220), FLinearColor(0.08f, 0.04f, 0.01f), false);
+		SpawnLabel(World, FVector(Place.X, Y - Place.Side * 14.f, 300.f), Place.Side > 0.f ? -90.f : 90.f, Place.Sign, 90.f);
+	}
+
+	// Das Elternhaus
+	STBShapes::Box(World, FVector(800, 1420, 220), FVector(620, 700, 440), FLinearColor(0.75f, 0.6f, 0.3f));
+	STBShapes::Box(World, FVector(800, 1420, 470), FVector(680, 760, 60), FLinearColor(0.35f, 0.05f, 0.02f), false);
+	STBShapes::Box(World, FVector(800, 1066, 110), FVector(130, 12, 220), FLinearColor(0.1f, 0.04f, 0.01f), false);
+	SpawnLabel(World, FVector(800, 1055, 280), -90.f, TEXT("DAHEIM"), 70.f);
+	Solids.Add(FSTBRect{ 450.f, 1030.f, 1150.f, 1800.f });
+	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Werkstatt
+	// Der geparkte Bus
+	Solids.Add(FSTBRect{ -500.f, 40.f, 500.f, 360.f });
+
+	for (const FTownPerson& Person : Townsfolk)
+	{
+		const float Facing = Person.Y > 0.f ? -1.f : 1.f;
+		SpawnTownPerson(World, FVector(Person.X, Person.Y, -5.f), Facing, Figures[Person.Figure].Coat, Figures[Person.Figure].Hair);
+		SpawnLabel(World, FVector(Person.X, Person.Y, 215.f), Facing * 90.f, Figures[Person.Figure].Name, 28.f);
+		Solids.Add(FSTBRect{ Person.X - 45.f, Person.Y - 35.f, Person.X + 45.f, Person.Y + 35.f });
+	}
+}
+
+void ASTBGameMode::GoOutside(ASTBWalker* Walker)
+{
+	bOutside = true;
+	bAtPC = false;
+	GEngine->ClearOnScreenDebugMessages();
+	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+	Walker->SetHome(Ground, Solids);
+	Walker->WalkSpeed = 450.f;
+	Walker->SetActorLocationAndRotation(HomeDoor, FRotator(0.f, -125.f, 0.f));
+}
+
+void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
+{
+	// Neu aufstellen wie beim Aufwachen, die gewählte Route bleibt
+	const int32 Keep = PlannedRoute;
+	EnterRoom(PC, Bus);
+	PlannedRoute = Keep;
+}
+
+void ASTBGameMode::UpdateSetup(APlayerController* PC)
+{
+	const TCHAR* Text = SetupStep == 0 ? TEXT("SMALL TOWN BOSS\nVom Kinderzimmer zum Chef\n\nWer bist du?\n  1  Frau\n  2  Mann")
+		: SetupStep == 1 ? TEXT("Deine Geschichte:\n  1  Das Erbe: Opas Betrieb und 80.000 Euro Schulden (Start: 500 Euro)\n  2  Der Heimkehrer: pleite aus der Großstadt, schlechter Ruf (Start: 200 Euro)\n  3  Der Lottogewinn: 500.000 Euro, und alle wissen es")
+		: TEXT("Womit fängst du an?\n  1  Bus und Taxi\n  2  Wirtshaus  (kommt als Nächstes)\n  3  Werkstatt  (kommt später)");
+	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.5f, 1.5f));
+
+	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	if (Choice < 0)
+	{
+		return;
+	}
+	if (SetupStep == 0 && Choice < 2)
+	{
+		bFahrerin = Choice == 0;
+		GConfig->SetBool(TEXT("SmallTownBoss"), TEXT("Fahrerin"), bFahrerin, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+		SetupStep = 1;
+	}
+	else if (SetupStep == 1)
+	{
+		StoryId = Choice;
+		SetupStep = 2;
+	}
+	else if (SetupStep == 2)
+	{
+		if (Choice != 0)
+		{
+			Tell(TEXT("Diese Branche ist noch nicht gebaut. Nimm vorerst 1."), FColor::Yellow);
+			return;
+		}
+		NewGame();
+		Phase = 0;
+		GEngine->ClearOnScreenDebugMessages();
+		Tell(Story(StoryId, 1), FColor::Cyan);
+	}
+}
+
+void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	const FVector Here = Walker->GetActorLocation();
+	const bool bToWork = PlannedRoute >= 0;
+	const FVector Goal = bToWork ? BusSpot : HomeDoor;
+	if (Marker)
+	{
+		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
+	}
+
+	// Was ist in Reichweite?
+	FString Prompt;
+	int32 Person = INDEX_NONE;
+	int32 Place = INDEX_NONE;
+	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 600.f;
+	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
+	for (int32 i = 0; i < 6; ++i)
+	{
+		if (FVector::Dist2D(Here, FVector(Townsfolk[i].X, Townsfolk[i].Y, 90.f)) < 200.f)
+		{
+			Person = i;
+		}
+		if (FVector::Dist2D(Here, FVector(Places[i].X, Places[i].Side * 960.f, 90.f)) < 220.f)
+		{
+			Place = i;
+		}
+	}
+	if (bAtBus)
+	{
+		Prompt = bToWork ? TEXT("E: einsteigen und die Schicht beginnen") : TEXT("Dein Bus. Wähle zuerst daheim am PC eine Route.");
+	}
+	else if (bAtDoor)
+	{
+		Prompt = TEXT("E: hineingehen");
+	}
+	else if (Person != INDEX_NONE)
+	{
+		Prompt = FString::Printf(TEXT("E: %s anreden"), Figures[Townsfolk[Person].Figure].Name);
+	}
+	else if (Place != INDEX_NONE)
+	{
+		Prompt = FString::Printf(TEXT("E: %s"), Places[Place].Sign);
+	}
+
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Bad Radau, Tag %d.  %s: %d m  (grüner Turm)     W/A/S/D gehen, Maus umsehen"), Day, bToWork ? TEXT("Zum Bus") : TEXT("Nach Hause"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Here, Goal)) / 100.f)));
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Prompt);
+
+	if (!PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		return;
+	}
+	if (bAtBus && bToWork)
+	{
+		const int32 Route2 = PlannedRoute;
+		PlannedRoute = -1;
+		bOutside = false;
+		StartShift(Route2, PC, Bus);
+	}
+	else if (bAtDoor)
+	{
+		GoInside(PC, Bus);
+	}
+	else if (Person != INDEX_NONE)
+	{
+		const int32 Who = Townsfolk[Person].Figure;
+		const TCHAR* Line = Figures[Who].Talk[TalkCount % 4];
+		++TalkCount;
+		Tell(FString::Printf(TEXT("%s: %s"), Figures[Who].Name, Line), FColor::Green);
+		if (Audio)
+		{
+			Audio->Say(Who, Line);
+		}
+	}
+	else if (Place != INDEX_NONE)
+	{
+		Tell(Places[Place].Closed, FColor::White);
+	}
 }
 
 void ASTBGameMode::BuildRoom()
@@ -277,6 +532,8 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 {
 	Phase = 0;
 	bNewGameArmed = false;
+	bOutside = false;
+	PlannedRoute = -1;
 	ResetBus(Bus);
 	Bus->bParked = true;
 	SetNightTime(false, Bus);
@@ -494,7 +751,7 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 		const int32 Allowance = FMath::Min(50, FMath::Max(0, Account));
 		Account -= Allowance;
 		int32 Due = FMath::Min(Debt, Arrears + WeekRate(Week));
-		if (Week == 24)
+		if (Week == 24 && Debt > 0)
 		{
 			// Zahltag: Die Stadt hilft, wenn der Ruf passt.
 			const int32 Help = FMath::Min(Debt, FMath::Min(10000, Ruf * 100));
@@ -512,7 +769,7 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 			Ruf = FMath::Max(0, Ruf - 5);
 			Report += FString::Printf(TEXT("\nFrau Pichler: Da fehlen %d Euro. Nächste Woche, ja? (Ruf -5)"), Arrears);
 		}
-		if (Debt <= 0)
+		if (Debt <= 0 && StoryId == 0)
 		{
 			Report += TEXT("\n\nDIE SCHULDEN SIND WEG. Der Betrieb gehört dir!");
 		}
@@ -532,6 +789,16 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	{
 		return;
 	}
+	if (Phase == 3)
+	{
+		UpdateSetup(PC);
+		return;
+	}
+	if (Phase == 0 && bOutside)
+	{
+		UpdateTown(PC, Walker, Bus);
+		return;
+	}
 	if (Phase == 2)
 	{
 		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Report, true, FVector2D(1.4f, 1.4f));
@@ -547,7 +814,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	const FVector Here = Walker->GetActorLocation() - RoomAt;
 	const FVector Forward = Walker->GetActorForwardVector();
 	const FVector2D Spots[] = { FVector2D(240.f, -20.f), FVector2D(-520.f, -200.f), FVector2D(-730.f, 230.f), FVector2D(110.f, 200.f), FVector2D(-890.f, 0.f) };
-	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route wählen)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (Opas Notizbuch)"), TEXT("E: Haustür") };
+	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route wählen)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (nachdenken)"), TEXT("E: Haustür") };
 	int32 Target = INDEX_NONE;
 	float Best = 190.f;
 	for (int32 i = 0; i < 5; ++i)
@@ -571,7 +838,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	const int32 Week = (Day - 1) / 6 + 1;
 	if (bAtPC)
 	{
-		const FString Menu = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Opas Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
+		const FString Menu = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
 			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday,
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
@@ -582,9 +849,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		{
 			if (bNewGameArmed)
 			{
-				NewGame();
 				bNewGameArmed = false;
-				Tell(TEXT("Neues Spiel."), FColor::Yellow);
+				bAtPC = false;
+				Phase = 3;
+				SetupStep = 0;
+				GEngine->ClearOnScreenDebugMessages();
 			}
 			else
 			{
@@ -602,7 +871,10 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
 		if (Choice >= 0)
 		{
-			StartShift(Choice, PC, Bus);
+			PlannedRoute = Choice;
+			bAtPC = false;
+			GEngine->ClearOnScreenDebugMessages();
+			Tell(FString::Printf(TEXT("%s gewählt. Geh durch die Haustür zum Bus."), Routes[Choice].Name), FColor::Green);
 		}
 		return;
 	}
@@ -632,10 +904,10 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	}
 	else if (Target == 3)
 	{
-		Tell(Story(Day), FColor::Cyan);
+		Tell(Story(StoryId, Day), FColor::Cyan);
 	}
 	else
 	{
-		Tell(TEXT("Draußen wartet der Bus. Such dir zuerst am PC eine Route aus."), FColor::White);
+		GoOutside(Walker);
 	}
 }

@@ -52,6 +52,7 @@ void ASTBGameMode::StartPlay()
 	Talks.Init(0, FigureCount);
 	LineCount.Init(0, FigureCount * 4);
 	BuildRoom();
+	BuildStreetLife();
 	LoadGame();
 	Super::StartPlay();
 }
@@ -116,8 +117,10 @@ void ASTBGameMode::BuildTown()
 		{
 			const float H = Random.FRandRange(400.f, 800.f);
 			STBShapes::Box(World, FVector(P, Edge, H / 2), FVector(900, 700, H), Walls[Random.RandRange(0, 3)]);
+			Solids.Add(FSTBRect{ P - 480.f, Edge - 380.f, P + 480.f, Edge + 380.f });
 			const float H2 = Random.FRandRange(400.f, 800.f);
 			STBShapes::Box(World, FVector(Edge, P, H2 / 2), FVector(700, 900, H2), Walls[Random.RandRange(0, 3)]);
+			Solids.Add(FSTBRect{ Edge - 380.f, P - 480.f, Edge + 380.f, P + 480.f });
 		}
 	}
 
@@ -1433,6 +1436,11 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		bStarted = true;
 		EnterRoom(PC, Bus);
+		if (!bHaveSave)
+		{
+			Phase = 3; // Spielstart: Figur, Geschichte, Branche
+			SetupStep = 0;
+		}
 	}
 	if (Phase != 1)
 	{

@@ -1,6 +1,7 @@
 ﻿#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
+#include "STBWalker.h"
 #include "STBGameMode.generated.h"
 
 class ASTBBus;
@@ -145,6 +146,20 @@ private:
 	bool bThiefSeen = false;               // höchstens ein Dieb je Schicht
 	int32 PapaLine = 0;
 	int32 MamaLine = 0;
+
+	// Spielstart und Stadt zu Fuß
+	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche
+	int32 StoryId = 0;                     // 0 Erbe, 1 Heimkehrer, 2 Lottogewinn
+	bool bHaveSave = false;
+	bool bOutside = false;
+	int32 PlannedRoute = -1;               // am PC gewählt, Start erst beim Bus
+	int32 TalkCount = 0;
+	TArray<FSTBRect> Solids;               // Häuser: hier kann man nicht durch
+	void BuildStreetLife();
+	void UpdateSetup(APlayerController* PC);
+	void UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void GoOutside(ASTBWalker* Walker);
+	void GoInside(APlayerController* PC, ASTBBus* Bus);
 
 	UPROPERTY()
 	AActor* Marker = nullptr;

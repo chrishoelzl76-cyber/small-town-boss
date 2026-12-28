@@ -178,7 +178,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 
 	if (Walk != 0.f || Side != 0.f)
 	{
-		const FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * 220.f * DeltaSeconds;
+		const FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * WalkSpeed * DeltaSeconds;
 		bool bBlocked = false;
 		if (bInside && Obstacle.IsValid())
 		{

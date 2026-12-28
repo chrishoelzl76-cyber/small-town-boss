@@ -33,6 +33,7 @@ public:
 	// Im Bus: Ich-Perspektive, nur zwischen den Sitzen
 	void SetInside(AActor* Bus);
 	bool IsInside() const { return bInside; }
+	float WalkSpeed = 220.f; // draußen schneller
 
 	// Daheim: Ich-Perspektive, frei durch die Räume
 	void SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture);
