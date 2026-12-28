@@ -1913,6 +1913,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		OpenMenu(PC, true); // zuerst der Startbildschirm
 		return;
 	}
+	MoveTown(DeltaSeconds);
 	AnimateMouths(DeltaSeconds);
 	UpdateMatePlayer(PC);
 	if (Phase != 1)

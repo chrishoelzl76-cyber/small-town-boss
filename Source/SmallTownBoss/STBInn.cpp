@@ -87,6 +87,8 @@ FSTBPuppet ASTBGameMode::SpawnPuppet(const FVector& Base, float Yaw, int32 Figur
 {
 	FSTBPuppet Puppet;
 	Puppet.Figure = Figure;
+	Puppet.Base = Base;
+	Puppet.Yaw = Yaw;
 	if (!bSitting && SpawnModel(Puppet, Base, Yaw, Figure))
 	{
 		Puppets.Add(Puppet);

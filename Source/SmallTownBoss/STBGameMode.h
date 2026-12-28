@@ -4,6 +4,7 @@
 #include "STBWalker.h"
 #include "STBGameMode.generated.h"
 
+class UAnimSequence;
 class ASTBBus;
 class ASTBHud;
 class ASTBWalker;
@@ -48,6 +49,14 @@ struct FSTBTill
 	TArray<int32> Coins;
 };
 
+// Jemand, der auf der Straße auf und ab geht
+struct FSTBStroll
+{
+	FVector Pos = FVector::ZeroVector;
+	float Target = 0.f; // wohin auf dem Gehsteig
+	float Wait = 0.f;   // Sekunden Pause
+};
+
 // Eine Figur aus Klötzen in der Welt, mit beweglichem Mund
 struct FSTBPuppet
 {
@@ -55,6 +64,12 @@ struct FSTBPuppet
 	TWeakObjectPtr<AActor> Mouth;
 	TWeakObjectPtr<AActor> Label;
 	TArray<TWeakObjectPtr<AActor>> Parts;
+	FVector Base = FVector::ZeroVector; // wo sie steht
+	float Yaw = 0.f;
+	bool bModel = false;                // echtes Figurenmodell statt Klötze
+	bool bWalking = false;
+	TWeakObjectPtr<UAnimSequence> Idle;
+	TWeakObjectPtr<UAnimSequence> Walk;
 };
 
 // Etwas aus Klötzen, das man verschieben kann (Autos, Abschleppwagen)
@@ -500,6 +515,9 @@ private:
 	TArray<TWeakObjectPtr<AActor>> HousePieces;
 	TArray<TWeakObjectPtr<AActor>> TownNames; // Namensschilder der Leute auf der Straße
 	TArray<bool> TownAway;
+	TArray<FSTBStroll> TownStroll;
+	void MoveTown(float DeltaSeconds);
+	void PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, bool bWalking); // STBModels.cpp
 	TArray<int32> GiftDay;
 	void SaveLife();
 	void LoadLife();

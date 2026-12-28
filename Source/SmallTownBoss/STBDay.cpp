@@ -14,6 +14,7 @@
 #include "Engine/TextRenderActor.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Misc/FileHelper.h"
@@ -141,6 +142,7 @@ namespace
 			Render->SetWorldSize(Size);
 			Render->SetHorizontalAlignment(EHTA_Center);
 			Render->SetTextRenderColor(FColor::White);
+			Render->SetMobility(EComponentMobility::Movable); // Schilder gehen mit den Leuten mit
 		}
 		return Label;
 	}
@@ -281,10 +283,15 @@ void ASTBGameMode::BuildStreetLife()
 	for (const FTownPerson& Person : Townsfolk)
 	{
 		const float Facing = Person.Y > 0.f ? -1.f : 1.f;
-		SpawnPuppet(FVector(Person.X, Person.Y, -5.f), Facing * 90.f, Person.Figure, false);
+		// jeder Zweite geht ein Stück weiter vorne, damit sie aneinander vorbeikommen
+		FSTBStroll Stroll;
+		Stroll.Pos = FVector(Person.X, Person.Y + (TownStroll.Num() % 2) * Facing * 90.f, -5.f);
+		Stroll.Target = Person.X;
+		Stroll.Wait = FMath::FRandRange(0.f, 6.f);
+		TownStroll.Add(Stroll);
+		SpawnPuppet(Stroll.Pos, Facing * 90.f, Person.Figure, false);
 		TownNames.Add(SpawnLabel(World, FVector(Person.X, Person.Y, 215.f), Facing * 90.f, Figures[Person.Figure].Name, 28.f));
 		TownAway.Add(false);
-		Solids.Add(FSTBRect{ Person.X - 45.f, Person.Y - 35.f, Person.X + 45.f, Person.Y + 35.f });
 	}
 }
 
@@ -302,15 +309,78 @@ void ASTBGameMode::RefreshPeople()
 		TownAway[i] = bAway;
 		if (bAway)
 		{
-			RemovePuppet(Person.Figure, FVector(Person.X, Person.Y, -5.f));
+			RemovePuppet(Person.Figure, TownStroll[i].Pos);
 		}
 		else
 		{
-			SpawnPuppet(FVector(Person.X, Person.Y, -5.f), Person.Y > 0.f ? -90.f : 90.f, Person.Figure, false);
+			SpawnPuppet(TownStroll[i].Pos, Person.Y > 0.f ? -90.f : 90.f, Person.Figure, false);
 		}
 		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
 		{
 			TownNames[i]->SetActorHiddenInGame(bAway);
+		}
+	}
+}
+
+// Die Leute gehen auf ihrem Gehsteig auf und ab. Kommst du näher oder reden sie, bleiben sie stehen.
+void ASTBGameMode::MoveTown(float DeltaSeconds)
+{
+	if (GetWorld()->IsPaused())
+	{
+		return;
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FVector Player = Pawn ? Pawn->GetActorLocation() : FVector(0.f, 0.f, -100000.f);
+	const int32 Speaking = Audio ? Audio->Speaker() : -1;
+	for (int32 i = 0; i < TownStroll.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
+	{
+		if (TownAway.IsValidIndex(i) && TownAway[i])
+		{
+			continue;
+		}
+		const FTownPerson& Person = Townsfolk[i];
+		FSTBStroll& Stroll = TownStroll[i];
+		FSTBPuppet* Puppet = Puppets.FindByPredicate([&Person, &Stroll](const FSTBPuppet& P) { return P.Figure == Person.Figure && FVector::Dist2D(P.Base, Stroll.Pos) < 5.f; });
+		if (!Puppet)
+		{
+			continue;
+		}
+		FVector Pos = Stroll.Pos;
+		float Yaw = Puppet->Yaw;
+		bool bWalking = false;
+		const bool bNear = FVector::Dist2D(Player, Pos) < 320.f;
+		if (bNear || ChatWith == Person.Figure || Speaking == Person.Figure)
+		{
+			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw); // schaut dich an
+		}
+		else if (Stroll.Wait > 0.f)
+		{
+			Stroll.Wait -= DeltaSeconds;
+			Yaw = Person.Y > 0.f ? -90.f : 90.f; // zur Straße
+		}
+		else if (!Puppet->bModel || Puppet->Walk.IsValid()) // ein Modell ohne Gehbewegung würde nur rutschen
+		{
+			const float Left = Stroll.Target - static_cast<float>(Pos.X);
+			const float Step = 100.f * DeltaSeconds;
+			if (FMath::Abs(Left) <= Step)
+			{
+				Stroll.Target = Person.X + FMath::FRandRange(-350.f, 350.f);
+				Stroll.Wait = FMath::FRandRange(2.f, 8.f);
+			}
+			else
+			{
+				Pos.X += Left > 0.f ? Step : -Step;
+				Yaw = Left > 0.f ? 0.f : 180.f;
+				bWalking = true;
+			}
+		}
+		Stroll.Pos = Pos;
+		PosePuppet(*Puppet, Pos, Yaw, bWalking);
+		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
+		{
+			// das Schild dreht sich zu dir
+			TownNames[i]->SetActorLocationAndRotation(FVector(Pos.X, Pos.Y, 215.f), FRotator(0.f, static_cast<float>((Player - Pos).Rotation().Yaw), 0.f));
 		}
 	}
 }
@@ -320,7 +390,7 @@ int32 ASTBGameMode::TownPersonNear(const FVector& Here, float Radius, int32 Figu
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
 		const FTownPerson& Person = Townsfolk[i];
-		if ((Figure < 0 || Person.Figure == Figure) && !(TownAway.IsValidIndex(i) && TownAway[i]) && FVector::Dist2D(Here, FVector(Person.X, Person.Y, 90.f)) < Radius)
+		if ((Figure < 0 || Person.Figure == Figure) && !(TownAway.IsValidIndex(i) && TownAway[i]) && FVector::Dist2D(Here, TownStroll.IsValidIndex(i) ? TownStroll[i].Pos : FVector(Person.X, Person.Y, 90.f)) < Radius)
 		{
 			return Person.Figure;
 		}
@@ -427,7 +497,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
-		if (!(TownAway.IsValidIndex(i) && TownAway[i]) && FVector::Dist2D(Here, FVector(Townsfolk[i].X, Townsfolk[i].Y, 90.f)) < 200.f)
+		if (!(TownAway.IsValidIndex(i) && TownAway[i]) && TownStroll.IsValidIndex(i) && FVector::Dist2D(Here, TownStroll[i].Pos) < 200.f)
 		{
 			Person = i;
 		}
@@ -440,7 +510,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		}
 	}
 	// näher an der Ladentür als an der Person? Dann gilt die Tür.
-	if (Person != INDEX_NONE && Place != INDEX_NONE && FVector::Dist2D(Here, FVector(Places[Place].X, Places[Place].Side * 960.f, 90.f)) < FVector::Dist2D(Here, FVector(Townsfolk[Person].X, Townsfolk[Person].Y, 90.f)))
+	if (Person != INDEX_NONE && Place != INDEX_NONE && FVector::Dist2D(Here, FVector(Places[Place].X, Places[Place].Side * 960.f, 90.f)) < FVector::Dist2D(Here, TownStroll[Person].Pos))
 	{
 		Person = INDEX_NONE;
 	}
@@ -493,7 +563,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (Person != INDEX_NONE)
 	{
-		StartChat(Townsfolk[Person].Figure, FVector(Townsfolk[Person].X, Townsfolk[Person].Y, 90.f));
+		StartChat(Townsfolk[Person].Figure, FVector(TownStroll[Person].Pos.X, TownStroll[Person].Pos.Y, 90.f));
 	}
 	else if (Place == 1)
 	{

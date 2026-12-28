@@ -21,6 +21,7 @@ namespace
 		TArray<USkeletalMesh*> Meshes; // eine oder mehrere Teile derselben Figur
 		UAnimSequence* Idle = nullptr;
 		FString IdleName;
+		UAnimSequence* Walk = nullptr;
 	};
 
 	void FindLooks(TArray<FSTBLook>& Looks)
@@ -57,7 +58,8 @@ namespace
 				At = Looks.Add(Fresh);
 			}
 			UObject* Asset = Data.GetAsset();
-			if (USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset))
+			USkeletalMesh* Mesh = Cast<USkeletalMesh>(Asset);
+			if (Mesh && !Data.AssetName.ToString().Contains(TEXT("Walk")))
 			{
 				Looks[At].Meshes.Add(Mesh);
 			}
@@ -65,6 +67,10 @@ namespace
 			{
 				// Die Ruhebewegung: der kürzeste Name mit "Idle"
 				const FString Name = Data.AssetName.ToString();
+				if (Name.Contains(TEXT("Walk")))
+				{
+					Looks[At].Walk = Sequence; // die Gehbewegung
+				}
 				if (Name.Contains(TEXT("Idle")) && (!Looks[At].Idle || Name.Len() < Looks[At].IdleName.Len()))
 				{
 					Looks[At].Idle = Sequence;
@@ -146,6 +152,9 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		}
 		Puppet.Parts.Add(Actor);
 	}
+	Puppet.bModel = true;
+	Puppet.Idle = Look->Idle;
+	Puppet.Walk = Look->Walk;
 	// Der Mund bleibt unsichtbar; er merkt sich nur, wo die Figur steht
 	AActor* Spot = STBShapes::Box(GetWorld(), Base + FVector(0.f, 0.f, 157.f), FVector(3, 3, 3), FLinearColor::Black, false);
 	Spot->SetActorHiddenInGame(true);
@@ -153,4 +162,32 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	Puppet.Mouth = Spot;
 	UE_LOG(LogTemp, Display, TEXT("STB: Modell %s für %s (%d Teile, Bewegung: %s)"), *Look->Folder, Figures[Figure].Name, Look->Meshes.Num(), Look->Idle ? *Look->IdleName : TEXT("keine"));
 	return true;
+}
+
+// Stellt eine Figur woanders hin und wechselt zwischen Stehen und Gehen
+void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, bool bWalking)
+{
+	const FRotator Old(0.f, Puppet.Yaw, 0.f);
+	const FRotator Now(0.f, Yaw, 0.f);
+	for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+	{
+		AActor* Actor = Part.Get();
+		if (!Actor)
+		{
+			continue;
+		}
+		const FVector Offset = Old.UnrotateVector(Actor->GetActorLocation() - Puppet.Base);
+		FRotator Turn = Actor->GetActorRotation();
+		Turn.Yaw += Yaw - Puppet.Yaw;
+		Actor->SetActorLocationAndRotation(Base + Now.RotateVector(Offset), Turn);
+		ASkeletalMeshActor* Model = bWalking != Puppet.bWalking ? Cast<ASkeletalMeshActor>(Actor) : nullptr;
+		UAnimSequence* Motion = bWalking ? Puppet.Walk.Get() : Puppet.Idle.Get();
+		if (Model && Motion)
+		{
+			Model->GetSkeletalMeshComponent()->PlayAnimation(Motion, true);
+		}
+	}
+	Puppet.Base = Base;
+	Puppet.Yaw = Yaw;
+	Puppet.bWalking = bWalking;
 }
