@@ -84,6 +84,8 @@ void ASTBWalker::SetInside(AActor* Bus)
 void ASTBWalker::SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture)
 {
 	bHome = true;
+	bTruck = false;
+	TruckSpeed = 0.f;
 	Floor = NewFloor;
 	Furniture = NewFurniture;
 	FollowCamera->SetActive(false);
@@ -158,6 +160,36 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	const APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
 	{
+		return;
+	}
+
+	if (bTruck)
+	{
+		// W Gas, S Bremse und rückwärts, A/D lenken. Die Maus schaut nur hinauf und hinunter.
+		float LookX = 0.f;
+		float LookY = 0.f;
+		PC->GetInputMouseDelta(LookX, LookY);
+		LookPitch = FMath::Clamp(LookPitch + LookY * 2.5f, -40.f, 30.f);
+		EyeCamera->SetRelativeRotation(FRotator(-10.f + LookPitch, 0.f, 0.f));
+		const float Gas = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::S) ? 1.f : 0.f);
+		const float Wheel = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
+		TruckSpeed += Gas * 600.f * DeltaSeconds;
+		if (Gas == 0.f)
+		{
+			TruckSpeed -= TruckSpeed * FMath::Min(1.f, DeltaSeconds * 1.2f); // ausrollen
+		}
+		TruckSpeed = FMath::Clamp(TruckSpeed, -400.f, 1400.f);
+		AddActorWorldRotation(FRotator(0.f, Wheel * 65.f * FMath::Clamp(TruckSpeed / 500.f, -1.f, 1.f) * DeltaSeconds, 0.f));
+		const FVector Ahead = GetActorForwardVector();
+		const FVector Next = GetActorLocation() + Ahead * TruckSpeed * DeltaSeconds;
+		if (CanStand(Next + Ahead * (TruckSpeed >= 0.f ? 260.f : -420.f)) && CanStand(Next))
+		{
+			SetActorLocation(Next);
+		}
+		else
+		{
+			TruckSpeed = 0.f;
+		}
 		return;
 	}
 

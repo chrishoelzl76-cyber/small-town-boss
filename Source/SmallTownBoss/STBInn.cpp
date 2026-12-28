@@ -457,20 +457,32 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 	{
 		return;
 	}
+	const bool bDone = RunTill(PC, Tables[PayTable].Figure);
+	if (bDone)
+	{
+		++GuestsServed;
+		AddRuf(1);
+		EmptyTable(PayTable);
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
+	}
+}
+
+// Klicks am Münzautomaten, für Wirtshaus und Werkstatt
+bool ASTBGameMode::RunTill(APlayerController* PC, int32 Payer)
+{
 	float MouseX = 0.f;
 	float MouseY = 0.f;
 	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
 	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
-	const int32 Figure = Tables[PayTable].Figure;
-	bool bDone = false;
 	if (Code == ASTBHud::CardButton && Till.bCard)
 	{
 		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.5f); }
 		Cash(Till.Price);
 		Tell(TEXT("PIEP. Karte bezahlt."), FColor::Green);
-		bDone = true;
+		return true;
 	}
-	else if (Code > 0 && !Till.bCard && Till.Coins.Num() < 14)
+	if (Code > 0 && !Till.bCard && Till.Coins.Num() < 14)
 	{
 		Till.Coins.Add(Code);
 		Till.Sum += Code;
@@ -485,7 +497,7 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 		const int32 Over = Till.Sum - (Till.Given - Till.Price);
 		if (Over < 0)
 		{
-			GuestSays(Figure, TEXT("He, da fehlt was beim Rückgeld!"));
+			GuestSays(Payer, TEXT("He, da fehlt was beim Rückgeld!"));
 			AddRuf(-1);
 		}
 		else
@@ -493,17 +505,10 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 			const int32 Tip = Over == 0 ? 100 : 0;
 			Cash(Till.Price - Over + Tip);
 			Tell(Over == 0 ? FString(TEXT("Stimmt genau. 1 Euro Trinkgeld!")) : FString::Printf(TEXT("Zu viel zurückgegeben: %d,%02d Euro futsch."), Over / 100, Over % 100), Over == 0 ? FColor::Green : FColor::Red);
-			bDone = true;
+			return true;
 		}
 	}
-	if (bDone)
-	{
-		++GuestsServed;
-		AddRuf(1);
-		EmptyTable(PayTable);
-		SetCursor(PC, false);
-		Walker->bNoLook = false;
-	}
+	return false;
 }
 
 // ------------------------------------------------------------------ Schicht

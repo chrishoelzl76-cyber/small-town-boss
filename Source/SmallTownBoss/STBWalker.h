@@ -35,6 +35,8 @@ public:
 	bool IsInside() const { return bInside; }
 	bool bNoLook = false; // Mauszeiger ist am Bildschirm
 	float WalkSpeed = 220.f; // draußen schneller
+	bool bTruck = false;     // am Steuer vom Abschleppwagen
+	float TruckSpeed = 0.f;
 
 	// Daheim: Ich-Perspektive, frei durch die Räume
 	void SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture);

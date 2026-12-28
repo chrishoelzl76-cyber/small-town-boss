@@ -106,6 +106,7 @@ namespace
 		{ TEXT("LEBENSMITTEL"), 5200.f, -1.f, FLinearColor(0.02f, 0.25f, 0.2f) },
 		{ TEXT("BAUMARKT"), 6800.f, -1.f, FLinearColor(0.7f, 0.3f, 0.0f) },
 		{ TEXT("TANKSTELLE"), 8400.f, 1.f, FLinearColor(0.02f, 0.18f, 0.5f) },
+		{ TEXT("WERKSTATT"), 10000.f, 1.f, FLinearColor(0.12f, 0.12f, 0.14f) },
 	};
 
 	struct FTownPerson
@@ -263,7 +264,7 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 {
 	const TCHAR* Text = SetupStep == 0 ? TEXT("SMALL TOWN BOSS\nVom Kinderzimmer zum Chef\n\nWer bist du?\n  1  Frau\n  2  Mann")
 		: SetupStep == 1 ? TEXT("Deine Geschichte:\n  1  Das Erbe: Opas Betrieb und 80.000 Euro Schulden (Start: 500 Euro)\n  2  Der Heimkehrer: pleite aus der Großstadt, schlechter Ruf (Start: 200 Euro)\n  3  Der Lottogewinn: 500.000 Euro, und alle wissen es")
-		: TEXT("Womit fängst du an?\n  1  Bus und Taxi\n  2  Wirtshaus\n  3  Werkstatt  (kommt später)");
+		: TEXT("Womit fängst du an?\n  1  Bus und Taxi\n  2  Wirtshaus\n  3  Werkstatt und Abschleppdienst");
 	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.5f, 1.5f));
 
 	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
@@ -285,11 +286,6 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 	}
 	else if (SetupStep == 2)
 	{
-		if (Choice == 2)
-		{
-			Tell(TEXT("Die Werkstatt ist noch nicht gebaut. Nimm 1 oder 2."), FColor::Yellow);
-			return;
-		}
 		Branch = Choice;
 		GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Branche"), Branch, GGameUserSettingsIni);
 		NewGame();
@@ -304,7 +300,8 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const FVector Here = Walker->GetActorLocation();
 	const bool bToWork = PlannedRoute >= 0;
 	const FVector InnDoor(3600.f, 960.f, 90.f);
-	const FVector Goal = Branch == 1 ? InnDoor : bToWork ? BusSpot : HomeDoor;
+	const FVector GarageDoor(10000.f, 960.f, 90.f);
+	const FVector Goal = Branch == 1 ? InnDoor : Branch == 2 ? GarageDoor : bToWork ? BusSpot : HomeDoor;
 	if (Marker)
 	{
 		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
@@ -337,7 +334,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	if (bAtBus)
 	{
-		Prompt = bToWork ? TEXT("E: einsteigen und die Schicht beginnen") : Branch == 1 ? TEXT("Opas alter Bus. Du hast jetzt ein Wirtshaus.") : TEXT("Dein Bus. Wähle zuerst daheim am PC eine Route.");
+		Prompt = bToWork ? TEXT("E: einsteigen und die Schicht beginnen") : Branch != 0 ? TEXT("Opas alter Bus. Du hast jetzt ein anderes Geschäft.") : TEXT("Dein Bus. Wähle zuerst daheim am PC eine Route.");
 	}
 	else if (bAtDoor)
 	{
@@ -349,10 +346,12 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (Place != INDEX_NONE)
 	{
-		Prompt = Place != 1 ? FString::Printf(TEXT("E: %s betreten"), Places[Place].Sign) : FString(Branch == 1 ? TEXT("E: in dein Wirtshaus") : TEXT("E: ins Wirtshaus (bei Hanni aushelfen)"));
+		Prompt = Place == 1 ? FString(Branch == 1 ? TEXT("E: in dein Wirtshaus") : TEXT("E: ins Wirtshaus (bei Hanni aushelfen)"))
+			: Place == 9 ? FString(Branch == 2 ? TEXT("E: in deine Werkstatt") : TEXT("E: in die Werkstatt (beim Toni aushelfen)"))
+			: FString::Printf(TEXT("E: %s betreten"), Places[Place].Sign);
 	}
 
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Bad Radau, Tag %d.  %s: %d m  (grüner Turm)     W/A/S/D gehen, Maus umsehen"), Day, Branch == 1 ? TEXT("Zum Wirtshaus") : bToWork ? TEXT("Zum Bus") : TEXT("Nach Hause"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Here, Goal)) / 100.f)));
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Bad Radau, Tag %d.  %s: %d m  (grüner Turm)     W/A/S/D gehen, Maus umsehen"), Day, Branch == 1 ? TEXT("Zum Wirtshaus") : Branch == 2 ? TEXT("Zur Werkstatt") : bToWork ? TEXT("Zum Bus") : TEXT("Nach Hause"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Here, Goal)) / 100.f)));
 	if (ChatWith >= 0)
 	{
 		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
@@ -383,6 +382,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	else if (Place == 1)
 	{
 		EnterInn(PC, Walker);
+	}
+	else if (Place == 9)
+	{
+		EnterGarage(PC, Walker);
 	}
 	else if (Place != INDEX_NONE)
 	{
@@ -567,6 +570,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 	bNewGameArmed = false;
 	bOutside = false;
 	ClearInn();
+	ClearGarage();
 	Store = -1;
 	PlannedRoute = -1;
 	ChatWith = -1;
@@ -852,6 +856,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		UpdateStore(PC, Walker);
 		return;
 	}
+	if (Phase == 0 && bGarage)
+	{
+		UpdateGarage(DeltaSeconds, PC, Walker, Bus);
+		return;
+	}
 	if (Phase == 0 && bInn)
 	{
 		UpdateInn(DeltaSeconds, PC, Walker, Bus);
@@ -905,10 +914,10 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	bShop = false;
 	const int32 ToSaturday = (6 - (Day - 1) % 6) - 1;
 	const int32 Week = (Day - 1) / 6 + 1;
-	if (bAtPC && Branch == 1)
+	if (bAtPC && Branch != 0)
 	{
-		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nDein Wirtshaus wartet: Geh durch die Haustür, die Straße entlang zum Schild WIRTSHAUS.\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
-			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday), true, FVector2D(1.4f, 1.4f));
+		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\n%s wartet: Geh durch die Haustür, die Straße entlang zum Schild %s.\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
+			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday, Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"), Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT")), true, FVector2D(1.4f, 1.4f));
 	}
 	if (bAtPC)
 	{

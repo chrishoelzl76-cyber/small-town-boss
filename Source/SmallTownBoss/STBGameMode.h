@@ -57,6 +57,26 @@ struct FSTBPuppet
 	TArray<TWeakObjectPtr<AActor>> Parts;
 };
 
+// Etwas aus Klötzen, das man verschieben kann (Autos, Abschleppwagen)
+struct FSTBModel
+{
+	TArray<TWeakObjectPtr<AActor>> Parts;
+	TArray<FVector> Offsets;
+};
+
+// Eine Hebebühne in der Werkstatt
+struct FSTBLift
+{
+	int32 State = 0;    // -1 für den Abschleppfall freigehalten, 0 frei, 1 kaputt, 2 fertig, will zahlen
+	int32 Figure = -1;
+	int32 Fault = 0;
+	int32 Done = 0;     // Handgriffe
+	float Level = 0.f;  // Füllbalken beim Öl und beim Schweißen
+	float Left = 0.f;   // Geduld in Sekunden
+	bool bFound = false;
+	FSTBModel Car;
+};
+
 // Ein Tisch im Wirtshaus
 struct FSTBTable
 {
@@ -283,6 +303,41 @@ private:
 	void BuildStore(int32 Which);
 	void UpdateStore(APlayerController* PC, ASTBWalker* Walker);
 	void BuyItem(int32 Item, ASTBWalker* Walker);
+
+	// Werkstatt und Abschleppdienst
+	bool bGarage = false;
+	bool bGarageOpen = false;
+	bool bGarageBuilt = false;
+	FSTBLift Lifts[2];
+	int32 JobsTotal = 0;
+	int32 JobsCome = 0;
+	int32 JobsDone = 0;
+	int32 JobsLost = 0;
+	int32 Tows = 0;                        // gelungene Abschleppfahrten
+	int32 PartCost = 0;
+	int32 Hand = -1;                       // Ersatzteil in der Hand
+	int32 PayLift = -1;
+	float NextJob = 0.f;
+	int32 Calls = 0;                       // wie oft heute schon das Telefon ging
+	int32 Tow = 0;                         // 0 nichts, 1 Telefon, 2 hinfahren, 3 aufgeladen
+	int32 TowLift = -1;
+	int32 TowPlace = 0;
+	int32 TowFigure = 0;
+	float TowTime = 0.f;
+	FSTBModel Truck;
+	FSTBModel Towed;
+	void BuildGarage();
+	void EnterGarage(APlayerController* PC, ASTBWalker* Walker);
+	void WalkInGarage(ASTBWalker* Walker, const FVector& At, float Yaw);
+	void LeaveGarage(APlayerController* PC, ASTBWalker* Walker);
+	void ClearGarage();
+	void StartGarageShift();
+	void UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker);
+	void CarArrives(int32 Index, int32 Figure);
+	void EmptyLift(int32 Index);
+	void EndGarageDay(APlayerController* PC, ASTBBus* Bus);
+	bool RunTill(APlayerController* PC, int32 Payer); // Münzautomat bedienen, wahr wenn bezahlt
 
 	// Wirtshaus
 	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus
