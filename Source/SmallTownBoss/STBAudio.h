@@ -1,0 +1,44 @@
+﻿#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "STBAudio.generated.h"
+
+class UAudioComponent;
+class USoundWaveProcedural;
+
+// Spielt die WAV-Dateien aus dem Ordner "Audio" neben der .uproject (22050 Hz, mono, 16 Bit).
+UCLASS()
+class ASTBAudio : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	enum EChannel { Voice, Radio, Engine, Horn, Door, Goat, ChannelCount };
+
+	ASTBAudio();
+	virtual void Tick(float DeltaSeconds) override;
+
+	void Play(EChannel Channel, const FString& Name, float Volume, bool bLoop = false);
+	void Stop(EChannel Channel);
+	void SetVolume(EChannel Channel, float Volume);
+	void SetPitch(EChannel Channel, float Pitch);
+	bool IsPlaying(EChannel Channel) const;
+
+	// Sätze nacheinander sprechen (Figur 0.., 90 = du, 91 = Radio). Gibt die Länge in Sekunden zurück.
+	float Say(int32 VoiceId, const FString& Text);
+	bool IsSpeaking() const { return IsPlaying(Voice) || Queue.Num() > 0; }
+
+private:
+	UPROPERTY()
+	TArray<UAudioComponent*> Comps;
+
+	UPROPERTY()
+	TArray<USoundWaveProcedural*> Waves;
+
+	TArray<TArray<uint8>> Data;
+	TArray<float> Left;
+	TArray<bool> Loops;
+	TArray<FString> Queue;
+
+	static bool Load(const FString& Name, TArray<uint8>& Out);
+};

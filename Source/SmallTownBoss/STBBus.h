@@ -7,6 +7,7 @@ class UBoxComponent;
 class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+class UPointLightComponent;
 
 // Was auf einem Sitz zu sehen ist
 struct FSTBSeat
@@ -14,7 +15,35 @@ struct FSTBSeat
 	bool bUsed = false;
 	bool bChild = false;
 	bool bCap = false; // schwarze Haube: der Dieb
+	bool bGlasses = false;
+	bool bBeard = false;
+	int32 HairStyle = 0; // 0 kurz, 1 lang, 2 Knoten, 3 Zöpfe, 4 Glatze
+	int32 Hat = 0;       // 0 keiner, 1 Kopftuch, 2 Bauernhut, 3 Dienstkappe
+	int32 Mood = 3;
+	int32 Pose = 0;      // 0 sitzt, 1 schunkelt, 2 schläft
+	int32 Who = -1;
 	FLinearColor Coat = FLinearColor::Black;
+	FLinearColor Hair = FLinearColor::Black;
+};
+
+// Die Bauteile einer sitzenden Figur
+struct FSTBPerson
+{
+	USceneComponent* Body = nullptr;
+	USceneComponent* Head = nullptr;
+	UStaticMeshComponent* Mouth = nullptr;
+	UStaticMeshComponent* BrowL = nullptr;
+	UStaticMeshComponent* BrowR = nullptr;
+	UStaticMeshComponent* EyeL = nullptr;
+	UStaticMeshComponent* EyeR = nullptr;
+	TArray<UStaticMeshComponent*> All;
+	TArray<UStaticMeshComponent*> Coat;
+	TArray<UStaticMeshComponent*> HairParts;
+	TArray<UStaticMeshComponent*> Styles[4]; // lang, Knoten, Zöpfe, Deckhaar
+	TArray<UStaticMeshComponent*> Hats[4];   // Kopftuch, Bauernhut, Dienstkappe, Diebeshaube
+	TArray<UStaticMeshComponent*> Glasses;
+	TArray<UStaticMeshComponent*> Beard;
+	float Talk = 0.f;
 };
 
 UCLASS()
@@ -42,6 +71,10 @@ public:
 	void SetGoat(bool bShow, float X, float Y, float Yaw);
 	void Jolt() { JoltTime = 1.f; } // Vollbremsung: alle fliegen nach vorne
 	FVector GetSeatOffset(int32 Seat) const; // relativ zum Bus
+	void Speak(int32 Seat, float Seconds); // der Mund bewegt sich
+	void SetSuitcase(bool bShow, float X, float Y);
+	void SetStroller(bool bShow, float X, float Y);
+	void SetNight(bool bNewNight);
 	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
 
 	// Motorraum am Heck
@@ -98,13 +131,22 @@ private:
 	TArray<UStaticMeshComponent*> InteriorParts;
 
 	UPROPERTY()
-	TArray<UStaticMeshComponent*> Torsos;
+	USceneComponent* SuitcaseRoot;
 
 	UPROPERTY()
-	TArray<UStaticMeshComponent*> Heads;
+	USceneComponent* StrollerRoot;
 
 	UPROPERTY()
-	TArray<UStaticMeshComponent*> Caps;
+	TArray<UStaticMeshComponent*> SuitcaseParts;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> StrollerParts;
+
+	UPROPERTY()
+	UPointLightComponent* CabinLight;
+
+	TArray<FSTBPerson> People;
+	float Clock = 0.f;
 
 	UPROPERTY()
 	USceneComponent* GoatRoot;
@@ -120,6 +162,8 @@ private:
 
 	TArray<FLinearColor> PartColors;
 	void UpdateEffects(float Dt);
+	void UpdatePeople(float Dt);
+	void BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, UStaticMesh* Cylinder);
 	bool bBroken = false;
 	float Driven = 0.f;    // gefahrene Strecke in cm
 	float SmokeTime = 0.f;

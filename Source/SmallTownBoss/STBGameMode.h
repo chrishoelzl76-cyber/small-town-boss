@@ -5,6 +5,8 @@
 
 class ASTBBus;
 class ASTBWalker;
+class ASTBAudio;
+class ADirectionalLight;
 
 struct FSTBStop
 {
@@ -21,6 +23,9 @@ struct FSTBRider
 	int32 Seat = 0;
 	int32 Mood = 3;   // 0 bis 5, bei 0 steigt er aus
 	bool bLeaving = false;
+	bool bAsleep = false;
+	float Awake = 25.f; // nur für den Nachtschwärmer: bis er einschläft
+	float Chatter = 8.f;
 };
 
 UCLASS()
@@ -66,16 +71,41 @@ private:
 	float JoltCooldown = 0.f;
 	float AnnounceCooldown = 0.f;
 
+	// Ton, Tag und Nacht, Gepäck
+	UPROPERTY()
+	ASTBAudio* Audio = nullptr;
+
+	TArray<TWeakObjectPtr<ADirectionalLight>> Lights;
+	bool bNight = false;
+	float DayTime = 0.f;
+	int32 Station = 0;             // 0 Radio aus
+	float NewsTime = 8.f;
+	bool bCaughtNews = false;
+	bool bEscapedNews = false;
+	bool bPrevDoor = false;
+	float BleatTime = 3.f;
+	float HornCooldown = 0.f;
+	int32 SuitcaseState = 0;       // 0 keiner, 1 steht im Gang, 2 verstaut
+	int32 StrollerState = 0;
+	FVector2D SuitcaseAt;
+	FVector2D StrollerAt;
+	float SuitcaseShownX = 0.f;
+	float StrollerShownX = 0.f;
+
 	int32 RiderAt(int32 Seat) const;
 	int32 FindFigure(int32 Figure) const;
 	bool HasKids() const;
-	bool AddRider(int32 Figure, int32 From);
-	void Board(int32 StopIndex);
-	void Annoy(int32 RiderIndex, int32 Amount);
+	bool AddRider(int32 Figure, int32 From, ASTBBus* Bus);
+	void Board(int32 StopIndex, ASTBBus* Bus);
+	void Annoy(int32 RiderIndex, int32 Amount, ASTBBus* Bus);
 	void AddRuf(int32 Amount);
+	void Speak(int32 RiderIndex, const FString& Text, ASTBBus* Bus);
+	void SayAsDriver(const FString& Text);
+	void Tell(const FString& Text, const FColor& Color);
 	void UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
-	void Arrive(int32 StopIndex);
-
+	void UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void Arrive(int32 StopIndex, ASTBBus* Bus);
 	void BuildHands();
 	void UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, class ASTBWalker* Walker);
 	void UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
