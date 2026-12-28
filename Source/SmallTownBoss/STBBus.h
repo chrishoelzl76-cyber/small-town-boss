@@ -8,6 +8,15 @@ class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+// Was auf einem Sitz zu sehen ist
+struct FSTBSeat
+{
+	bool bUsed = false;
+	bool bChild = false;
+	bool bCap = false; // schwarze Haube: der Dieb
+	FLinearColor Coat = FLinearColor::Black;
+};
+
 UCLASS()
 class ASTBBus : public APawn
 {
@@ -29,7 +38,9 @@ public:
 	// Innenraum und Fahrgäste
 	static constexpr int32 SeatCount = 10;
 	void SetInterior(bool bOn);
-	void SetPassengers(const TArray<bool>& IsChild);
+	void SetPassengers(const TArray<FSTBSeat>& NewSeats); // ein Eintrag je Sitz
+	void SetGoat(bool bShow, float X, float Y, float Yaw);
+	void Jolt() { JoltTime = 1.f; } // Vollbremsung: alle fliegen nach vorne
 	FVector GetSeatOffset(int32 Seat) const; // relativ zum Bus
 	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
 
@@ -92,7 +103,17 @@ private:
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> Heads;
 
-	TArray<bool> KidFlags;
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Caps;
+
+	UPROPERTY()
+	USceneComponent* GoatRoot;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> GoatParts;
+
+	TArray<FSTBSeat> Seats;
+	float JoltTime = 0.f;
 	bool bInterior = false;
 	int32 UpsetSeat = -1;
 	float UpsetTime = 0.f;

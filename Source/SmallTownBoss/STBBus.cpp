@@ -116,7 +116,28 @@ ASTBBus::ASTBBus()
 	{
 		Torsos.Add(AddPart(FName(*FString::Printf(TEXT("Torso%d"), Seat)), Chassis, FVector::ZeroVector, FVector(30, 42, 55), Coats[Seat % 5], Cube.Object));
 		Heads.Add(AddPart(FName(*FString::Printf(TEXT("Head%d"), Seat)), Chassis, FVector::ZeroVector, FVector(28, 28, 30), FLinearColor(0.65f, 0.35f, 0.22f), Sphere.Object));
+		Caps.Add(AddPart(FName(*FString::Printf(TEXT("Cap%d"), Seat)), Chassis, FVector::ZeroVector, FVector(31, 31, 13), Black, Cube.Object));
 	}
+
+	// Die Goaß vom Bauern Sepp
+	const FLinearColor Fur(0.7f, 0.66f, 0.55f);
+	const FLinearColor Horn(0.12f, 0.08f, 0.04f);
+	GoatRoot = CreateDefaultSubobject<USceneComponent>(TEXT("GoatRoot"));
+	GoatRoot->SetupAttachment(Chassis);
+	auto Goat = [&](const FString& PartName, const FVector& Offset, const FVector& Size, const FLinearColor& Color)
+	{
+		GoatParts.Add(AddPart(FName(*PartName), GoatRoot, Offset, Size, Color, Cube.Object));
+	};
+	Goat(TEXT("GoatBody"), FVector(0, 0, -36), FVector(55, 24, 26), Fur);
+	Goat(TEXT("GoatNeck"), FVector(26, 0, -22), FVector(12, 12, 24), Fur);
+	Goat(TEXT("GoatHead"), FVector(36, 0, -8), FVector(24, 16, 16), Fur);
+	Goat(TEXT("GoatBeard"), FVector(42, 0, -20), FVector(5, 6, 12), Horn);
+	Goat(TEXT("GoatHornL"), FVector(30, -6, 6), FVector(5, 4, 16), Horn);
+	Goat(TEXT("GoatHornR"), FVector(30, 6, 6), FVector(5, 4, 16), Horn);
+	Goat(TEXT("GoatLegA"), FVector(18, -8, -58), FVector(7, 7, 22), Fur);
+	Goat(TEXT("GoatLegB"), FVector(18, 8, -58), FVector(7, 7, 22), Fur);
+	Goat(TEXT("GoatLegC"), FVector(-18, -8, -58), FVector(7, 7, 22), Fur);
+	Goat(TEXT("GoatLegD"), FVector(-18, 8, -58), FVector(7, 7, 22), Fur);
 
 	// Schraubenschlüssel, der an der roten Schraube ansetzt
 	const FLinearColor Steel(0.5f, 0.52f, 0.56f);
@@ -179,7 +200,8 @@ void ASTBBus::BeginPlay()
 	SetEngineOpen(false);
 	SetWrench(-1, 0);
 	SetInterior(false);
-	SetPassengers(TArray<bool>());
+	SetPassengers(TArray<FSTBSeat>());
+	SetGoat(false, 0.f, 0.f, 0.f);
 	ApplyView();
 }
 
@@ -248,13 +270,29 @@ void ASTBBus::SetInterior(bool bOn)
 	ApplyView();
 }
 
-void ASTBBus::SetPassengers(const TArray<bool>& IsChild)
+void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
 {
-	KidFlags = IsChild;
-	for (int32 Seat = 0; Seat < Torsos.Num(); ++Seat)
+	Seats.SetNum(SeatCount);
+	for (int32 Seat = 0; Seat < Torsos.Num() && Seat < SeatCount; ++Seat)
 	{
-		Torsos[Seat]->SetVisibility(Seat < KidFlags.Num());
-		Heads[Seat]->SetVisibility(Seat < KidFlags.Num());
+		const FSTBSeat New = NewSeats.IsValidIndex(Seat) ? NewSeats[Seat] : FSTBSeat();
+		if (New.bUsed && (!Seats[Seat].bUsed || New.Coat != Seats[Seat].Coat))
+		{
+			STBShapes::Paint(Torsos[Seat], New.Coat);
+		}
+		Seats[Seat] = New;
+		Torsos[Seat]->SetVisibility(New.bUsed);
+		Heads[Seat]->SetVisibility(New.bUsed);
+		Caps[Seat]->SetVisibility(New.bUsed && New.bCap);
+	}
+}
+
+void ASTBBus::SetGoat(bool bShow, float X, float Y, float Yaw)
+{
+	GoatRoot->SetRelativeLocationAndRotation(FVector(X, Y, 0.f), FRotator(0.f, Yaw, 0.f));
+	for (UStaticMeshComponent* Part : GoatParts)
+	{
+		Part->SetVisibility(bShow && bInterior);
 	}
 }
 
@@ -274,16 +312,20 @@ void ASTBBus::ApplyView()
 
 void ASTBBus::UpdateEffects(float Dt)
 {
-	// Fahrgäste sitzen; wer sich aufregt, springt kurz hoch.
+	// Fahrgäste sitzen; wer sich aufregt, springt kurz hoch. Bei der Vollbremsung kippen alle nach vorne.
 	UpsetTime = FMath::Max(0.f, UpsetTime - Dt);
-	for (int32 Seat = 0; Seat < KidFlags.Num() && Seat < Torsos.Num(); ++Seat)
+	JoltTime = FMath::Max(0.f, JoltTime - Dt);
+	const float Lurch = FMath::Sin(JoltTime * PI) * 45.f;
+	for (int32 Seat = 0; Seat < Seats.Num() && Seat < Torsos.Num(); ++Seat)
 	{
-		const float Scale = KidFlags[Seat] ? 0.7f : 1.f;
+		const float Scale = Seats[Seat].bChild ? 0.7f : 1.f;
 		const float Jump = Seat == UpsetSeat ? FMath::Abs(FMath::Sin(UpsetTime * 8.f)) * 22.f * FMath::Min(1.f, UpsetTime) : 0.f;
 		const FVector At = GetSeatOffset(Seat);
-		Torsos[Seat]->SetRelativeLocation(At + FVector(0.f, 0.f, -40.f + 28.f * Scale + Jump));
+		Torsos[Seat]->SetRelativeLocation(At + FVector(Lurch * 0.5f, 0.f, -40.f + 28.f * Scale + Jump));
 		Torsos[Seat]->SetRelativeScale3D(FVector(0.30f, 0.42f, 0.55f) * Scale);
-		Heads[Seat]->SetRelativeLocation(At + FVector(0.f, 0.f, -40.f + 68.f * Scale + Jump));
+		const FVector HeadAt = At + FVector(Lurch, 0.f, -40.f + 68.f * Scale + Jump);
+		Heads[Seat]->SetRelativeLocation(HeadAt);
+		Caps[Seat]->SetRelativeLocation(HeadAt + FVector(0.f, 0.f, 14.f));
 	}
 
 	if (bBroken)

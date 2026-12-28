@@ -13,6 +13,16 @@ struct FSTBStop
 	TArray<TWeakObjectPtr<AActor>> Waiting;
 };
 
+// Ein Fahrgast im Bus
+struct FSTBRider
+{
+	int32 Figure = 0; // Eintrag in der Figurenliste
+	int32 From = -1;  // Einstiegshaltestelle
+	int32 Seat = 0;
+	int32 Mood = 3;   // 0 bis 5, bei 0 steigt er aus
+	bool bLeaving = false;
+};
+
 UCLASS()
 class ASTBGameMode : public AGameModeBase
 {
@@ -26,7 +36,7 @@ public:
 
 private:
 	TArray<FSTBStop> Stops;
-	TArray<int32> Riders; // Einstiegshaltestelle je Fahrgast
+	TArray<FSTBRider> Riders;
 	int32 Money = 0;
 
 	// Panne und Werkstatt
@@ -41,13 +51,35 @@ private:
 	TArray<AActor*> CigaretteParts;
 	float FingerTime = 0.f;
 	float SmokingTime = 0.f;
-	int32 Complaints = 0;
+	int32 Ruf = 50;                // 0 bis 100
+	bool bIndexFinger = false;     // mit Kindern nur der Zeigefinger
+	int32 ChoiceSeat = -1;         // mit wem man gerade redet
+	float ChoiceTime = 0.f;
+	float TheftTime = 0.f;         // bis der Dieb zugreift
+	bool bStolen = false;
+	int32 Boarded = 0;
+	bool bSeppSeen = false;
+	bool bGoatLoose = false;
+	float GoatTime = 0.f;
+	float GoatX = 0.f;
+	float PrevSpeed = 0.f;
+	float JoltCooldown = 0.f;
+	float AnnounceCooldown = 0.f;
+
+	int32 RiderAt(int32 Seat) const;
+	int32 FindFigure(int32 Figure) const;
+	bool HasKids() const;
+	bool AddRider(int32 Figure, int32 From);
+	void Board(int32 StopIndex);
+	void Annoy(int32 RiderIndex, int32 Amount);
+	void AddRuf(int32 Amount);
+	void UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void Arrive(int32 StopIndex);
 
 	void BuildHands();
 	void UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, class ASTBWalker* Walker);
 	void UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void StandUp(APlayerController* PC, ASTBBus* Bus);
-	void ShowPassengers(ASTBBus* Bus);
 	void UpdateOnFoot(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void LeaveBus(APlayerController* PC, ASTBBus* Bus);
 	void EnterBus(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
