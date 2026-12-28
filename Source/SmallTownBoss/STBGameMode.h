@@ -7,6 +7,7 @@ class ASTBBus;
 class ASTBWalker;
 class ASTBAudio;
 class ADirectionalLight;
+class ACameraActor;
 
 struct FSTBStop
 {
@@ -92,7 +93,6 @@ private:
 	TArray<TWeakObjectPtr<ADirectionalLight>> Lights;
 	bool bNight = false;
 	bool bFahrerin = false;
-	float DayTime = 0.f;
 	int32 Station = 0;             // 0 Radio aus
 	float NewsTime = 8.f;
 	bool bCaughtNews = false;
@@ -122,6 +122,41 @@ private:
 	int32 BallFrom = 0;
 	int32 BallTo = 0;
 
+	// Spieltag
+	int32 Phase = 0;       // 0 Kinderzimmer, 1 Schicht, 2 Abrechnung
+	bool bStarted = false;
+	int32 Day = 1;
+	int32 Account = 500;
+	int32 Debt = 80000;
+	int32 Arrears = 0;     // offener Rest aus den Vorwochen
+	int32 Route = 0;
+	int32 Progress = 0;    // geschaffte Halte
+	int32 DayRides = 0;
+	float ShiftSeconds = 0.f;
+	float EndArmed = 0.f;
+	bool bNightOverride = false;
+	bool bNewGameArmed = false;
+	FString Report;
+
+	UPROPERTY()
+	ACameraActor* RoomCamera = nullptr;
+
+	UPROPERTY()
+	AActor* Marker = nullptr;
+
+	void BuildRoom();
+	void EnterRoom(APlayerController* PC, ASTBBus* Bus);
+	void UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bus);
+	void UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void EndDay(APlayerController* PC, ASTBBus* Bus);
+	void ResetBus(ASTBBus* Bus);
+	void SetNightTime(bool bNewNight, ASTBBus* Bus);
+	void NewGame();
+	void LoadGame();
+	void SaveGame() const;
+	void CountStop(int32 StopIndex);
+
 	void UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	float Chatter(int32 RiderIndex, const FString& Text, int32 VoiceId, int32 Slot, ASTBBus* Bus);
 	void Animate(int32 RiderIndex, int32 Anim, float Seconds);
@@ -138,7 +173,6 @@ private:
 	void Tell(const FString& Text, const FColor& Color);
 	void UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	void UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
-	void UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	void Arrive(int32 StopIndex, ASTBBus* Bus);
 	void BuildHands();
 	void UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, class ASTBWalker* Walker);

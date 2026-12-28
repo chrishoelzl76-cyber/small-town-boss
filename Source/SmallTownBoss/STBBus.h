@@ -70,6 +70,7 @@ public:
 	void SetBroken(bool bNewBroken);
 	void TowTo(const FVector& Location, float Yaw);
 	float GetDrivenDistance() const { return Driven; }
+	bool bParked = true; // im Kinderzimmer nimmt der Bus keine Tasten an
 
 	// Innenraum und Fahrgäste
 	static constexpr int32 SeatCount = 10;

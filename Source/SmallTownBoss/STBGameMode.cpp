@@ -51,6 +51,8 @@ void ASTBGameMode::StartPlay()
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
 	LineCount.Init(0, FigureCount * 4);
+	BuildRoom();
+	LoadGame();
 	Super::StartPlay();
 }
 
@@ -525,6 +527,7 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 		Riders.RemoveAt(i);
 	}
 	Money += Paid * 3 + Tips;
+	DayRides += Paid;
 	if (Paid > 0)
 	{
 		AddRuf(1);
@@ -533,6 +536,7 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 	{
 		GEngine->AddOnScreenDebugMessage(6, 5.f, FColor::Green, FString::Printf(TEXT("%s  (Trinkgeld %d Euro)"), *Thanks, Tips));
 	}
+	CountStop(StopIndex);
 	Board(StopIndex, Bus);
 }
 
@@ -1046,27 +1050,6 @@ void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBu
 	}
 }
 
-void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
-{
-	DayTime += DeltaSeconds;
-	if (DayTime < (bNight ? 180.f : 360.f) && !PC->WasInputKeyJustPressed(EKeys::Z))
-	{
-		return;
-	}
-	DayTime = 0.f;
-	bNight = !bNight;
-	for (int32 i = 0; i < Lights.Num(); ++i)
-	{
-		if (ADirectionalLight* Light = Lights[i].Get())
-		{
-			Light->GetLightComponent()->SetIntensity(i == 0 ? (bNight ? 0.6f : 10.f) : (bNight ? 0.25f : 2.f));
-			Light->GetLightComponent()->SetLightColor(bNight ? FLinearColor(0.35f, 0.45f, 1.0f) : FLinearColor::White);
-		}
-	}
-	Bus->SetNight(bNight);
-	Tell(bNight ? TEXT("Es wird Nacht. Jetzt steigen die Nachtschwärmer ein.") : TEXT("Guten Morgen, Bad Radau."), FColor::Yellow);
-}
-
 void ASTBGameMode::UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, ASTBWalker* Walker)
 {
 	const bool bKids = HasKids();
@@ -1444,9 +1427,23 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (!bStarted)
+	{
+		bStarted = true;
+		EnterRoom(PC, Bus);
+	}
+	if (Phase != 1)
+	{
+		UpdateRoom(DeltaSeconds, PC, Bus);
+		return;
+	}
+	UpdateShift(DeltaSeconds, PC, Bus);
+	if (Phase != 1)
+	{
+		return; // Feierabend
+	}
 	ASTBWalker* OnFeet = Cast<ASTBWalker>(PC->GetPawn());
 	const ASTBWalker* OnFeetNow = OnFeet;
-	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateRiders(DeltaSeconds, PC, Bus);
 	UpdateSound(DeltaSeconds, PC, Bus);
 	UpdateCrowd(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);

@@ -647,7 +647,7 @@ void ASTBBus::Tick(float DeltaSeconds)
 	UpdateEffects(Dt);
 
 	const APlayerController* PC = Cast<APlayerController>(GetController());
-	if (!PC)
+	if (!PC || bParked)
 	{
 		return;
 	}
