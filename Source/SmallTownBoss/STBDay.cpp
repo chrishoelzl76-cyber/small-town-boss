@@ -346,6 +346,11 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		{
 			continue;
 		}
+		// Wer weit weg ist, wird gar nicht bewegt: das spart Rechenzeit
+		if (FVector::Dist2D(Player, Stroll.Pos) > 3000.f)
+		{
+			continue;
+		}
 		FVector Pos = Stroll.Pos;
 		float Yaw = Puppet->Yaw;
 		int32 Motion = 0;
@@ -390,14 +395,18 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 			}
 		}
 		Stroll.Pos = Pos;
-		PosePuppet(*Puppet, Pos, Yaw, Motion);
-		if (AActor* Arm = Puppet->Arm.Get())
+		// nur anfassen, wenn sich wirklich etwas ändert
+		if (Motion >= 2 || Motion != Puppet->Motion || FVector::Dist2D(Pos, Puppet->Base) >= 0.1f || FMath::Abs(Yaw - Puppet->Yaw) >= 2.f)
 		{
-			// Klotzfiguren heben den Arm: winken seitlich, schimpfen mit der Faust nach vorne
-			const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
-			const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
-			const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
-			Arm->SetActorLocationAndRotation(Pos + FRotator(0.f, Yaw, 0.f).RotateVector(ArmAt), Lean);
+			PosePuppet(*Puppet, Pos, Yaw, Motion);
+			if (AActor* Arm = Puppet->Arm.Get())
+			{
+				// Klotzfiguren heben den Arm: winken seitlich, schimpfen mit der Faust nach vorne
+				const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
+				const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
+				const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
+				Arm->SetActorLocationAndRotation(Pos + FRotator(0.f, Yaw, 0.f).RotateVector(ArmAt), Lean);
+			}
 		}
 		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
 		{
