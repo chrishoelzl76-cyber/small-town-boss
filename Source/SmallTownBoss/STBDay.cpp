@@ -489,7 +489,8 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	ChoiceTime = 0.f;
 	ChoiceSeat = -1;
 	QuestionOpen = 0.f;
-	QuestionTime = 60.f;
+	QuestionTime = 12.f;
+	DlgStep = 0;
 	ChatTime = 25.f;
 	TheftTime = 0.f;
 	BallTime = 0.f;

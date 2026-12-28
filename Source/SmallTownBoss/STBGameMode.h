@@ -53,6 +53,7 @@ struct FSTBConvo
 {
 	int32 Chat = -1;     // Eintrag in der Liste, -1 = frei
 	bool bKids = false;
+	bool bDuo = false;   // Gespräch zwischen zwei bestimmten Gästen
 	int32 Next = 0;
 	int32 SeatA = 0;
 	int32 SeatB = 0;
@@ -146,6 +147,15 @@ private:
 	int32 RiderById(int32 Id) const;
 	int32 NextRiderId = 1;
 	void Cash(int32 Cents);
+
+	// Dialog mit dem Fahrer: Frage, Antwort, Nachfrage, Antwort
+	int32 DlgStep = 0;             // 0 keiner, 1 erste Antwort, 2 Gast redet, 3 zweite Antwort
+	int32 DlgIndex = 0;
+	int32 DlgId = -1;
+	float DlgTime = 0.f;
+	TArray<int32> DlgDone;         // schon erlebt
+	TArray<int32> DuoDone;
+	void UpdateTalk(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	int32 NextStopIndex() const; // nächster Halt laut Fahrplan, -1 = keiner
 	int32 ControlSeat = -1;        // wer gerade ohne Fahrschein erwischt wurde
 	float ControlTime = 0.f;

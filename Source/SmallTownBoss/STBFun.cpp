@@ -249,7 +249,7 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 	}
 
 	// Alle paar Minuten passiert etwas.
-	if (bAtWheel && Speed > 300.f && !HasCustomer() && !Bus->IsBroken() && DrunkTime <= 0.f && TeethId < 0 && HenId < 0 && (EventTime -= DeltaSeconds) <= 0.f)
+	if (bAtWheel && Speed > 300.f && !HasCustomer() && !Bus->IsBroken() && DrunkTime <= 0.f && DlgStep == 0 && TeethId < 0 && HenId < 0 && (EventTime -= DeltaSeconds) <= 0.f)
 	{
 		EventTime = FMath::FRandRange(80.f, 130.f);
 		const int32 Who = RandomAdult();

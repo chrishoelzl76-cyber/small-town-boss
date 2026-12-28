@@ -1,5 +1,6 @@
 ﻿#include "STBGameMode.h"
 #include "STBHud.h"
+#include "STBDialog.h"
 #include "STBAudio.h"
 #include "STBLines.h"
 #include "STBBus.h"
@@ -53,6 +54,8 @@ void ASTBGameMode::StartPlay()
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
 	LineCount.Init(0, FigureCount * 4);
+	DlgDone.Init(0, STBDialog::TalkCount);
+	DuoDone.Init(0, STBDialog::DuoCount);
 	BuildRoom();
 	BuildStreetLife();
 	LoadGame();
@@ -980,6 +983,107 @@ void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTB
 	}
 }
 
+// Ein Gast redet mit dir, du antwortest, er fragt nach, du antwortest noch einmal.
+void ASTBGameMode::UpdateTalk(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
+{
+	const int32 Key = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : 0;
+	if (DlgStep == 0)
+	{
+		if (!bAtWheel || Bus->IsBroken() || HasCustomer() || DrunkTime > 0.f || FMath::Abs(Bus->GetSpeed()) < 150.f || (QuestionTime -= DeltaSeconds) > 0.f)
+		{
+			return;
+		}
+		QuestionTime = 5.f;
+		TArray<int32> Open; // Gespräche, die gerade möglich sind
+		int32 Possible = 0;
+		for (int32 i = 0; i < STBDialog::TalkCount; ++i)
+		{
+			const int32 Who = FindFigure(STBDialog::Talks[i].Figure);
+			if (Who != INDEX_NONE && Riders[Who].Ticket == 0 && !Riders[Who].bAsleep && !Riders[Who].bLeaving)
+			{
+				++Possible;
+				if (DlgDone[i] == 0)
+				{
+					Open.Add(i);
+				}
+			}
+		}
+		if (Open.Num() == 0)
+		{
+			if (Possible > 0)
+			{
+				DlgDone.Init(0, STBDialog::TalkCount); // alle gehört: wieder von vorne
+			}
+			return;
+		}
+		DlgIndex = Open[FMath::RandRange(0, Open.Num() - 1)];
+		const int32 Who = FindFigure(STBDialog::Talks[DlgIndex].Figure);
+		DlgDone[DlgIndex] = 1;
+		DlgId = Riders[Who].Id;
+		DlgStep = 1;
+		DlgTime = 18.f;
+		Animate(Who, 4, 3.f);
+		Speak(Who, STBDialog::Talks[DlgIndex].Open, Bus);
+		return;
+	}
+
+	const STBDialog::FTalk& Talk = STBDialog::Talks[DlgIndex];
+	const int32 Who = RiderById(DlgId);
+	DlgTime -= DeltaSeconds;
+	if (Who == INDEX_NONE || (DlgStep != 2 && DlgTime <= 0.f))
+	{
+		DlgStep = 0;
+		QuestionTime = 30.f;
+		return;
+	}
+	const TCHAR* Name = Figures[Riders[Who].Figure].Name;
+	if (DlgStep == 1)
+	{
+		if (!bAtWheel)
+		{
+			return;
+		}
+		GEngine->AddOnScreenDebugMessage(18, 0.f, FColor::Cyan, FString::Printf(TEXT("%s wartet.   1: %s   2: %s   3: %s"), Name, Talk.Mine[0], Talk.Mine[1], Talk.Mine[2]));
+		if (Key >= 1)
+		{
+			SayAsDriver(Talk.Mine[Key - 1]);
+			Speak(Who, Talk.Back[Key - 1], Bus);
+			if (Key == 1)
+			{
+				Riders[Who].Mood = FMath::Min(5, Riders[Who].Mood + 1);
+			}
+			Animate(Who, Key == 3 ? 2 : 1, 3.f);
+			DlgStep = 2;
+			DlgTime = 4.f;
+		}
+	}
+	else if (DlgStep == 2)
+	{
+		if (DlgTime <= 0.f && !(Audio && Audio->IsSpeaking()))
+		{
+			Speak(Who, Talk.Then, Bus);
+			Animate(Who, 4, 2.f);
+			DlgStep = 3;
+			DlgTime = 18.f;
+		}
+	}
+	else if (bAtWheel)
+	{
+		GEngine->AddOnScreenDebugMessage(18, 0.f, FColor::Cyan, FString::Printf(TEXT("%s wartet.   1: %s   2: %s"), Name, Talk.Mine2[0], Talk.Mine2[1]));
+		if (Key == 1 || Key == 2)
+		{
+			SayAsDriver(Talk.Mine2[Key - 1]);
+			Speak(Who, Talk.Back2[Key - 1], Bus);
+			Animate(Who, 1, 3.f);
+			const int32 Figure = Riders[Who].Figure;
+			Hearts[Figure] = FMath::Min(5, Hearts[Figure] + 1);
+			Tell(FString::Printf(TEXT("Freundschaft mit %s: %d/5"), Name, Hearts[Figure]), FColor::Green);
+			DlgStep = 0;
+			QuestionTime = FMath::FRandRange(30.f, 50.f);
+		}
+	}
+}
+
 void ASTBGameMode::Animate(int32 RiderIndex, int32 Anim, float Seconds)
 {
 	if (Riders.IsValidIndex(RiderIndex) && Anim != 0)
@@ -1063,61 +1167,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 	}
 
-	// Frage an den Fahrer: antworten mit 1, 2 oder 3
-	if (bAtWheel && !Bus->IsBroken() && !HasCustomer() && DrunkTime <= 0.f)
-	{
-		if (QuestionOpen > 0.f)
-		{
-			QuestionOpen -= DeltaSeconds;
-			const int32 Asker = RiderAt(QuestionSeat);
-			const FQuestion& Q = Questions[QuestionIndex];
-			if (Asker != INDEX_NONE && QuestionOpen > 0.f)
-			{
-				GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("1: %s   2: %s   3: %s"), Q.Mine[0], Q.Mine[1], Q.Mine[2]));
-				const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : 0;
-				if (Choice != 0)
-				{
-					QuestionOpen = 0.f;
-					SayAsDriver(Q.Mine[Choice - 1]);
-					// nach deinem Satz, nicht gleichzeitig
-					Audio->Say(VoiceType[Riders[Asker].Figure], Q.Back[Choice - 1]);
-					Bus->Speak(QuestionSeat, 3.f);
-					GEngine->AddOnScreenDebugMessage(6, 6.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Riders[Asker].Figure].Name, Q.Back[Choice - 1]));
-					if (Choice == 1)
-					{
-						Riders[Asker].Mood = FMath::Min(5, Riders[Asker].Mood + 1);
-						Animate(Asker, 4, 2.f);
-					}
-					else if (Choice == 2)
-					{
-						Animate(Asker, 1, 2.5f);
-					}
-					else
-					{
-						Animate(Asker, 2, 3.f);
-						Annoy(Asker, 1, Bus);
-					}
-				}
-			}
-		}
-		else if ((QuestionTime -= DeltaSeconds) <= 0.f && Riders.Num() > 0)
-		{
-			QuestionTime = FMath::FRandRange(100.f, 170.f);
-			const int32 Asker = FMath::RandRange(0, Riders.Num() - 1);
-			if (!Riders[Asker].bAsleep && Riders[Asker].Figure != Thief && !Figures[Riders[Asker].Figure].bChild)
-			{
-				QuestionIndex = FMath::RandRange(0, 4);
-				QuestionSeat = Riders[Asker].Seat;
-				QuestionOpen = 10.f;
-				Animate(Asker, 4, 3.f);
-				Chatter(Asker, Questions[QuestionIndex].Ask, VoiceType[Riders[Asker].Figure], 0, Bus);
-			}
-		}
-	}
-	else
-	{
-		QuestionOpen = 0.f;
-	}
+	UpdateTalk(DeltaSeconds, PC, Bus, bAtWheel);
 
 	// Laufende Gespräche weiterführen
 	for (int32 Slot = 0; Slot < 2; ++Slot)
@@ -1127,7 +1177,14 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		{
 			continue;
 		}
-		const FChat& Chat = Convo.bKids ? KidChats[Convo.Chat] : Chats[Convo.Chat];
+		FChat Chat = Convo.bKids ? KidChats[Convo.bDuo ? 0 : Convo.Chat] : Chats[Convo.bDuo ? 0 : Convo.Chat];
+		if (Convo.bDuo)
+		{
+			const STBDialog::FDuo& Duo = STBDialog::Duos[Convo.Chat];
+			Chat.Kind = 0;
+			Chat.Num = 4;
+			for (int32 i = 0; i < 4; ++i) { Chat.Lines[i] = Duo.Lines[i]; }
+		}
 		const int32 A = RiderAt(Convo.SeatA);
 		const int32 B = RiderAt(Convo.SeatB);
 		if (A == INDEX_NONE || B == INDEX_NONE || Convo.Next >= Chat.Num)
@@ -1143,7 +1200,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		const int32 Who = Convo.Next % 2 == 0 ? A : B;
 		const int32 Other = Convo.Next % 2 == 0 ? B : A;
-		Convo.Wait = Chatter(Who, Chat.Lines[Convo.Next], VoiceType[Riders[Who].Figure], Slot, Bus) + 1.5f;
+		Convo.Wait = Chatter(Who, Chat.Lines[Convo.Next], Convo.bDuo ? Riders[Who].Figure : VoiceType[Riders[Who].Figure], Slot, Bus) + 1.5f;
 		Riders[Who].LookSeat = Riders[Other].Seat;
 		Riders[Other].LookSeat = Riders[Who].Seat;
 		if (Chat.Kind == 1)
@@ -1167,12 +1224,12 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 	}
 	// Stille ist der Normalfall: nur ab und zu sagt wer was, und nie durcheinander.
 	const int32 Slot = 0;
-	if (Convos[0].Chat >= 0 || HasCustomer() || (Audio && Audio->IsSpeaking()))
+	if (Convos[0].Chat >= 0 || DlgStep != 0 || HasCustomer() || (Audio && Audio->IsSpeaking()))
 	{
 		ChatTime = 5.f;
 		return;
 	}
-	ChatTime = FMath::FRandRange(40.f, 75.f);
+	ChatTime = FMath::FRandRange(30.f, 55.f);
 	auto Free = [&](int32 i)
 	{
 		const FSTBRider& R = Riders[i];
@@ -1202,6 +1259,24 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 			Partners.Add(i);
 		}
 	}
+	// Kennen sich zwei im Bus, reden sie miteinander.
+	for (int32 i = 0; i < STBDialog::DuoCount; ++i)
+	{
+		const int32 A = FindFigure(STBDialog::Duos[i].A);
+		const int32 B = FindFigure(STBDialog::Duos[i].B);
+		if (DuoDone[i] == 0 && A != INDEX_NONE && B != INDEX_NONE && Free(A) && Free(B) && Riders[A].Ticket == 0 && Riders[B].Ticket == 0)
+		{
+			DuoDone[i] = 1;
+			Convos[Slot].Chat = i;
+			Convos[Slot].bDuo = true;
+			Convos[Slot].bKids = false;
+			Convos[Slot].Next = 0;
+			Convos[Slot].SeatA = Riders[A].Seat;
+			Convos[Slot].SeatB = Riders[B].Seat;
+			Convos[Slot].Wait = 0.f;
+			return;
+		}
+	}
 	const float Dice = FMath::FRand();
 	if (Dice < 0.55f && Partners.Num() > 0)
 	{
@@ -1214,6 +1289,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		Convos[Slot].Chat = Chat;
 		Convos[Slot].bKids = bChild;
+		Convos[Slot].bDuo = false;
 		Convos[Slot].Next = 0;
 		Convos[Slot].SeatA = Riders[First].Seat;
 		Convos[Slot].SeatB = Riders[Second].Seat;

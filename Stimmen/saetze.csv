@@ -701,3 +701,952 @@ v92_f1b40fe3;92;Wos gibt's Neues?
 v92_ddb03189;92;Wem's ned passt, der geht zu Fuß.
 v92_b50b1750;92;Wia a Murmeltier.
 v92_9dddaa1a;92;Mir san gleich do.
+v90_717a972b;90;Fahrschein bitte!
+v92_717a972b;92;Fahrschein bitte!
+v90_fa65f144;90;Raus mit dir!
+v92_fa65f144;92;Raus mit dir!
+v90_859008b3;90;Is jo gut, i hoit gleich.
+v92_859008b3;92;Is jo gut, i hoit gleich.
+v3_4ea47324;3;Des is nur Dünger.
+v0_06f9fc52;0;Do, bitte schön.
+v0_77eb87a9;0;Äh, den hob i daham liegen lassen.
+v0_8bbe19c1;0;He, do fehlt wos beim Rückgeld!
+v0_e009e94a;0;Geht's heut no?
+v0_7cad5a2d;0;Abgelehnt? Na gut, daun bar.
+v0_d20eb37d;0;Pfui Teufel! Die Goaß hot do hingeschissen!
+v0_d3d04f5b;0;Des stinkt jo erbärmlich! Putz des weg!
+v0_5f51e513;0;Zwanzig Euro? Des is jo Wucher!
+v0_58b5f515;0;Is jo scho gut, i geh.
+v0_12ec5094;0;Danke, du bist a Schatz.
+v0_bcfb072f;0;Hallo?! I hob geläutet!
+v0_8f78b6b3;0;Nimmst du mir des Packerl mit? Nur a Station.
+v0_69d8b845;0;Wart! Mein Nachbar rennt no her!
+v0_56b21009;0;Jessas, mein Gebiss! Es is mir rausgefallen!
+v0_d30f4ede;0;Mein Gebiss! Du bist a Engel.
+v0_565ec9e0;0;Meine Henne is aus dem Koffer!
+v0_155cc3e7;0;Do is jo meine Berta. Dank dir!
+v0_89e19d87;0;Do wohn i! Lass mi raus!
+v1_06f9fc52;1;Do, bitte schön.
+v1_77eb87a9;1;Äh, den hob i daham liegen lassen.
+v1_8bbe19c1;1;He, do fehlt wos beim Rückgeld!
+v1_e009e94a;1;Geht's heut no?
+v1_7cad5a2d;1;Abgelehnt? Na gut, daun bar.
+v1_d20eb37d;1;Pfui Teufel! Die Goaß hot do hingeschissen!
+v1_d3d04f5b;1;Des stinkt jo erbärmlich! Putz des weg!
+v1_5f51e513;1;Zwanzig Euro? Des is jo Wucher!
+v1_58b5f515;1;Is jo scho gut, i geh.
+v1_12ec5094;1;Danke, du bist a Schatz.
+v1_bcfb072f;1;Hallo?! I hob geläutet!
+v1_8f78b6b3;1;Nimmst du mir des Packerl mit? Nur a Station.
+v1_69d8b845;1;Wart! Mein Nachbar rennt no her!
+v1_56b21009;1;Jessas, mein Gebiss! Es is mir rausgefallen!
+v1_d30f4ede;1;Mein Gebiss! Du bist a Engel.
+v1_565ec9e0;1;Meine Henne is aus dem Koffer!
+v1_155cc3e7;1;Do is jo meine Berta. Dank dir!
+v1_89e19d87;1;Do wohn i! Lass mi raus!
+v2_06f9fc52;2;Do, bitte schön.
+v2_77eb87a9;2;Äh, den hob i daham liegen lassen.
+v2_8bbe19c1;2;He, do fehlt wos beim Rückgeld!
+v2_e009e94a;2;Geht's heut no?
+v2_7cad5a2d;2;Abgelehnt? Na gut, daun bar.
+v2_d20eb37d;2;Pfui Teufel! Die Goaß hot do hingeschissen!
+v2_d3d04f5b;2;Des stinkt jo erbärmlich! Putz des weg!
+v2_5f51e513;2;Zwanzig Euro? Des is jo Wucher!
+v2_58b5f515;2;Is jo scho gut, i geh.
+v2_12ec5094;2;Danke, du bist a Schatz.
+v2_bcfb072f;2;Hallo?! I hob geläutet!
+v2_8f78b6b3;2;Nimmst du mir des Packerl mit? Nur a Station.
+v2_69d8b845;2;Wart! Mein Nachbar rennt no her!
+v2_56b21009;2;Jessas, mein Gebiss! Es is mir rausgefallen!
+v2_d30f4ede;2;Mein Gebiss! Du bist a Engel.
+v2_565ec9e0;2;Meine Henne is aus dem Koffer!
+v2_155cc3e7;2;Do is jo meine Berta. Dank dir!
+v2_89e19d87;2;Do wohn i! Lass mi raus!
+v3_06f9fc52;3;Do, bitte schön.
+v3_77eb87a9;3;Äh, den hob i daham liegen lassen.
+v3_8bbe19c1;3;He, do fehlt wos beim Rückgeld!
+v3_e009e94a;3;Geht's heut no?
+v3_7cad5a2d;3;Abgelehnt? Na gut, daun bar.
+v3_d20eb37d;3;Pfui Teufel! Die Goaß hot do hingeschissen!
+v3_d3d04f5b;3;Des stinkt jo erbärmlich! Putz des weg!
+v3_5f51e513;3;Zwanzig Euro? Des is jo Wucher!
+v3_58b5f515;3;Is jo scho gut, i geh.
+v3_12ec5094;3;Danke, du bist a Schatz.
+v3_bcfb072f;3;Hallo?! I hob geläutet!
+v3_8f78b6b3;3;Nimmst du mir des Packerl mit? Nur a Station.
+v3_69d8b845;3;Wart! Mein Nachbar rennt no her!
+v3_56b21009;3;Jessas, mein Gebiss! Es is mir rausgefallen!
+v3_d30f4ede;3;Mein Gebiss! Du bist a Engel.
+v3_565ec9e0;3;Meine Henne is aus dem Koffer!
+v3_155cc3e7;3;Do is jo meine Berta. Dank dir!
+v3_89e19d87;3;Do wohn i! Lass mi raus!
+v4_06f9fc52;4;Do, bitte schön.
+v4_77eb87a9;4;Äh, den hob i daham liegen lassen.
+v4_8bbe19c1;4;He, do fehlt wos beim Rückgeld!
+v4_e009e94a;4;Geht's heut no?
+v4_7cad5a2d;4;Abgelehnt? Na gut, daun bar.
+v4_d20eb37d;4;Pfui Teufel! Die Goaß hot do hingeschissen!
+v4_d3d04f5b;4;Des stinkt jo erbärmlich! Putz des weg!
+v4_5f51e513;4;Zwanzig Euro? Des is jo Wucher!
+v4_58b5f515;4;Is jo scho gut, i geh.
+v4_12ec5094;4;Danke, du bist a Schatz.
+v4_bcfb072f;4;Hallo?! I hob geläutet!
+v4_8f78b6b3;4;Nimmst du mir des Packerl mit? Nur a Station.
+v4_69d8b845;4;Wart! Mein Nachbar rennt no her!
+v4_56b21009;4;Jessas, mein Gebiss! Es is mir rausgefallen!
+v4_d30f4ede;4;Mein Gebiss! Du bist a Engel.
+v4_565ec9e0;4;Meine Henne is aus dem Koffer!
+v4_155cc3e7;4;Do is jo meine Berta. Dank dir!
+v4_89e19d87;4;Do wohn i! Lass mi raus!
+v5_06f9fc52;5;Do, bitte schön.
+v5_77eb87a9;5;Äh, den hob i daham liegen lassen.
+v5_8bbe19c1;5;He, do fehlt wos beim Rückgeld!
+v5_e009e94a;5;Geht's heut no?
+v5_7cad5a2d;5;Abgelehnt? Na gut, daun bar.
+v5_d20eb37d;5;Pfui Teufel! Die Goaß hot do hingeschissen!
+v5_d3d04f5b;5;Des stinkt jo erbärmlich! Putz des weg!
+v5_5f51e513;5;Zwanzig Euro? Des is jo Wucher!
+v5_58b5f515;5;Is jo scho gut, i geh.
+v5_12ec5094;5;Danke, du bist a Schatz.
+v5_bcfb072f;5;Hallo?! I hob geläutet!
+v5_8f78b6b3;5;Nimmst du mir des Packerl mit? Nur a Station.
+v5_69d8b845;5;Wart! Mein Nachbar rennt no her!
+v5_56b21009;5;Jessas, mein Gebiss! Es is mir rausgefallen!
+v5_d30f4ede;5;Mein Gebiss! Du bist a Engel.
+v5_565ec9e0;5;Meine Henne is aus dem Koffer!
+v5_155cc3e7;5;Do is jo meine Berta. Dank dir!
+v5_89e19d87;5;Do wohn i! Lass mi raus!
+v7_06f9fc52;7;Do, bitte schön.
+v7_77eb87a9;7;Äh, den hob i daham liegen lassen.
+v7_8bbe19c1;7;He, do fehlt wos beim Rückgeld!
+v7_e009e94a;7;Geht's heut no?
+v7_7cad5a2d;7;Abgelehnt? Na gut, daun bar.
+v7_d20eb37d;7;Pfui Teufel! Die Goaß hot do hingeschissen!
+v7_d3d04f5b;7;Des stinkt jo erbärmlich! Putz des weg!
+v7_5f51e513;7;Zwanzig Euro? Des is jo Wucher!
+v7_58b5f515;7;Is jo scho gut, i geh.
+v7_12ec5094;7;Danke, du bist a Schatz.
+v7_bcfb072f;7;Hallo?! I hob geläutet!
+v7_8f78b6b3;7;Nimmst du mir des Packerl mit? Nur a Station.
+v7_69d8b845;7;Wart! Mein Nachbar rennt no her!
+v7_56b21009;7;Jessas, mein Gebiss! Es is mir rausgefallen!
+v7_d30f4ede;7;Mein Gebiss! Du bist a Engel.
+v7_565ec9e0;7;Meine Henne is aus dem Koffer!
+v7_155cc3e7;7;Do is jo meine Berta. Dank dir!
+v7_89e19d87;7;Do wohn i! Lass mi raus!
+v12_06f9fc52;12;Do, bitte schön.
+v12_77eb87a9;12;Äh, den hob i daham liegen lassen.
+v12_8bbe19c1;12;He, do fehlt wos beim Rückgeld!
+v12_e009e94a;12;Geht's heut no?
+v12_7cad5a2d;12;Abgelehnt? Na gut, daun bar.
+v12_d20eb37d;12;Pfui Teufel! Die Goaß hot do hingeschissen!
+v12_d3d04f5b;12;Des stinkt jo erbärmlich! Putz des weg!
+v12_5f51e513;12;Zwanzig Euro? Des is jo Wucher!
+v12_58b5f515;12;Is jo scho gut, i geh.
+v12_12ec5094;12;Danke, du bist a Schatz.
+v12_bcfb072f;12;Hallo?! I hob geläutet!
+v12_8f78b6b3;12;Nimmst du mir des Packerl mit? Nur a Station.
+v12_69d8b845;12;Wart! Mein Nachbar rennt no her!
+v12_56b21009;12;Jessas, mein Gebiss! Es is mir rausgefallen!
+v12_d30f4ede;12;Mein Gebiss! Du bist a Engel.
+v12_565ec9e0;12;Meine Henne is aus dem Koffer!
+v12_155cc3e7;12;Do is jo meine Berta. Dank dir!
+v12_89e19d87;12;Do wohn i! Lass mi raus!
+v0_681a0bb6;0;Du, waunn hast du eigentlich des letzte Amoi wos Gescheites gegessen?
+v0_34dc3cc3;0;Versprochen? Du lügst wia dein Opa.
+v0_cad33791;0;Gummibären! Do dreht sich dein Opa im Grab um.
+v0_8e537607;0;Deine Sache. Aha. Und wer pflegt di daun?
+v0_a0c2aa7c;0;Am Sonntag gibt es Schweinsbraten. Kommst du?
+v0_444e7cc8;0;Brav. Und bring die Wäsche mit, i sog der Mama nix.
+v0_15965271;0;Die Kruste! Um die hot scho dein Opa gestritten.
+v90_125a89ee;90;Heit früh, Oma. Versprochen.
+v92_125a89ee;92;Heit früh, Oma. Versprochen.
+v90_c504162c;90;Gummibären zählen a, oda?
+v92_c504162c;92;Gummibären zählen a, oda?
+v90_20844922;90;Des is wirklich meine Sache.
+v92_20844922;92;Des is wirklich meine Sache.
+v90_7ad60f10;90;Freilich, i bring Hunger mit.
+v92_7ad60f10;92;Freilich, i bring Hunger mit.
+v90_4cbf2908;90;Nur waunn i die Kruste krieg.
+v92_4cbf2908;92;Nur waunn i die Kruste krieg.
+v0_5ae226a2;0;Weißt du, wos dein Opa in diesem Bus ois erlebt hot?
+v0_e6acbda4;0;Amoi hot er a Kuh mitgenommen. Die hot sogar gezahlt.
+v0_56cdb67f;0;Jessas, woher weißt du des?
+v0_b2f50559;0;Foan, foan. Er hot a oiwei Zeit ghobt.
+v0_4221a614;0;Unta dem Fahrersitz hot er wos versteckt, sogt man.
+v0_646b6190;0;Tu des. Oba erschrick ned.
+v0_03f9abd7;0;Göd? Dein Opa? Do lacht jo die Goaß.
+v90_790093e8;90;Erzähl, Oma, i hör zu.
+v92_790093e8;92;Erzähl, Oma, i hör zu.
+v90_16851131;90;Sicher nix Jugendfreies.
+v92_16851131;92;Sicher nix Jugendfreies.
+v90_b74c7c16;90;Oma, i muss foan.
+v92_b74c7c16;92;Oma, i muss foan.
+v90_ea13766f;90;Do schau i heit Abend nach.
+v92_ea13766f;92;Do schau i heit Abend nach.
+v90_beae3e53;90;Waunn es Göd is, lade i di a.
+v92_beae3e53;92;Waunn es Göd is, lade i di a.
+v1_d79ab6cc;1;Hast du heit überhaupt scho wos getrunken?
+v1_04f8004d;1;Zwa! Na bitte, geht jo.
+v1_10444cf0;1;Kaffee! Du wirst no zittern wia der Onkel Fritz.
+v1_d6ca9545;1;Die Leute hom a a Mutter.
+v1_35167dcd;1;Und wos soll i heit Abend kochen?
+v1_f04dfa38;1;Gut. Oba du deckst den Tisch.
+v1_bd5b8121;1;Überraschen. Daun gibt es Leber.
+v90_34fc384f;90;Jo Mama, zwa Gläser Wasser.
+v92_34fc384f;92;Jo Mama, zwa Gläser Wasser.
+v90_d0a3d93e;90;Kaffee zählt als Wasser.
+v92_d0a3d93e;92;Kaffee zählt als Wasser.
+v90_aeed3874;90;Mama, ned vor den Leuten.
+v92_aeed3874;92;Mama, ned vor den Leuten.
+v90_78e5bcca;90;Knödel, wia oiwei.
+v92_78e5bcca;92;Knödel, wia oiwei.
+v90_37037f6c;90;Überrasch mi.
+v92_37037f6c;92;Überrasch mi.
+v1_c9e81bdb;1;Die Nachbarin sogt, du fährst wia a Verrückter.
+v1_2837294f;1;Hoffentlich. Sie erzählt es scho beim Friseur.
+v1_c35e5db0;1;Des lass sie jo ned hören!
+v1_40502db2;1;So redet man ned. A waunn sie nervt.
+v1_407b6fe9;1;Der Papa is übrigens stolz auf di. Sog ihm ned, dass i es gsogt hob.
+v1_7873c2b4;1;Mir a. Und jetzt schau auf die Straße.
+v1_89a71471;1;Vom Papa? Eher regnet es Knödel.
+v90_61ca76aa;90;Die Nachbarin übertreibt.
+v92_61ca76aa;92;Die Nachbarin übertreibt.
+v90_2340c41d;90;Nur waunn sie mitfährt.
+v92_2340c41d;92;Nur waunn sie mitfährt.
+v90_031b179d;90;Daun soll sie zu Fuß gehn.
+v92_031b179d;92;Daun soll sie zu Fuß gehn.
+v90_412cf4d5;90;Des bedeutet mir vü.
+v92_412cf4d5;92;Des bedeutet mir vü.
+v90_2fcd22a0;90;Kriege i des schriftlich?
+v92_2fcd22a0;92;Kriege i des schriftlich?
+v2_64b8e63b;2;Die Bremse klingt komisch. Hörst du des?
+v2_bb1588f9;2;Gut. Frog nach dem Toni, der schuldet mir wos.
+v2_53f48915;2;Die Goaß quietscht ned so.
+v2_d47ef9c9;2;In Ordnung. Hot der Titanic-Kapitän a gsogt.
+v2_5ab2abfb;2;Soll i am Wochenende drunterschauen?
+v2_6d937fda;2;Passt. I bring des Werkzeug.
+v2_79882e95;2;I hob no olle zehn. Fast.
+v90_f4bb7dde;90;I lass sie in der Werkstatt anschauen.
+v92_f4bb7dde;92;I lass sie in der Werkstatt anschauen.
+v90_2113361c;90;Des is nur die Goaß.
+v92_2113361c;92;Des is nur die Goaß.
+v90_038d83bd;90;Die Bremse is in Ordnung.
+v92_038d83bd;92;Die Bremse is in Ordnung.
+v90_5910dd1f;90;Gern, Papa. Zu zweit geht es besser.
+v92_5910dd1f;92;Gern, Papa. Zu zweit geht es besser.
+v90_4201bb09;90;Waunn du die Finger dran lassen kaunnst.
+v92_4201bb09;92;Waunn du die Finger dran lassen kaunnst.
+v2_2970a212;2;Und, bleibt am Ende vom Tag wos übrig?
+v2_61980c39;2;A bisschen is mehr als beim Opa.
+v2_7bb0054b;2;So hot der Opa a gerechnet. Schau, wo es uns hingebracht hot.
+v2_739b3d36;2;So schlimm? Daun reden mir am Abend.
+v2_d34f24ee;2;Waunn du Hilfe brauchst, sog es. I frog nur amoi.
+v2_f90fa5eb;2;Gut.
+v2_e4682d01;2;Tausend? I hob gsogt Hilfe, ned Wunder.
+v90_7f29f3df;90;A bisschen, es wird scho.
+v92_7f29f3df;92;A bisschen, es wird scho.
+v90_7c94823c;90;Kommt drauf an, wia man rechnet.
+v92_7c94823c;92;Kommt drauf an, wia man rechnet.
+v90_19db6d2f;90;Frog ned.
+v92_19db6d2f;92;Frog ned.
+v90_abeb00f3;90;Danke, i meld mi.
+v92_abeb00f3;92;Danke, i meld mi.
+v90_416218f6;90;Kaunnst du mir tausend Euro borgen?
+v92_416218f6;92;Kaunnst du mir tausend Euro borgen?
+v3_733630f8;3;Meine Goaß schaut di scho die ganze Zeit an.
+v3_b9f64125;3;Fesch? Die frisst a oide Schuhe.
+v3_ae9c78da;3;Fahrschein! Die frisst den Fahrschein.
+v3_74d2baa2;3;Pass auf, die versteht jedes Wort.
+v3_b37a32d6;3;Sie heißt Zenzi. Willst du sie amoi streicheln?
+v3_0bc08700;3;Schau, sie mag di. Jetzt hast du sie am Hals.
+v3_b2db18e8;3;Baden! Daun beißt sie uns beide.
+v90_92d3c513;90;Sie mag hoit fesche Leute.
+v92_92d3c513;92;Sie mag hoit fesche Leute.
+v90_86741fb3;90;Wü sie an Fahrschein?
+v92_86741fb3;92;Wü sie an Fahrschein?
+v90_d35528c0;90;Des Viech soll wegschauen.
+v92_d35528c0;92;Des Viech soll wegschauen.
+v90_06bdfd8d;90;Freilich. Brave Zenzi.
+v92_06bdfd8d;92;Freilich. Brave Zenzi.
+v90_5db1bb0f;90;Nur waunn sie vorher badet.
+v92_5db1bb0f;92;Nur waunn sie vorher badet.
+v3_7516b2c7;3;Der Bürgermeister wü neben meinem Hof bauen. Wos sagst du dazu?
+v3_09e85438;3;Endlich ana mit Hirn.
+v3_d2370836;3;Ha! Die Zenzi ins Gemeindeamt. Des moch i.
+v3_91e2edb4;3;Raushalten. So verliert man Höfe.
+v3_7ce88f62;3;Kommst du am Freitag zur Versammlung?
+v3_eb547a83;3;Gut. Setz di neben mi und schrei mit.
+v3_4cd7173d;3;Bier gibt es danach. Waunn mir gewinnen.
+v90_d7d6bfb0;90;Des muss man sich genau anschauen.
+v92_d7d6bfb0;92;Des muss man sich genau anschauen.
+v90_23acb231;90;Die Goaß soll ihn besuchen.
+v92_23acb231;92;Die Goaß soll ihn besuchen.
+v90_48ca7490;90;I halte mi do raus.
+v92_48ca7490;92;I halte mi do raus.
+v90_6e2747fb;90;I bin dabei.
+v92_6e2747fb;92;I bin dabei.
+v90_e341bb6f;90;Gibt es dort Bier?
+v92_e341bb6f;92;Gibt es dort Bier?
+v4_9ebf4cc5;4;Also in meiner Zeit hot der Chauffeur no a Krawatte getragen.
+v4_6188e52f;4;Na sehgn Sie. Manieren san ned ausgestorben.
+v4_0ca5624f;4;Also bitte! Natürlich mit Hose.
+v4_749678da;4;A Unverschämtheit! Ihr Opa hätte sich geschämt.
+v4_2c722680;4;Und die Sitze könnte man a amoi putzen.
+v4_e5c5c7ce;4;Des wü i sehgn. I kontrolliere des.
+v4_96961b75;4;Charakter! So nennt man des jetzt.
+v90_62f6ec40;90;Do hom Sie recht, i besorg a.
+v92_62f6ec40;92;Do hom Sie recht, i besorg a.
+v90_0d6e5097;90;Nur a Krawatte? Mutig.
+v92_0d6e5097;92;Nur a Krawatte? Mutig.
+v90_39aa9d4a;90;Ihre Zeit is vorbei.
+v92_39aa9d4a;92;Ihre Zeit is vorbei.
+v90_b544edec;90;Wird heit no erledigt.
+v92_b544edec;92;Wird heit no erledigt.
+v90_8b813db0;90;Die san ned schmutzig, die hom Charakter.
+v92_8b813db0;92;Die san ned schmutzig, die hom Charakter.
+v4_c16b47b4;4;Hom Sie ghört, wos die Friseurin üba den Pfarrer erzählt?
+v4_18dac60d;4;Nur ganz im Vertrauen. Er hot sich die Haare färben lassen.
+v4_01e86153;4;Sie foan ihn? Wohin denn? Reden Sie!
+v4_0071d2aa;4;Des sogn olle. Und daun hören sie zu.
+v4_9adb267f;4;Oba von mir hom Sie des ned.
+v4_379b8ade;4;Gut. A verlässlicher Mensch, selten.
+v4_1250080f;4;Untersteh di! Es gibt hier nur a Dame.
+v90_7b437a78;90;Na, oba Sie sogn es mir sicher.
+v92_7b437a78;92;Na, oba Sie sogn es mir sicher.
+v90_23c17eb6;90;I weiß scho ois, i foa ihn jo.
+v92_23c17eb6;92;I weiß scho ois, i foa ihn jo.
+v90_a04b3630;90;Tratsch interessiert mi ned.
+v92_a04b3630;92;Tratsch interessiert mi ned.
+v90_5c52570b;90;I schweige wia a Grab.
+v92_5c52570b;92;I schweige wia a Grab.
+v90_c81931bf;90;I sog nur, dass es von ana Dame is.
+v92_c81931bf;92;I sog nur, dass es von ana Dame is.
+v5_b68583f7;5;Wussten Sie, dass dieser Bus heit 37 Sekunden zu spät woa?
+v5_88f0448b;5;Vorbildlich. I werde es vermerken.
+v5_e098e991;5;Früh? Diese Rechnung kenne i ned.
+v5_f0286b72;5;I zähle ois. A Ihre Antworten.
+v5_452490fc;5;I führe Buch üba 214 Fahrten. Möchten Sie die Statistik hören?
+v5_f712a051;5;Am 3. Mai woa Ihr Opa amoi pünktlich. A großer Tag.
+v5_ca3e46f0;5;Na. Es endet mit an Mittelwert.
+v90_66e19b53;90;I hole des wieda auf.
+v92_66e19b53;92;I hole des wieda auf.
+v90_c1d8992e;90;Nur 37? Daun bin i früh dran.
+v92_c1d8992e;92;Nur 37? Daun bin i früh dran.
+v90_fa540532;90;Zählen Sie wos anderes.
+v92_fa540532;92;Zählen Sie wos anderes.
+v90_e09f6088;90;Gern, die beste Stelle zuerst.
+v92_e09f6088;92;Gern, die beste Stelle zuerst.
+v90_430ce7b0;90;Kommt a Happy End vor?
+v92_430ce7b0;92;Kommt a Happy End vor?
+v5_6852e8e7;5;I hob an Brief ohne Namen. Nur Bad Radau steht drauf. Wos tun?
+v5_a44349fb;5;Methodisch. I beginne bei Haus Nummer eins.
+v5_68a0e60b;5;Des Briefgeheimnis! I bitte Sie!
+v5_44285b21;5;A a Haltung. Ka gute.
+v5_e807d28c;5;Er riecht nach Lavendel. Wer im Ort benützt Lavendel?
+v5_4dcca429;5;Interessant. Sehr interessant. I notiere.
+v5_f9299455;5;Des kau i statistisch bestätigen.
+v90_75fb7759;90;Frogn mir herum.
+v92_75fb7759;92;Frogn mir herum.
+v90_c4820cd3;90;Aufmachen und lesen.
+v92_c4820cd3;92;Aufmachen und lesen.
+v90_272af8b9;90;Ned mein Problem.
+v92_272af8b9;92;Ned mein Problem.
+v90_f82d75ef;90;Die Frau Gruber, glaub i.
+v92_f82d75ef;92;Die Frau Gruber, glaub i.
+v90_a40d59ca;90;Sicher ned der Sepp.
+v92_a40d59ca;92;Sicher ned der Sepp.
+v7_a46685d4;7;Schatzi, deine Haare schreien um Hilfe.
+v7_650cb9e8;7;Für di oiwei. Um neun, und sei gewaschen.
+v7_9f5a3958;7;Ha! Daun singen sie falsch.
+v7_576cc3f7;7;Uh, empfindlich. Des liegt an den Spitzen.
+v7_8b33d451;7;Und, hast du scho wen im Auge? Erzähl mir ois.
+v7_67441c7e;7;Vielleicht! I finde es bis heit Abend heraus.
+v7_05175459;7;Die Straße ruft nie zurück, Schatzi.
+v90_7c8667cb;90;Hast du am Samstag an Termin?
+v92_7c8667cb;92;Hast du am Samstag an Termin?
+v90_7f1c9688;90;Die schreien ned, die singen.
+v92_7f1c9688;92;Die schreien ned, die singen.
+v90_81ef204c;90;Schau lieber aus dem Fenster.
+v92_81ef204c;92;Schau lieber aus dem Fenster.
+v90_4d10fd90;90;Vielleicht. Oba psst.
+v92_4d10fd90;92;Vielleicht. Oba psst.
+v90_2903d440;90;Nur die Straße.
+v92_2903d440;92;Nur die Straße.
+v7_b5a358ae;7;I brauch dringend a Meinung. Blond oda rot?
+v7_4593a96e;7;Du hast Geschmack. Sog des ned zu laut.
+v7_1a3dcc4c;7;Grün! Frech. Oba vielleicht zum Stadtfest.
+v7_abaa803e;7;Egal? So redet nur wer mit der Frisur.
+v7_ca1d28a9;7;Zum Stadtfest moch i Frisuren um fünf Euro. Sagst du es weiter?
+v7_23d89a8a;7;Du bist a Schatz. Dafür schneid i di gratis.
+v7_84d07cb9;7;Provision! Du lernst schnöö.
+v90_8d624b37;90;Blond steht dir.
+v92_8d624b37;92;Blond steht dir.
+v90_c8ee7ac9;90;Grün. Wia der Bus von der Konkurrenz.
+v92_c8ee7ac9;92;Grün. Wia der Bus von der Konkurrenz.
+v90_bfb6a93c;90;Mir is des völlig egal.
+v92_bfb6a93c;92;Mir is des völlig egal.
+v90_6b74a197;90;I häng an Zettel in den Bus.
+v92_6b74a197;92;I häng an Zettel in den Bus.
+v90_1a97e9c4;90;Gegen Provision.
+v92_1a97e9c4;92;Gegen Provision.
+v12_877a7950;12;Freund! I hob a neues Lied. Es handelt von dir.
+v12_96f29ad8;12;Der Bus, der Bus, er kommt, waunn er wü. Mehr hob i no ned.
+v12_5ec68d4c;12;Du stirbst in der dritten Strophe. Oba sehr schön.
+v12_ef96175f;12;Banause! Große Kunst wird oiwei verkannt.
+v12_4e04ac09;12;Darf i beim Stadtfest sogn, du bist mein Manager?
+v12_b59c592d;12;Auftreten? Pünktlich sogar. Fast.
+v12_023b240c;12;Die Hälfte. Also zwa Bier.
+v90_8d1f7146;90;Na daun sing amoi.
+v92_8d1f7146;92;Na daun sing amoi.
+v90_7fc74ade;90;Komme i gut weg?
+v92_7fc74ade;92;Komme i gut weg?
+v90_e82d7c9d;90;Bitte ned.
+v92_e82d7c9d;92;Bitte ned.
+v90_1a6eb226;90;Waunn du daun wirklich auftrittst.
+v92_1a6eb226;92;Waunn du daun wirklich auftrittst.
+v90_8a3d9de7;90;Wos verdient a Manager?
+v92_8a3d9de7;92;Wos verdient a Manager?
+v12_47df5b50;12;Sog, wohin foan mir eigentlich? Und wo woa i gestern?
+v12_db321bfa;12;Beim Wirten! Des erklärt den zweiten Schuh.
+v12_3f1505c3;12;Italien! Endlich. Weck mi am Meer.
+v12_7600dacf;12;Söba wissen. Waunn i des könnte.
+v12_e394cb64;12;I glaub, i schulde dem Wirten no wos.
+v12_52d80659;12;Genial. Er zahlt, damit i aufhöre.
+v12_be272f21;12;Die Liste hot scho zwa Seiten.
+v90_cfecab76;90;Ins Dorf. Gestern warst du beim Wirten.
+v92_cfecab76;92;Ins Dorf. Gestern warst du beim Wirten.
+v90_40204a81;90;Nach Italien, wia bestellt.
+v92_40204a81;92;Nach Italien, wia bestellt.
+v90_33c4e50e;90;Des musst du söba wissen.
+v92_33c4e50e;92;Des musst du söba wissen.
+v90_783db945;90;Sing es ihm ab.
+v92_783db945;92;Sing es ihm ab.
+v90_1ce00d7e;90;Schreib es auf die Liste.
+v92_1ce00d7e;92;Schreib es auf die Liste.
+v0_a17d3b2d;0;I hob meine Brille verlegt. Siehst du sie irgendwo?
+v0_4a5b9aa0;0;Jessas. Do sitzt sie gut.
+v0_56931d46;0;Frecher Kerl. Die mit dem Gummiband.
+v0_0f770dc6;0;Jo, schau nur. I find sie scho söba, nach Ostern.
+v0_ee396a65;0;Ohne Brille hob i eh den Sepp für den Pfarrer gehalten.
+v0_8a166ef5;0;Ois. Er hot nur gsogt, des soll i der Goaß erzählen.
+v0_93129183;0;Gefreut? Er hot den Klingelbeutel gesucht.
+v90_570e7494;90;Sie sitzt auf deiner Stirn, Oma.
+v92_570e7494;92;Sie sitzt auf deiner Stirn, Oma.
+v90_a8e3e342;90;Welche von den sieben?
+v92_a8e3e342;92;Welche von den sieben?
+v90_13ff0641;90;I schau auf die Straße.
+v92_13ff0641;92;I schau auf die Straße.
+v90_a57e4c01;90;Hast du bei ihm gebeichtet?
+v92_a57e4c01;92;Hast du bei ihm gebeichtet?
+v90_c32441c8;90;Der Sepp hot sich sicher gefreut.
+v92_c32441c8;92;Der Sepp hot sich sicher gefreut.
+v0_535aae0f;0;Warum hast du eigentlich no niemanden mit heimgebracht?
+v0_65f4df31;0;Such schneller, i wü no tanzen auf der Hochzeit.
+v0_affe72f9;0;Fahrgäste zählen ned. Außer die a mit den Grübchen.
+v0_34fd0237;0;Bitte, bitte. Man wird wohl frogn dürfen.
+v0_6de37008;0;I könnte di beim Stadtfest verkuppeln.
+v0_a1610776;0;Nett is sie. Sie hot drei Hühner.
+v0_4cb3ec89;0;Zu spät. I hob scho geredet.
+v90_72f00aaf;90;I suche no.
+v92_72f00aaf;92;I suche no.
+v90_88810bca;90;I bring jo täglich den halben Ort heim.
+v92_88810bca;92;I bring jo täglich den halben Ort heim.
+v90_cf7d6547;90;Oma, bitte!
+v92_cf7d6547;92;Oma, bitte!
+v90_62d9b128;90;Oba nur mit jemand Nettem.
+v92_62d9b128;92;Oba nur mit jemand Nettem.
+v90_16763a81;90;Untersteh di.
+v92_16763a81;92;Untersteh di.
+v0_97e998f8;0;Früher hot die Fahrt zwa Schilling gekostet.
+v0_ecef1d65;0;Ach wo, den hom mir angeschoben.
+v0_2ba82d11;0;Hob i sogar no, im Strumpf.
+v0_bbba2965;0;Jo, oba ned zum Besseren.
+v0_980bb398;0;Dafür hot man sich gegrüßt beim Einsteigen.
+v0_7dec2957;0;Siehst du, du bist doch gut erzogen.
+v0_f3102ae1;0;Dein Trinkgeld is a Zuckerl. Do hast du.
+v90_2e80aa1a;90;Und der Bus woa sicher a schneller.
+v92_2e80aa1a;92;Und der Bus woa sicher a schneller.
+v90_b7d85d54;90;Daun zahl heit in Schilling.
+v92_b7d85d54;92;Daun zahl heit in Schilling.
+v90_dc3ccca6;90;Die Zeiten ändern sich.
+v92_dc3ccca6;92;Die Zeiten ändern sich.
+v90_d6ab35d7;90;Daun führen mir des wieda a.
+v92_d6ab35d7;92;Daun führen mir des wieda a.
+v90_e48fe5e5;90;I grüße nur gegen Trinkgeld.
+v92_e48fe5e5;92;I grüße nur gegen Trinkgeld.
+v1_f23e920c;1;Hast du die Rechnungen auf deinem Schreibtisch gesehen?
+v1_c4953d9a;1;Gut. I helfe dir beim Sortieren.
+v1_b00023a5;1;Deko! Die a is rot.
+v1_d51d9955;1;Solange du unta meinem Dach wohnst, staub i ab, wo i wü.
+v1_e860f0ce;1;Und dein Zimmer riecht nach alter Socke.
+v1_00fab989;1;Versprochen hast du des a mit zwölf.
+v1_0c187b99;1;Daun heirate nie, des hält keiner aus.
+v90_32944ae5;90;Moch i heit Abend.
+v92_32944ae5;92;Moch i heit Abend.
+v90_4118f21f;90;I dachte, des is Deko.
+v92_4118f21f;92;I dachte, des is Deko.
+v90_daa142d2;90;Geh ned an meine Sachen.
+v92_daa142d2;92;Geh ned an meine Sachen.
+v90_ca3769d7;90;I lüfte, versprochen.
+v92_ca3769d7;92;I lüfte, versprochen.
+v90_d9d6c0f6;90;Des is mein Parfüm.
+v92_d9d6c0f6;92;Des is mein Parfüm.
+v1_d3af93cf;1;Die Tante Erna kommt am Sonntag.
+v1_8a177814;1;Des is lieb. Sie bringt nur vier Koffer mit.
+v1_18089b42;1;Du hast kan Dienst. I hob nachgeschaut.
+v1_e5077c2d;1;Jo, des muss sein. Sie erbt man sich ned aus.
+v1_b8ce268a;1;Sie wird frogn, ob du endlich wos Richtiges arbeitest.
+v1_d9db359a;1;Gut so. Und putz ihn vorher.
+v1_dd07fbe5;1;Direktor. Daun zieh wenigstens Socken an.
+v90_5625ad6e;90;I hol sie mit dem Bus ab.
+v92_5625ad6e;92;I hol sie mit dem Bus ab.
+v90_8fe3a296;90;Daun hob i Dienst. Den ganzen Tag.
+v92_8fe3a296;92;Daun hob i Dienst. Den ganzen Tag.
+v90_25077851;90;Muss des sein?
+v92_25077851;92;Muss des sein?
+v90_6fb8a387;90;I zeig ihr meinen Bus.
+v92_6fb8a387;92;I zeig ihr meinen Bus.
+v90_6c5a42f6;90;Daun sog i, i bin Direktor.
+v92_6c5a42f6;92;Daun sog i, i bin Direktor.
+v1_c7cc9dcc;1;Weißt du no, wia du als Kind oiwei Busfahrer gespielt hast?
+v1_4956934d;1;Und i hob jedes Amoi a Fahrkarte gekauft.
+v1_e2cfe897;1;Du hast Knöpfe kassiert. Meine guten.
+v1_fb4b90e3;1;I scho. I hob Fotos. Viele.
+v1_1a87eeba;1;Jetzt sitzt du wirklich do vorne. Komisch, oda?
+v1_2492617a;1;Jo. Foa vorsichtig, mein Kind.
+v1_bb67e368;1;I heule ned. Des is der Fahrtwind.
+v90_9b2ae70c;90;Mit dem Kochtopfdeckel als Lenkrad.
+v92_9b2ae70c;92;Mit dem Kochtopfdeckel als Lenkrad.
+v90_fa471275;90;Damals hob i besser verdient.
+v92_fa471275;92;Damals hob i besser verdient.
+v90_f7edafd8;90;I weiß nix mehr davon.
+v92_f7edafd8;92;I weiß nix mehr davon.
+v90_31fa6487;90;Schön komisch.
+v92_31fa6487;92;Schön komisch.
+v90_c2acda65;90;Heul bitte ned.
+v92_c2acda65;92;Heul bitte ned.
+v2_14cbca6c;2;In meiner Firma wollen sie wieda wen einsparen.
+v2_a2ce2a4f;2;I a. Sog der Mama no nix.
+v2_55915e0d;2;Zu dir? Und daun schaffst du mir an?
+v2_92a88d9b;2;Des hot man beim Titanic a gsogt.
+v2_9bab962d;2;I bin zu oid, um neu anzufangen.
+v2_7bfdfc06;2;Hm. Des hot mir lang keiner gsogt.
+v2_fba5247e;2;Frechdachs. Oba wahr.
+v90_e98be6b6;90;I hoffe, di trifft es ned.
+v92_e98be6b6;92;I hoffe, di trifft es ned.
+v90_f4fb6bb9;90;Komm zu mir, i brauch wen.
+v92_f4fb6bb9;92;Komm zu mir, i brauch wen.
+v90_50b99052;90;Des wird scho.
+v92_50b99052;92;Des wird scho.
+v90_e8ef1748;90;Bist du ned. Du kaunnst ois reparieren.
+v92_e8ef1748;92;Bist du ned. Du kaunnst ois reparieren.
+v90_c481bc45;90;Du warst scho oiwei oid.
+v92_c481bc45;92;Du warst scho oiwei oid.
+v2_c3c8e649;2;Gestern hot der Wirt behauptet, sein Bier is besser als meines.
+v2_fb4bb1db;2;Na bitte. Des sog ihm amoi.
+v2_d02b3b2c;2;No ned. Der Keller gurgelt scho.
+v2_d120ec1d;2;Feigling. Ganz die Mutter.
+v2_0e802ff5;2;Waunn es im Keller knallt, warst du es ned gwesen. Verstanden?
+v2_abcf0e3b;2;Guter Bub. I meine, gutes Kind.
+v2_2c71100f;2;Die Flaschen. Und daun die Mama.
+v90_d4331b39;90;Deins is eh besser.
+v92_d4331b39;92;Deins is eh besser.
+v90_3dfeb8a4;90;Du braust doch goa ka Bier.
+v92_3dfeb8a4;92;Du braust doch goa ka Bier.
+v90_d4cf6e03;90;Hoit mi do raus.
+v92_d4cf6e03;92;Hoit mi do raus.
+v90_941e5255;90;I weiß von nix.
+v92_941e5255;92;I weiß von nix.
+v90_6b0fa3ee;90;Wos genau knallt do?
+v92_6b0fa3ee;92;Wos genau knallt do?
+v2_141f3deb;2;Der Motor hört sich müde an.
+v2_3bcb131a;2;Abgemacht. Du hältst die Lampe.
+v2_8dbf26b4;2;Daun hot er no viele gute Jahre.
+v2_10781334;2;So redet man ned üba an Motor.
+v2_5409fda1;2;Dein Opa hot ihm oiwei gut zugeredet.
+v2_88f8dcef;2;Hörst du? Er schnurrt scho.
+v2_90e7b131;2;Daun red ned. Oba wundere di ned.
+v90_978ef172;90;I schau am Abend mit dir rein.
+v92_978ef172;92;I schau am Abend mit dir rein.
+v90_3c69ad67;90;Er is gleich oid wia du.
+v92_3c69ad67;92;Er is gleich oid wia du.
+v90_96cf772a;90;Solange er foat, is ois gut.
+v92_96cf772a;92;Solange er foat, is ois gut.
+v90_3ace4eb7;90;Braver Motor. Gleich san mir do.
+v92_3ace4eb7;92;Braver Motor. Gleich san mir do.
+v90_f9307a55;90;I rede ned mit Blech.
+v92_f9307a55;92;I rede ned mit Blech.
+v3_90e0d0b3;3;Heuer wachsen die Erdäpfel so groß wia dein Kopf.
+v3_55a72e5f;3;Komm am Hof vorbei, nimm an Sack mit.
+v3_0076f6dd;3;Gescheit ned. Oba festkochend.
+v3_e64d2d29;3;Aha, sogt er. Im Winter willst du Gulasch.
+v3_a7ce4e3a;3;Am Samstag brauch i wen zum Klauben.
+v3_276968ff;3;Speck und Most. Abgemacht.
+v3_cd2b76f6;3;Die frisst mehr, als sie klaubt.
+v90_155a9a7c;90;Des wü i sehgn.
+v92_155a9a7c;92;Des wü i sehgn.
+v90_b26d8f81;90;Daun san sie sehr gescheit.
+v92_b26d8f81;92;Daun san sie sehr gescheit.
+v90_e49f865b;90;Aha.
+v92_e49f865b;92;Aha.
+v90_53355373;90;I helfe, gegen Jause.
+v92_53355373;92;I helfe, gegen Jause.
+v90_aa6b941c;90;Schick die Goaß.
+v92_aa6b941c;92;Schick die Goaß.
+v3_b04fc4f1;3;Die Zenzi hot gestern den Gemeindebrief gefressen.
+v3_b65359ec;3;Und ned amoi verdaut hot sie ihn gern.
+v3_0fd881c4;3;Bestens. Nur a bisschen politisch.
+v3_d83cbd6d;3;Dein Problem, waunn sie hinten im Bus sitzt.
+v3_076ebe86;3;Jetzt weiß i ned, waunn der Müll abgeholt wird.
+v3_73db22f6;3;Dienstag. Du bist jo nützlich.
+v3_961bca66;3;Sie meckert zweimal. Also Dienstag.
+v90_344c108e;90;Endlich liest ihn wer.
+v92_344c108e;92;Endlich liest ihn wer.
+v90_4dda7ee7;90;Geht es ihr gut?
+v92_4dda7ee7;92;Geht es ihr gut?
+v90_dd2a9c04;90;Des is dein Problem.
+v92_dd2a9c04;92;Des is dein Problem.
+v90_f73d586f;90;Dienstag, glaub i.
+v92_f73d586f;92;Dienstag, glaub i.
+v90_b75d43d7;90;Frog die Zenzi.
+v92_b75d43d7;92;Frog die Zenzi.
+v3_62f34339;3;Sog, glaubst du, a Goaß braucht a Fahrkarte?
+v3_feb1a0ab;3;Halber Preis! Sie zahlt in Naturalien.
+v3_0f093a64;3;Hörst du, Zenzi? A Ehrenmann.
+v3_c9b2bf7f;3;Daun foa i a ned. Und des merkt die Kassa.
+v3_6bec1cef;3;Dein Opa hot ihr sogar die Tür aufgehalten.
+v3_9a285303;3;Brav. Oba pass auf deine Finger auf.
+v3_96946bab;3;Zu gut gibt es ned. Höchstens zu wenig Goaß.
+v90_33fea54f;90;Halber Preis, weil sie so kla is.
+v92_33fea54f;92;Halber Preis, weil sie so kla is.
+v90_7bfc691f;90;Die Goaß foat gratis.
+v92_7bfc691f;92;Die Goaß foat gratis.
+v90_d4c618d9;90;Die Goaß foat goa ned.
+v92_d4c618d9;92;Die Goaß foat goa ned.
+v90_05336ee6;90;Daun moch i des a.
+v92_05336ee6;92;Daun moch i des a.
+v90_02d786bd;90;Der Opa woa zu gut.
+v92_02d786bd;92;Der Opa woa zu gut.
+v4_231d64f2;4;Sogn Sie, zieht es hier? Mir zieht es im Genick.
+v4_96925794;4;Sehr aufmerksam. Des gibt es selten.
+v4_509e7637;4;Gratis! Dafür zoi i ned.
+v4_8f55e709;4;I sitze hier seit dreißig Jahren!
+v4_a8212f28;4;Mein Rheuma sogt, morgen regnet es.
+v4_f7fd1611;4;Recht so. Mein Rheuma irrt nie.
+v4_6872732b;4;Man hot es scho gefragt. Es wü Göd.
+v90_30651e76;90;I moch gleich des Fenster zu.
+v92_30651e76;92;I moch gleich des Fenster zu.
+v90_0bf76624;90;Des is der Fahrtwind, der is gratis.
+v92_0bf76624;92;Des is der Fahrtwind, der is gratis.
+v90_9c23cb42;90;Setzen Sie sich woanders hin.
+v92_9c23cb42;92;Setzen Sie sich woanders hin.
+v90_3dac4b39;90;Daun foa i extra vorsichtig.
+v92_3dac4b39;92;Daun foa i extra vorsichtig.
+v90_fd41d900;90;Ihr Rheuma sollte ins Radio.
+v92_fd41d900;92;Ihr Rheuma sollte ins Radio.
+v4_d28915a3;4;Mein Neffe is jetzt Direktor bei ana Versicherung.
+v4_0a582473;4;Sehr. Er ruft nur nie an.
+v4_73e9239a;4;Diesen Bus? Er is Direktor, ned lebensmüde.
+v4_a70a7613;4;Aha? Mehr fällt Ihnen ned a?
+v4_c818f3d5;4;Und wos wollen Sie amoi werden?
+v4_c5064c75;4;Hm. Des is eigentlich a schöne Antwort.
+v4_9c9c1070;4;Des dachte i mir beim Fahrstil.
+v90_a356746b;90;Do san Sie sicher stolz.
+v92_a356746b;92;Do san Sie sicher stolz.
+v90_75c42be0;90;Daun soll er meinen Bus versichern.
+v92_75c42be0;92;Daun soll er meinen Bus versichern.
+v90_22c7a747;90;I bin scho, wos i sein wü.
+v92_22c7a747;92;I bin scho, wos i sein wü.
+v90_aa86b2d3;90;Frühpensionist.
+v92_aa86b2d3;92;Frühpensionist.
+v4_1db2bb76;4;I führe a Liste üba Beschwerden. Sie stehn auf Seite zwa.
+v4_42688064;4;Grüßen. Deutlich. Und langsam bremsen.
+v4_f4c26108;4;Auf Seite eins is der Bürgermeister. Do kommen Sie ned hin.
+v4_d765776d;4;Gestrichen wird nur durch Tod.
+v4_9052840e;4;Heit woa die Fahrt bisher erträglich.
+v4_f62f0fd6;4;Übertreiben Sie ned.
+v4_213041b9;4;Unterstehen Sie sich!
+v90_69d511a7;90;Wos muss i tun, um sie zu verlassen?
+v92_69d511a7;92;Wos muss i tun, um sie zu verlassen?
+v90_85a5c6f1;90;Nur Seite zwa? I streng mi an.
+v92_85a5c6f1;92;Nur Seite zwa? I streng mi an.
+v90_a043ec64;90;Streichen Sie mi.
+v92_a043ec64;92;Streichen Sie mi.
+v90_6ab92365;90;Des is des Schönste, wos Sie je gsogt hom.
+v92_6ab92365;92;Des is des Schönste, wos Sie je gsogt hom.
+v90_197f8566;90;Soll i kurz bremsen?
+v92_197f8566;92;Soll i kurz bremsen?
+v5_123e4382;5;I hob die Schlaglöcher gezählt. Es san 58.
+v5_bf98bf10;5;I hob den Brief scho. Sie müssen nur unterschreiben.
+v5_a331660c;5;54. Vier hom Sie ausgelassen. Schade.
+v5_cc815986;5;Ihren Stoßdämpfern ned.
+v5_206e7d47;5;Des tiefste nenne i nach Ihnen.
+v5_2688ab50;5;Die Urkunde folgt per Post.
+v5_95cf90f0;5;Der hot scho drei.
+v90_b1f6a433;90;Schreiben mir an die Gemeinde.
+v92_b1f6a433;92;Schreiben mir an die Gemeinde.
+v90_2ee3a762;90;I treffe jedes einzelne.
+v92_2ee3a762;92;I treffe jedes einzelne.
+v90_00b6151a;90;Is mir egal.
+v92_00b6151a;92;Is mir egal.
+v90_9e84d6c1;90;Welche Ehre.
+v92_9e84d6c1;92;Welche Ehre.
+v90_f86a94c7;90;Nennen Sie es nach dem Bürgermeister.
+v92_f86a94c7;92;Nennen Sie es nach dem Bürgermeister.
+v5_9a49e020;5;Kennen Sie den Unterschied zwischen Einschreiben und Eilbrief?
+v5_1c975f4e;5;Wunderbar. Hom Sie elf Minuten?
+v5_34fb4fba;5;I laufe nie. I schreite zügig.
+v5_000a57e5;5;Bedauerlich. So beginnt der Verfall.
+v5_8eeadeb4;5;Ihr Opa hot no a Paket bei mir liegen.
+v5_c9e8ebec;5;Des Postgeheimnis verbietet mir, zu raten. Es klappert.
+v5_885f6eaf;5;Unmöglich. Es is nachweislich Ihres.
+v90_41ad5c34;90;Erklären Sie ihn mir.
+v92_41ad5c34;92;Erklären Sie ihn mir.
+v90_9c4bbc6e;90;Beim Eilbrief laufen Sie.
+v92_9c4bbc6e;92;Beim Eilbrief laufen Sie.
+v90_cee708ae;90;Na, und so bleibt es.
+v92_cee708ae;92;Na, und so bleibt es.
+v90_8eeee7dc;90;Wos is drin?
+v92_8eeee7dc;92;Wos is drin?
+v90_09629c49;90;Behalten Sie es.
+v92_09629c49;92;Behalten Sie es.
+v5_da3fa4be;5;I gehe in zwölf Jahren, vier Monaten und zwa Tagen in Pension.
+v5_5904d5dd;5;I verschicke Ansichtskarten an mi selbst.
+v5_f97d948f;5;Darüber hob i nächtelang nachgedacht.
+v5_f4822e89;5;Danke. Sie klangen ned überzeugt.
+v5_9ae39739;5;Vielleicht fahre i daun jeden Tag mit Ihnen mit.
+v5_39fd5018;5;Vermerkt. Platz drei, links, Fenster.
+v5_8ac2623f;5;Des wäre statistisch a Verlust.
+v90_73e0bc00;90;Und wos mochn Sie daun?
+v92_73e0bc00;92;Und wos mochn Sie daun?
+v90_a152b331;90;Wer zählt denn daun die Stunden?
+v92_a152b331;92;Wer zählt denn daun die Stunden?
+v90_24a81a0c;90;Schön für Sie.
+v92_24a81a0c;92;Schön für Sie.
+v90_40d6903d;90;Sie san willkommen.
+v92_40d6903d;92;Sie san willkommen.
+v90_983597d8;90;Daun kündige i.
+v92_983597d8;92;Daun kündige i.
+v7_09a820a1;7;I hob heit dem Bürgermeister die Haare geschnitten.
+v7_8a1a4b49;7;Schatzi, er wü den Parkplatz verlegen. Pst.
+v7_bdad78b6;7;Vier! Sei ned so gmein.
+v7_efcccd1e;7;Jeder wü es wissen. Du kommst no.
+v7_6c2ddb24;7;Er hot fünf Euro Trinkgeld gegeben. Verdächtig, oda?
+v7_f0ff6188;7;Sog i jo. I bleib dran.
+v7_0a4d17be;7;Gut aussehen! I bin Friseurin, ka Zauberin.
+v90_fe3d4497;90;Und, wos hot er erzählt?
+v92_fe3d4497;92;Und, wos hot er erzählt?
+v90_e1bef30e;90;Olle drei?
+v92_e1bef30e;92;Olle drei?
+v90_43aafb16;90;Des wü i ned wissen.
+v92_43aafb16;92;Des wü i ned wissen.
+v90_40e201fb;90;Sehr verdächtig.
+v92_40e201fb;92;Sehr verdächtig.
+v90_776f78c3;90;Vielleicht sieht er jetzt endlich gut aus.
+v92_776f78c3;92;Vielleicht sieht er jetzt endlich gut aus.
+v7_381a9045;7;Mein Kleiner zahnt, i hob drei Stunden geschlafen.
+v7_102d399e;7;Du bist a Engel. Weck mi beim Salon.
+v7_d5db7604;7;Sog des no amoi und i schneid dir a Glatze.
+v7_bc4dacc6;7;Na, oba nett sein kostet nix.
+v7_e02f66d7;7;Kaunnst du amoi auf ihn aufpassen?
+v7_ddcc4b90;7;Braver als deine Fahrgäste allemal.
+v7_4ac52310;7;Schade. Er mag große Lenkräder.
+v90_5f2202c9;90;Setz di und ruh di aus, i foa sanft.
+v92_5f2202c9;92;Setz di und ruh di aus, i foa sanft.
+v90_2ad8c03b;90;Drei Stunden san doch Luxus.
+v92_2ad8c03b;92;Drei Stunden san doch Luxus.
+v90_ade8a641;90;Dafür kau i nix.
+v92_ade8a641;92;Dafür kau i nix.
+v90_c2ae42e3;90;Waunn er im Bus brav is.
+v92_c2ae42e3;92;Waunn er im Bus brav is.
+v90_017ce7a9;90;I und Babys? Lieber ned.
+v92_017ce7a9;92;I und Babys? Lieber ned.
+v7_ea8ae678;7;Ehrlich, findest du, i rede zu vü?
+v7_104bd8c4;7;Aww. Dafür erzähl i dir no die Sache mit dem Apotheker.
+v7_54073ba7;7;Frechheit! Und übrigens, der Apotheker.
+v7_49778781;7;Jo! Er sogt einfach Jo! Na warte.
+v7_cc24088d;7;Also der Apotheker hot sich a Motorrad gekauft.
+v7_dfea44fe;7;Eben! Do steckt wer dahinter.
+v7_27ceba2c;7;Von wem? Von mir natürlich.
+v90_1ca24b53;90;Na, i hör dir gern zu.
+v92_1ca24b53;92;Na, i hör dir gern zu.
+v90_90074ddc;90;Nur waunn du wach bist.
+v92_90074ddc;92;Nur waunn du wach bist.
+v90_06f269ee;90;Jo.
+v92_06f269ee;92;Jo.
+v90_971da5bc;90;In seinem Alter?
+v92_971da5bc;92;In seinem Alter?
+v90_3f5e0580;90;Des weiß scho die ganze Linie.
+v92_3f5e0580;92;Des weiß scho die ganze Linie.
+v12_e479cdd6;12;I hob beschlossen, ab heit nur no Wasser zu trinken.
+v12_46d806cc;12;Danke. Es schmeckt nach goa nix, furchtbar.
+v12_b5a3d1be;12;Seit der letzten Haltestelle.
+v12_93978f50;12;Niemand. Ned amoi des Wasser.
+v12_198fad74;12;Hast du zufällig a Bier? Zum Verdünnen.
+v12_dca576fa;12;Die vertrage i no schlechter.
+v12_484ddc8f;12;Du grausamer Mensch.
+v90_b44ab32b;90;Respekt, Franzi.
+v92_b44ab32b;92;Respekt, Franzi.
+v90_a0d41b15;90;Wia lange scho?
+v92_a0d41b15;92;Wia lange scho?
+v90_1eb96854;90;Wer soll des glauben?
+v92_1eb96854;92;Wer soll des glauben?
+v90_3553766a;90;Im Bus gibt es nur gute Ratschläge.
+v92_3553766a;92;Im Bus gibt es nur gute Ratschläge.
+v90_19523230;90;Nur alkoholfrei.
+v92_19523230;92;Nur alkoholfrei.
+v12_2b4aa84f;12;Mein Hut is weg. Ohne Hut ka Künstler.
+v12_f169b295;12;A Freund! I widme dir a Lied.
+v12_0fbcdf28;12;Ned? Wem ghört daun die Erinnerung?
+v12_554f28c0;12;Koit bist du. Wia mein Kopf.
+v12_7ba30ed0;12;Vielleicht hot ihn die Goaß.
+v12_a2454512;12;A würdiges Ende für an großen Hut.
+v12_73428413;12;Der Sepp trägt ihn scho. Verräter.
+v90_aa62d680;90;Mir suchen ihn gemeinsam.
+v92_aa62d680;92;Mir suchen ihn gemeinsam.
+v90_e9f53eb9;90;Du hattest nie an Hut.
+v92_e9f53eb9;92;Du hattest nie an Hut.
+v90_48dcaad2;90;Such ihn söba.
+v92_48dcaad2;92;Such ihn söba.
+v90_cad0d86c;90;Daun is er verdaut.
+v92_cad0d86c;92;Daun is er verdaut.
+v90_cf9c9824;90;Frog den Sepp.
+v92_cf9c9824;92;Frog den Sepp.
+v12_7f50e6eb;12;I woa amoi fast berühmt, weißt du des?
+v12_d8d09c4d;12;Des Radio hot angerufen. Verwählt, oba angerufen.
+v12_7050ced0;12;Genau! Du verstehst mi.
+v12_6aacba0b;12;Daun erzähl i die lange Fassung.
+v12_e2a79b74;12;Eines Tages hängt mein Bild in diesem Bus.
+v12_25ff7ca9;12;Perfekt. Do schauen olle hin.
+v12_81b9786b;12;Kunst bezahlt man ned, Kunst foat mit.
+v90_9bdd11ae;90;Erzähl, wia woa des?
+v92_9bdd11ae;92;Erzähl, wia woa des?
+v90_b208731c;90;Fast is a scho wos.
+v92_b208731c;92;Fast is a scho wos.
+v90_ef13a6d8;90;Jo, hast du gestern erzählt.
+v92_ef13a6d8;92;Jo, hast du gestern erzählt.
+v90_afaf41b0;90;Gleich neben dem Notausgang.
+v92_afaf41b0;92;Gleich neben dem Notausgang.
+v90_2c1a3080;90;Nur waunn du endlich zahlst.
+v92_2c1a3080;92;Nur waunn du endlich zahlst.
+v0_5c40b07f;0;Frau Gruber, Ihr Hut sitzt heit schief.
+v4_6f7a75bb;4;Der sitzt so, des is Mode.
+v0_b252bad5;0;Aus welchem Jahr?
+v4_94580cb5;4;Aus an besseren.
+v4_6dd556c1;4;Ihr Enkerl foat jo recht flott.
+v0_34198e8f;0;Mein Enkerl foat wunderbar.
+v4_d61ff1c7;4;Mir is schlecht.
+v0_5a463926;0;Daun schauen Sie ned beim Fenster raus, sondern rein.
+v3_2fbcda78;3;Karl, hast du meine Rechnung scho wieda gebracht?
+v5_12c67d24;5;Die dritte Mahnung, jo.
+v3_55e5f012;3;Die Goaß hot die ersten zwa gefressen.
+v5_23806452;5;Daun mahne i jetzt die Goaß.
+v2_e5a0efb7;2;Na, wos mocht der Traktor?
+v3_2c8a200e;3;Er steht.
+v2_58df99c5;2;Seit waunn?
+v3_a2b7893c;3;Seit du ihn repariert hast.
+v1_c660b7ef;1;Nicole, mein Kind schaut aus wia a Besen.
+v7_f6d2cd9f;7;Des sog i jo scho lange.
+v1_fcd1a82b;1;Kaunnst du wos mochn?
+v7_768f63eb;7;Schneiden kau i. Wunder kosten extra.
+v7_a86b69ae;7;Frau Gruber, des Lila steht Ihnen.
+v4_4f31fc74;4;Des is Grau.
+v7_39e7008c;7;Daun hob i a neues Grau erfunden.
+v4_09629c49;4;Behalten Sie es.
+v5_ff25ae23;5;Frau Resi, Sie san heit die 400. Kundschaft.
+v0_254fb15f;0;Krieg i wos?
+v5_e180b2d0;5;A Urkunde.
+v0_e4342706;0;Kau man die essen?
+v12_325f14c4;12;Josef, leih mir zehn Euro.
+v2_c03b9502;2;Wofür?
+v12_066effda;12;Für neue Saiten.
+v2_b9ca4f1c;2;Du hast ka Gitarre mehr.
+v3_e91089f7;3;Resi, deine Kekse woan gut.
+v0_0a472bd3;0;Welche Kekse?
+v3_7c41124b;3;Die am Fensterbrett.
+v0_09630094;0;Des woa des Vogelfutter.
+v1_d040b4bd;1;Hast du den Herd abgedreht?
+v2_8b6477d5;2;Welchen Herd?
+v1_7ca1f01b;1;Josef!
+v2_6ad95048;2;Jo, jo. Freilich hob i.
+v0_e6501140;0;Sepp, deine Goaß schaut mi an.
+v3_6137ddae;3;Die mag oide Sachen.
+v0_fa54da8d;0;I geb dir gleich oide Sachen!
+v3_8e80c0ab;3;Siehst du, jetzt schaut sie weg.
+v4_4f0fce29;4;Herr Karl, meine Zeitung woa nass.
+v5_c4fd535d;5;Es hot geregnet.
+v4_b5363b41;4;Bei mir ned.
+v5_13916fd9;5;Daun woa es der Hund vom Nachbarn.
+v1_1b68092f;1;Mama, hast du deine Tabletten genommen?
+v0_0931e9fa;0;Olle auf amoi, daun is es erledigt.
+v1_91457308;1;Mama!
+v0_b9157f03;0;Scherz. Du schaust wia dein Vater.
+v7_cf3b8c0f;7;Dein Kind hot jetzt an eigenen Bus.
+v1_ac71b785;1;Und a eigenes Zimmer hot es no oiwei bei mir.
+v7_d6a2826d;7;Wia lang no?
+v1_56e4eeb1;1;Bis es die Waschmaschine findet.
+v2_9f523bed;2;Karl, der Brief vom Finanzamt, muss der sein?
+v5_aebc043f;5;Er is zugestellt. Es gibt ka Zurück.
+v2_7dce4a35;2;Und waunn i ned daham woa?
+v5_7e4a417f;5;Sie standen am Fenster. I hob es notiert.
+v3_4449991e;3;Frau Gruber, rutschen Sie a Stück.
+v4_786c6d4a;4;Sie riechen nach Stall.
+v3_a787e216;3;Des is ehrliche Arbeit.
+v4_93b17a33;4;Daun arbeiten Sie nächstes Amoi unehrlich.
+v4_75e84eb6;4;Frau Monika, Ihre Wäsche hing am Sonntag draußen.
+v1_21fcccdf;1;Und?
+v4_dbf0e5e8;4;Am Sonntag!
+v1_e1cfff91;1;Am Montag hätten Sie a wos gefunden.
+v0_208c0a51;0;Is für mi wos dabei?
+v5_2e114b60;5;Nur Werbung.
+v0_cad4aeb0;0;Zeig her, die lese i gern.
+v5_bef01654;5;Des is mir no nie passiert.
+v3_63d0fa77;3;Josef, leih mir deine Motorsäge.
+v2_32a912ef;2;Du hast no meine Leiter.
+v3_d4809ad2;3;Die hot die Goaß.
+v2_9df0264c;2;Wia hot die Goaß a Leiter?
+v7_d01e11de;7;Sepp, dein Bart ghört geschnitten.
+v3_2cf2496d;3;Der wärmt im Winter.
+v7_c5c6b950;7;Und im Sommer?
+v3_f5cd966c;3;Do merk i mir, wos i gegessen hob.
+v12_807f9d4b;12;Gnädige Frau, a Lied für Sie?
+v4_3af1c187;4;Na.
+v12_2352e4da;12;A kurzes?
+v4_3419b20b;4;Na. A ka Ende davon.
+v12_6582ad2b;12;Sepp, deine Goaß singt besser als i.
+v3_ed76bb61;3;Sie übt a mehr.
+v12_91b29ae8;12;Treten mir gemeinsam auf?
+v3_52d823bf;3;Sie wü die Hälfte.
+v5_99d69855;5;Herr Josef, Sie hom 14 offene Mahnungen.
+v2_e6c12d50;2;Zwölf.
+v5_ae9311ed;5;Zwa san in meiner Tasche.
+v2_0feb87bb;2;Daun lass sie dort.
+v1_8a0b307b;1;Woan Sie beim Kirtag?
+v4_6892b0b5;4;Nur zum Beobachten.
+v1_3ff5bd49;1;Sie hom getanzt.
+v4_9851f799;4;Zum Beobachten von innen.
+v0_f856ccbf;0;Kind, moch mir a Dauerwelle.
+v7_58967bb2;7;Die letzte is no drin.
+v0_2308c9bd;0;Seit waunn hält bei dir wos so lang?
+v7_4e41c373;7;Seit 1998, Oma Resi.
+v2_1081f07e;2;I foa nur a Station mit.
+v1_a31748cf;1;Wohin?
+v2_1dadc78a;2;In den Baumarkt.
+v1_4f95aabe;1;Du hast Hausverbot von mir.
+v7_1302d280;7;Karl, hast du Post von an Verehrer für mi?
+v5_3da82e4d;5;A Stromrechnung.
+v7_ca2867f4;7;Von wem?
+v5_0abd0f8c;5;Vom Elektrizitätswerk. Er meint es ernst.
+v3_a75533da;3;Deine Marmelade woa gut.
+v1_39d44cf7;1;Du hast des Glas no.
+v3_9694eb56;3;Die Goaß hot es.
+v1_5c8b3f25;1;Daun bringst du mir die Goaß als Pfand.
+v4_27680f7b;4;Ihr Gartenzaun steht schief.
+v2_96179c1a;2;Er lehnt nur.
+v4_36c47e3f;4;Auf meine Seite.
+v2_69929e65;2;Er mag Sie hoit.
+v12_7d1837f4;12;Oma Resi, tanzt du mit mir?
+v0_2916f650;0;Bei der Fahrweise tanze i eh scho.
+v12_9759bc0b;12;Daun heirate mi.
+v0_ca68cf37;0;Zeig mir zuerst dein Sparbuch.
