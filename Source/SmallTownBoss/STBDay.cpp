@@ -6,6 +6,9 @@
 #include "STBShapes.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/LightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -17,7 +20,7 @@ using namespace STBLines;
 
 namespace
 {
-	struct FRoute
+	struct FShiftRoute
 	{
 		const TCHAR* Name;
 		const TCHAR* Info;
@@ -27,7 +30,7 @@ namespace
 		int32 Stops[8];     // 0 Hauptplatz, 1 Wirtshaus, 2 Schule, 3 Gewerbegebiet
 	};
 
-	const FRoute Routes[] =
+	const FShiftRoute Routes[] =
 	{
 		{ TEXT("Dorfrunde"), TEXT("kurz und gemütlich"), 6, 1000, 5, { 0, 1, 2, 3, 0 } },
 		{ TEXT("Schulfahrt"), TEXT("länger, Kinder bei der Schule"), 7, 1200, 7, { 0, 1, 2, 3, 0, 1, 2 } },
@@ -341,7 +344,7 @@ void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
 
 void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
 {
-	const FRoute& Today = Routes[Route];
+	const FShiftRoute& Today = Routes[Route];
 	ShiftSeconds += DeltaSeconds;
 	const int32 Minutes = Today.StartHour * 60 + static_cast<int32>(ShiftSeconds * MinutesPerSecond);
 	const int32 Hour = (Minutes / 60) % 24;
@@ -402,7 +405,7 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 
 void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 {
-	const FRoute& Today = Routes[Route];
+	const FShiftRoute& Today = Routes[Route];
 	const int32 Contract = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
 	const int32 Tickets = DayRides * 30; // jeder Fahrgast steht für viele über den ganzen Tag
 	const int32 Cash = Money;            // Kassa samt Trinkgeld, abzüglich Ersatzteile
