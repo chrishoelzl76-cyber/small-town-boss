@@ -36,6 +36,11 @@ public:
 	bool bNoLook = false; // Mauszeiger ist am Bildschirm
 	float WalkSpeed = 220.f; // draußen schneller
 	bool bTruck = false;     // am Steuer vom Abschleppwagen
+	bool bMate = false;      // zweite Person: Pfeiltasten oder Gamepad
+	bool IsRoom() const { return bHome; }
+	void SetShared(bool bOn); // zu zweit: man sieht die eigene Figur nicht, die andere schon
+	void CopyRoom(const ASTBWalker* Other); // dieselben Wände wie die erste Person
+	void DressUp(const FLinearColor& Color); // andere Jacke
 	float TruckSpeed = 0.f;
 
 	// Daheim: Ich-Perspektive, frei durch die Räume
@@ -79,6 +84,8 @@ private:
 	bool bCloseUp = false;
 	bool bInside = false;
 	bool bHome = false;
+	bool bShared = false;
+	void UpdateMate(float DeltaSeconds);
 	TArray<FSTBRect> Floor;
 	TArray<FSTBRect> Furniture;
 	bool CanStand(const FVector& At) const;

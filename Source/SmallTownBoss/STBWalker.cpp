@@ -4,6 +4,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
@@ -92,8 +93,74 @@ void ASTBWalker::SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect
 	EyeCamera->SetActive(true);
 	for (UStaticMeshComponent* Part : Parts)
 	{
-		Part->SetVisibility(false);
+		Part->SetVisibility(bShared);
 	}
+}
+
+void ASTBWalker::SetShared(bool bOn)
+{
+	bShared = bOn;
+	for (UStaticMeshComponent* Part : Parts)
+	{
+		Part->SetOwnerNoSee(bOn);
+		if (bHome)
+		{
+			Part->SetVisibility(bOn);
+		}
+	}
+}
+
+void ASTBWalker::CopyRoom(const ASTBWalker* Other)
+{
+	Floor = Other->Floor;
+	Furniture = Other->Furniture;
+	WalkSpeed = Other->WalkSpeed;
+}
+
+void ASTBWalker::DressUp(const FLinearColor& Color)
+{
+	// Rumpf und Arme
+	for (const int32 i : { 2, 5, 6 })
+	{
+		if (Parts.IsValidIndex(i))
+		{
+			STBShapes::Paint(Parts[i], Color);
+		}
+	}
+}
+
+// Die zweite Person läuft mit Pfeiltasten oder Gamepad; die Eingaben kommen beim ersten Spieler an.
+void ASTBWalker::UpdateMate(float DeltaSeconds)
+{
+	const APlayerController* First = GetWorld()->GetFirstPlayerController();
+	if (!First)
+	{
+		return;
+	}
+	auto Stick = [First](const FKey& Key)
+	{
+		const float Value = First->GetInputAnalogKeyState(Key);
+		return FMath::Abs(Value) > 0.2f ? Value : 0.f; // kleines Wackeln am Stick zählt nicht
+	};
+	float Turn = (First->IsInputKeyDown(EKeys::Right) ? 1.f : 0.f) - (First->IsInputKeyDown(EKeys::Left) ? 1.f : 0.f) + Stick(EKeys::Gamepad_RightX);
+	float Walk = (First->IsInputKeyDown(EKeys::Up) ? 1.f : 0.f) - (First->IsInputKeyDown(EKeys::Down) ? 1.f : 0.f) + Stick(EKeys::Gamepad_LeftY);
+	const float Side = Stick(EKeys::Gamepad_LeftX);
+	Turn = FMath::Clamp(Turn, -1.f, 1.f);
+	Walk = FMath::Clamp(Walk, -1.f, 1.f);
+
+	AddActorWorldRotation(FRotator(0.f, Turn * 130.f * DeltaSeconds, 0.f));
+	if (Walk != 0.f || Side != 0.f)
+	{
+		const FVector Here = GetActorLocation();
+		const FVector Next = Here + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * WalkSpeed * DeltaSeconds;
+		if (CanStand(Next)) { SetActorLocation(Next); }
+		else if (CanStand(FVector(Next.X, Here.Y, Here.Z))) { SetActorLocation(FVector(Next.X, Here.Y, Here.Z)); }
+		else if (CanStand(FVector(Here.X, Next.Y, Here.Z))) { SetActorLocation(FVector(Here.X, Next.Y, Here.Z)); }
+		Step += DeltaSeconds * 8.f;
+	}
+	const float Leg = Walk != 0.f || Side != 0.f ? FMath::Sin(Step) * 30.f : 0.f;
+	HipL->SetRelativeRotation(FRotator(Leg, 0.f, 0.f));
+	HipR->SetRelativeRotation(FRotator(-Leg, 0.f, 0.f));
 }
 
 bool ASTBWalker::CanStand(const FVector& At) const
@@ -156,6 +223,12 @@ void ASTBWalker::SetCloseUp(bool bOn, const FVector& Eye, const FVector& LookAt)
 void ASTBWalker::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	if (bMate)
+	{
+		UpdateMate(DeltaSeconds);
+		return;
+	}
 
 	const APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)

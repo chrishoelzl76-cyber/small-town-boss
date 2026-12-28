@@ -306,6 +306,14 @@ private:
 	void UpdateStore(APlayerController* PC, ASTBWalker* Walker);
 	void BuyItem(int32 Item, ASTBWalker* Walker);
 
+	// Zu zweit an einem PC: geteilter Bildschirm
+	virtual void HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer) override;
+	TWeakObjectPtr<APlayerController> MateControl;
+	TWeakObjectPtr<ASTBWalker> MatePawn;
+	TWeakObjectPtr<AActor> MateView;       // worauf der zweite Bildschirm gerade schaut
+	void ToggleMate(APlayerController* PC);
+	void UpdateMatePlayer(APlayerController* PC);
+
 	// Werkstatt und Abschleppdienst
 	bool bGarage = false;
 	bool bGarageOpen = false;

@@ -1894,6 +1894,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		}
 	}
 	AnimateMouths(DeltaSeconds);
+	UpdateMatePlayer(PC);
 	if (Phase != 1)
 	{
 		UpdateRoom(DeltaSeconds, PC, Bus);

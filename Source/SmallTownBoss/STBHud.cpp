@@ -60,7 +60,7 @@ void ASTBHud::DrawHUD()
 	Super::DrawHUD();
 	Buttons.Reset();
 	const ASTBGameMode* Game = Cast<ASTBGameMode>(GetWorld()->GetAuthGameMode());
-	if (!Game || !Canvas || !Game->GetTill().bOpen)
+	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
 		return;
 	}
