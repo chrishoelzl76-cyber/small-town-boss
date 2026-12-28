@@ -386,7 +386,9 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		{
 			continue;
 		}
-		T.Left -= DeltaSeconds;
+		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
+		const bool bWaits = T.State == 1 || T.State == 2 || T.State == 4;
+		T.Left -= DeltaSeconds * (bWaits && Branch == 1 && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 		const bool bRowdy = T.Figure == Kevin || T.Figure == Mario || T.Figure == Dominik;
 		if (T.State == 3 && T.Left <= 0.f)
 		{
@@ -462,6 +464,10 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 	{
 		++GuestsServed;
 		AddXP(8); // Gast bedient
+		if (Craft(1, 5))
+		{
+			Money += 3; // "Haubenküche"
+		}
 		AddRuf(1);
 		EmptyTable(PayTable);
 		SetCursor(PC, false);
@@ -623,7 +629,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		for (int32 p = 0; p < 2; ++p)
 		{
 			if (PanDish[p] < 0) { continue; }
-			const float Rest = CookTime(WeekMenuId, Goods) - PanTime[p];
+			const float Rest = CookTime(WeekMenuId, Goods) * (Craft(1, 2) ? 0.75f : 1.f) - PanTime[p];
 			Pans += Rest > 0.f ? FString::Printf(TEXT("Pfanne: %s noch %d s     "), ItemName(PanDish[p], WeekMenuId), FMath::CeilToInt(Rest))
 				: Rest > -10.f ? FString::Printf(TEXT("Pfanne: %s FERTIG!     "), ItemName(PanDish[p], WeekMenuId))
 				: FString::Printf(TEXT("Pfanne: %s VERBRANNT     "), ItemName(PanDish[p], WeekMenuId));
@@ -681,7 +687,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 				PourKind = Held;
 				PourLevel = 0.f;
 			}
-			PourLevel += DeltaSeconds * ((Goods & 4) != 0 ? 28.f : 40.f); // neuer Zapfhahn: ruhiger
+			PourLevel += DeltaSeconds * ((Goods & 4) != 0 ? 28.f : 40.f) * (Craft(1, 1) ? 0.75f : 1.f); // neuer Zapfhahn: ruhiger
 			if (PourLevel > 100.f)
 			{
 				Tell(TEXT("Übergeschäumt! 1 Euro im Ausguss."), FColor::Red);
@@ -735,8 +741,8 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		{
 			for (int32 p = 0; p < 2; ++p)
 			{
-				if (PanDish[p] < 0 || PanTime[p] < CookTime(WeekMenuId, Goods)) { continue; }
-				if (PanTime[p] >= CookTime(WeekMenuId, Goods) + 10.f)
+				if (PanDish[p] < 0 || PanTime[p] < CookTime(WeekMenuId, Goods) * (Craft(1, 2) ? 0.75f : 1.f)) { continue; }
+				if (PanTime[p] >= CookTime(WeekMenuId, Goods) * (Craft(1, 2) ? 0.75f : 1.f) + (Craft(1, 3) ? 20.f : 10.f))
 				{
 					Tell(TEXT("Verbrannt. Ab in den Mistkübel: 4 Euro."), FColor::Red);
 					Money -= 4;
@@ -817,7 +823,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		}
 		else if (T.State == 5)
 		{
-			if (++T.Shoves >= 3)
+			if (++T.Shoves >= (Craft(1, 4) ? 2 : 3))
 			{
 				GuestSays(T.Figure, Figures[T.Figure].Angry[FMath::RandRange(0, 2)]);
 				Tell(TEXT("Hinausgeworfen! Die anderen Gäste klatschen."), FColor::Green);

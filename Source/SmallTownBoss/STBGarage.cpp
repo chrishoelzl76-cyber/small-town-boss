@@ -544,7 +544,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		if (Tow == 1)
 		{
 			TowTime += DeltaSeconds;
-			if (TowTime > 90.f)
+			if (TowTime > (Craft(2, 3) ? 150.f : 90.f))
 			{
 				Tow = 0;
 				AddRuf(-2);
@@ -559,7 +559,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			{
 				continue;
 			}
-			Lift.Left -= DeltaSeconds;
+			Lift.Left -= DeltaSeconds * (Branch == 2 && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 			if (Lift.Left <= 0.f)
 			{
 				GuestSays(Lift.Figure, Figures[Lift.Figure].Angry[FMath::RandRange(0, 2)]);
@@ -582,6 +582,10 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		{
 			++JobsDone;
 			AddXP(20); // Auto repariert
+			if (Craft(2, 4))
+			{
+				Money += 15;
+			}
 			AddRuf(1);
 			EmptyLift(PayLift);
 			SetCursor(PC, false);
@@ -603,7 +607,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		}
 		if (Tow == 1)
 		{
-			List += FString::Printf(TEXT("TELEFON: abschleppen (%d s)"), FMath::Max(0, FMath::CeilToInt(90.f - TowTime)));
+			List += FString::Printf(TEXT("TELEFON: abschleppen (%d s)"), FMath::Max(0, FMath::CeilToInt((Craft(2, 3) ? 150.f : 90.f) - TowTime)));
 		}
 		GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, List);
 	}
@@ -682,7 +686,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			{
 				if (PC->IsInputKeyDown(EKeys::E))
 				{
-					Lift.Level += DeltaSeconds * 38.f;
+					Lift.Level += DeltaSeconds * (Craft(2, 1) ? 28.f : 38.f);
 					if (Lift.Level > 100.f)
 					{
 						Lift.Level = 0.f;
@@ -826,7 +830,7 @@ void ASTBGameMode::EndGarageDay(APlayerController* PC, ASTBBus* Bus)
 {
 	const int32 Trade = DayTrade((JobsDone + Tows) * 90); // dazu Kleinkram und Stammkunden über den Tag
 	const int32 Kitty = Money;
-	const int32 PartBill = SkillLevel[1] >= 4 ? PartCost / 2 : PartCost;
+	const int32 PartBill = Craft(2, 2) ? PartCost / 2 : PartCost;
 	const int32 Fixed = SkillLevel[2] >= 4 ? 90 : 150;
 	const int32 Income = Trade + Kitty;
 	const int32 Taxes = FMath::Max(0, Income - PartBill) / (SkillLevel[3] >= 4 ? 20 : 10);

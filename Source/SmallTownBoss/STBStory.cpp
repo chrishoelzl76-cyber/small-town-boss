@@ -93,7 +93,7 @@ void ASTBGameMode::RollDayEvent()
 
 int32 ASTBGameMode::DayTrade(int32 Amount) const
 {
-	const int32 Percent = (DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100) + (SkillLevel[2] >= 5 ? 20 : SkillLevel[2] >= 2 ? 10 : 0);
+	const int32 Percent = (DayEvent == 1 ? 125 : DayEvent == 2 ? 90 : DayEvent == 3 ? 110 : 100) + (SkillLevel[2] >= 5 ? 20 : 0);
 	return Amount * Percent / 100;
 }
 

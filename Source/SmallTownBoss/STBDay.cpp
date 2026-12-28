@@ -284,7 +284,7 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	GEngine->ClearOnScreenDebugMessages();
 	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
 	Walker->SetHome(Ground, Solids);
-	Walker->WalkSpeed = bFit || SkillLevel[1] >= 3 ? 620.f : 450.f;
+	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
 	Walker->SetActorLocationAndRotation(HomeDoor, FRotator(0.f, -125.f, 0.f));
 }
 
@@ -704,7 +704,7 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	// Am ersten Tag kommt die Panne früh, sonst zufällig oder gar nicht.
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
 	// Ein gepflegter Bus bleibt nicht liegen, ein vergammelter fast sicher.
-	if (Day != 1 && BusHealth > (SkillLevel[1] >= 2 ? 30 : 60))
+	if (Day != 1 && BusHealth > (Craft(0, 2) ? 30 : 60))
 	{
 		NextBreakdown = Bus->GetDrivenDistance() + 1000000000.f;
 	}
@@ -754,7 +754,7 @@ void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
 		// Pünktlich: jeder im Bus gibt 2 Euro
 		++OnTime;
 		AddXP(5); // pünktlich gibt extra
-		const int32 Each = SkillLevel[0] >= 2 ? 3 : 2;
+		const int32 Each = Craft(0, 3) ? 3 : 2;
 		Money += Riders.Num() * Each;
 		AddRuf(1);
 		Tell(FString::Printf(TEXT("Pünktlich! Trinkgeld: %d Euro"), Riders.Num() * Each), FColor::Green);
@@ -843,14 +843,15 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 {
 	const FShiftRoute& Today = Routes[Route];
-	const int32 Contract = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
+	const int32 BasePay = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
+	const int32 Contract = Branch == 0 && SkillLevel[2] >= 2 ? BasePay * 120 / 100 : BasePay;
 	const int32 Tickets = DayTrade(DayRides * 30); // jeder Fahrgast steht für viele über den ganzen Tag
-	BusHealth = FMath::Max(0, BusHealth - (DayEvent == 4 ? 25 : 15) / (SkillLevel[1] >= 1 ? 2 : 1));
+	BusHealth = FMath::Max(0, BusHealth - (DayEvent == 4 ? 25 : 15) / (Craft(0, 1) ? 2 : 1));
 	const int32 Cleaning = 20 * Piles.Num(); // nicht geputzt: Reinigung
 	const int32 Cash = Money - Cleaning;     // Kassa samt Trinkgeld, abzüglich Ersatzteile und Strafen
 	const int32 Punctual = 200 * OnTime / Today.Count;
 	const int32 Income = Contract + Tickets + Cash + Punctual;
-	const int32 Diesel = SkillLevel[3] >= 2 ? 75 : 150;
+	const int32 Diesel = Craft(0, 4) ? 75 : 150;
 	const int32 Fixed = SkillLevel[2] >= 4 ? 190 : 250;
 	const int32 Taxes = FMath::Max(0, Income) / (SkillLevel[3] >= 4 ? 20 : 10);
 	const int32 Profit = Income - Diesel - Fixed - Taxes + DayBonus();
@@ -1032,7 +1033,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
 			Routes[2].Name, Routes[2].Info, Routes[2].Pay,
-			BusHealth, (100 - BusHealth) * (SkillLevel[1] >= 4 ? 2 : 4));
+			BusHealth, (100 - BusHealth) * (Craft(0, 5) ? 2 : 4));
 		if (Branch == 0)
 		{
 			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, MenuText, true, FVector2D(1.4f, 1.4f));
@@ -1040,7 +1041,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 
 		if (Branch == 0 && PC->WasInputKeyJustPressed(EKeys::Five))
 		{
-			const int32 Cost = (100 - BusHealth) * (SkillLevel[1] >= 4 ? 2 : 4);
+			const int32 Cost = (100 - BusHealth) * (Craft(0, 5) ? 2 : 4);
 			if (Account < Cost)
 			{
 				Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);

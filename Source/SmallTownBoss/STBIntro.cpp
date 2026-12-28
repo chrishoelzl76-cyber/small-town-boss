@@ -64,50 +64,91 @@ namespace
 		return Index == 0 ? WakeFirst : Index == 1 ? WakeStory[Story] : Index == 2 ? WakeFood : WakeLast;
 	}
 
-	const TCHAR* const SkillNames[4] = { TEXT("Schmäh"), TEXT("Handwerk"), TEXT("Geschäft"), TEXT("Lebensart") };
-	const TCHAR* const SkillTexts[4][5] =
+	// Allgemein
+	const TCHAR* const TalkTexts[5] =
+	{
+		TEXT("Gutes Mundwerk: gute Taten bringen 1 Ruf mehr"),
+		TEXT("Trinkgeldgesicht: jeden Tag 60 Euro Trinkgeld extra"),
+		TEXT("Dorfliebling: jeden Morgen 1 Ruf dazu"),
+		TEXT("Dicke Haut: du verlierst nur halb so viel Ruf"),
+		TEXT("Ehrenbürger: jeden Morgen 2 Ruf dazu"),
+	};
+	const TCHAR* const LifeTexts[5] =
+	{
+		TEXT("Schnell gelernt: ein Viertel mehr Erfahrung"),
+		TEXT("Flinke Beine: zu Fuß immer schnell"),
+		TEXT("Stammkundschaft: jeden Tag 100 Euro extra"),
+		TEXT("Steuerfuchs: nur halbe Abgaben"),
+		TEXT("Lebenskünstler: die Hälfte mehr Erfahrung"),
+	};
+	// Je Branche: 0 Bus und Taxi, 1 Wirtshaus, 2 Werkstatt
+	const TCHAR* const CraftNames[3] = { TEXT("Am Steuer"), TEXT("Küche und Schank"), TEXT("Schrauben") };
+	const TCHAR* const CraftTexts[3][5] =
 	{
 		{
-			TEXT("Gutes Mundwerk: gute Taten bringen 1 Ruf mehr"),
-			TEXT("Trinkgeldgesicht: pünktlich gibt 3 statt 2 Euro je Gast"),
-			TEXT("Dorfliebling: jeden Morgen 1 Ruf dazu"),
-			TEXT("Dicke Haut: du verlierst nur halb so viel Ruf"),
-			TEXT("Ehrenbürger: jeden Morgen 2 Ruf dazu"),
-		},
-		{
-			TEXT("Schrauberhände: dein Bus nutzt sich nur halb so schnell ab"),
+			TEXT("Sanfter Fuß: dein Bus nutzt sich nur halb so schnell ab"),
 			TEXT("Gut geschmiert: dein Bus bleibt viel seltener liegen"),
-			TEXT("Flinke Beine: zu Fuß immer schnell"),
-			TEXT("Gute Quellen: Ersatzteile und Busreparatur halb so teuer"),
-			TEXT("Meisterbrief: Nebenarbeiten bringen 150 Euro am Tag"),
+			TEXT("Pünktlichkeitsprofi: pünktlich gibt 3 statt 2 Euro je Gast"),
+			TEXT("Spritsparer: nur halb so viel Diesel"),
+			TEXT("Gute Quellen: Busreparatur halb so teuer"),
 		},
 		{
-			TEXT("Startkapital: sofort 1.000 Euro aufs Konto"),
-			TEXT("Guter Riecher: 10 Prozent mehr Umsatz am Tag"),
-			TEXT("Freund der Bank: Wochenraten 20 Prozent niedriger"),
-			TEXT("Verhandler: 60 Euro weniger Fixkosten am Tag"),
-			TEXT("Großes Geschäft: 20 Prozent mehr Umsatz am Tag"),
+			TEXT("Ruhige Hand: das Glas füllt sich langsamer, weniger Verschütten"),
+			TEXT("Flinke Pfanne: das Essen ist ein Viertel schneller fertig"),
+			TEXT("Nichts brennt an: doppelt so lange Zeit an der Pfanne"),
+			TEXT("Starker Arm: Raufbolde fliegen schon beim zweiten Griff"),
+			TEXT("Haubenküche: 3 Euro Trinkgeld von jedem Gast"),
 		},
 		{
-			TEXT("Schnell gelernt: ein Viertel mehr Erfahrung"),
-			TEXT("Spritsparer: beim Busfahren nur halb so viel Diesel"),
-			TEXT("Stammkundschaft: jeden Tag 100 Euro extra"),
-			TEXT("Steuerfuchs: nur halbe Abgaben"),
-			TEXT("Lebenskünstler: die Hälfte mehr Erfahrung"),
+			TEXT("Ruhige Hand: die Anzeige beim Reparieren läuft langsamer"),
+			TEXT("Gute Quellen: Ersatzteile halb so teuer"),
+			TEXT("Blaulicht: beim Abschleppen 60 Sekunden mehr Zeit"),
+			TEXT("Schmiergeld vom Kunden: 15 Euro Trinkgeld je Auto"),
+			TEXT("Meisterbrief: jeden Tag 150 Euro aus Nebenarbeiten"),
 		},
+	};
+	const TCHAR* const TradeNames[3] = { TEXT("Linienbetrieb"), TEXT("Wirtsgeschäft"), TEXT("Werkstattgeschäft") };
+	const TCHAR* const TradeSecond[3] =
+	{
+		TEXT("Gemeindevertrag: ein Fünftel mehr Geld für deine Route"),
+		TEXT("Geduldige Gäste: sie warten deutlich länger"),
+		TEXT("Geduldige Kundschaft: sie wartet deutlich länger"),
+	};
+	const TCHAR* const TradeTexts[5] =
+	{
+		TEXT("Startkapital: sofort 1.000 Euro aufs Konto"),
+		TEXT(""), // je Branche, siehe oben
+		TEXT("Freund der Bank: Wochenraten 20 Prozent niedriger"),
+		TEXT("Verhandler: 60 Euro weniger Fixkosten am Tag"),
+		TEXT("Großes Geschäft: 20 Prozent mehr Umsatz am Tag"),
 	};
 }
 
 // ------------------------------------------------------------------ Fähigkeiten
 
-const TCHAR* ASTBGameMode::SkillName(int32 Which)
+const TCHAR* ASTBGameMode::SkillName(int32 Which) const
 {
-	return SkillNames[FMath::Clamp(Which, 0, 3)];
+	const int32 Kind = FMath::Clamp(Branch, 0, 2);
+	return Which == 0 ? TEXT("Schmäh") : Which == 1 ? CraftNames[Kind] : Which == 2 ? TradeNames[Kind] : TEXT("Lebensart");
 }
 
-const TCHAR* ASTBGameMode::SkillText(int32 Which, int32 Step)
+const TCHAR* ASTBGameMode::SkillText(int32 Which, int32 Step) const
 {
-	return SkillTexts[FMath::Clamp(Which, 0, 3)][FMath::Clamp(Step, 0, 4)];
+	const int32 Kind = FMath::Clamp(Branch, 0, 2);
+	const int32 Rung = FMath::Clamp(Step, 0, 4);
+	if (Which == 0)
+	{
+		return TalkTexts[Rung];
+	}
+	if (Which == 1)
+	{
+		return CraftTexts[Kind][Rung];
+	}
+	if (Which == 2)
+	{
+		return Rung == 1 ? TradeSecond[Kind] : TradeTexts[Rung];
+	}
+	return LifeTexts[Rung];
 }
 
 int32 ASTBGameMode::SkillPoints() const
@@ -123,7 +164,7 @@ int32 ASTBGameMode::NextPointAt() const
 
 int32 ASTBGameMode::DayBonus() const
 {
-	return (SkillLevel[1] >= 5 ? 150 : 0) + (SkillLevel[3] >= 3 ? 100 : 0);
+	return (Craft(2, 5) ? 150 : 0) + (SkillLevel[0] >= 2 ? 60 : 0) + (SkillLevel[3] >= 3 ? 100 : 0);
 }
 
 void ASTBGameMode::AddXP(int32 Amount)

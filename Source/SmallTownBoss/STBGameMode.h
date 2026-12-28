@@ -112,8 +112,8 @@ public:
 	// Für den Baum am Schirm
 	static constexpr int32 SkillBranches = 4;
 	static constexpr int32 SkillSteps = 5;
-	static const TCHAR* SkillName(int32 Which);
-	static const TCHAR* SkillText(int32 Which, int32 Step);
+	const TCHAR* SkillName(int32 Which) const;
+	const TCHAR* SkillText(int32 Which, int32 Step) const;
 	bool IsSkillScreen() const { return bSkillMenu || (Phase == 3 && SetupStep == 3); }
 	bool IsFirstSkill() const { return Phase == 3; }
 	int32 GetSkill(int32 Which) const { return SkillLevel[Which]; }
@@ -293,7 +293,7 @@ private:
 	// Spielstart und Stadt zu Fuß
 	int32 SetupStep = 0;                   // 0 Figur, 1 Geschichte, 2 Branche, 3 erste Fähigkeit
 
-	// Fähigkeitenbaum: 0 Schmäh, 1 Handwerk, 2 Geschäft, 3 Lebensart, je fünf Stufen
+	// Fähigkeitenbaum, je fünf Stufen: 0 Schmäh und 3 Lebensart für alle, 1 Handwerk und 2 Geschäft je nach Branche
 	int32 SkillLevel[4] = { 0, 0, 0, 0 };
 	bool bSkillMenu = false;  // Baum offen (Umschalt+F), das Spiel steht solange
 	bool bCursorBefore = false;
@@ -301,6 +301,8 @@ private:
 	int32 XP = 0;                              // Erfahrungspunkte aus der Arbeit
 	int32 SkillSum() const { return SkillLevel[0] + SkillLevel[1] + SkillLevel[2] + SkillLevel[3]; }
 	int32 DayBonus() const; // was die Fähigkeiten jeden Tag einbringen
+	// Handwerk einer Branche: zählt nur, wenn es die eigene ist (0 Bus, 1 Wirtshaus, 2 Werkstatt)
+	bool Craft(int32 ForBranch, int32 Step) const { return Branch == ForBranch && SkillLevel[1] >= Step; }
 	void AddXP(int32 Amount);
 	bool UpdateSkills(APlayerController* PC);   // true = etwas gelernt
 	void SaveSkills();
