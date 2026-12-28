@@ -83,22 +83,33 @@ if ($neuWaehlen) {
   Invoke-Item $seite
   Write-Host "Im Browser kannst du jetzt alle Stimmen anhoeren." -ForegroundColor Yellow
   Write-Host "Tippe dann hier je Figur die Nummer ein. Enter nimmt den Vorschlag."
+  Write-Host "Mit 0 laesst du eine Figur fuer spaeter aus."
   foreach ($r in $rollen.Keys) {
-    $vorschlag = 0
-    foreach ($name in $rollen[$r][1].Split(';')) {
-      for ($i = 0; $i -lt $anzahlEigene; $i++) { if ($kandidaten[$i].name -like "*$name*") { $vorschlag = $i + 1; break } }
-      if ($vorschlag) { break }
+    $vorschlag = 0; $behalten = $false
+    if ($wahl[$r] -and $wahl[$r] -ne 'spaeter') {
+      $behalten = $true
+      for ($i = 0; $i -lt $kandidaten.Count; $i++) { if ($kandidaten[$i].voice_id -eq $wahl[$r]) { $vorschlag = $i + 1; $behalten = $false; break } }
     }
-    if (-not $vorschlag -and $wahl[$r]) {
-      for ($i = 0; $i -lt $kandidaten.Count; $i++) { if ($kandidaten[$i].voice_id -eq $wahl[$r]) { $vorschlag = $i + 1; break } }
+    if (-not $vorschlag -and -not $behalten) {
+      foreach ($name in $rollen[$r][1].Split(';')) {
+        for ($i = 0; $i -lt $anzahlEigene; $i++) { if ($kandidaten[$i].name -like "*$name*") { $vorschlag = $i + 1; break } }
+        if ($vorschlag) { break }
+      }
     }
     do {
       $text = "Nummer fuer " + $rollen[$r][0]
-      if ($vorschlag) { $text += " (Enter = $vorschlag, $($kandidaten[$vorschlag - 1].name))" }
+      if ($behalten) { $text += " (Enter = alte Stimme behalten)" }
+      elseif ($vorschlag) { $text += " (Enter = $vorschlag, $($kandidaten[$vorschlag - 1].name))" }
       $eingabe = Read-Host $text
       if (-not $eingabe -and $vorschlag) { $eingabe = "$vorschlag" }
-      $n = 0; [void][int]::TryParse($eingabe, [ref]$n)
-    } until ($n -ge 1 -and $n -le $kandidaten.Count)
+      $n = -1; if ($eingabe) { if (-not [int]::TryParse($eingabe, [ref]$n)) { $n = -1 } }
+    } until (($behalten -and -not $eingabe) -or ($n -ge 0 -and $n -le $kandidaten.Count))
+    if ($behalten -and -not $eingabe) { continue }
+    if ($n -eq 0) {
+      $wahl[$r] = 'spaeter'
+      $rollen.Keys | Where-Object { $wahl[$_] } | ForEach-Object { [pscustomobject]@{ rolle = $_; id = $wahl[$_] } } | Export-Csv $wahlDatei -NoTypeInformation
+      continue
+    }
     $k = $kandidaten[$n - 1]
     $id = $k.voice_id
     if ($k.public_owner_id -and -not ($eigene | Where-Object { $_.voice_id -eq $id })) {
@@ -154,7 +165,7 @@ function Sprich($satz) {
 
 try {
   # Zuerst eine Probe je Rolle
-  $proben = foreach ($r in $rollen.Keys) { $saetze | Where-Object { $_.rolle -eq $r } | Select-Object -First 1 }
+  $proben = foreach ($r in $rollen.Keys) { if ($wahl[$r] -eq 'spaeter') { continue }; $saetze | Where-Object { $_.rolle -eq $r } | Select-Object -First 1 }
   Write-Host ""; Write-Host "Probe: ein Satz je Rolle ..."
   $ordner = Join-Path $hier 'Proben'
   New-Item -ItemType Directory -Force $ordner | Out-Null
@@ -166,7 +177,7 @@ try {
   Invoke-Item $ordner
   Write-Host "Die Proben liegen im Ordner Stimmen\Proben. Hoer sie an." -ForegroundColor Yellow
   Write-Host "Passt eine Stimme nicht, druecke N, starte neu und waehle mit J neu."
-  $rest = @($saetze | Where-Object { -not (Fertig $_) })
+  $rest = @($saetze | Where-Object { $wahl[$_.rolle] -ne 'spaeter' -and -not (Fertig $_) })
   $braucht = 0; $rest | ForEach-Object { $braucht += $_.text.Length }
   Write-Host "Die restlichen $($rest.Count) Saetze brauchen etwa $braucht Credits."
   try {
