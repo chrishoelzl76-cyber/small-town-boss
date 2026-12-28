@@ -502,8 +502,8 @@ void ASTBGameMode::Board(int32 StopIndex, ASTBBus* Bus)
 		else
 		{
 			const TArray<int32> Pool = bNight
-				? TArray<int32>{ Josef, Karl, Kevin }
-				: TArray<int32>{ Resi, Monika, Josef, Gruber, Karl, Kevin, Nicole };
+				? TArray<int32>{ Josef, Karl, Kevin, Hanni, Toni }
+				: TArray<int32>{ Resi, Monika, Josef, Gruber, Karl, Kevin, Nicole, Hanni, Leni, Toni, Kranz, Moser, Benedikt };
 			TArray<int32> Free;
 			for (const int32 Candidate : Pool)
 			{

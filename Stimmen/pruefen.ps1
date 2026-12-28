@@ -1,6 +1,6 @@
 ﻿# Zeigt, welche Saetze schon mit der gewaehlten Stimme gesprochen sind. Kostet nichts, aendert nichts.
 $hier = $PSScriptRoot
-$namen = @{ '0'='Oma Resi'; '1'='Mama Monika'; '2'='Papa Josef'; '3'='Bauer Sepp'; '4'='Frau Gruber'; '5'='Postler Karl'; '6'='Student Kevin'; '7'='Friseurin Nicole'; '8'='Mia'; '9'='Schulbub Tobi'; '10'='Fahrgast'; '11'='Ein Fremder'; '12'='Saenger Franzi'; '80'='Zurufe Mann'; '81'='Zurufe Frau'; '82'='Zurufe Kind'; '90'='Du (Fahrer)'; '91'='Radio'; '92'='Du (Fahrerin)' }
+$namen = @{ '0'='Oma Resi'; '1'='Mama Monika'; '2'='Papa Josef'; '3'='Bauer Sepp'; '4'='Frau Gruber'; '5'='Postler Karl'; '6'='Student Kevin'; '7'='Friseurin Nicole'; '8'='Mia'; '9'='Schulbub Tobi'; '10'='Fahrgast'; '11'='Ein Fremder'; '12'='Saenger Franzi'; '80'='Zurufe Mann'; '81'='Zurufe Frau'; '82'='Zurufe Kind'; '90'='Du (Fahrer)'; '91'='Radio'; '92'='Du (Fahrerin)'; '13'='Wirtin Hanni'; '14'='Baeckerin Leni'; '15'='Mechaniker Toni'; '16'='Rudi Kranz'; '17'='Buergermeisterin Moser'; '18'='Pfarrer Benedikt' }
 $wahl = @{}
 if (Test-Path (Join-Path $hier 'wahl.csv')) { Import-Csv (Join-Path $hier 'wahl.csv') | ForEach-Object { $wahl[$_.rolle] = $_.id } }
 $fertig = @{}
