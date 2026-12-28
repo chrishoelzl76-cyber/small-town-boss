@@ -4,6 +4,7 @@
 #include "STBGameMode.generated.h"
 
 class ASTBBus;
+class ASTBWalker;
 
 struct FSTBStop
 {
@@ -30,10 +31,15 @@ private:
 
 	// Panne und Werkstatt
 	float NextBreakdown = 20000.f; // erste Panne nach 200 Metern
-	int32 Hits = 0;
-	float RepairTimer = 0.f;
-	float RepairWait = 1.5f;
+	int32 BoltsDone = 0;
+	int32 Turns = 0;      // Umdrehungen an der aktuellen Schraube
+	bool bCloseUp = false;
+	TWeakObjectPtr<ASTBBus> BusRef;
 
+	void UpdateOnFoot(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void LeaveBus(APlayerController* PC, ASTBBus* Bus);
+	void EnterBus(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void FinishRepair(ASTBBus* Bus);
 	void UpdateBreakdown(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	void BuildWorkshop();
 	void BuildTown();

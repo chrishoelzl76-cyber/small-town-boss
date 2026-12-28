@@ -70,8 +70,31 @@ ASTBBus::ASTBBus()
 	Spoke->SetRelativeScale3D(FVector(0.12f, 0.9f, 0.3f));
 	CockpitParts.Add(Spoke);
 
-	// Rauch am Heck, nur bei einer Panne sichtbar
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+
+	// Motorraum am Heck mit vier Schrauben, nur beim Reparieren sichtbar
+	EngineParts.Add(AddPart(TEXT("Bay"), Body, FVector(-452, 0, -55), FVector(6, 200, 120), FLinearColor(0.004f, 0.004f, 0.004f), Cube.Object));
+	EngineParts.Add(AddPart(TEXT("Block"), Body, FVector(-460, 0, -60), FVector(14, 130, 80), FLinearColor(0.18f, 0.18f, 0.2f), Cube.Object));
+	EngineParts.Add(AddPart(TEXT("Pipe"), Body, FVector(-470, 0, -28), FVector(10, 150, 10), FLinearColor(0.3f, 0.12f, 0.03f), Cube.Object));
+	EngineParts.Add(AddPart(TEXT("Cap"), Body, FVector(-470, 0, -70), FVector(12, 30, 30), FLinearColor(0.02f, 0.02f, 0.02f), Cube.Object));
+	for (int32 i = 0; i < BoltCount; ++i)
+	{
+		const FVector Offset(-475, i % 2 == 0 ? -55 : 55, i < 2 ? -45 : -85);
+		UStaticMeshComponent* Bolt = AddPart(FName(*FString::Printf(TEXT("Bolt%d"), i)), Body, Offset, FVector(18, 18, 18), FLinearColor(0.4f, 0.4f, 0.4f), Sphere.Object);
+		Bolts.Add(Bolt);
+		EngineParts.Add(Bolt);
+	}
+
+	// Schraubenschlüssel, der an der roten Schraube ansetzt
+	const FLinearColor Steel(0.5f, 0.52f, 0.56f);
+	WrenchPivot = CreateDefaultSubobject<USceneComponent>(TEXT("WrenchPivot"));
+	WrenchPivot->SetupAttachment(Body);
+	WrenchParts.Add(AddPart(TEXT("WrenchHandle"), WrenchPivot, FVector(0, 0, -34), FVector(6, 9, 46), Steel, Cube.Object));
+	WrenchParts.Add(AddPart(TEXT("WrenchNeck"), WrenchPivot, FVector(0, 0, -11), FVector(6, 26, 6), Steel, Cube.Object));
+	WrenchParts.Add(AddPart(TEXT("WrenchJawA"), WrenchPivot, FVector(0, -12, 0), FVector(6, 6, 20), Steel, Cube.Object));
+	WrenchParts.Add(AddPart(TEXT("WrenchJawB"), WrenchPivot, FVector(0, 12, 0), FVector(6, 6, 20), Steel, Cube.Object));
+
+	// Rauch am Heck, nur bei einer Panne sichtbar
 	for (int32 i = 0; i < 6; ++i)
 	{
 		Smoke.Add(AddPart(FName(*FString::Printf(TEXT("Smoke%d"), i)), Body, FVector(-470, 0, 0), FVector(80, 80, 80), FLinearColor(0.12f, 0.12f, 0.12f), Sphere.Object));
@@ -120,7 +143,41 @@ void ASTBBus::BeginPlay()
 		STBShapes::Paint(Parts[i], PartColors[i]);
 	}
 	SetBroken(false);
+	SetEngineOpen(false);
+	SetWrench(-1, 0);
 	ApplyView();
+}
+
+void ASTBBus::SetEngineOpen(bool bOpen)
+{
+	for (UStaticMeshComponent* Part : EngineParts)
+	{
+		Part->SetVisibility(bOpen);
+	}
+}
+
+void ASTBBus::SetWrench(int32 BoltIndex, int32 Turns)
+{
+	const bool bShow = Bolts.IsValidIndex(BoltIndex);
+	for (UStaticMeshComponent* Part : WrenchParts)
+	{
+		Part->SetVisibility(bShow);
+	}
+	if (bShow)
+	{
+		WrenchPivot->SetRelativeLocation(Bolts[BoltIndex]->GetRelativeLocation() + FVector(-12.f, 0.f, 0.f));
+		WrenchPivot->SetRelativeRotation(FRotator(0.f, 0.f, -40.f + Turns * 40.f));
+	}
+}
+
+FVector ASTBBus::GetBoltLocation(int32 Index) const
+{
+	return Bolts[Index]->GetComponentLocation();
+}
+
+void ASTBBus::SetBoltColor(int32 Index, const FLinearColor& Color)
+{
+	STBShapes::Paint(Bolts[Index], Color);
 }
 
 void ASTBBus::SetBroken(bool bNewBroken)
@@ -154,16 +211,35 @@ void ASTBBus::ApplyView()
 	}
 }
 
+void ASTBBus::UpdateEffects(float Dt)
+{
+	if (bBroken)
+	{
+		SmokeTime += Dt;
+		for (int32 i = 0; i < Smoke.Num(); ++i)
+		{
+			const float Age = FMath::Frac(SmokeTime * 0.6f + i / float(Smoke.Num()));
+			Smoke[i]->SetRelativeLocation(FVector(-470.f - Age * 180.f, FMath::Sin(i * 2.f) * 70.f, -60.f + Age * 350.f));
+			Smoke[i]->SetRelativeScale3D(FVector(0.3f + Age * 1.2f));
+		}
+	}
+
+	DoorSlide = FMath::FInterpConstantTo(DoorSlide, bDoorOpen ? 1.f : 0.f, Dt, 1.5f);
+	DoorPanel->SetRelativeLocation(FVector(320.f - DoorSlide * 115.f, 133.f + DoorSlide * 6.f, -10.f));
+}
+
 void ASTBBus::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+	UpdateEffects(Dt);
 
 	const APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
 	{
 		return;
 	}
-	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
 
 	if (PC->WasInputKeyJustPressed(EKeys::C))
 	{
@@ -212,13 +288,6 @@ void ASTBBus::Tick(float DeltaSeconds)
 		// Notlauf: der Bus rollt aus und schafft nur noch Schritttempo.
 		const float Limp = FMath::Clamp(Speed, -150.f, 280.f);
 		Speed = FMath::FInterpConstantTo(Speed, Limp, Dt, 250.f);
-		SmokeTime += Dt;
-		for (int32 i = 0; i < Smoke.Num(); ++i)
-		{
-			const float Age = FMath::Frac(SmokeTime * 0.6f + i / float(Smoke.Num()));
-			Smoke[i]->SetRelativeLocation(FVector(-470.f - Age * 180.f, FMath::Sin(i * 2.f) * 70.f, -60.f + Age * 350.f));
-			Smoke[i]->SetRelativeScale3D(FVector(0.3f + Age * 1.2f));
-		}
 	}
 	Driven += FMath::Abs(Speed) * Dt;
 
@@ -261,7 +330,4 @@ void ASTBBus::Tick(float DeltaSeconds)
 	Chassis->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
 
 	SteeringWheel->SetRelativeRotation(FRotator(25.f, 0.f, 0.f).Quaternion() * FRotator(0.f, SteerAngle * 6.f, 0.f).Quaternion());
-
-	DoorSlide = FMath::FInterpConstantTo(DoorSlide, bDoorOpen ? 1.f : 0.f, Dt, 1.5f);
-	DoorPanel->SetRelativeLocation(FVector(320.f - DoorSlide * 115.f, 133.f + DoorSlide * 6.f, -10.f));
 }

@@ -26,6 +26,13 @@ public:
 	void TowTo(const FVector& Location, float Yaw);
 	float GetDrivenDistance() const { return Driven; }
 
+	// Motorraum am Heck
+	static constexpr int32 BoltCount = 4;
+	void SetEngineOpen(bool bOpen);
+	FVector GetBoltLocation(int32 Index) const;
+	void SetBoltColor(int32 Index, const FLinearColor& Color);
+	void SetWrench(int32 BoltIndex, int32 Turns); // -1 blendet den Schlüssel aus
+
 private:
 	UPROPERTY()
 	UBoxComponent* Body;
@@ -57,7 +64,20 @@ private:
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> Smoke;
 
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> EngineParts;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Bolts;
+
+	UPROPERTY()
+	USceneComponent* WrenchPivot;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> WrenchParts;
+
 	TArray<FLinearColor> PartColors;
+	void UpdateEffects(float Dt);
 	bool bBroken = false;
 	float Driven = 0.f;    // gefahrene Strecke in cm
 	float SmokeTime = 0.f;

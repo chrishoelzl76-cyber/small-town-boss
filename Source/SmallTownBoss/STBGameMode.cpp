@@ -1,5 +1,6 @@
 ﻿#include "STBGameMode.h"
 #include "STBBus.h"
+#include "STBWalker.h"
 #include "STBShapes.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -137,9 +138,8 @@ void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, AS
 		if (bByDistance || PC->WasInputKeyJustPressed(EKeys::P)) // P: Panne zum Testen
 		{
 			Bus->SetBroken(true);
-			Hits = 0;
-			RepairTimer = 0.f;
-			RepairWait = 1.5f;
+			BoltsDone = 0;
+			Turns = 0;
 		}
 		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
 		return;
@@ -147,40 +147,19 @@ void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, AS
 
 	const FVector ToYard = WorkshopYard - Bus->GetActorLocation();
 	FString Text;
-	bool bRepaired = false;
 
 	if (ToYard.Size2D() < 1100.f && bStanding)
 	{
-		RepairTimer += DeltaSeconds;
-		const bool bNow = RepairTimer > RepairWait && RepairTimer < RepairWait + 0.7f;
-		Text = FString::Printf(TEXT("WERKSTATT. Selber reparieren: R drücken, wenn JETZT dasteht (%d von 3). Oder 2: Mechaniker, 40 Euro.   %s"), Hits, bNow ? TEXT(">>> JETZT! <<<") : TEXT("warten ..."));
-		if (PC->WasInputKeyJustPressed(EKeys::R))
+		Text = TEXT("WERKSTATT. F: Aussteigen und selber reparieren. Oder 2: Mechaniker, 40 Euro.");
+		if (PC->WasInputKeyJustPressed(EKeys::F))
 		{
-			if (bNow)
-			{
-				++Hits;
-			}
-			else
-			{
-				Money -= 2; // Schraube abgerissen
-			}
-			RepairTimer = 0.f;
-			RepairWait = FMath::FRandRange(0.8f, 2.2f);
-		}
-		else if (RepairTimer > RepairWait + 0.7f)
-		{
-			RepairTimer = 0.f;
-			RepairWait = FMath::FRandRange(0.8f, 2.2f);
-		}
-		if (Hits >= 3)
-		{
-			Money -= 10; // Ersatzteil
-			bRepaired = true;
+			LeaveBus(PC, Bus);
 		}
 		else if (PC->WasInputKeyJustPressed(EKeys::Two))
 		{
 			Money -= 40;
-			bRepaired = true;
+			FinishRepair(Bus);
+			Text = TEXT("");
 		}
 	}
 	else
@@ -196,13 +175,125 @@ void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, AS
 		}
 	}
 
-	if (bRepaired)
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::Orange, Text);
+}
+
+void ASTBGameMode::FinishRepair(ASTBBus* Bus)
+{
+	Bus->SetBroken(false);
+	NextBreakdown = Bus->GetDrivenDistance() + FMath::FRandRange(60000.f, 100000.f);
+	GEngine->AddOnScreenDebugMessage(4, 5.f, FColor::Green, TEXT("Repariert. Der Bus läuft wieder."));
+}
+
+void ASTBGameMode::LeaveBus(APlayerController* PC, ASTBBus* Bus)
+{
+	// Vorne rechts bei der Tür aussteigen
+	FVector Spot = Bus->GetActorTransform().TransformPosition(FVector(320.f, 240.f, 0.f));
+	Spot.Z = 90.f;
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASTBWalker* Walker = GetWorld()->SpawnActor<ASTBWalker>(ASTBWalker::StaticClass(), Spot, FRotator(0.f, Bus->GetActorRotation().Yaw + 180.f, 0.f), Params);
+	if (!Walker)
 	{
-		Bus->SetBroken(false);
-		NextBreakdown = Bus->GetDrivenDistance() + FMath::FRandRange(60000.f, 100000.f);
-		GEngine->AddOnScreenDebugMessage(4, 5.f, FColor::Green, TEXT("Repariert. Der Bus läuft wieder."));
-		Text = TEXT("");
+		return;
 	}
+	Walker->Obstacle = Bus;
+	if (!Bus->IsDoorOpen())
+	{
+		Bus->ToggleDoor();
+	}
+	Bus->SetEngineOpen(Bus->IsBroken());
+	for (int32 i = 0; i < ASTBBus::BoltCount; ++i)
+	{
+		Bus->SetBoltColor(i, i == BoltsDone ? FLinearColor(0.9f, 0.05f, 0.0f) : i < BoltsDone ? FLinearColor(0.05f, 0.6f, 0.05f) : FLinearColor(0.4f, 0.4f, 0.4f));
+	}
+	Bus->SetWrench(Bus->IsBroken() ? BoltsDone : -1, Turns);
+	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, TEXT(""));
+	PC->Possess(Walker);
+}
+
+void ASTBGameMode::EnterBus(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	Bus->SetEngineOpen(false);
+	if (Bus->IsDoorOpen())
+	{
+		Bus->ToggleDoor();
+	}
+	PC->Possess(Bus);
+	Walker->Destroy();
+}
+
+void ASTBGameMode::UpdateOnFoot(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	const FTransform BusTransform = Bus->GetActorTransform();
+	const FVector Here = Walker->GetActorLocation();
+	const FVector Engine = BusTransform.TransformPosition(FVector(-460.f, 0.f, -60.f));
+	const FVector Door = BusTransform.TransformPosition(FVector(320.f, 140.f, 0.f));
+
+	const bool bAtEngine = Bus->IsBroken() && FVector::Dist2D(Here, Engine) < 260.f;
+	Walker->SetCloseUp(bAtEngine, BusTransform.TransformPosition(FVector(-700.f, 0.f, -10.f)), Engine);
+
+	if (bAtEngine != bCloseUp)
+	{
+		// Am Motor braucht man den Mauszeiger zum Klicken.
+		bCloseUp = bAtEngine;
+		PC->bShowMouseCursor = bAtEngine;
+		if (bAtEngine)
+		{
+			FInputModeGameAndUI Mode;
+			Mode.SetHideCursorDuringCapture(false);
+			PC->SetInputMode(Mode);
+		}
+		else
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+		}
+	}
+
+	FString Text;
+	if (bAtEngine)
+	{
+		Text = FString::Printf(TEXT("Klick 3-mal auf die ROTE Schraube, dann die nächste. Fertig: %d von %d. S: zurücktreten."), BoltsDone, ASTBBus::BoltCount);
+		FVector Origin, Direction;
+		if (PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->DeprojectMousePositionToWorld(Origin, Direction))
+		{
+			if (FMath::PointDistToLine(Bus->GetBoltLocation(BoltsDone), Direction, Origin) < 20.f)
+			{
+				Walker->Swing();
+				if (++Turns >= 3)
+				{
+					Turns = 0;
+					Bus->SetBoltColor(BoltsDone, FLinearColor(0.05f, 0.6f, 0.05f));
+					++BoltsDone;
+					if (BoltsDone >= ASTBBus::BoltCount)
+					{
+						Money -= 10; // Ersatzteil
+						FinishRepair(Bus);
+					}
+					else
+					{
+						Bus->SetBoltColor(BoltsDone, FLinearColor(0.9f, 0.05f, 0.0f));
+					}
+				}
+				Bus->SetWrench(Bus->IsBroken() ? BoltsDone : -1, Turns);
+			}
+		}
+	}
+	else if (Bus->IsBroken())
+	{
+		Text = TEXT("Zu Fuß: W/S gehen, A/D drehen. Geh nach hinten zum Motor.");
+	}
+	else
+	{
+		Text = TEXT("Alles repariert (Ersatzteil 10 Euro). Geh vorne rechts zur Tür und drück F.");
+		if (FVector::Dist2D(Here, Door) < 220.f && PC->WasInputKeyJustPressed(EKeys::F))
+		{
+			GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::Orange, TEXT(""));
+			EnterBus(PC, Walker, Bus);
+			return;
+		}
+	}
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, TEXT(""));
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::Orange, Text);
 }
 
@@ -222,9 +313,22 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	APlayerController* PC = GetWorld()->GetFirstPlayerController();
-	ASTBBus* Bus = PC ? Cast<ASTBBus>(PC->GetPawn()) : nullptr;
-	if (!Bus || !GEngine)
+	if (!PC || !GEngine)
 	{
+		return;
+	}
+	if (ASTBBus* Possessed = Cast<ASTBBus>(PC->GetPawn()))
+	{
+		BusRef = Possessed;
+	}
+	ASTBBus* Bus = BusRef.Get();
+	if (!Bus)
+	{
+		return;
+	}
+	if (ASTBWalker* Walker = Cast<ASTBWalker>(PC->GetPawn()))
+	{
+		UpdateOnFoot(PC, Walker, Bus);
 		return;
 	}
 
@@ -276,6 +380,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 
 	UpdateBreakdown(DeltaSeconds, PC, Bus);
+	if (PC->GetPawn() != Bus)
+	{
+		return; // gerade ausgestiegen
+	}
 
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, Hint);
 	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, FString::Printf(TEXT("Fahrgäste: %d   Kassa: %d Euro   Tempo: %d km/h"), Riders.Num(), Money, FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f)));
