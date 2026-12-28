@@ -87,6 +87,11 @@ void ASTBHud::DrawHUD()
 		Fade(FString::Printf(TEXT("auswahl %d"), Game->GetSetupStep()));
 		return;
 	}
+	if (Game && Canvas && Game->IsBuilding() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	{
+		DrawBuild(*Game);
+		return;
+	}
 	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
 		return;
@@ -414,4 +419,32 @@ void ASTBHud::DrawSetup(const ASTBGameMode& Game)
 		Y += Tall + 14.f * S;
 	}
 	DrawText(TEXT("Anklicken oder Zifferntaste drücken"), FLinearColor(0.6f, 0.6f, 0.6f), Left, Y + 16.f * S, Font, 1.2f * S);
+}
+
+// Baumenü links, damit man rechts sieht, was entsteht
+void ASTBHud::DrawBuild(const ASTBGameMode& Game)
+{
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(Canvas->SizeX / 1600.f, H / 900.f);
+	UFont* Font = GEngine->GetMediumFont();
+	const float Left = 30.f * S;
+	const float Box = 470.f * S;
+	const float Tall = 48.f * S;
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), 10.f * S, 10.f * S, Box + 40.f * S, H - 20.f * S);
+	DrawText(TEXT("DEIN HAUS"), FLinearColor(0.95f, 0.65f, 0.05f), Left, 30.f * S, Font, 2.4f * S);
+	DrawText(FString::Printf(TEXT("Konto: %d Euro"), Game.GetAccount()), FLinearColor::White, Left, 90.f * S, Font, 1.4f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	float Y = 130.f * S;
+	for (int32 i = 0; i < 13; ++i)
+	{
+		const FString Text = i < 10 ? Game.BuildLabel(i) : FString(i == 10 ? TEXT("Wandfarbe wechseln") : i == 11 ? TEXT("Dachfarbe wechseln") : TEXT("Fertig (E)"));
+		const bool bOver = bMouse && MouseX >= Left && MouseX <= Left + Box && MouseY >= Y && MouseY <= Y + Tall;
+		DrawRect(bOver ? FLinearColor(0.55f, 0.03f, 0.02f, 0.95f) : FLinearColor(0.12f, 0.12f, 0.12f, 0.9f), Left, Y, Box, Tall);
+		DrawText(Text, FLinearColor::White, Left + 16.f * S, Y + 12.f * S, Font, 1.3f * S);
+		Buttons.Add(FSTBButton{ Left, Y, Box, Tall, BuildButton + i });
+		Y += Tall + 8.f * S;
+	}
 }

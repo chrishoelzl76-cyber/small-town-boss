@@ -22,6 +22,7 @@ public:
 	static constexpr int32 CardButton = -3;
 	static constexpr int32 MenuButton = 200000;
 	static constexpr int32 SetupButton = 300000;
+	static constexpr int32 BuildButton = 400000;
 	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe (weit über jedem Münzwert)
 
 	virtual void DrawHUD() override;
@@ -35,6 +36,7 @@ private:
 	void DrawTree(const class ASTBGameMode& Game);
 	void DrawMenu(const class ASTBGameMode& Game);
 	void DrawSetup(const class ASTBGameMode& Game);
+	void DrawBuild(const class ASTBGameMode& Game);
 	void DrawBackdrop();             // das Bild hinter Startbildschirm und Auswahl
 	void Fade(const FString& Screen); // jeder neue Schirm blendet aus dem Schwarz auf
 	FString FadeScreen;

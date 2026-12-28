@@ -43,7 +43,7 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 	const int32 Figure = ChatWith;
 	const FFigure& Who = Figures[Figure];
 	const bool bBusy = Audio && Audio->IsSpeaking(); // erst ausreden lassen
-	const int32 Key = bBusy ? 0 : PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : PC->WasInputKeyJustPressed(EKeys::Four) ? 4 : PC->WasInputKeyJustPressed(EKeys::Five) ? 5 : 0;
+	const int32 Key = bBusy ? 0 : PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : PC->WasInputKeyJustPressed(EKeys::Four) ? 4 : PC->WasInputKeyJustPressed(EKeys::Five) ? 5 : PC->WasInputKeyJustPressed(EKeys::Six) ? 6 : PC->WasInputKeyJustPressed(EKeys::Seven) ? 7 : 0;
 
 	if (ChatStep == 1)
 	{
@@ -80,7 +80,17 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 		return;
 	}
 
-	GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("%s (Freundschaft %d/5)   1: Wie geht's?   2: Was gibt's Neues?   3: Erzähl von dir   4: Plaudern   5: Frech sein   E: Tschüss"), Who.Name, Hearts[Figure]));
+	GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("%s (Freundschaft %d/5)   1: Wie geht's?   2: Was gibt's Neues?   3: Erzähl von dir   4: Plaudern   5: Frech sein   E: Tschüss\n%s"), Who.Name, Hearts[Figure], *LoveOptions(Figure)));
+	if (Key == 6)
+	{
+		GiveGift(Figure);
+		return;
+	}
+	if (Key == 7)
+	{
+		LoveStep(Figure);
+		return;
+	}
 	if (Key == 1)
 	{
 		SayAsDriver(PlayerTalk[0]);

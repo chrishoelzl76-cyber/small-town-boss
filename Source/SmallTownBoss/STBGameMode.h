@@ -128,6 +128,11 @@ public:
 	int32 NextPointAt() const;
 	int32 SkillPoints() const;
 
+	// Hausbau am Schirm
+	bool IsBuilding() const { return bBuildMenu; }
+	FString BuildLabel(int32 Part) const;
+	int32 GetAccount() const { return Account; }
+
 	// Für das Bild am Schirm während des Films
 	bool IsFilm() const { return Phase == 6; }
 	FString FilmPicture() const;
@@ -479,6 +484,36 @@ private:
 	void UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void GoOutside(ASTBWalker* Walker);
 	void GoInside(APlayerController* PC, ASTBBus* Bus);
+
+	// Liebe, Familie, eigenes Haus (STBLife.cpp)
+	int32 LovePartner = -1;                    // Figur, -1 = ledig
+	int32 LoveStage = 0;                   // 1 Date, 2 Paar, 3 zusammengezogen, 4 verheiratet
+	int32 LoveDay = 0;                     // Tag des letzten Schritts
+	int32 BabyDay = 0;                     // ab diesem Tag ist das Baby da, 0 = keins
+	int32 HouseMask = 0;                   // ein Bit je Bauteil
+	int32 WallColor = 0;
+	int32 RoofColor = 0;
+	bool bBuildMenu = false;
+	int32 HomePartner = -1;                // wer als Figur im Haus steht
+	int32 HouseSolidStart = -1;
+	TArray<TWeakObjectPtr<AActor>> HousePieces;
+	TArray<TWeakObjectPtr<AActor>> TownNames; // Namensschilder der Leute auf der Straße
+	TArray<bool> TownAway;
+	TArray<int32> GiftDay;
+	void SaveLife();
+	void LoadLife();
+	void ResetLife();
+	int32 LifeBonus() const;
+	void BuyPart(int32 Part);
+	void RefreshHouse();
+	void RefreshPeople();
+	void RefreshLife();
+	void CloseBuild(APlayerController* PC);
+	bool UpdateHome(APlayerController* PC, ASTBWalker* Walker, const FVector& Here);
+	void SetTownWalls(ASTBWalker* Walker);
+	FString LoveOptions(int32 Figure) const;
+	void GiveGift(int32 Figure);
+	void LoveStep(int32 Figure);
 
 	UPROPERTY()
 	AActor* Marker = nullptr;

@@ -126,6 +126,12 @@ void ASTBGameMode::OpenMorning()
 		Mail += FString::Printf(TEXT("\nDein Bus ist nur noch bei %d %%. Ab in die Werkstatt, sonst bleibt er liegen."), BusHealth);
 	}
 
+	if (BabyDay > 0 && Day == BabyDay)
+	{
+		Mail += TEXT("\n\nDAS BABY IST DA! Mama weint, Papa sagt: Passt schon.");
+	}
+	RefreshLife();
+
 	// Ende erreicht?
 	if (StoryId == 0 && Debt <= 0 && (StoryDone & (1 << 20)) == 0)
 	{

@@ -131,7 +131,7 @@ namespace
 		{ Lisa, 7500.f, -780.f }, { Dominik, 8000.f, -780.f }, { Guest, 8500.f, -780.f },
 	};
 
-	void SpawnLabel(UWorld* World, const FVector& At, float Yaw, const TCHAR* Text, float Size)
+	AActor* SpawnLabel(UWorld* World, const FVector& At, float Yaw, const TCHAR* Text, float Size)
 	{
 		ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At, FRotator(0.f, Yaw, 0.f));
 		if (Label)
@@ -142,6 +142,7 @@ namespace
 			Render->SetHorizontalAlignment(EHTA_Center);
 			Render->SetTextRenderColor(FColor::White);
 		}
+		return Label;
 	}
 }
 
@@ -202,6 +203,8 @@ void ASTBGameMode::LoadGame()
 	{
 		Hearts[i] = FCString::Atoi(*Fields[i + 7]);
 	}
+	LoadLife();
+	RefreshLife();
 }
 
 int32 ASTBGameMode::WeekDue(int32 Week) const
@@ -240,6 +243,9 @@ void ASTBGameMode::NewGame()
 	Ruf = StoryId == 0 ? 50 : StoryId == 1 ? 20 : 60;
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
+	GiftDay.Init(0, FigureCount);
+	ResetLife();
+	RefreshLife();
 	bHaveSave = true;
 	CloseDoor();
 	SaveGame();
@@ -258,6 +264,8 @@ void ASTBGameMode::BuildStreetLife()
 		SpawnLabel(World, FVector(Place.X, Y - Place.Side * 14.f, 300.f), Place.Side > 0.f ? -90.f : 90.f, Place.Sign, 90.f);
 	}
 
+	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
+
 	// Das Elternhaus
 	STBShapes::Box(World, FVector(800, 1420, 220), FVector(620, 700, 440), FLinearColor(0.75f, 0.6f, 0.3f));
 	STBShapes::Box(World, FVector(800, 1420, 470), FVector(680, 760, 60), FLinearColor(0.35f, 0.05f, 0.02f), false);
@@ -272,9 +280,43 @@ void ASTBGameMode::BuildStreetLife()
 	{
 		const float Facing = Person.Y > 0.f ? -1.f : 1.f;
 		SpawnPuppet(FVector(Person.X, Person.Y, -5.f), Facing * 90.f, Person.Figure, false);
-		SpawnLabel(World, FVector(Person.X, Person.Y, 215.f), Facing * 90.f, Figures[Person.Figure].Name, 28.f);
+		TownNames.Add(SpawnLabel(World, FVector(Person.X, Person.Y, 215.f), Facing * 90.f, Figures[Person.Figure].Name, 28.f));
+		TownAway.Add(false);
 		Solids.Add(FSTBRect{ Person.X - 45.f, Person.Y - 35.f, Person.X + 45.f, Person.Y + 35.f });
 	}
+}
+
+// Wer bei dir eingezogen ist, steht nicht mehr auf der Straße
+void ASTBGameMode::RefreshPeople()
+{
+	for (int32 i = 0; i < TownAway.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
+	{
+		const FTownPerson& Person = Townsfolk[i];
+		const bool bAway = LoveStage >= 3 && LovePartner == Person.Figure;
+		if (bAway == TownAway[i])
+		{
+			continue;
+		}
+		TownAway[i] = bAway;
+		if (bAway)
+		{
+			RemovePuppet(Person.Figure, FVector(Person.X, Person.Y, -5.f));
+		}
+		else
+		{
+			SpawnPuppet(FVector(Person.X, Person.Y, -5.f), Person.Y > 0.f ? -90.f : 90.f, Person.Figure, false);
+		}
+		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
+		{
+			TownNames[i]->SetActorHiddenInGame(bAway);
+		}
+	}
+}
+
+void ASTBGameMode::SetTownWalls(ASTBWalker* Walker)
+{
+	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+	Walker->SetHome(Ground, Solids);
 }
 
 void ASTBGameMode::GoOutside(ASTBWalker* Walker)
@@ -283,8 +325,8 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	bAtPC = false;
 	ChatWith = -1;
 	GEngine->ClearOnScreenDebugMessages();
-	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
-	Walker->SetHome(Ground, Solids);
+	bBuildMenu = false;
+	SetTownWalls(Walker);
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
 	Walker->SetActorLocationAndRotation(HomeDoor, FRotator(0.f, -125.f, 0.f));
 }
@@ -370,7 +412,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
-		if (FVector::Dist2D(Here, FVector(Townsfolk[i].X, Townsfolk[i].Y, 90.f)) < 200.f)
+		if (!(TownAway.IsValidIndex(i) && TownAway[i]) && FVector::Dist2D(Here, FVector(Townsfolk[i].X, Townsfolk[i].Y, 90.f)) < 200.f)
 		{
 			Person = i;
 		}
@@ -411,6 +453,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	{
 		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
 		UpdateChat(PC, Here);
+		return;
+	}
+	if (UpdateHome(PC, Walker, Here))
+	{
 		return;
 	}
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Prompt);
@@ -617,6 +663,7 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 {
 	bShop = false;
+	bBuildMenu = false;
 	SetCursor(PC, false);
 	Till.bOpen = false;
 	bSaleOpen = false;

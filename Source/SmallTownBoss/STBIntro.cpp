@@ -164,7 +164,7 @@ int32 ASTBGameMode::NextPointAt() const
 
 int32 ASTBGameMode::DayBonus() const
 {
-	return (Craft(2, 5) ? 150 : 0) + (SkillLevel[0] >= 2 ? 60 : 0) + (SkillLevel[3] >= 3 ? 100 : 0);
+	return (Craft(2, 5) ? 150 : 0) + (SkillLevel[0] >= 2 ? 60 : 0) + (SkillLevel[3] >= 3 ? 100 : 0) + LifeBonus();
 }
 
 void ASTBGameMode::AddXP(int32 Amount)
