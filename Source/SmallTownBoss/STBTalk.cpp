@@ -91,20 +91,20 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 	{
 		SayAsDriver(PlayerTalk[1]);
 		// Tratsch, dazwischen was die Figur sonst zu anderen sagt
-		TArray<const TCHAR*> News;
+		TArray<const TCHAR*> Sayings;
 		for (int32 i = 0; i < Gossip[Figure].Num; ++i)
 		{
-			News.Add(Gossip[Figure].Lines[i]);
+			Sayings.Add(Gossip[Figure].Lines[i]);
 		}
 		for (int32 i = 0; i < STBDialog::DuoCount; ++i)
 		{
 			const STBDialog::FDuo& Duo = STBDialog::Duos[i];
 			if (Duo.A == Figure)
 			{
-				News.Add(Duo.Lines[0]);
+				Sayings.Add(Duo.Lines[0]);
 			}
 		}
-		SayTown(News[ChatCount[Figure * 5 + 2]++ % News.Num()]);
+		SayTown(Sayings[ChatCount[Figure * 5 + 2]++ % Sayings.Num()]);
 	}
 	else if (Key == 3)
 	{
