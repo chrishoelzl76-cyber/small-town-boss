@@ -28,6 +28,7 @@ void ASTBGameMode::StartPlay()
 {
 	SpawnLight();
 	BuildTown();
+	BuildWorkshop();
 	Super::StartPlay();
 }
 
@@ -109,6 +110,102 @@ void ASTBGameMode::BuildTown()
 	}
 }
 
+// Mitte des Werkstatthofs, hinter dem Startpunkt
+static const FVector WorkshopYard(-2400.f, 0.f, 0.f);
+
+void ASTBGameMode::BuildWorkshop()
+{
+	UWorld* World = GetWorld();
+	const FLinearColor Road(0.03f, 0.03f, 0.035f);
+	const FLinearColor Blue(0.03f, 0.12f, 0.35f);
+	const FLinearColor Yellow(0.9f, 0.6f, 0.0f);
+
+	STBShapes::Box(World, FVector(-600, 0, -2), FVector(1400, 900, 2), Road, false);
+	STBShapes::Box(World, WorkshopYard + FVector(0, 0, -1), FVector(2400, 2400, 2), FLinearColor(0.08f, 0.08f, 0.08f), false);
+	STBShapes::Box(World, FVector(-4100, 0, 300), FVector(900, 2000, 600), Blue);
+	STBShapes::Box(World, FVector(-3640, 0, 190), FVector(20, 700, 380), FLinearColor(0.01f, 0.01f, 0.01f), false); // Tor
+	STBShapes::Box(World, FVector(-3630, 0, 480), FVector(20, 1200, 120), Yellow, false);                           // Schild
+}
+
+void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
+{
+	const bool bStanding = FMath::Abs(Bus->GetSpeed()) < 5.f;
+
+	if (!Bus->IsBroken())
+	{
+		const bool bByDistance = Bus->GetDrivenDistance() > NextBreakdown && Bus->GetSpeed() > 300.f;
+		if (bByDistance || PC->WasInputKeyJustPressed(EKeys::P)) // P: Panne zum Testen
+		{
+			Bus->SetBroken(true);
+			Hits = 0;
+			RepairTimer = 0.f;
+			RepairWait = 1.5f;
+		}
+		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
+		return;
+	}
+
+	const FVector ToYard = WorkshopYard - Bus->GetActorLocation();
+	FString Text;
+	bool bRepaired = false;
+
+	if (ToYard.Size2D() < 1100.f && bStanding)
+	{
+		RepairTimer += DeltaSeconds;
+		const bool bNow = RepairTimer > RepairWait && RepairTimer < RepairWait + 0.7f;
+		Text = FString::Printf(TEXT("WERKSTATT. Selber reparieren: R drücken, wenn JETZT dasteht (%d von 3). Oder 2: Mechaniker, 40 Euro.   %s"), Hits, bNow ? TEXT(">>> JETZT! <<<") : TEXT("warten ..."));
+		if (PC->WasInputKeyJustPressed(EKeys::R))
+		{
+			if (bNow)
+			{
+				++Hits;
+			}
+			else
+			{
+				Money -= 2; // Schraube abgerissen
+			}
+			RepairTimer = 0.f;
+			RepairWait = FMath::FRandRange(0.8f, 2.2f);
+		}
+		else if (RepairTimer > RepairWait + 0.7f)
+		{
+			RepairTimer = 0.f;
+			RepairWait = FMath::FRandRange(0.8f, 2.2f);
+		}
+		if (Hits >= 3)
+		{
+			Money -= 10; // Ersatzteil
+			bRepaired = true;
+		}
+		else if (PC->WasInputKeyJustPressed(EKeys::Two))
+		{
+			Money -= 40;
+			bRepaired = true;
+		}
+	}
+	else
+	{
+		const float Ahead = FVector::DotProduct(ToYard, Bus->GetActorForwardVector());
+		const float Side = FVector::DotProduct(ToYard, Bus->GetActorRightVector());
+		const TCHAR* Direction = FMath::Abs(Ahead) > FMath::Abs(Side) ? (Ahead > 0 ? TEXT("vor dir") : TEXT("hinter dir")) : (Side > 0 ? TEXT("rechts") : TEXT("links"));
+		Text = FString::Printf(TEXT("PANNE! Nur noch Schritttempo. Werkstatt: %d m, %s. Oder stehen bleiben und T: Abschleppen, 30 Euro."), static_cast<int32>(ToYard.Size2D() / 100.0), Direction);
+		if (bStanding && PC->WasInputKeyJustPressed(EKeys::T))
+		{
+			Money -= 30;
+			Bus->TowTo(WorkshopYard + FVector(0, 0, 155), 0.f); // Schnauze zur Ausfahrt
+		}
+	}
+
+	if (bRepaired)
+	{
+		Bus->SetBroken(false);
+		NextBreakdown = Bus->GetDrivenDistance() + FMath::FRandRange(60000.f, 100000.f);
+		GEngine->AddOnScreenDebugMessage(4, 5.f, FColor::Green, TEXT("Repariert. Der Bus läuft wieder."));
+		Text = TEXT("");
+	}
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::Orange, Text);
+}
+
 void ASTBGameMode::AddWaiting(int32 StopIndex, int32 Count)
 {
 	FSTBStop& Stop = Stops[StopIndex];
@@ -177,6 +274,8 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 			}
 		}
 	}
+
+	UpdateBreakdown(DeltaSeconds, PC, Bus);
 
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, Hint);
 	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, FString::Printf(TEXT("Fahrgäste: %d   Kassa: %d Euro   Tempo: %d km/h"), Riders.Num(), Money, FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f)));

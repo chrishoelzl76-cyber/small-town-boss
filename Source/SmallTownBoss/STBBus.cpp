@@ -70,6 +70,13 @@ ASTBBus::ASTBBus()
 	Spoke->SetRelativeScale3D(FVector(0.12f, 0.9f, 0.3f));
 	CockpitParts.Add(Spoke);
 
+	// Rauch am Heck, nur bei einer Panne sichtbar
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	for (int32 i = 0; i < 6; ++i)
+	{
+		Smoke.Add(AddPart(FName(*FString::Printf(TEXT("Smoke%d"), i)), Body, FVector(-470, 0, 0), FVector(80, 80, 80), FLinearColor(0.12f, 0.12f, 0.12f), Sphere.Object));
+	}
+
 	USpringArmComponent* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
 	Arm->SetupAttachment(Body);
 	Arm->TargetArmLength = 1500.f;
@@ -112,7 +119,25 @@ void ASTBBus::BeginPlay()
 	{
 		STBShapes::Paint(Parts[i], PartColors[i]);
 	}
+	SetBroken(false);
 	ApplyView();
+}
+
+void ASTBBus::SetBroken(bool bNewBroken)
+{
+	bBroken = bNewBroken;
+	for (UStaticMeshComponent* Puff : Smoke)
+	{
+		Puff->SetVisibility(bBroken);
+	}
+}
+
+void ASTBBus::TowTo(const FVector& Location, float Yaw)
+{
+	SetActorLocationAndRotation(Location, FRotator(0.f, Yaw, 0.f));
+	Speed = 0.f;
+	GasPedal = 0.f;
+	SteerAngle = 0.f;
 }
 
 void ASTBBus::ApplyView()
@@ -182,6 +207,20 @@ void ASTBBus::Tick(float DeltaSeconds)
 	const float Stopping = (Drive == 0.f ? RollDrag : 0.f) + BrakeForce * BrakePedal + (bHandBrake || bDoorOpen ? HandBrake : 0.f);
 	Speed = FMath::FInterpConstantTo(Speed, 0.f, Dt, Stopping);
 	Speed = FMath::Clamp(Speed, -MaxReverse, MaxForward);
+	if (bBroken)
+	{
+		// Notlauf: der Bus rollt aus und schafft nur noch Schritttempo.
+		const float Limp = FMath::Clamp(Speed, -150.f, 280.f);
+		Speed = FMath::FInterpConstantTo(Speed, Limp, Dt, 250.f);
+		SmokeTime += Dt;
+		for (int32 i = 0; i < Smoke.Num(); ++i)
+		{
+			const float Age = FMath::Frac(SmokeTime * 0.6f + i / float(Smoke.Num()));
+			Smoke[i]->SetRelativeLocation(FVector(-470.f - Age * 180.f, FMath::Sin(i * 2.f) * 70.f, -60.f + Age * 350.f));
+			Smoke[i]->SetRelativeScale3D(FVector(0.3f + Age * 1.2f));
+		}
+	}
+	Driven += FMath::Abs(Speed) * Dt;
 
 	// Lenkrad: dreht langsam, stellt sich beim Rollen von selbst gerade.
 	const float Steer = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);

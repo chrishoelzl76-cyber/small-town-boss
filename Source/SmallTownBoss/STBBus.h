@@ -21,6 +21,10 @@ public:
 	float GetSpeed() const { return Speed; }
 	bool IsDoorOpen() const { return bDoorOpen; }
 	void ToggleDoor() { bDoorOpen = !bDoorOpen; }
+	bool IsBroken() const { return bBroken; }
+	void SetBroken(bool bNewBroken);
+	void TowTo(const FVector& Location, float Yaw);
+	float GetDrivenDistance() const { return Driven; }
 
 private:
 	UPROPERTY()
@@ -50,7 +54,13 @@ private:
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> CockpitParts;
 
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> Smoke;
+
 	TArray<FLinearColor> PartColors;
+	bool bBroken = false;
+	float Driven = 0.f;    // gefahrene Strecke in cm
+	float SmokeTime = 0.f;
 
 	float Speed = 0.f;      // cm pro Sekunde
 	float GasPedal = 0.f;   // 0 bis 1
