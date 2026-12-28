@@ -53,6 +53,7 @@ void ASTBGameMode::StartPlay()
 	GConfig->GetBool(TEXT("SmallTownBoss"), TEXT("Fahrerin"), bFahrerin, GGameUserSettingsIni);
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
+	ChatCount.Init(0, FigureCount * 5);
 	LineCount.Init(0, FigureCount * 4);
 	DlgDone.Init(0, STBDialog::TalkCount);
 	DuoDone.Init(0, STBDialog::DuoCount);

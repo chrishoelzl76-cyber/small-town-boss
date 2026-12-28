@@ -232,7 +232,15 @@ private:
 	bool bHaveSave = false;
 	bool bOutside = false;
 	int32 PlannedRoute = -1;               // am PC gewählt, Start erst beim Bus
-	int32 TalkCount = 0;
+	// Gespräch zu Fuß (Stadt und daheim)
+	int32 ChatWith = -1;                   // Figur, -1 = niemand
+	FVector ChatPos;
+	int32 ChatStep = 0;                    // 0 Thema, 1 erste Antwort, 2 Nachfrage folgt, 3 zweite Antwort
+	int32 ChatTree = 0;
+	TArray<int32> ChatCount;               // je Figur und Thema: welcher Satz als Nächstes kommt
+	void StartChat(int32 Figure, const FVector& At);
+	void UpdateChat(APlayerController* PC, const FVector& Here);
+	void SayTown(const TCHAR* Text);
 	TArray<FSTBRect> Solids;               // Häuser: hier kann man nicht durch
 	void BuildStreetLife();
 	void UpdateSetup(APlayerController* PC);

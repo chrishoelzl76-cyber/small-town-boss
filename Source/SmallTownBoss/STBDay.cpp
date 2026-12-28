@@ -121,6 +121,10 @@ namespace
 		{ Toni, 1500.f, -780.f }, { Benedikt, 4000.f, -780.f }, { Kranz, 5500.f, -780.f },
 		{ Walter, 2800.f, 780.f }, { Gerti, 4400.f, 780.f }, { Alex, 1300.f, 780.f },
 		{ Mehmet, 2650.f, -780.f }, { Jessi, 3550.f, -780.f }, { Hubert, 5050.f, -780.f },
+		{ Kevin, 6100.f, 780.f }, { Mia, 6600.f, 780.f }, { Tobi, 7100.f, 780.f },
+		{ Pichler, 7600.f, 780.f }, { Ziegler, 8100.f, 780.f }, { Mario, 8600.f, 780.f },
+		{ Amara, 6000.f, -780.f }, { Sabine, 6500.f, -780.f }, { Ferdl, 7000.f, -780.f },
+		{ Lisa, 7500.f, -780.f }, { Dominik, 8000.f, -780.f }, { Guest, 8500.f, -780.f },
 	};
 
 	// Figur aus Klötzen; Facing: wohin sie schaut (+1 oder -1 entlang Y)
@@ -243,6 +247,7 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 {
 	bOutside = true;
 	bAtPC = false;
+	ChatWith = -1;
 	GEngine->ClearOnScreenDebugMessages();
 	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
 	Walker->SetHome(Ground, Solids);
@@ -312,12 +317,15 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	int32 Place = INDEX_NONE;
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 600.f;
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
-	for (int32 i = 0; i < 6; ++i)
+	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
 		if (FVector::Dist2D(Here, FVector(Townsfolk[i].X, Townsfolk[i].Y, 90.f)) < 200.f)
 		{
 			Person = i;
 		}
+	}
+	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Places)); ++i)
+	{
 		if (FVector::Dist2D(Here, FVector(Places[i].X, Places[i].Side * 960.f, 90.f)) < 220.f)
 		{
 			Place = i;
@@ -341,6 +349,12 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Bad Radau, Tag %d.  %s: %d m  (grüner Turm)     W/A/S/D gehen, Maus umsehen"), Day, bToWork ? TEXT("Zum Bus") : TEXT("Nach Hause"), FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Here, Goal)) / 100.f)));
+	if (ChatWith >= 0)
+	{
+		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
+		UpdateChat(PC, Here);
+		return;
+	}
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Prompt);
 
 	if (!PC->WasInputKeyJustPressed(EKeys::E))
@@ -360,14 +374,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (Person != INDEX_NONE)
 	{
-		const int32 Who = Townsfolk[Person].Figure;
-		const TCHAR* Line = Figures[Who].Talk[TalkCount % 4];
-		++TalkCount;
-		Tell(FString::Printf(TEXT("%s: %s"), Figures[Who].Name, Line), FColor::Green);
-		if (Audio)
-		{
-			Audio->Say(Who, Line);
-		}
+		StartChat(Townsfolk[Person].Figure, FVector(Townsfolk[Person].X, Townsfolk[Person].Y, 90.f));
 	}
 	else if (Place != INDEX_NONE)
 	{
@@ -563,6 +570,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 	bNewGameArmed = false;
 	bOutside = false;
 	PlannedRoute = -1;
+	ChatWith = -1;
 	ResetBus(Bus);
 	Bus->bParked = true;
 	SetNightTime(false, Bus);
@@ -931,6 +939,12 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	}
 
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, TEXT("Daheim: W/A/S/D gehen, Maus umsehen, E benutzen. Am PC wählst du deine Route."));
+	if (ChatWith >= 0)
+	{
+		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
+		UpdateChat(PC, Walker->GetActorLocation());
+		return;
+	}
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Target == INDEX_NONE ? TEXT("") : Prompts[Target]);
 	if (Target == INDEX_NONE || !PC->WasInputKeyJustPressed(EKeys::E))
 	{
@@ -943,15 +957,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	}
 	else if (Target == 1 || Target == 2)
 	{
-		const int32 Who = Target == 1 ? Monika : Josef;
-		int32& Line = Target == 1 ? MamaLine : PapaLine;
-		const TCHAR* Text = Figures[Who].Talk[Line % 4];
-		++Line;
-		Tell(FString::Printf(TEXT("%s: %s"), Figures[Who].Name, Text), FColor::Green);
-		if (Audio)
-		{
-			Audio->Say(Who, Text);
-		}
+		StartChat(Target == 1 ? Monika : Josef, RoomAt + FVector(Spots[Target].X, Spots[Target].Y, 90.f));
 	}
 	else if (Target == 3)
 	{
