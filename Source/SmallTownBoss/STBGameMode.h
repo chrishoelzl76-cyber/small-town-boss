@@ -30,6 +30,8 @@ struct FSTBRider
 	int32 LookSeat = -1;   // mit wem er gerade redet
 	float Awake = 25.f; // nur für den Nachtschwärmer: bis er einschläft
 	float Chatter = 8.f;
+	int32 Ticket = 0;      // 0 bezahlt, 1 will gerade zahlen, 2 Schwarzfahrer
+	bool bChecked = false; // schon kontrolliert
 };
 
 // Ein laufendes Gespräch zwischen zwei Gästen
@@ -82,6 +84,24 @@ private:
 	bool bGoatLoose = false;
 	float GoatTime = 0.f;
 	float GoatX = 0.f;
+	bool bGoatDay = false;         // nur manchmal fährt die Goaß mit
+	int32 GoatAt = 3;              // nach so vielen Gästen steigt Sepp ein
+	int32 SeppStops = 0;           // so viele Halte bleibt er noch sitzen
+	float GoatEventTime = 0.f;
+	int32 GoatEvents = 0;
+	float StinkTime = 0.f;
+	TArray<FVector2D> Piles;       // Haufen im Bus
+	int32 Wipes = 0;
+
+	// Fahrscheine
+	bool bSaleOpen = false;
+	int32 SalePrice = 0;
+	int32 SaleGiven = 0;
+	int32 SaleBase = 0;            // kleinstes angebotenes Rückgeld
+	int32 ControlSeat = -1;        // wer gerade ohne Fahrschein erwischt wurde
+	float ControlTime = 0.f;
+	float FastTime = 0.f;          // wie lange schon zu schnell
+	bool bSpeedWarned = false;
 	float PrevSpeed = 0.f;
 	float JoltCooldown = 0.f;
 	float AnnounceCooldown = 0.f;
@@ -113,7 +133,7 @@ private:
 	TArray<int32> Talks;           // wie oft schon geplaudert
 	TArray<int32> LineCount;       // damit sich Sätze nicht gleich wiederholen
 	float ChatTime = 2.f;
-	float QuestionTime = 20.f;     // bis zur nächsten Frage an den Fahrer
+	float QuestionTime = 60.f;     // bis zur nächsten Frage an den Fahrer
 	float QuestionOpen = 0.f;
 	int32 QuestionIndex = 0;
 	int32 QuestionSeat = -1;
@@ -194,6 +214,9 @@ private:
 	void Tell(const FString& Text, const FColor& Color);
 	void UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	void UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+	void UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
+	void UpdateGoat(float DeltaSeconds, ASTBBus* Bus);
+	bool HasCustomer() const;
 	void Arrive(int32 StopIndex, ASTBBus* Bus);
 	void BuildHands();
 	void UpdateGestures(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, class ASTBWalker* Walker);

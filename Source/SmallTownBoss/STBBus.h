@@ -77,6 +77,9 @@ public:
 	void SetInterior(bool bOn);
 	void SetPassengers(const TArray<FSTBSeat>& NewSeats); // ein Eintrag je Sitz
 	void SetGoat(bool bShow, float X, float Y, float Yaw);
+	static constexpr int32 PileCount = 3; // was die Goaß hinterlässt
+	void SetPile(int32 Index, bool bShow, float X, float Y);
+	void SetDriverView(bool bOn) { bDriverView = bOn; LookYaw = 0.f; LookPitch = 0.f; ApplyView(); }
 	void Jolt() { JoltTime = 1.f; } // Vollbremsung: alle fliegen nach vorne
 	FVector GetSeatOffset(int32 Seat) const; // relativ zum Bus
 	void Speak(int32 Seat, float Seconds); // der Mund bewegt sich
@@ -172,6 +175,12 @@ private:
 
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> GoatParts;
+
+	UPROPERTY()
+	TArray<USceneComponent*> PileRoots;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> PileParts;
 
 	TArray<FSTBSeat> Seats;
 	float JoltTime = 0.f;

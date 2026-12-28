@@ -213,6 +213,25 @@ ASTBBus::ASTBBus()
 	Goat(TEXT("GoatLegC"), FVector(-18, -8, -58), FVector(7, 7, 22), Fur);
 	Goat(TEXT("GoatLegD"), FVector(-18, 8, -58), FVector(7, 7, 22), Fur);
 
+	// Haufen der Goaß, samt Dampf darüber
+	const FLinearColor Dung(0.09f, 0.04f, 0.01f);
+	const FLinearColor Stink(0.25f, 0.45f, 0.05f);
+	for (int32 i = 0; i < PileCount; ++i)
+	{
+		USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("Pile%d"), i)));
+		Root->SetupAttachment(Chassis);
+		PileRoots.Add(Root);
+		auto Lump = [&](const TCHAR* PartName, const FVector& Offset, const FVector& Size, const FLinearColor& Color)
+		{
+			PileParts.Add(AddPart(FName(*FString::Printf(TEXT("%s%d"), PartName, i)), Root, Offset, Size, Color, Sphere.Object));
+		};
+		Lump(TEXT("DungA"), FVector(0, 0, -65), FVector(28, 28, 10), Dung);
+		Lump(TEXT("DungB"), FVector(2, 0, -58), FVector(19, 19, 10), Dung);
+		Lump(TEXT("DungC"), FVector(3, 0, -51), FVector(10, 10, 10), Dung);
+		Lump(TEXT("StinkA"), FVector(-6, -7, -34), FVector(4, 4, 14), Stink);
+		Lump(TEXT("StinkB"), FVector(7, 6, -26), FVector(4, 4, 14), Stink);
+	}
+
 	// Schraubenschlüssel, der an der roten Schraube ansetzt
 	const FLinearColor Steel(0.5f, 0.52f, 0.56f);
 	WrenchPivot = CreateDefaultSubobject<USceneComponent>(TEXT("WrenchPivot"));
@@ -277,6 +296,10 @@ void ASTBBus::BeginPlay()
 	SetInterior(false);
 	SetPassengers(TArray<FSTBSeat>());
 	SetGoat(false, 0.f, 0.f, 0.f);
+	for (int32 i = 0; i < PileCount; ++i)
+	{
+		SetPile(i, false, 0.f, 0.f);
+	}
 	SetSuitcase(false, 0.f, 0.f);
 	SetStroller(false, 0.f, 0.f);
 	SetNight(false);
@@ -599,6 +622,20 @@ void ASTBBus::SetGoat(bool bShow, float X, float Y, float Yaw)
 	for (UStaticMeshComponent* Part : GoatParts)
 	{
 		Part->SetVisibility(bShow && ShowsInside());
+	}
+}
+
+void ASTBBus::SetPile(int32 Index, bool bShow, float X, float Y)
+{
+	if (!PileRoots.IsValidIndex(Index))
+	{
+		return;
+	}
+	PileRoots[Index]->SetRelativeLocation(FVector(X, Y, 0.f));
+	const int32 Each = PileParts.Num() / PileCount;
+	for (int32 i = 0; i < Each; ++i)
+	{
+		PileParts[Index * Each + i]->SetVisibility(bShow && ShowsInside());
 	}
 }
 

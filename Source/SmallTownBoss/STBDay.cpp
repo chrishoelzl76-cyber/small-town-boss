@@ -467,6 +467,15 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	Money = 0;
 	Boarded = 0;
 	bSeppSeen = false;
+	bGoatDay = FMath::FRand() < 0.3f;
+	GoatAt = FMath::RandRange(2, 6);
+	SeppStops = 0;
+	Piles.Reset();
+	Wipes = 0;
+	bSaleOpen = false;
+	ControlTime = 0.f;
+	FastTime = 0.f;
+	bSpeedWarned = false;
 	bThiefSeen = false;
 	bGoatLoose = false;
 	bStolen = false;
@@ -475,7 +484,8 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	ChoiceTime = 0.f;
 	ChoiceSeat = -1;
 	QuestionOpen = 0.f;
-	QuestionTime = 20.f;
+	QuestionTime = 60.f;
+	ChatTime = 25.f;
 	TheftTime = 0.f;
 	BallTime = 0.f;
 	Turns = 0;
@@ -489,6 +499,10 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	Empty.SetNum(ASTBBus::SeatCount);
 	Bus->SetPassengers(Empty);
 	Bus->SetGoat(false, 0.f, 0.f, 0.f);
+	for (int32 i = 0; i < ASTBBus::PileCount; ++i)
+	{
+		Bus->SetPile(i, false, 0.f, 0.f);
+	}
 	Bus->SetSuitcase(false, 0.f, 0.f);
 	Bus->SetStroller(false, 0.f, 0.f);
 	Bus->SetBall(false, FVector::ZeroVector);
@@ -614,6 +628,7 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
 	Bus->bParked = false;
 	PC->Possess(Bus);
+	Bus->SetDriverView(true); // wie im Bus-Simulator am Steuer, C wechselt die Sicht
 	if (HomeWalker.IsValid())
 	{
 		HomeWalker->Destroy();
@@ -732,7 +747,8 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const FShiftRoute& Today = Routes[Route];
 	const int32 Contract = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
 	const int32 Tickets = DayRides * 30; // jeder Fahrgast steht für viele über den ganzen Tag
-	const int32 Cash = Money;            // Kassa samt Trinkgeld, abzüglich Ersatzteile
+	const int32 Cleaning = 20 * Piles.Num(); // nicht geputzt: Reinigung
+	const int32 Cash = Money - Cleaning;     // Kassa samt Trinkgeld, abzüglich Ersatzteile und Strafen
 	const int32 Punctual = 200 * OnTime / Today.Count;
 	const int32 Income = Contract + Tickets + Cash + Punctual;
 	const int32 Diesel = 150;
@@ -740,9 +756,12 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Taxes = FMath::Max(0, Income) / 10;
 	const int32 Profit = Income - Diesel - Fixed - Taxes;
 	Account += Profit;
+	const FString Dirt = Cleaning > 0 ? FString::Printf(TEXT("\n(Darin Reinigung wegen der Goaß: -%d Euro)"), Cleaning) : FString();
 
 	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (%s)\n\nGemeindeauftrag (%d von %d Halten):  %d Euro\nFahrkarten den Tag über:  %d Euro\nPünktlichkeit (%d von %d):  %d Euro\nKassa und Trinkgeld:  %d Euro\nDiesel:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, Today.Name, FMath::Min(Progress, Today.Count), Today.Count, Contract, Tickets, OnTime, Today.Count, Punctual, Cash, Diesel, Fixed, Taxes, Profit);
+
+	Report += Dirt;
 
 	// Samstag: Kostgeld und Bankrate
 	if (Day % 6 == 0)

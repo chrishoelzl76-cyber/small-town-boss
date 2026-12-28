@@ -410,12 +410,34 @@ bool ASTBGameMode::AddRider(int32 Figure, int32 From, ASTBBus* Bus)
 		Rider.Figure = Figure;
 		Rider.From = From;
 		Rider.Seat = Seat;
+		// Kinder haben den Schülerausweis, alle anderen zahlen beim Einsteigen. Manche huschen vorbei.
+		if (Figures[Figure].bChild)
+		{
+			Rider.bChecked = true;
+		}
+		else if (Figure == Thief)
+		{
+			Rider.Ticket = 2;
+		}
+		else if (From >= 0)
+		{
+			const bool bDodger = Figure != Sepp && Figure != Nicole && Figure != Gruber && FMath::FRand() < 0.15f;
+			Rider.Ticket = bDodger ? 2 : 1;
+			if (bDodger)
+			{
+				GEngine->AddOnScreenDebugMessage(11, 8.f, FColor::Orange, TEXT("Da ist wer ohne zu zahlen nach hinten gehuscht! Aufstehen (G) und kontrollieren."));
+			}
+		}
 		const int32 Index = Riders.Add(Rider);
 		const FVector At = Bus->GetSeatOffset(Seat);
 		if (Figure == Sepp)
 		{
 			bGoatLoose = true;
 			GoatTime = 0.f;
+			GoatEventTime = 10.f;
+			GoatEvents = 0;
+			SeppStops = 1;
+			Tell(TEXT("Bauer Sepp steigt ein. Mit der Goaß. Das kann was werden."), FColor::Yellow);
 		}
 		else if (Figure == Thief)
 		{
@@ -457,9 +479,9 @@ void ASTBGameMode::Board(int32 StopIndex, ASTBBus* Bus)
 		{
 			Figure = FindFigure(Mia) == INDEX_NONE ? Mia : Tobi;
 		}
-		else if (!bSeppSeen)
+		else if (bGoatDay && !bSeppSeen && Boarded >= GoatAt)
 		{
-			Figure = Sepp; // der Bauer mit der Goaß steigt gleich am Anfang ein
+			Figure = Sepp; // nur an Goaß-Tagen
 			bSeppSeen = true;
 		}
 		else if (bNight && FindFigure(Franzi) == INDEX_NONE)
@@ -470,7 +492,7 @@ void ASTBGameMode::Board(int32 StopIndex, ASTBBus* Bus)
 		{
 			const TArray<int32> Pool = bNight
 				? TArray<int32>{ Josef, Karl, Kevin }
-				: TArray<int32>{ Resi, Monika, Josef, Sepp, Gruber, Karl, Kevin, Nicole };
+				: TArray<int32>{ Resi, Monika, Josef, Gruber, Karl, Kevin, Nicole };
 			TArray<int32> Free;
 			for (const int32 Candidate : Pool)
 			{
@@ -512,6 +534,7 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 
 	int32 Paid = 0;
 	int32 Tips = 0;
+	int32 Escaped = 0;
 	FString Thanks;
 	for (int32 i = Riders.Num() - 1; i >= 0; --i)
 	{
@@ -524,6 +547,17 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 			Tell(TEXT("Sänger Franzi schläft und fährt weiter mit. Weck ihn (aufstehen, E)."), FColor::Yellow);
 			continue;
 		}
+		if (Riders[i].Figure == Sepp && SeppStops > 0)
+		{
+			--SeppStops;
+			continue;
+		}
+		if (Riders[i].Ticket == 2)
+		{
+			++Escaped;
+			Riders.RemoveAt(i);
+			continue;
+		}
 		++Paid;
 		if (Riders[i].Mood >= 4)
 		{
@@ -532,7 +566,11 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 		}
 		Riders.RemoveAt(i);
 	}
-	Money += Paid * 3 + Tips;
+	Money += Tips; // bezahlt wurde schon beim Einsteigen
+	if (Escaped > 0)
+	{
+		GEngine->AddOnScreenDebugMessage(11, 6.f, FColor::Red, FString::Printf(TEXT("%d ohne Fahrschein ausgestiegen. Nächstes Mal kontrollieren!"), Escaped));
+	}
 	DayRides += Paid;
 	if (Paid > 0)
 	{
@@ -646,29 +684,12 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 		}
 		else if (Riders[FranziIndex].Chatter <= 0.f && Audio && !Audio->IsSpeaking())
 		{
-			Riders[FranziIndex].Chatter = 12.f;
+			Riders[FranziIndex].Chatter = 45.f;
 			Speak(FranziIndex, TEXT("Ein Lied geht noch."), Bus);
 		}
 	}
 
-	// Die Goaß spaziert durch den Gang, bis man sie einfängt.
-	const int32 SeppIndex = FindFigure(Sepp);
-	if (SeppIndex == INDEX_NONE)
-	{
-		bGoatLoose = false;
-		Bus->SetGoat(false, 0.f, 0.f, 0.f);
-	}
-	else if (bGoatLoose)
-	{
-		GoatTime += DeltaSeconds;
-		GoatX = -100.f + 240.f * FMath::Sin(GoatTime * 0.35f);
-		Bus->SetGoat(true, GoatX, 0.f, FMath::Cos(GoatTime * 0.35f) >= 0.f ? 0.f : 180.f);
-	}
-	else
-	{
-		const FVector At = Bus->GetSeatOffset(Riders[SeppIndex].Seat);
-		Bus->SetGoat(true, At.X, At.Y * 0.55f, 0.f);
-	}
+	UpdateGoat(DeltaSeconds, Bus);
 
 	// Gepäck verschwindet mit seinen Leuten.
 	if (FindFigure(Gruber) == INDEX_NONE)
@@ -713,6 +734,165 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 	Bus->SetPassengers(Shown);
 }
 
+// Die Goaß: läuft herum, macht Haufen und frisst aus der Kassa.
+void ASTBGameMode::UpdateGoat(float DeltaSeconds, ASTBBus* Bus)
+{
+	const int32 SeppIndex = FindFigure(Sepp);
+	if (SeppIndex == INDEX_NONE)
+	{
+		bGoatLoose = false;
+		Bus->SetGoat(false, 0.f, 0.f, 0.f);
+	}
+	else if (bGoatLoose)
+	{
+		GoatTime += DeltaSeconds;
+		GoatX = -100.f + 240.f * FMath::Sin(GoatTime * 0.5f);
+		Bus->SetGoat(true, GoatX, FMath::Sin(GoatTime * 3.f) * 12.f, FMath::Cos(GoatTime * 0.5f) >= 0.f ? 0.f : 180.f);
+
+		if ((GoatEventTime -= DeltaSeconds) <= 0.f)
+		{
+			GoatEventTime = FMath::FRandRange(18.f, 30.f);
+			if (GoatEvents++ % 2 == 0 && Piles.Num() < ASTBBus::PileCount)
+			{
+				Piles.Add(FVector2D(GoatX, 0.f));
+				StinkTime = 14.f;
+				if (Audio) { Audio->Play(ASTBAudio::Goat, TEXT("goass"), 0.7f); }
+				Tell(TEXT("PLATSCH. Die Goaß hat in den Gang geschissen!"), FColor::Red);
+				const int32 Victim = Riders.IndexOfByPredicate([](const FSTBRider& R) { return R.Figure != Sepp && R.Figure != Thief && !R.bAsleep; });
+				if (Victim != INDEX_NONE)
+				{
+					Speak(Victim, TEXT("Pfui Teufel! Die Goaß hat da hingeschissen!"), Bus);
+					Animate(Victim, 3, 3.f);
+					Bus->Upset(Riders[Victim].Seat);
+				}
+				else
+				{
+					Speak(SeppIndex, TEXT("Das ist nur Dünger."), Bus);
+				}
+			}
+			else
+			{
+				Money = FMath::Max(0, Money - 5);
+				Tell(TEXT("Die Goaß hat einen 5er aus der Kassa gefressen! Fang sie ein: G, hingehen, E."), FColor::Red);
+				if (Audio) { Audio->Play(ASTBAudio::Goat, TEXT("goass"), 0.7f); }
+			}
+		}
+	}
+	else
+	{
+		const FVector At = Bus->GetSeatOffset(Riders[SeppIndex].Seat);
+		Bus->SetGoat(true, At.X, At.Y * 0.55f, 0.f);
+	}
+
+	for (int32 i = 0; i < ASTBBus::PileCount; ++i)
+	{
+		const bool bThere = Piles.IsValidIndex(i);
+		Bus->SetPile(i, bThere, bThere ? static_cast<float>(Piles[i].X) : 0.f, bThere ? static_cast<float>(Piles[i].Y) : 0.f);
+	}
+	if (Piles.Num() > 0)
+	{
+		GEngine->AddOnScreenDebugMessage(12, 0.f, FColor::Orange, FString::Printf(TEXT("Haufen im Bus: %d. Stehen bleiben, G, hingehen, dreimal E zum Putzen."), Piles.Num()));
+		// Solange es stinkt, sinkt die Laune.
+		if ((StinkTime -= DeltaSeconds) <= 0.f && Riders.Num() > 0)
+		{
+			StinkTime = 14.f;
+			const int32 i = FMath::RandRange(0, Riders.Num() - 1);
+			if (Riders[i].Figure != Sepp && Riders[i].Figure != Thief)
+			{
+				Speak(i, TEXT("Das stinkt ja erbärmlich! Putz das weg!"), Bus);
+				Annoy(i, 1, Bus);
+			}
+		}
+	}
+}
+
+bool ASTBGameMode::HasCustomer() const
+{
+	return Riders.ContainsByPredicate([](const FSTBRider& R) { return R.Ticket == 1; });
+}
+
+// Fahrscheine verkaufen (am Steuer) und Tempo überwachen
+void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
+{
+	const int32 Customer = Riders.IndexOfByPredicate([](const FSTBRider& R) { return R.Ticket == 1; });
+	if (Customer == INDEX_NONE)
+	{
+		bSaleOpen = false;
+	}
+	else
+	{
+		Excused += DeltaSeconds; // Verkaufen zählt nicht als Verspätung
+		if (!bSaleOpen)
+		{
+			bSaleOpen = true;
+			const bool bDay = FMath::RandBool();
+			SalePrice = bDay ? 4 : 2;
+			const int32 Notes[] = { 5, 10, 20 };
+			SaleGiven = Notes[FMath::RandRange(0, 2)];
+			const int32 Right = SaleGiven - SalePrice;
+			SaleBase = Right - FMath::RandRange(0, FMath::Min(2, Right));
+		}
+		if (bAtWheel)
+		{
+			int32 Waiting = 0;
+			for (const FSTBRider& R : Riders) { Waiting += R.Ticket == 1 ? 1 : 0; }
+			GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, FString::Printf(TEXT("FAHRSCHEIN (%d warten): %s will %s um %d Euro und gibt dir %d Euro. Rückgeld?   1: %d   2: %d   3: %d"),
+				Waiting, Figures[Riders[Customer].Figure].Name, SalePrice == 4 ? TEXT("eine Tageskarte") : TEXT("eine Einzelfahrt"), SalePrice, SaleGiven, SaleBase, SaleBase + 1, SaleBase + 2));
+			const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+			if (Choice >= 0)
+			{
+				const int32 Wrong = SaleBase + Choice - (SaleGiven - SalePrice);
+				Riders[Customer].Ticket = 0;
+				bSaleOpen = false;
+				if (Wrong < 0)
+				{
+					Money += SalePrice;
+					Speak(Customer, TEXT("He, da fehlt was beim Rückgeld!"), Bus);
+					AddRuf(-1);
+					Annoy(Customer, 1, Bus);
+				}
+				else
+				{
+					Money += SalePrice - Wrong;
+					Tell(Wrong == 0 ? FString(TEXT("Fahrschein verkauft, Rückgeld passt.")) : FString::Printf(TEXT("Zu viel zurückgegeben: %d Euro futsch."), Wrong), Wrong == 0 ? FColor::Green : FColor::Red);
+				}
+			}
+		}
+	}
+
+	// Ortsgebiet: 50. Erst eine Verwarnung, dann kostet es.
+	const float Kmh = FMath::Abs(Bus->GetSpeed()) * 0.036f;
+	if (FastTime < 0.f)
+	{
+		FastTime += DeltaSeconds; // nach einer Meldung kurz Ruhe
+	}
+	else
+	{
+		FastTime = bAtWheel && Kmh > 52.f ? FastTime + DeltaSeconds : 0.f;
+	}
+	if (FastTime > 3.f)
+	{
+		FastTime = -15.f;
+		if (!bSpeedWarned)
+		{
+			bSpeedWarned = true;
+			Tell(TEXT("Polizei: Du fährst zu schnell! Im Ort gilt 50. Das war die Verwarnung."), FColor::Yellow);
+		}
+		else
+		{
+			Money -= 60;
+			Tell(TEXT("Geblitzt! Zu schnell: 60 Euro Strafe."), FColor::Red);
+		}
+	}
+
+	// O: Goaß zum Testen
+	if (PC->WasInputKeyJustPressed(EKeys::O) && FindFigure(Sepp) == INDEX_NONE)
+	{
+		AddRider(Sepp, -1, Bus);
+		bSeppSeen = true;
+	}
+}
+
 void ASTBGameMode::Animate(int32 RiderIndex, int32 Anim, float Seconds)
 {
 	if (Riders.IsValidIndex(RiderIndex) && Anim != 0)
@@ -726,7 +906,7 @@ void ASTBGameMode::Quiet()
 {
 	Convos[0].Chat = -1;
 	Convos[1].Chat = -1;
-	ChatTime = 8.f;
+	ChatTime = 30.f;
 	for (FSTBRider& Rider : Riders)
 	{
 		Rider.Anim = 0;
@@ -772,10 +952,10 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		{
 			if (!Audio->IsPlaying(ASTBAudio::Murmur))
 			{
-				Audio->Play(ASTBAudio::Murmur, TEXT("gewirr"), 0.3f, true);
+				Audio->Play(ASTBAudio::Murmur, TEXT("gewirr"), 0.03f, true);
 			}
-			const float Loud = 0.15f + 0.08f * FMath::Min(Riders.Num(), 8);
-			Audio->SetVolume(ASTBAudio::Murmur, ChoiceTime > 0.f ? 0.1f : Loud);
+			const float Loud = 0.02f + 0.006f * FMath::Min(Riders.Num(), 8); // nur ein leises Murmeln
+			Audio->SetVolume(ASTBAudio::Murmur, ChoiceTime > 0.f ? 0.02f : Loud);
 		}
 	}
 
@@ -797,7 +977,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 	}
 
 	// Frage an den Fahrer: antworten mit 1, 2 oder 3
-	if (bAtWheel && !Bus->IsBroken())
+	if (bAtWheel && !Bus->IsBroken() && !HasCustomer())
 	{
 		if (QuestionOpen > 0.f)
 		{
@@ -835,7 +1015,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		else if ((QuestionTime -= DeltaSeconds) <= 0.f && Riders.Num() > 0)
 		{
-			QuestionTime = FMath::FRandRange(22.f, 40.f);
+			QuestionTime = FMath::FRandRange(100.f, 170.f);
 			const int32 Asker = FMath::RandRange(0, Riders.Num() - 1);
 			if (!Riders[Asker].bAsleep && Riders[Asker].Figure != Thief && !Figures[Riders[Asker].Figure].bChild)
 			{
@@ -876,7 +1056,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		const int32 Who = Convo.Next % 2 == 0 ? A : B;
 		const int32 Other = Convo.Next % 2 == 0 ? B : A;
-		Convo.Wait = Chatter(Who, Chat.Lines[Convo.Next], VoiceType[Riders[Who].Figure], Slot, Bus) * 0.9f;
+		Convo.Wait = Chatter(Who, Chat.Lines[Convo.Next], VoiceType[Riders[Who].Figure], Slot, Bus) + 1.5f;
 		Riders[Who].LookSeat = Riders[Other].Seat;
 		Riders[Other].LookSeat = Riders[Who].Seat;
 		if (Chat.Kind == 1)
@@ -898,12 +1078,14 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 	{
 		return;
 	}
-	ChatTime = FMath::FRandRange(1.0f, 2.8f);
-	const int32 Slot = Convos[0].Chat < 0 ? 0 : 1;
-	if (Convos[Slot].Chat >= 0)
+	// Stille ist der Normalfall: nur ab und zu sagt wer was, und nie durcheinander.
+	const int32 Slot = 0;
+	if (Convos[0].Chat >= 0 || HasCustomer() || (Audio && Audio->IsSpeaking()))
 	{
+		ChatTime = 5.f;
 		return;
 	}
+	ChatTime = FMath::FRandRange(40.f, 75.f);
 	auto Free = [&](int32 i)
 	{
 		const FSTBRider& R = Riders[i];
@@ -1009,7 +1191,7 @@ void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBu
 
 	if (bGoatLoose && (BleatTime -= DeltaSeconds) <= 0.f)
 	{
-		BleatTime = FMath::FRandRange(9.f, 16.f);
+		BleatTime = FMath::FRandRange(20.f, 35.f);
 		Audio->Play(ASTBAudio::Goat, TEXT("goass"), 0.7f);
 	}
 
@@ -1035,17 +1217,17 @@ void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		else
 		{
-			Audio->Play(ASTBAudio::Radio, Station == 1 ? TEXT("radio_radau") : TEXT("welle_berg"), 0.25f, true);
+			Audio->Play(ASTBAudio::Radio, Station == 1 ? TEXT("radio_radau") : TEXT("welle_berg"), 0.1f, true);
 			Tell(Station == 1 ? TEXT("Radio Radau: Musik und Ortsnachrichten.") : TEXT("Welle Berg: Volksmusik."), FColor::White);
 		}
 	}
 	if (Station != 0)
 	{
-		Audio->SetVolume(ASTBAudio::Radio, Audio->IsPlaying(ASTBAudio::Voice) ? 0.07f : 0.25f);
+		Audio->SetVolume(ASTBAudio::Radio, Audio->IsPlaying(ASTBAudio::Voice) ? 0.03f : 0.1f);
 	}
 	if (Station == 1 && (NewsTime -= DeltaSeconds) <= 0.f && !Audio->IsSpeaking())
 	{
-		NewsTime = 35.f;
+		NewsTime = 120.f;
 		// Die Nachrichten reagieren auf das, was passiert ist.
 		const TCHAR* Text = bCaughtNews ? NewsCaught : bEscapedNews ? NewsEscaped : (Ruf >= 65 && FMath::RandBool()) ? NewsGood : (Ruf <= 35) ? NewsBad : Pick(News, 4);
 		bCaughtNews = false;
@@ -1242,6 +1424,14 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 		return FVector::Dist2D(Ahead, BusTransform.TransformPosition(FVector(X, Y, 0.f))) < 100.f;
 	};
 	const bool bAtGoat = bGoatLoose && Near(GoatX, 0.f);
+	int32 AtPile = INDEX_NONE;
+	for (int32 i = 0; i < Piles.Num(); ++i)
+	{
+		if (Near(static_cast<float>(Piles[i].X), static_cast<float>(Piles[i].Y)))
+		{
+			AtPile = i;
+		}
+	}
 	const bool bAtStroller = StrollerState == 1 && Near(static_cast<float>(StrollerAt.X), static_cast<float>(StrollerAt.Y));
 	const bool bAtSuitcase = SuitcaseState == 1 && Near(static_cast<float>(SuitcaseAt.X), static_cast<float>(SuitcaseAt.Y));
 
@@ -1249,6 +1439,10 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 	if (bAtGoat)
 	{
 		Look = TEXT("Die Goaß! E: einfangen.");
+	}
+	else if (AtPile != INDEX_NONE)
+	{
+		Look = FString::Printf(TEXT("Der Haufen. E: putzen (%d von 3)."), Wipes);
 	}
 	else if (bAtStroller)
 	{
@@ -1262,6 +1456,10 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 	{
 		const FSTBRider& Seen = Riders[Target];
 		Look = FString::Printf(TEXT("Vor dir: %s (%s). E: reden."), Figures[Seen.Figure].Name, Seen.bAsleep ? TEXT("schläft") : Seen.bLeaving ? TEXT("will raus") : Seen.Mood >= 4 ? TEXT("gut drauf") : Seen.Mood >= 2 ? TEXT("geht so") : TEXT("grantig"));
+		if (!Seen.bChecked && !Seen.bAsleep && !Seen.bLeaving)
+		{
+			Look = FString::Printf(TEXT("Vor dir: %s. E: Fahrschein kontrollieren."), Figures[Seen.Figure].Name);
+		}
 	}
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Im Bus: W/S gehen, A/D drehen, G hinsetzen (vorne). B schimpfen, M Finger, R rauchen, N Durchsage, K Radio, V Fahrer/in, Maus umsehen.   Ruf: %d"), Ruf));
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Look);
@@ -1274,6 +1472,16 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 			const int32 SeppIndex = FindFigure(Sepp);
 			Speak(SeppIndex, TEXT("Passt wie die Faust aufs Aug, im Guten."), Bus);
 			AddRuf(3);
+		}
+		else if (AtPile != INDEX_NONE)
+		{
+			if (++Wipes >= 3)
+			{
+				Wipes = 0;
+				Piles.RemoveAt(AtPile);
+				Tell(TEXT("Sauber. Na ja, fast."), FColor::Green);
+				AddRuf(2);
+			}
 		}
 		else if (bAtStroller)
 		{
@@ -1307,6 +1515,27 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 			Speak(Target, TEXT("Hä? Samma da?"), Bus);
 			AddRuf(1);
 		}
+		else if (Target != INDEX_NONE && !Riders[Target].bLeaving && !Riders[Target].bChecked)
+		{
+			SayAsDriver(TEXT("Fahrschein bitte!"));
+			ChoiceTime = 0.f;
+			if (Riders[Target].Ticket == 0)
+			{
+				Riders[Target].bChecked = true;
+				Speak(Target, TEXT("Da, bitte schön."), Bus);
+			}
+			else if (Riders[Target].Ticket == 1)
+			{
+				Speak(Target, TEXT("Ich will eh zahlen, setz dich ans Steuer."), Bus);
+			}
+			else
+			{
+				ControlSeat = Riders[Target].Seat;
+				ControlTime = 20.f;
+				Speak(Target, TEXT("Äh, den hab ich daheim liegen lassen."), Bus);
+				Animate(Target, 4, 2.f);
+			}
+		}
 		else if (Target != INDEX_NONE && !Riders[Target].bLeaving)
 		{
 			const int32 Figure = Riders[Target].Figure;
@@ -1315,6 +1544,41 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 			const FList& List = Greet[Figure];
 			Speak(Target, List.Lines[FMath::RandRange(0, List.Num - 1)], Bus);
 			Animate(Target, 4, 1.5f);
+		}
+	}
+
+	// Schwarzfahrer: was tun?
+	ControlTime -= GetWorld()->GetDeltaSeconds();
+	const int32 Caught = ControlTime > 0.f ? RiderAt(ControlSeat) : INDEX_NONE;
+	if (Caught != INDEX_NONE && Riders[Caught].Ticket == 2)
+	{
+		GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Cyan, FString::Printf(TEXT("%s ohne Fahrschein!   1: 20 Euro Strafe kassieren   2: rauswerfen   3: durchgehen lassen"), Figures[Riders[Caught].Figure].Name));
+		const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : 0;
+		if (Choice != 0)
+		{
+			ControlTime = 0.f;
+			Riders[Caught].Ticket = 0;
+			Riders[Caught].bChecked = true;
+			if (Choice == 1)
+			{
+				Money += 20;
+				Speak(Caught, TEXT("Zwanzig Euro? Das ist ja Wucher!"), Bus);
+				Riders[Caught].Mood = FMath::Max(1, Riders[Caught].Mood - 2);
+				AddRuf(1);
+			}
+			else if (Choice == 2)
+			{
+				SayAsDriver(TEXT("Raus mit dir!"));
+				Riders[Caught].bLeaving = true;
+				Speak(Caught, TEXT("Ist ja schon gut, ich geh."), Bus);
+				Tell(TEXT("Geht beim nächsten Öffnen der Tür (oder sofort, wenn sie offen ist)."), FColor::Yellow);
+				AddRuf(1);
+			}
+			else
+			{
+				Speak(Caught, TEXT("Danke, du bist ein Schatz."), Bus);
+				Riders[Caught].Mood = 5;
+			}
 		}
 	}
 
@@ -1457,6 +1721,11 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	UpdateRiders(DeltaSeconds, PC, Bus);
 	UpdateSound(DeltaSeconds, PC, Bus);
 	UpdateCrowd(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
+	UpdateTickets(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
+	if (OnFeetNow && OnFeetNow->IsInside())
+	{
+		Excused += DeltaSeconds; // Kontrollieren und Putzen zählen nicht als Verspätung
+	}
 	UpdateGestures(DeltaSeconds, PC, Bus, OnFeet);
 	if (OnFeet)
 	{
@@ -1498,8 +1767,15 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 
 	if (bStanding && PC->WasInputKeyJustPressed(EKeys::E))
 	{
-		Bus->ToggleDoor();
-		if (Bus->IsDoorOpen() && AtStop != INDEX_NONE)
+		if (Bus->IsDoorOpen() && HasCustomer())
+		{
+			Tell(TEXT("Erst alle Fahrscheine verkaufen (1, 2 oder 3), dann Tür zu."), FColor::Yellow);
+		}
+		else
+		{
+			Bus->ToggleDoor();
+		}
+		if (Bus->IsDoorOpen() && AtStop != INDEX_NONE && !HasCustomer())
 		{
 			Arrive(AtStop, Bus); // aussteigen, kassieren, einsteigen
 		}
@@ -1512,5 +1788,5 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, Hint);
-	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, FString::Printf(TEXT("Fahrgäste: %d   Kassa: %d Euro   Ruf: %d   Tempo: %d km/h"), Riders.Num(), Money, Ruf, FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f)));
+	GEngine->AddOnScreenDebugMessage(2, 0.f, FColor::White, FString::Printf(TEXT("Fahrgäste: %d   Kassa: %d Euro   Ruf: %d   Tempo: %d km/h (erlaubt 50)"), Riders.Num(), Money, Ruf, FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f)));
 }
