@@ -6,16 +6,16 @@
 
 namespace
 {
-	enum EScene
+	enum ESTBStoryId
 	{
-		Notebook, Anschreiben, Offer, Secret,
-		Reunion, FirstJob, AlexLoan, Lie, Repay, Truth,
-		Club, Inventor, Advisor, Crash, Friends
+		StoryNotebook, StoryAnschreiben, StoryOffer, StorySecret,
+		StoryReunion, StoryFirstJob, StoryAlexLoan, StoryLie, StoryRepay, StoryTruth,
+		StoryClub, StoryInventor, StoryAdvisor, StoryCrash, StoryFriends
 	};
 
-	struct FScene
+	struct FSTBStoryScene
 	{
-		EScene Id;
+		ESTBStoryId Id;
 		int32 Story;
 		int32 Day;
 		bool bChoice;
@@ -24,25 +24,25 @@ namespace
 		const TCHAR* No;
 	};
 
-	const FScene Scenes[] =
+	const FSTBStoryScene Scenes[] =
 	{
-		{ Notebook, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
-		{ Anschreiben, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
-		{ Offer, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
-		{ Secret, 0, 30, false, TEXT("Jetzt verstehst du das Notizbuch: Opa hat heimlich Leuten geholfen, der halben Stadt.\nDie Leute erzählen es dir selber. (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryNotebook, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
+		{ StoryAnschreiben, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
+		{ StoryOffer, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
+		{ StorySecret, 0, 30, false, TEXT("Jetzt verstehst du das Notizbuch: Opa hat heimlich Leuten geholfen, der halben Stadt.\nDie Leute erzählen es dir selber. (Ruf +8)"), TEXT(""), TEXT("") },
 
-		{ Reunion, 1, 3, true, TEXT("Klassentreffen. Alle fragen, was du in der Großstadt gemacht hast.\nSagst du die Wahrheit?"), TEXT("Ehrlich: es ist schiefgegangen (Ruf +8)"), TEXT("Prahlen: Geschäftsführer, was sonst (Ruf +15)") },
-		{ FirstJob, 1, 6, true, TEXT("Ausgerechnet Rudi Kranz hat Arbeit für dich. Die Bedingungen sind mies."), TEXT("Annehmen (+600 Euro, Ruf -3)"), TEXT("Ablehnen (Ruf +3)") },
-		{ AlexLoan, 1, 10, true, TEXT("Alex: \"Ich hab 2.000 Euro gespart. Zahlst sie mir halt zurück.\""), TEXT("Annehmen (+2.000 Euro, in drei Wochen zurück)"), TEXT("Du schaffst das allein (Ruf +2)") },
-		{ Lie, 1, 15, false, TEXT("Ein alter Kollege war beim Imbiss und hat erzählt, was wirklich war."), TEXT(""), TEXT("") },
-		{ Repay, 1, 28, false, TEXT("Zahltag bei Alex."), TEXT(""), TEXT("") },
-		{ Truth, 1, 32, false, TEXT("Das ganze Dorf redet über die Großstadt. Und dann sagt die Wirtin: \"Na und? Jetzt bist du da.\" (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryReunion, 1, 3, true, TEXT("Klassentreffen. Alle fragen, was du in der Großstadt gemacht hast.\nSagst du die Wahrheit?"), TEXT("Ehrlich: es ist schiefgegangen (Ruf +8)"), TEXT("Prahlen: Geschäftsführer, was sonst (Ruf +15)") },
+		{ StoryFirstJob, 1, 6, true, TEXT("Ausgerechnet Rudi Kranz hat Arbeit für dich. Die Bedingungen sind mies."), TEXT("Annehmen (+600 Euro, Ruf -3)"), TEXT("Ablehnen (Ruf +3)") },
+		{ StoryAlexLoan, 1, 10, true, TEXT("Alex: \"Ich hab 2.000 Euro gespart. Zahlst sie mir halt zurück.\""), TEXT("Annehmen (+2.000 Euro, in drei Wochen zurück)"), TEXT("Du schaffst das allein (Ruf +2)") },
+		{ StoryLie, 1, 15, false, TEXT("Ein alter Kollege war beim Imbiss und hat erzählt, was wirklich war."), TEXT(""), TEXT("") },
+		{ StoryRepay, 1, 28, false, TEXT("Zahltag bei Alex."), TEXT(""), TEXT("") },
+		{ StoryTruth, 1, 32, false, TEXT("Das ganze Dorf redet über die Großstadt. Und dann sagt die Wirtin: \"Na und? Jetzt bist du da.\" (Ruf +8)"), TEXT(""), TEXT("") },
 
-		{ Club, 2, 3, true, TEXT("Die Feuerwehr, die Blasmusik und ein Cousin dritten Grades stehen vor der Tür."), TEXT("Jedem etwas geben (-5.000 Euro, Ruf +10)"), TEXT("Tür zu (Ruf -4)") },
-		{ Inventor, 2, 8, true, TEXT("Ein Erfinder braucht 20.000 Euro für die selbstfahrende Schubkarre."), TEXT("Investieren (-20.000 Euro)"), TEXT("Nein danke") },
-		{ Advisor, 2, 14, true, TEXT("Ein charmanter Berater hat eine todsichere Anlage: \"Nur heute. Alle vertrauen mir.\"\nSein Ausweis ist an der Ecke überklebt."), TEXT("400.000 Euro anlegen"), TEXT("Höflich hinauswerfen (Ruf +5)") },
-		{ Crash, 2, 18, false, TEXT("Der Berater ist weg. Am Friseurtisch liegt nur noch seine Visitenkarte."), TEXT(""), TEXT("") },
-		{ Friends, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
+		{ StoryClub, 2, 3, true, TEXT("Die Feuerwehr, die Blasmusik und ein Cousin dritten Grades stehen vor der Tür."), TEXT("Jedem etwas geben (-5.000 Euro, Ruf +10)"), TEXT("Tür zu (Ruf -4)") },
+		{ StoryInventor, 2, 8, true, TEXT("Ein Erfinder braucht 20.000 Euro für die selbstfahrende Schubkarre."), TEXT("Investieren (-20.000 Euro)"), TEXT("Nein danke") },
+		{ StoryAdvisor, 2, 14, true, TEXT("Ein charmanter Berater hat eine todsichere Anlage: \"Nur heute. Alle vertrauen mir.\"\nSein Ausweis ist an der Ecke überklebt."), TEXT("400.000 Euro anlegen"), TEXT("Höflich hinauswerfen (Ruf +5)") },
+		{ StoryCrash, 2, 18, false, TEXT("Der Berater ist weg. Am Friseurtisch liegt nur noch seine Visitenkarte."), TEXT(""), TEXT("") },
+		{ StoryFriends, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
 	};
 
 	const TCHAR* const EventTexts[] =
@@ -116,7 +116,7 @@ void ASTBGameMode::OpenMorning()
 	// Die nächste fällige Szene, höchstens eine je Morgen
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Scenes)); ++i)
 	{
-		const FScene& Next = Scenes[i];
+		const FSTBStoryScene& Next = Scenes[i];
 		if (Next.Story != StoryId || Day < Next.Day || (StoryDone & (1 << Next.Id)) != 0)
 		{
 			continue;
@@ -125,13 +125,13 @@ void ASTBGameMode::OpenMorning()
 		Mail += FString::Printf(TEXT("\n\n--------\n%s"), Next.Text);
 		switch (Next.Id)
 		{
-		case Secret:
-		case Truth:
-		case Friends:
+		case StorySecret:
+		case StoryTruth:
+		case StoryFriends:
 			AddRuf(8);
 			break;
-		case Lie:
-			if ((StoryChoice & (1 << Reunion)) == 0)
+		case StoryLie:
+			if ((StoryChoice & (1 << StoryReunion)) == 0)
 			{
 				AddRuf(-25);
 				Mail += TEXT("\nDeine Geschichte vom Geschäftsführer ist geplatzt. (Ruf -25)");
@@ -142,8 +142,8 @@ void ASTBGameMode::OpenMorning()
 				Mail += TEXT("\nWar eh nichts Neues, du warst ja ehrlich. (Ruf +5)");
 			}
 			break;
-		case Repay:
-			if ((StoryChoice & (1 << AlexLoan)) != 0)
+		case StoryRepay:
+			if ((StoryChoice & (1 << StoryAlexLoan)) != 0)
 			{
 				Account -= 2000;
 				Mail += TEXT("\nDu gibst Alex die 2.000 Euro zurück.");
@@ -153,8 +153,8 @@ void ASTBGameMode::OpenMorning()
 				Mail += TEXT("\nAlex will nur auf ein Bier. Du schuldest nichts.");
 			}
 			break;
-		case Crash:
-			if ((StoryChoice & (1 << Advisor)) != 0)
+		case StoryCrash:
+			if ((StoryChoice & (1 << StoryAdvisor)) != 0)
 			{
 				Mail += TEXT("\nDeine 400.000 Euro sind mit ihm verreist. Jetzt zeigt sich, wer bleibt.");
 			}
@@ -210,16 +210,16 @@ void ASTBGameMode::UpdateMorning(APlayerController* PC)
 	{
 		return;
 	}
-	const EScene Id = Scenes[Scene].Id;
+	const ESTBStoryId Id = Scenes[Scene].Id;
 	StoryDone |= 1 << Id;
 	if (bYes) { StoryChoice |= 1 << Id; }
 	switch (Id)
 	{
-	case Anschreiben:
+	case StoryAnschreiben:
 		if (bYes) { Account -= 40; AddRuf(4); }
 		else { AddRuf(-2); }
 		break;
-	case Offer:
+	case StoryOffer:
 		if (bYes)
 		{
 			Phase = 5;
@@ -230,25 +230,25 @@ void ASTBGameMode::UpdateMorning(APlayerController* PC)
 		}
 		AddRuf(6);
 		break;
-	case Reunion:
+	case StoryReunion:
 		AddRuf(bYes ? 8 : 15);
 		break;
-	case FirstJob:
+	case StoryFirstJob:
 		if (bYes) { Account += 600; AddRuf(-3); }
 		else { AddRuf(3); }
 		break;
-	case AlexLoan:
+	case StoryAlexLoan:
 		if (bYes) { Account += 2000; }
 		else { AddRuf(2); }
 		break;
-	case Club:
+	case StoryClub:
 		if (bYes) { Account -= 5000; AddRuf(10); }
 		else { AddRuf(-4); }
 		break;
-	case Inventor:
+	case StoryInventor:
 		if (bYes) { Account -= FMath::Min(20000, FMath::Max(0, Account)); }
 		break;
-	case Advisor:
+	case StoryAdvisor:
 		if (bYes) { Account -= FMath::Min(400000, FMath::Max(0, Account)); }
 		else { AddRuf(5); }
 		break;
