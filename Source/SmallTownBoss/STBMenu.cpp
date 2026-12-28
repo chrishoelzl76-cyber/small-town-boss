@@ -84,6 +84,10 @@ void ASTBGameMode::MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) 
 			Add(MenuLoad, FString::Printf(TEXT("Spiel laden (Tag %d)"), Day));
 		}
 		Add(MenuNew, TEXT("Neues Spiel"));
+		if (bMenuAtStart)
+		{
+			Add(MenuFilmPreview, TEXT("Film ansehen"));
+		}
 		Add(MenuSettings, TEXT("Einstellungen"));
 		Add(MenuKeys, TEXT("Steuerung"));
 		Add(MenuQuit, TEXT("Beenden"));
@@ -171,6 +175,11 @@ bool ASTBGameMode::UpdateMenu(APlayerController* PC, ASTBBus* Bus)
 		EnterRoom(PC, Bus);
 		Phase = 3;
 		SetupStep = 0;
+		break;
+	case MenuFilmPreview:
+		CloseMenu(PC);
+		FilmReturn = Phase;
+		StartFilm(PC);
 		break;
 	case MenuSettings:
 		MenuPage = 2;

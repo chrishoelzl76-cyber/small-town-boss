@@ -110,7 +110,7 @@ class ASTBGameMode : public AGameModeBase
 
 public:
 	// Startbildschirm und Pausenmenü (Tab), gezeichnet in STBHud
-	enum ESTBMenuAction { MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit, MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow };
+	enum ESTBMenuAction { MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit, MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuFilmPreview };
 	bool IsMenu() const { return MenuPage >= 0; }
 	FString MenuNote() const;
 	void MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) const;
@@ -324,6 +324,7 @@ private:
 
 	// Film am Anfang und Aufwachen
 	int32 FilmShot = 0;
+	int32 FilmReturn = -1;    // Film nur angeschaut: danach zurück zu dieser Phase und ins Menü
 	float SceneTime = 0.f;
 	float SceneLength = 0.f;
 	int32 WakeLine = -1;

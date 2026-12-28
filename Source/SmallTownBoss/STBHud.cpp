@@ -138,6 +138,10 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 	{
 		FilmLoaded = Name;
 		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), Name + TEXT(".jpg")));
+		if (!FilmImage)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("STB: Filmbild fehlt: Intro/%s.jpg"), *Name);
+		}
 	}
 	const float Progress = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
 	if (FilmImage)
@@ -150,6 +154,11 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		const float High = FMath::Min(1.f, Picture / Screen) / Zoom;
 		const float Fade = FMath::Clamp(FMath::Min(Progress, 1.f - Progress) * 12.f, 0.f, 1.f);
 		DrawTexture(FilmImage, 0.f, 0.f, W, H, (1.f - Wide) * 0.5f, (1.f - High) * 0.5f, Wide, High, FLinearColor(Fade, Fade, Fade, 1.f), BLEND_Opaque);
+	}
+
+	if (!FilmImage)
+	{
+		DrawText(FString::Printf(TEXT("Bild fehlt: Ordner Intro neben der .uproject, Datei %s.jpg"), *Name), FLinearColor(1.f, 0.3f, 0.2f), W * 0.1f, H * 0.3f, GEngine->GetMediumFont(), 1.4f);
 	}
 
 	// Text umbrechen, höchstens so breit wie das Bild

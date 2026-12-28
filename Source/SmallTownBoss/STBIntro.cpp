@@ -202,6 +202,7 @@ bool ASTBGameMode::UpdateSkills(APlayerController* PC)
 	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
 	if (Code >= ASTBHud::SkillButton)
 	{
+		UE_LOG(LogTemp, Display, TEXT("STB: Klick im Baum, Feld %d"), Code - ASTBHud::SkillButton);
 		const int32 Which = (Code - ASTBHud::SkillButton) / 10;
 		if (Which < SkillBranches && (Code - ASTBHud::SkillButton) % 10 == SkillLevel[Which])
 		{
@@ -277,6 +278,7 @@ void ASTBGameMode::StartFilm(APlayerController* PC)
 {
 	Phase = 6;
 	FilmShot = 0;
+	UE_LOG(LogTemp, Display, TEXT("STB: Film startet, Geschichte %d"), StoryId);
 	if (ASTBWalker* Walker = HomeWalker.Get())
 	{
 		Walker->bFrozen = true;
@@ -287,6 +289,7 @@ void ASTBGameMode::StartFilm(APlayerController* PC)
 void ASTBGameMode::ShowShot()
 {
 	SceneTime = 0.f;
+	UE_LOG(LogTemp, Display, TEXT("STB: Filmbild %d (%s)"), FilmShot, *FilmPicture());
 	float Voice = 0.f;
 	if (Audio)
 	{
@@ -300,8 +303,15 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 {
 	GEngine->ClearOnScreenDebugMessages();
 	SceneTime += DeltaSeconds;
-	const bool bSkipAll = PC->WasInputKeyJustPressed(EKeys::Enter);
-	if (!bSkipAll && SceneTime < SceneLength && !PC->WasInputKeyJustPressed(EKeys::SpaceBar))
+	// Im ersten Moment zählt keine Taste, damit nichts aus Versehen übersprungen wird
+	const bool bReady = SceneTime > 0.8f;
+	const bool bSkipAll = bReady && PC->WasInputKeyJustPressed(EKeys::Enter);
+	const bool bSkip = bReady && PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+	if (bSkipAll || bSkip)
+	{
+		UE_LOG(LogTemp, Display, TEXT("STB: Film per Taste weiter (Enter %d), Bild %d nach %.1f s"), bSkipAll ? 1 : 0, FilmShot, SceneTime);
+	}
+	if (!bSkipAll && !bSkip && SceneTime < SceneLength)
 	{
 		return;
 	}
@@ -315,6 +325,17 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 	{
 		Audio->Stop(ASTBAudio::Voice);
 	}
+	if (FilmReturn >= 0)
+	{
+		Phase = FilmReturn;
+		FilmReturn = -1;
+		if (ASTBWalker* Walker = HomeWalker.Get())
+		{
+			Walker->bFrozen = false;
+		}
+		OpenMenu(PC, true);
+		return;
+	}
 	StartWake(PC);
 }
 
@@ -323,6 +344,7 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 void ASTBGameMode::StartWake(APlayerController* PC)
 {
 	Phase = 7;
+	UE_LOG(LogTemp, Display, TEXT("STB: Aufwachen"));
 	// Mama ist heute nicht in der Küche, sie kommt zur Tür herein
 	RemovePuppet(Monika, BedRoom + FVector(-520.f, -200.f, 130.f));
 	WakeMum = SpawnPuppet(BedRoom + FVector(-330.f, 200.f, -3.f), 15.f, Monika, false);
