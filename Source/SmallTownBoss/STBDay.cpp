@@ -473,6 +473,8 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	Piles.Reset();
 	Wipes = 0;
 	bSaleOpen = false;
+	TillCents = 0;
+	Bus->SetTill(0, TArray<int32>(), false);
 	ControlTime = 0.f;
 	FastTime = 0.f;
 	bSpeedWarned = false;

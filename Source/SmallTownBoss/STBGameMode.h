@@ -96,8 +96,11 @@ private:
 	// Fahrscheine
 	bool bSaleOpen = false;
 	int32 SalePrice = 0;
-	int32 SaleGiven = 0;
-	int32 SaleBase = 0;            // kleinstes angebotenes Rückgeld
+	int32 SaleGiven = 0;           // alle Beträge hier in Cent
+	bool bSaleCard = false;
+	float SaleTime = 0.f;          // wie lange der Gast schon wartet
+	TArray<int32> SaleChange;      // hingelegtes Rückgeld
+	int32 TillCents = 0;           // Münzrest in der Kassa
 	int32 ControlSeat = -1;        // wer gerade ohne Fahrschein erwischt wurde
 	float ControlTime = 0.f;
 	float FastTime = 0.f;          // wie lange schon zu schnell

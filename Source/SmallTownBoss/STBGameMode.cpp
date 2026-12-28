@@ -814,6 +814,13 @@ bool ASTBGameMode::HasCustomer() const
 // Fahrscheine verkaufen (am Steuer) und Tempo überwachen
 void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
 {
+	auto Euro = [](int32 Cents) { return FString::Printf(TEXT("%d,%02d Euro"), Cents / 100, Cents % 100); };
+	auto Cash = [this](int32 Cents)
+	{
+		TillCents += Cents;
+		Money += TillCents / 100;
+		TillCents %= 100;
+	};
 	const int32 Customer = Riders.IndexOfByPredicate([](const FSTBRider& R) { return R.Ticket == 1; });
 	if (Customer == INDEX_NONE)
 	{
@@ -825,40 +832,72 @@ void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTB
 		if (!bSaleOpen)
 		{
 			bSaleOpen = true;
-			const bool bDay = FMath::RandBool();
-			SalePrice = bDay ? 4 : 2;
-			const int32 Notes[] = { 5, 10, 20 };
-			SaleGiven = Notes[FMath::RandRange(0, 2)];
-			const int32 Right = SaleGiven - SalePrice;
-			SaleBase = Right - FMath::RandRange(0, FMath::Min(2, Right));
+			SalePrice = FMath::RandBool() ? 450 : 250;
+			bSaleCard = FMath::FRand() < 0.35f;
+			const float Note = FMath::FRand();
+			SaleGiven = bSaleCard ? 0 : Note < 0.45f ? 500 : Note < 0.85f ? 1000 : 2000;
+			SaleChange.Reset();
+			SaleTime = 0.f;
 		}
 		if (bAtWheel)
 		{
+			SaleTime += DeltaSeconds;
+			if (SaleTime > 25.f)
+			{
+				SaleTime = 0.f;
+				Speak(Customer, TEXT("Geht's heut noch?"), Bus);
+				Annoy(Customer, 1, Bus);
+			}
 			int32 Waiting = 0;
 			for (const FSTBRider& R : Riders) { Waiting += R.Ticket == 1 ? 1 : 0; }
-			GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, FString::Printf(TEXT("FAHRSCHEIN (%d warten): %s will %s um %d Euro und gibt dir %d Euro. Rückgeld?   1: %d   2: %d   3: %d"),
-				Waiting, Figures[Riders[Customer].Figure].Name, SalePrice == 4 ? TEXT("eine Tageskarte") : TEXT("eine Einzelfahrt"), SalePrice, SaleGiven, SaleBase, SaleBase + 1, SaleBase + 2));
-			const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
-			if (Choice >= 0)
+			const TCHAR* Kind = SalePrice == 450 ? TEXT("Tageskarte") : TEXT("Einzelfahrt");
+			const FString Who = FString::Printf(TEXT("FAHRSCHEIN (%d warten): %s, %s %s."), Waiting, Figures[Riders[Customer].Figure].Name, Kind, *Euro(SalePrice));
+			const int32 Key = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : PC->WasInputKeyJustPressed(EKeys::Four) ? 4 : 0;
+			if (bSaleCard)
 			{
-				const int32 Wrong = SaleBase + Choice - (SaleGiven - SalePrice);
-				Riders[Customer].Ticket = 0;
-				bSaleOpen = false;
-				if (Wrong < 0)
+				GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, Who + TEXT("  Zahlt mit KARTE.   1: Lesegerät hinhalten"));
+				if (Key == 1)
 				{
-					Money += SalePrice;
-					Speak(Customer, TEXT("He, da fehlt was beim Rückgeld!"), Bus);
-					AddRuf(-1);
-					Annoy(Customer, 1, Bus);
+					if (FMath::FRand() < 0.12f)
+					{
+						bSaleCard = false;
+						SaleGiven = 1000;
+						Speak(Customer, TEXT("Abgelehnt? Na gut, dann bar."), Bus);
+					}
+					else
+					{
+						Cash(SalePrice);
+						Riders[Customer].Ticket = 0;
+						bSaleOpen = false;
+						Tell(TEXT("PIEP. Karte bezahlt."), FColor::Green);
+					}
 				}
-				else
+			}
+			else
+			{
+				int32 Sum = 0;
+				for (const int32 Value : SaleChange) { Sum += Value; }
+				const int32 Change = SaleGiven - SalePrice;
+				GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, Who + FString::Printf(TEXT("  Gibt %s.  Rückgeld: %s, noch %s.   1: 5er   2: 2 Euro   3: 1 Euro   4: 50 Cent"),
+					*Euro(SaleGiven), *Euro(Change), *Euro(Change - Sum)));
+				if (Key != 0)
 				{
-					Money += SalePrice - Wrong;
-					Tell(Wrong == 0 ? FString(TEXT("Fahrschein verkauft, Rückgeld passt.")) : FString::Printf(TEXT("Zu viel zurückgegeben: %d Euro futsch."), Wrong), Wrong == 0 ? FColor::Green : FColor::Red);
+					const int32 Values[] = { 500, 200, 100, 50 };
+					SaleChange.Add(Values[Key - 1]);
+					Sum += Values[Key - 1];
+					if (Sum >= Change)
+					{
+						const int32 Over = Sum - Change;
+						Cash(SalePrice - Over);
+						Riders[Customer].Ticket = 0;
+						bSaleOpen = false;
+						Tell(Over == 0 ? FString(TEXT("Stimmt genau. Gute Fahrt!")) : FString(TEXT("Zu viel zurückgegeben, ")) + Euro(Over) + TEXT(" futsch."), Over == 0 ? FColor::Green : FColor::Red);
+					}
 				}
 			}
 		}
 	}
+	Bus->SetTill(bSaleOpen && !bSaleCard ? SaleGiven : 0, bSaleOpen ? SaleChange : TArray<int32>(), bSaleOpen && bSaleCard);
 
 	// Ortsgebiet: 50. Erst eine Verwarnung, dann kostet es.
 	const float Kmh = FMath::Abs(Bus->GetSpeed()) * 0.036f;
@@ -1769,7 +1808,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		if (Bus->IsDoorOpen() && HasCustomer())
 		{
-			Tell(TEXT("Erst alle Fahrscheine verkaufen (1, 2 oder 3), dann Tür zu."), FColor::Yellow);
+			Tell(TEXT("Erst alle Fahrscheine verkaufen, dann Tür zu."), FColor::Yellow);
 		}
 		else
 		{

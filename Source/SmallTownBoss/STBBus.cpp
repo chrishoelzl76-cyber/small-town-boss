@@ -213,6 +213,37 @@ ASTBBus::ASTBBus()
 	Goat(TEXT("GoatLegC"), FVector(-18, -8, -58), FVector(7, 7, 22), Fur);
 	Goat(TEXT("GoatLegD"), FVector(-18, 8, -58), FVector(7, 7, 22), Fur);
 
+	// Zahltisch: Scheine sind flache Rechtecke, Münzen runde Scheiben
+	{
+		const FLinearColor Five(0.25f, 0.35f, 0.3f);
+		const FLinearColor Ten(0.55f, 0.08f, 0.06f);
+		const FLinearColor Twenty(0.05f, 0.15f, 0.55f);
+		const FLinearColor Silver(0.6f, 0.62f, 0.65f);
+		const FLinearColor Gold(0.75f, 0.52f, 0.08f);
+		const FLinearColor Copper(0.55f, 0.3f, 0.06f);
+		auto Till = [&](const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape, int32 Value, bool bGiven)
+		{
+			UStaticMeshComponent* Part = AddPart(FName(*FString::Printf(TEXT("Till%d"), TillParts.Num())), Chassis, Offset, Size, Color, Shape);
+			Part->SetCastShadow(false);
+			TillParts.Add(Part);
+			TillValue.Add(Value);
+			TillGiven.Add(bGiven);
+		};
+		// Geld vom Gast, hintere Reihe
+		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Five, Cube.Object, 500, true);
+		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Ten, Cube.Object, 1000, true);
+		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Twenty, Cube.Object, 2000, true);
+		// dein Rückgeld, vordere Reihe
+		for (int32 i = 0; i < 4; ++i) { Till(FVector(387, -34.f + i * 2.f, 29.f + i * 0.7f), FVector(8, 15, 0.6f), Five, Cube.Object, 500, false); }
+		for (int32 i = 0; i < 5; ++i) { Till(FVector(385, -18, 29.f + i * 1.1f), FVector(7, 7, 1), Silver, Cylinder.Object, 200, false); }
+		for (int32 i = 0; i < 3; ++i) { Till(FVector(385, -9, 29.f + i * 1.1f), FVector(6, 6, 1), Gold, Cylinder.Object, 100, false); }
+		for (int32 i = 0; i < 3; ++i) { Till(FVector(385, -1, 29.f + i * 1.1f), FVector(5, 5, 1), Copper, Cylinder.Object, 50, false); }
+		// Kartengerät mit Karte
+		Till(FVector(392, -14, 31), FVector(16, 12, 5), FLinearColor(0.01f, 0.01f, 0.012f), Cube.Object, 0, false);
+		Till(FVector(394, -14, 34), FVector(6, 9, 0.5f), FLinearColor(0.1f, 0.8f, 0.3f), Cube.Object, 0, false);
+		Till(FVector(384, -14, 36), FVector(9, 14, 0.5f), Twenty, Cube.Object, 0, false);
+	}
+
 	// Haufen der Goaß, samt Dampf darüber
 	const FLinearColor Dung(0.09f, 0.04f, 0.01f);
 	const FLinearColor Stink(0.25f, 0.45f, 0.05f);
@@ -296,6 +327,7 @@ void ASTBBus::BeginPlay()
 	SetInterior(false);
 	SetPassengers(TArray<FSTBSeat>());
 	SetGoat(false, 0.f, 0.f, 0.f);
+	SetTill(0, TArray<int32>(), false);
 	for (int32 i = 0; i < PileCount; ++i)
 	{
 		SetPile(i, false, 0.f, 0.f);
@@ -636,6 +668,33 @@ void ASTBBus::SetPile(int32 Index, bool bShow, float X, float Y)
 	for (int32 i = 0; i < Each; ++i)
 	{
 		PileParts[Index * Each + i]->SetVisibility(bShow && ShowsInside());
+	}
+}
+
+void ASTBBus::SetTill(int32 Given, const TArray<int32>& Change, bool bCard)
+{
+	TArray<int32> Left = Change;
+	for (int32 i = 0; i < TillParts.Num(); ++i)
+	{
+		bool bShow = false;
+		if (TillValue[i] == 0)
+		{
+			bShow = bCard;
+		}
+		else if (TillGiven[i])
+		{
+			bShow = TillValue[i] == Given;
+		}
+		else
+		{
+			const int32 Found = Left.Find(TillValue[i]);
+			if (Found != INDEX_NONE)
+			{
+				Left.RemoveAt(Found);
+				bShow = true;
+			}
+		}
+		TillParts[i]->SetVisibility(bShow && bDriverView && !bInterior);
 	}
 }
 
