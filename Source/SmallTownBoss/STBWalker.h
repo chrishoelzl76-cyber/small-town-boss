@@ -25,6 +25,18 @@ public:
 	ASTBWalker();
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void BeginPlay() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// Online: der Gast rechnet seine Schritte selbst und meldet sie dem Gastgeber
+	UFUNCTION(Server, Unreliable)
+	void ServerPlace(FVector At, float Yaw);
+	void ServerPlace_Implementation(FVector At, float Yaw);
+
+	UPROPERTY(ReplicatedUsing = OnRep_Coat)
+	FLinearColor SharedCoat = FLinearColor(0.f, 0.f, 0.f, 0.f); // Jacke, die auch die anderen sehen
+
+	UFUNCTION()
+	void OnRep_Coat();
 
 	// Nahaufnahme auf den Motor ein- oder ausschalten
 	void SetCloseUp(bool bOn, const FVector& Eye, const FVector& LookAt);
@@ -85,6 +97,9 @@ private:
 	bool bInside = false;
 	bool bHome = false;
 	bool bShared = false;
+	bool bGuestReady = false;   // beim Gast: Stadt steht
+	bool bSeen = false;         // fremde Figur: Schrittbewegung aus der Position
+	FVector LastSeen = FVector::ZeroVector;
 	void UpdateMate(float DeltaSeconds);
 	TArray<FSTBRect> Floor;
 	TArray<FSTBRect> Furniture;

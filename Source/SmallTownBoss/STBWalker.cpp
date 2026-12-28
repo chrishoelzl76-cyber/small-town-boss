@@ -1,18 +1,24 @@
 ﻿#include "STBWalker.h"
+#include "STBGameMode.h"
 #include "STBShapes.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
+#include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
 ASTBWalker::ASTBWalker()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bReplicates = true;
+	bAlwaysRelevant = true; // man sieht sich in der ganzen Stadt
+	SetReplicatingMovement(true);
 
 	Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
@@ -74,6 +80,7 @@ void ASTBWalker::SetInside(AActor* Bus)
 {
 	bInside = true;
 	Obstacle = Bus;
+	SetActorHiddenInGame(true); // für Gäste: die Figur sitzt jetzt im Bus
 	FollowCamera->SetActive(false);
 	EyeCamera->SetActive(true);
 	for (UStaticMeshComponent* Part : Parts)
@@ -119,6 +126,7 @@ void ASTBWalker::CopyRoom(const ASTBWalker* Other)
 
 void ASTBWalker::DressUp(const FLinearColor& Color)
 {
+	SharedCoat = Color;
 	// Rumpf und Arme
 	for (const int32 i : { 2, 5, 6 })
 	{
@@ -199,6 +207,26 @@ void ASTBWalker::BeginPlay()
 	{
 		STBShapes::Paint(Parts[i], PartColors[i]);
 	}
+	OnRep_Coat();
+}
+
+void ASTBWalker::OnRep_Coat()
+{
+	if (SharedCoat.A > 0.f)
+	{
+		DressUp(FLinearColor(SharedCoat));
+	}
+}
+
+void ASTBWalker::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ASTBWalker, SharedCoat);
+}
+
+void ASTBWalker::ServerPlace_Implementation(FVector At, float Yaw)
+{
+	SetActorLocationAndRotation(At, FRotator(0.f, Yaw, 0.f));
 }
 
 void ASTBWalker::SetCloseUp(bool bOn, const FVector& Eye, const FVector& LookAt)
@@ -230,10 +258,44 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// Die Figur von jemand anderem: nur die Beine bewegen
+	if (!IsLocallyControlled())
+	{
+		const FVector Now = GetActorLocation();
+		const bool bMoves = bSeen && FVector::Dist2D(Now, LastSeen) > 0.5f;
+		bSeen = true;
+		LastSeen = Now;
+		Step += DeltaSeconds * 8.f;
+		const float Swung = bMoves ? FMath::Sin(Step) * 30.f : 0.f;
+		HipL->SetRelativeRotation(FRotator(Swung, 0.f, 0.f));
+		HipR->SetRelativeRotation(FRotator(-Swung, 0.f, 0.f));
+		return;
+	}
+
 	const APlayerController* PC = Cast<APlayerController>(GetController());
 	if (!PC)
 	{
 		return;
+	}
+
+	// Online-Gast: zuerst die Stadt auf diesem Rechner aufbauen, dann losgehen
+	if (!HasAuthority())
+	{
+		if (!bGuestReady)
+		{
+			TArray<FSTBRect> Houses;
+			if (!ASTBGameMode::BuildGuestWorld(GetWorld(), Houses))
+			{
+				return;
+			}
+			const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+			SetHome(Ground, Houses);
+			SetShared(true);
+			WalkSpeed = 450.f;
+			bGuestReady = true;
+			GEngine->AddOnScreenDebugMessage(-1, 15.f, FColor::Green, TEXT("Du bist zu Besuch in Bad Radau. WASD gehen, Maus umsehen (einmal ins Fenster klicken)."));
+		}
+		ServerPlace(GetActorLocation(), static_cast<float>(GetActorRotation().Yaw));
 	}
 
 	if (bTruck)

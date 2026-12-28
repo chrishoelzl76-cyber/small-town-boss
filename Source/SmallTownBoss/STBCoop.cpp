@@ -1,21 +1,68 @@
 ﻿// Koop, Stufe 1: eine zweite Person am selben PC, mit geteiltem Bildschirm.
 // Die erste spielt mit WASD und Maus, die zweite mit den Pfeiltasten oder einem Gamepad.
+// Online, Stufe 1: ein Gast tritt bei und geht mit eigener Figur durch Bad Radau.
 #include "STBGameMode.h"
 #include "STBBus.h"
 #include "STBWalker.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
 
-// Der zweite Spieler bekommt keinen eigenen Bus, seine Figur stellen wir selbst hin.
+// Nur der Gastgeber bekommt den Bus. Ein Gast übers Netz bekommt eine Figur zu Fuß,
+// die zweite Person am selben PC stellen wir selbst hin (siehe unten).
 void ASTBGameMode::HandleStartingNewPlayer_Implementation(APlayerController* NewPlayer)
 {
 	if (NewPlayer == GetWorld()->GetFirstPlayerController())
 	{
 		Super::HandleStartingNewPlayer_Implementation(NewPlayer);
+		return;
 	}
+	if (NewPlayer->IsLocalController())
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASTBWalker* Guest = GetWorld()->SpawnActor<ASTBWalker>(ASTBWalker::StaticClass(), FVector(800.f, 850.f, 90.f), FRotator(0.f, -125.f, 0.f), Params);
+	if (!Guest)
+	{
+		return;
+	}
+	Guest->DressUp(FLinearColor(0.03f, 0.25f, 0.06f));
+	NewPlayer->Possess(Guest);
+	Tell(TEXT("Ein Gast ist da! Er steht vor deinem Haus (grüne Jacke)."), FColor::Green);
+}
+
+bool ASTBGameMode::BuildGuestWorld(UWorld* World, TArray<FSTBRect>& OutSolids)
+{
+	AGameStateBase* Real = World->GetGameState();
+	if (!Real)
+	{
+		return false; // noch nicht alles vom Gastgeber angekommen
+	}
+	ASTBGameMode* Builder = World->SpawnActor<ASTBGameMode>();
+	if (!Builder)
+	{
+		return false;
+	}
+	// Der Baumeister legt einen eigenen Spielstand an, der echte bleibt der vom Gastgeber
+	AGameStateBase* Extra = World->GetGameState();
+	if (Extra && Extra != Real)
+	{
+		Extra->Destroy();
+	}
+	World->SetGameState(Real);
+	Builder->SetActorTickEnabled(false);
+	Builder->SpawnLight();
+	Builder->BuildTown();
+	Builder->BuildWorkshop();
+	Builder->BuildRoom();
+	Builder->BuildStreetLife();
+	OutSolids = Builder->Solids;
+	return true;
 }
 
 void ASTBGameMode::ToggleMate(APlayerController* PC)

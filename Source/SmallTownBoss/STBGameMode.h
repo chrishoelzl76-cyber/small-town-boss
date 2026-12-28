@@ -109,6 +109,9 @@ class ASTBGameMode : public AGameModeBase
 	GENERATED_BODY()
 
 public:
+	// Online-Gast: dieselbe Stadt auf seinem Rechner bauen (nur Kulisse, ohne Spielablauf)
+	static bool BuildGuestWorld(UWorld* World, TArray<FSTBRect>& OutSolids);
+
 	ASTBGameMode();
 	const FSTBTill& GetTill() const { return Till; }
 	virtual void StartPlay() override;
