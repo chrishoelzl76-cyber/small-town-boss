@@ -1,4 +1,5 @@
 ﻿#include "STBGameMode.h"
+#include "STBHud.h"
 #include "STBAudio.h"
 #include "STBLines.h"
 #include "STBBus.h"
@@ -31,6 +32,7 @@ ASTBGameMode::ASTBGameMode()
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // nach der Kamera, damit die Hand ruhig bleibt
 	DefaultPawnClass = ASTBBus::StaticClass();
+	HUDClass = ASTBHud::StaticClass();
 }
 
 APawn* ASTBGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
@@ -54,6 +56,7 @@ void ASTBGameMode::StartPlay()
 	BuildRoom();
 	BuildStreetLife();
 	LoadGame();
+	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	Super::StartPlay();
 }
 
@@ -410,6 +413,11 @@ bool ASTBGameMode::AddRider(int32 Figure, int32 From, ASTBBus* Bus)
 		Rider.Figure = Figure;
 		Rider.From = From;
 		Rider.Seat = Seat;
+		Rider.Id = NextRiderId++;
+		if ((Upgrades & 1) != 0)
+		{
+			Rider.Mood = 4; // der Wackeldackel macht gute Laune
+		}
 		// Kinder haben den Schülerausweis, alle anderen zahlen beim Einsteigen. Manche huschen vorbei.
 		if (Figures[Figure].bChild)
 		{
@@ -580,7 +588,9 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 	{
 		GEngine->AddOnScreenDebugMessage(6, 5.f, FColor::Green, FString::Printf(TEXT("%s  (Trinkgeld %d Euro)"), *Thanks, Tips));
 	}
+	CheckParcel(StopIndex, Bus);
 	Board(StopIndex, Bus);
+	StartRequest(Bus);
 }
 
 void ASTBGameMode::Annoy(int32 RiderIndex, int32 Amount, ASTBBus* Bus)
@@ -812,19 +822,40 @@ bool ASTBGameMode::HasCustomer() const
 }
 
 // Fahrscheine verkaufen (am Steuer) und Tempo überwachen
+void ASTBGameMode::Cash(int32 Cents)
+{
+	TillCents += Cents;
+	Money += TillCents / 100;
+	TillCents %= 100;
+}
+
+void ASTBGameMode::SetCursor(APlayerController* PC, bool bOn)
+{
+	if (bOn == bCursor)
+	{
+		return;
+	}
+	bCursor = bOn;
+	PC->bShowMouseCursor = bOn;
+	if (bOn)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetHideCursorDuringCapture(false);
+		PC->SetInputMode(Mode);
+	}
+	else
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+	}
+}
+
 void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
 {
-	auto Euro = [](int32 Cents) { return FString::Printf(TEXT("%d,%02d Euro"), Cents / 100, Cents % 100); };
-	auto Cash = [this](int32 Cents)
-	{
-		TillCents += Cents;
-		Money += TillCents / 100;
-		TillCents %= 100;
-	};
 	const int32 Customer = Riders.IndexOfByPredicate([](const FSTBRider& R) { return R.Ticket == 1; });
 	if (Customer == INDEX_NONE)
 	{
 		bSaleOpen = false;
+		Till.bOpen = false;
 	}
 	else
 	{
@@ -832,17 +863,18 @@ void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTB
 		if (!bSaleOpen)
 		{
 			bSaleOpen = true;
-			SalePrice = FMath::RandBool() ? 450 : 250;
-			bSaleCard = FMath::FRand() < 0.35f;
+			Till = FSTBTill();
+			Till.Price = FMath::RandBool() ? 460 : 240;
+			Till.bCard = FMath::FRand() < 0.35f;
 			const float Note = FMath::FRand();
-			SaleGiven = bSaleCard ? 0 : Note < 0.45f ? 500 : Note < 0.85f ? 1000 : 2000;
-			SaleChange.Reset();
+			Till.Given = Till.bCard ? 0 : Note < 0.55f ? 500 : Note < 0.9f ? 1000 : 2000;
 			SaleTime = 0.f;
 		}
+		Till.bOpen = bAtWheel;
 		if (bAtWheel)
 		{
 			SaleTime += DeltaSeconds;
-			if (SaleTime > 25.f)
+			if (SaleTime > 30.f)
 			{
 				SaleTime = 0.f;
 				Speak(Customer, TEXT("Geht's heut noch?"), Bus);
@@ -850,54 +882,70 @@ void ASTBGameMode::UpdateTickets(float DeltaSeconds, APlayerController* PC, ASTB
 			}
 			int32 Waiting = 0;
 			for (const FSTBRider& R : Riders) { Waiting += R.Ticket == 1 ? 1 : 0; }
-			const TCHAR* Kind = SalePrice == 450 ? TEXT("Tageskarte") : TEXT("Einzelfahrt");
-			const FString Who = FString::Printf(TEXT("FAHRSCHEIN (%d warten): %s, %s %s."), Waiting, Figures[Riders[Customer].Figure].Name, Kind, *Euro(SalePrice));
-			const int32 Key = PC->WasInputKeyJustPressed(EKeys::One) ? 1 : PC->WasInputKeyJustPressed(EKeys::Two) ? 2 : PC->WasInputKeyJustPressed(EKeys::Three) ? 3 : PC->WasInputKeyJustPressed(EKeys::Four) ? 4 : 0;
-			if (bSaleCard)
+			Till.Title = FString::Printf(TEXT("%s: %s   (%d warten)"), Figures[Riders[Customer].Figure].Name, Till.Price == 460 ? TEXT("Tageskarte") : TEXT("Einzelfahrt"), Waiting);
+
+			float MouseX = 0.f;
+			float MouseY = 0.f;
+			const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+			const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+			bool bDone = false;
+			if (Code == ASTBHud::CardButton && Till.bCard)
 			{
-				GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, Who + TEXT("  Zahlt mit KARTE.   1: Lesegerät hinhalten"));
-				if (Key == 1)
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.5f); }
+				if (FMath::FRand() < 0.12f)
 				{
-					if (FMath::FRand() < 0.12f)
-					{
-						bSaleCard = false;
-						SaleGiven = 1000;
-						Speak(Customer, TEXT("Abgelehnt? Na gut, dann bar."), Bus);
-					}
-					else
-					{
-						Cash(SalePrice);
-						Riders[Customer].Ticket = 0;
-						bSaleOpen = false;
-						Tell(TEXT("PIEP. Karte bezahlt."), FColor::Green);
-					}
+					Till.bCard = false;
+					Till.Given = 1000;
+					Speak(Customer, TEXT("Abgelehnt? Na gut, dann bar."), Bus);
+				}
+				else
+				{
+					Cash(Till.Price);
+					bDone = true;
+					Tell(TEXT("PIEP. Karte bezahlt."), FColor::Green);
 				}
 			}
-			else
+			else if (Code > 0 && !Till.bCard && Till.Coins.Num() < 14)
 			{
-				int32 Sum = 0;
-				for (const int32 Value : SaleChange) { Sum += Value; }
-				const int32 Change = SaleGiven - SalePrice;
-				GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Cyan, Who + FString::Printf(TEXT("  Gibt %s.  Rückgeld: %s, noch %s.   1: 5er   2: 2 Euro   3: 1 Euro   4: 50 Cent"),
-					*Euro(SaleGiven), *Euro(Change), *Euro(Change - Sum)));
-				if (Key != 0)
+				Till.Coins.Add(Code);
+				Till.Sum += Code;
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+			}
+			else if (Code == ASTBHud::BackButton && Till.Coins.Num() > 0)
+			{
+				Till.Sum -= Till.Coins.Pop();
+			}
+			else if (Code == ASTBHud::GiveButton && !Till.bCard)
+			{
+				const int32 Over = Till.Sum - (Till.Given - Till.Price);
+				if (Over < 0)
 				{
-					const int32 Values[] = { 500, 200, 100, 50 };
-					SaleChange.Add(Values[Key - 1]);
-					Sum += Values[Key - 1];
-					if (Sum >= Change)
-					{
-						const int32 Over = Sum - Change;
-						Cash(SalePrice - Over);
-						Riders[Customer].Ticket = 0;
-						bSaleOpen = false;
-						Tell(Over == 0 ? FString(TEXT("Stimmt genau. Gute Fahrt!")) : FString(TEXT("Zu viel zurückgegeben, ")) + Euro(Over) + TEXT(" futsch."), Over == 0 ? FColor::Green : FColor::Red);
-					}
+					Speak(Customer, TEXT("He, da fehlt was beim Rückgeld!"), Bus);
+					AddRuf(-1);
+					Annoy(Customer, 1, Bus);
+				}
+				else
+				{
+					Cash(Till.Price - Over);
+					bDone = true;
+					Tell(Over == 0 ? FString(TEXT("Stimmt genau. Gute Fahrt!")) : FString::Printf(TEXT("Zu viel zurückgegeben: %d,%02d Euro futsch."), Over / 100, Over % 100), Over == 0 ? FColor::Green : FColor::Red);
+				}
+			}
+			if (bDone)
+			{
+				Riders[Customer].Ticket = 0;
+				bSaleOpen = false;
+				Till.bOpen = false;
+				if ((Upgrades & 4) != 0 && FMath::RandBool())
+				{
+					Cash(100);
+					Tell(TEXT("Ein Kaffee dazu: 1 Euro."), FColor::Green);
 				}
 			}
 		}
 	}
-	Bus->SetTill(bSaleOpen && !bSaleCard ? SaleGiven : 0, bSaleOpen ? SaleChange : TArray<int32>(), bSaleOpen && bSaleCard);
+	SetCursor(PC, Till.bOpen);
+	Bus->bNoLook = Till.bOpen;
 
 	// Ortsgebiet: 50. Erst eine Verwarnung, dann kostet es.
 	const float Kmh = FMath::Abs(Bus->GetSpeed()) * 0.036f;
@@ -1016,7 +1064,7 @@ void ASTBGameMode::UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBu
 	}
 
 	// Frage an den Fahrer: antworten mit 1, 2 oder 3
-	if (bAtWheel && !Bus->IsBroken() && !HasCustomer())
+	if (bAtWheel && !Bus->IsBroken() && !HasCustomer() && DrunkTime <= 0.f)
 	{
 		if (QuestionOpen > 0.f)
 		{
@@ -1219,7 +1267,7 @@ void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBu
 	if (PC->WasInputKeyJustPressed(EKeys::H) && HornCooldown <= 0.f)
 	{
 		HornCooldown = 1.f;
-		Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.6f);
+		Audio->Play(ASTBAudio::Horn, (Upgrades & 2) != 0 ? TEXT("hupe3") : TEXT("hupe"), 0.6f);
 		const int32 MiaIndex = FindFigure(Mia);
 		if (MiaIndex != INDEX_NONE)
 		{
@@ -1471,6 +1519,8 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 			AtPile = i;
 		}
 	}
+	const bool bAtTeeth = TeethId >= 0 && Near(static_cast<float>(TeethAt.X), static_cast<float>(TeethAt.Y));
+	const bool bAtHen = HenId >= 0 && Near(HenX, 0.f);
 	const bool bAtStroller = StrollerState == 1 && Near(static_cast<float>(StrollerAt.X), static_cast<float>(StrollerAt.Y));
 	const bool bAtSuitcase = SuitcaseState == 1 && Near(static_cast<float>(SuitcaseAt.X), static_cast<float>(SuitcaseAt.Y));
 
@@ -1478,6 +1528,14 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 	if (bAtGoat)
 	{
 		Look = TEXT("Die Goaß! E: einfangen.");
+	}
+	else if (bAtHen)
+	{
+		Look = TEXT("Die Henne! E: fangen.");
+	}
+	else if (bAtTeeth)
+	{
+		Look = TEXT("Ein Gebiss. E: aufheben.");
 	}
 	else if (AtPile != INDEX_NONE)
 	{
@@ -1511,6 +1569,14 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 			const int32 SeppIndex = FindFigure(Sepp);
 			Speak(SeppIndex, TEXT("Passt wie die Faust aufs Aug, im Guten."), Bus);
 			AddRuf(3);
+		}
+		else if (bAtHen)
+		{
+			UseItem(1, Bus);
+		}
+		else if (bAtTeeth)
+		{
+			UseItem(0, Bus);
 		}
 		else if (AtPile != INDEX_NONE)
 		{
@@ -1761,6 +1827,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	UpdateSound(DeltaSeconds, PC, Bus);
 	UpdateCrowd(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
 	UpdateTickets(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
+	UpdateFun(DeltaSeconds, PC, Bus, OnFeetNow == nullptr);
 	if (OnFeetNow && OnFeetNow->IsInside())
 	{
 		Excused += DeltaSeconds; // Kontrollieren und Putzen zählen nicht als Verspätung

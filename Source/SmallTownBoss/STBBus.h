@@ -79,8 +79,11 @@ public:
 	void SetGoat(bool bShow, float X, float Y, float Yaw);
 	static constexpr int32 PileCount = 3; // was die Goaß hinterlässt
 	void SetPile(int32 Index, bool bShow, float X, float Y);
-	// Zahltisch neben dem Lenkrad: Geld vom Gast (Cent), dein Rückgeld, oder das Kartengerät
-	void SetTill(int32 Given, const TArray<int32>& Change, bool bCard);
+	// 0 Gebiss, 1 Henne, 2 Packerl
+	static constexpr int32 ItemCount = 3;
+	void SetItem(int32 Index, bool bShow, float X, float Y, float Yaw);
+	void SetDackel(bool bShow);    // Wackeldackel auf dem Armaturenbrett
+	bool bNoLook = false;          // beim Kassieren bleibt der Blick ruhig
 	void SetDriverView(bool bOn) { bDriverView = bOn; LookYaw = 0.f; LookPitch = 0.f; ApplyView(); }
 	void Jolt() { JoltTime = 1.f; } // Vollbremsung: alle fliegen nach vorne
 	FVector GetSeatOffset(int32 Seat) const; // relativ zum Bus
@@ -185,9 +188,17 @@ private:
 	TArray<UStaticMeshComponent*> PileParts;
 
 	UPROPERTY()
-	TArray<UStaticMeshComponent*> TillParts;
-	TArray<int32> TillValue;  // Wert in Cent, 0 = Kartengerät
-	TArray<int32> TillGiven;  // gehört zum Geld vom Gast
+	TArray<USceneComponent*> ItemRoots;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> ItemParts;
+	TArray<int32> ItemOwner;
+
+	UPROPERTY()
+	USceneComponent* DackelHead;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> DackelParts;
 
 	TArray<FSTBSeat> Seats;
 	float JoltTime = 0.f;

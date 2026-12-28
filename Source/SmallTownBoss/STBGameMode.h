@@ -5,6 +5,7 @@
 #include "STBGameMode.generated.h"
 
 class ASTBBus;
+class ASTBHud;
 class ASTBWalker;
 class ASTBAudio;
 class ADirectionalLight;
@@ -30,8 +31,21 @@ struct FSTBRider
 	int32 LookSeat = -1;   // mit wem er gerade redet
 	float Awake = 25.f; // nur für den Nachtschwärmer: bis er einschläft
 	float Chatter = 8.f;
+	int32 Id = 0;          // bleibt gleich, auch wenn der Sitz neu vergeben wird
 	int32 Ticket = 0;      // 0 bezahlt, 1 will gerade zahlen, 2 Schwarzfahrer
 	bool bChecked = false; // schon kontrolliert
+};
+
+// Was der Münzautomat gerade zeigt (Beträge in Cent)
+struct FSTBTill
+{
+	bool bOpen = false;
+	bool bCard = false;
+	int32 Price = 0;
+	int32 Given = 0;
+	int32 Sum = 0;          // schon hingelegtes Rückgeld
+	FString Title;
+	TArray<int32> Coins;
 };
 
 // Ein laufendes Gespräch zwischen zwei Gästen
@@ -52,6 +66,7 @@ class ASTBGameMode : public AGameModeBase
 
 public:
 	ASTBGameMode();
+	const FSTBTill& GetTill() const { return Till; }
 	virtual void StartPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
@@ -95,12 +110,43 @@ private:
 
 	// Fahrscheine
 	bool bSaleOpen = false;
-	int32 SalePrice = 0;
-	int32 SaleGiven = 0;           // alle Beträge hier in Cent
-	bool bSaleCard = false;
 	float SaleTime = 0.f;          // wie lange der Gast schon wartet
-	TArray<int32> SaleChange;      // hingelegtes Rückgeld
+	FSTBTill Till;
 	int32 TillCents = 0;           // Münzrest in der Kassa
+	bool bCursor = false;
+
+	// Ereignisse während der Fahrt
+	float EventTime = 45.f;
+	int32 LastEvent = -1;
+	int32 TeethId = -1;          // wem das Gebiss gehört, -1 = keins verloren
+	FVector2D TeethAt;
+	int32 HenId = -1;            // wem die Henne gehört
+	float HenTime = 0.f;
+	float HenX = 0.f;
+	float DrunkTime = 0.f;
+	int32 DrunkId = -1;
+	float BellTime = 0.f;          // Haltewunsch läuft
+	int32 BellId = -1;
+	float NextBell = 70.f;
+	int32 ParcelStop = -1;         // Packerl für diese Haltestelle
+	float LateTime = 0.f;          // Nachzügler läuft noch
+
+	// Bus-Ausbau: 1 Dackel, 2 Dreiklanghupe, 4 Kaffeemaschine
+	int32 Upgrades = 0;
+	bool bShop = false;
+
+	void SetCursor(APlayerController* PC, bool bOn);
+	void UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
+	void StartRequest(ASTBBus* Bus);
+	void CheckParcel(int32 StopIndex, ASTBBus* Bus);
+	bool UseItem(int32 Item, ASTBBus* Bus);
+	void ResetFun(ASTBBus* Bus);
+	void UpdateShop(APlayerController* PC);
+	int32 RandomAdult() const;
+	int32 RiderById(int32 Id) const;
+	int32 NextRiderId = 1;
+	void Cash(int32 Cents);
+	int32 NextStopIndex() const; // nächster Halt laut Fahrplan, -1 = keiner
 	int32 ControlSeat = -1;        // wer gerade ohne Fahrschein erwischt wurde
 	float ControlTime = 0.f;
 	float FastTime = 0.f;          // wie lange schon zu schnell

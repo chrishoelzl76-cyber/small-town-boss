@@ -188,6 +188,9 @@ void ASTBGameMode::LoadGame()
 
 void ASTBGameMode::NewGame()
 {
+	Upgrades = 0;
+	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
 	// Startwerte je Geschichte (Tab "Zahlen")
 	Day = 1;
 	Account = StoryId == 0 ? 500 : StoryId == 1 ? 200 : 500000;
@@ -474,7 +477,7 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	Wipes = 0;
 	bSaleOpen = false;
 	TillCents = 0;
-	Bus->SetTill(0, TArray<int32>(), false);
+	ResetFun(Bus);
 	ControlTime = 0.f;
 	FastTime = 0.f;
 	bSpeedWarned = false;
@@ -546,6 +549,11 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 
 void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 {
+	bShop = false;
+	SetCursor(PC, false);
+	Till.bOpen = false;
+	bSaleOpen = false;
+	Bus->bNoLook = false;
 	Phase = 0;
 	bNewGameArmed = false;
 	bOutside = false;
@@ -645,6 +653,11 @@ FString ASTBGameMode::ClockText(float Seconds) const
 {
 	const int32 Minutes = Routes[Route].StartHour * 60 + static_cast<int32>(Seconds * MinutesPerSecond);
 	return FString::Printf(TEXT("%02d:%02d"), (Minutes / 60) % 24, Minutes % 60);
+}
+
+int32 ASTBGameMode::NextStopIndex() const
+{
+	return Progress < Routes[Route].Count ? Routes[Route].Stops[Progress] : -1;
 }
 
 void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
@@ -855,17 +868,29 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		GEngine->ClearOnScreenDebugMessages();
 	}
 
+	if (bAtPC && bShop)
+	{
+		UpdateShop(PC);
+		return;
+	}
+	bShop = false;
 	const int32 ToSaturday = (6 - (Day - 1) % 6) - 1;
 	const int32 Week = (Day - 1) / 6 + 1;
 	if (bAtPC)
 	{
-		const FString Menu = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
+		const FString Menu = FString::Printf(TEXT("DEIN PC, Tag %d (Woche %d)\nKonto:  %d Euro      Schulden:  %d Euro      Ruf:  %d\nBankrate am Samstag:  %d Euro  (noch %d Tage davor)\n\nRoute wählen:\n  1  %s: %s, %d Euro\n  2  %s: %s, %d Euro\n  3  %s: %s, %d Euro\n\n4  Bus ausbauen\n\nE: zurück      (Zweimal ENTF: neues Spiel)"),
 			Day, Week, Account, Debt, Ruf, FMath::Min(Debt, Arrears + WeekRate(Week)), ToSaturday,
 			Routes[0].Name, Routes[0].Info, Routes[0].Pay,
 			Routes[1].Name, Routes[1].Info, Routes[1].Pay,
 			Routes[2].Name, Routes[2].Info, Routes[2].Pay);
 		GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Menu, true, FVector2D(1.4f, 1.4f));
 
+		if (PC->WasInputKeyJustPressed(EKeys::Four))
+		{
+			bShop = true;
+			GEngine->ClearOnScreenDebugMessages();
+			return;
+		}
 		if (PC->WasInputKeyJustPressed(EKeys::Delete))
 		{
 			if (bNewGameArmed)

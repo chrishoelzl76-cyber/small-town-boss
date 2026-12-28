@@ -213,35 +213,48 @@ ASTBBus::ASTBBus()
 	Goat(TEXT("GoatLegC"), FVector(-18, -8, -58), FVector(7, 7, 22), Fur);
 	Goat(TEXT("GoatLegD"), FVector(-18, 8, -58), FVector(7, 7, 22), Fur);
 
-	// Zahltisch: Scheine sind flache Rechtecke, Münzen runde Scheiben
+	// Verlorene Sachen und Gepäck
 	{
-		const FLinearColor Five(0.25f, 0.35f, 0.3f);
-		const FLinearColor Ten(0.55f, 0.08f, 0.06f);
-		const FLinearColor Twenty(0.05f, 0.15f, 0.55f);
-		const FLinearColor Silver(0.6f, 0.62f, 0.65f);
-		const FLinearColor Gold(0.75f, 0.52f, 0.08f);
-		const FLinearColor Copper(0.55f, 0.3f, 0.06f);
-		auto Till = [&](const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape, int32 Value, bool bGiven)
+		const FLinearColor Pink(0.7f, 0.18f, 0.2f);
+		const FLinearColor White(0.85f, 0.83f, 0.75f);
+		const FLinearColor Feather(0.35f, 0.13f, 0.03f);
+		const FLinearColor Comb(0.8f, 0.02f, 0.01f);
+		const FLinearColor Beak(0.85f, 0.55f, 0.03f);
+		const FLinearColor Card(0.3f, 0.17f, 0.06f);
+		for (int32 i = 0; i < ItemCount; ++i)
 		{
-			UStaticMeshComponent* Part = AddPart(FName(*FString::Printf(TEXT("Till%d"), TillParts.Num())), Chassis, Offset, Size, Color, Shape);
-			Part->SetCastShadow(false);
-			TillParts.Add(Part);
-			TillValue.Add(Value);
-			TillGiven.Add(bGiven);
+			USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(FName(*FString::Printf(TEXT("Item%d"), i)));
+			Root->SetupAttachment(Chassis);
+			ItemRoots.Add(Root);
+		}
+		auto Piece = [&](int32 Holder, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape)
+		{
+			ItemParts.Add(AddPart(FName(*FString::Printf(TEXT("ItemPart%d"), ItemParts.Num())), ItemRoots[Holder], Offset, Size, Color, Shape));
+			ItemOwner.Add(Holder);
 		};
-		// Geld vom Gast, hintere Reihe
-		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Five, Cube.Object, 500, true);
-		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Ten, Cube.Object, 1000, true);
-		Till(FVector(398, -14, 31), FVector(8, 17, 0.6f), Twenty, Cube.Object, 2000, true);
-		// dein Rückgeld, vordere Reihe
-		for (int32 i = 0; i < 4; ++i) { Till(FVector(387, -34.f + i * 2.f, 29.f + i * 0.7f), FVector(8, 15, 0.6f), Five, Cube.Object, 500, false); }
-		for (int32 i = 0; i < 5; ++i) { Till(FVector(385, -18, 29.f + i * 1.1f), FVector(7, 7, 1), Silver, Cylinder.Object, 200, false); }
-		for (int32 i = 0; i < 3; ++i) { Till(FVector(385, -9, 29.f + i * 1.1f), FVector(6, 6, 1), Gold, Cylinder.Object, 100, false); }
-		for (int32 i = 0; i < 3; ++i) { Till(FVector(385, -1, 29.f + i * 1.1f), FVector(5, 5, 1), Copper, Cylinder.Object, 50, false); }
-		// Kartengerät mit Karte
-		Till(FVector(392, -14, 31), FVector(16, 12, 5), FLinearColor(0.01f, 0.01f, 0.012f), Cube.Object, 0, false);
-		Till(FVector(394, -14, 34), FVector(6, 9, 0.5f), FLinearColor(0.1f, 0.8f, 0.3f), Cube.Object, 0, false);
-		Till(FVector(384, -14, 36), FVector(9, 14, 0.5f), Twenty, Cube.Object, 0, false);
+		Piece(0, FVector(0, 0, -67), FVector(14, 18, 4), Pink, Sphere.Object);
+		Piece(0, FVector(3, 0, -64), FVector(7, 14, 3), White, Cube.Object);
+		Piece(1, FVector(0, 0, -50), FVector(34, 24, 24), Feather, Sphere.Object);
+		Piece(1, FVector(16, 0, -34), FVector(14, 14, 14), Feather, Sphere.Object);
+		Piece(1, FVector(16, 0, -25), FVector(8, 3, 7), Comb, Cube.Object);
+		Piece(1, FVector(25, 0, -35), FVector(8, 5, 4), Beak, Cube.Object);
+		Piece(1, FVector(-18, 0, -42), FVector(12, 10, 18), Feather, Cube.Object);
+		Piece(1, FVector(2, -6, -65), FVector(3, 3, 10), Beak, Cube.Object);
+		Piece(1, FVector(2, 6, -65), FVector(3, 3, 10), Beak, Cube.Object);
+		Piece(2, FVector(0, 0, -56), FVector(40, 32, 26), Card, Cube.Object);
+		Piece(2, FVector(0, 0, -56), FVector(41, 4, 27), White, Cube.Object);
+
+		// Wackeldackel
+		const FLinearColor Fur2(0.25f, 0.09f, 0.02f);
+		const FLinearColor Dark(0.02f, 0.01f, 0.005f);
+		DackelParts.Add(AddPart(TEXT("DackelBody"), Chassis, FVector(428, -22, 27), FVector(8, 22, 9), Fur2, Cube.Object));
+		DackelHead = CreateDefaultSubobject<USceneComponent>(TEXT("DackelHead"));
+		DackelHead->SetupAttachment(Chassis);
+		DackelHead->SetRelativeLocation(FVector(428, -11, 33));
+		DackelParts.Add(AddPart(TEXT("DackelSkull"), DackelHead, FVector(0, 3, 3), FVector(8, 9, 8), Fur2, Sphere.Object));
+		DackelParts.Add(AddPart(TEXT("DackelEarA"), DackelHead, FVector(-4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
+		DackelParts.Add(AddPart(TEXT("DackelEarB"), DackelHead, FVector(4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
+		DackelParts.Add(AddPart(TEXT("DackelNose"), DackelHead, FVector(0, 8, 3), FVector(3, 3, 3), Dark, Sphere.Object));
 	}
 
 	// Haufen der Goaß, samt Dampf darüber
@@ -327,7 +340,11 @@ void ASTBBus::BeginPlay()
 	SetInterior(false);
 	SetPassengers(TArray<FSTBSeat>());
 	SetGoat(false, 0.f, 0.f, 0.f);
-	SetTill(0, TArray<int32>(), false);
+	for (int32 i = 0; i < ItemCount; ++i)
+	{
+		SetItem(i, false, 0.f, 0.f, 0.f);
+	}
+	SetDackel(false);
 	for (int32 i = 0; i < PileCount; ++i)
 	{
 		SetPile(i, false, 0.f, 0.f);
@@ -671,31 +688,29 @@ void ASTBBus::SetPile(int32 Index, bool bShow, float X, float Y)
 	}
 }
 
-void ASTBBus::SetTill(int32 Given, const TArray<int32>& Change, bool bCard)
+void ASTBBus::SetItem(int32 Index, bool bShow, float X, float Y, float Yaw)
 {
-	TArray<int32> Left = Change;
-	for (int32 i = 0; i < TillParts.Num(); ++i)
+	if (!ItemRoots.IsValidIndex(Index))
 	{
-		bool bShow = false;
-		if (TillValue[i] == 0)
-		{
-			bShow = bCard;
-		}
-		else if (TillGiven[i])
-		{
-			bShow = TillValue[i] == Given;
-		}
-		else
-		{
-			const int32 Found = Left.Find(TillValue[i]);
-			if (Found != INDEX_NONE)
-			{
-				Left.RemoveAt(Found);
-				bShow = true;
-			}
-		}
-		TillParts[i]->SetVisibility(bShow && bDriverView && !bInterior);
+		return;
 	}
+	ItemRoots[Index]->SetRelativeLocationAndRotation(FVector(X, Y, 0.f), FRotator(0.f, Yaw, 0.f));
+	for (int32 i = 0; i < ItemParts.Num(); ++i)
+	{
+		if (ItemOwner[i] == Index)
+		{
+			ItemParts[i]->SetVisibility(bShow && ShowsInside());
+		}
+	}
+}
+
+void ASTBBus::SetDackel(bool bShow)
+{
+	for (UStaticMeshComponent* Part : DackelParts)
+	{
+		Part->SetVisibility(bShow && ShowsInside());
+	}
+	DackelHead->SetRelativeRotation(FRotator(0.f, 0.f, FMath::Sin(Clock * 7.f) * (FMath::Abs(Speed) > 30.f ? 14.f : 3.f)));
 }
 
 void ASTBBus::ApplyView()
@@ -758,7 +773,10 @@ void ASTBBus::Tick(float DeltaSeconds)
 
 	float MouseX = 0.f;
 	float MouseY = 0.f;
-	PC->GetInputMouseDelta(MouseX, MouseY);
+	if (!bNoLook)
+	{
+		PC->GetInputMouseDelta(MouseX, MouseY);
+	}
 	LookYaw = FMath::UnwindDegrees(LookYaw + MouseX * 2.5f);
 	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f, -40.f, 40.f);
 	DriverCamera->SetRelativeRotation(FRotator(-6.f + LookPitch, LookYaw, 0.f));
