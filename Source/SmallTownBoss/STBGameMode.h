@@ -133,6 +133,9 @@ private:
 	int32 Progress = 0;    // geschaffte Halte
 	int32 DayRides = 0;
 	float ShiftSeconds = 0.f;
+	TArray<float> Timetable; // Sollzeit je Halt, in Sekunden seit Schichtbeginn
+	float Excused = 0.f;     // Pannenzeit zählt nicht als Verspätung
+	int32 OnTime = 0;        // pünktliche Halte heute
 	float EndArmed = 0.f;
 	bool bNightOverride = false;
 	bool bNewGameArmed = false;
@@ -155,7 +158,8 @@ private:
 	void NewGame();
 	void LoadGame();
 	void SaveGame() const;
-	void CountStop(int32 StopIndex);
+	void CountStop(int32 StopIndex, ASTBBus* Bus);
+	FString ClockText(float Seconds) const;
 
 	void UpdateCrowd(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	float Chatter(int32 RiderIndex, const FString& Text, int32 VoiceId, int32 Slot, ASTBBus* Bus);

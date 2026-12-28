@@ -34,7 +34,11 @@ namespace
 		{ TEXT("Nachtlinie"), TEXT("Nacht, Diebe und Franzi"), 20, 1400, 6, { 0, 1, 2, 3, 0, 1 } },
 	};
 
-	constexpr float MinutesPerSecond = 2.f; // Spieluhr
+	constexpr float MinutesPerSecond = 0.5f; // Spieluhr: 1 Sekunde = eine halbe Minute
+
+	// Fahrplan: so schnell muss man im Schnitt sein, dazu Zeit zum Halten (zum Nachstellen)
+	constexpr float PlanSpeed = 700.f; // cm je Sekunde, etwa 25 km/h
+	constexpr float PlanStop = 10.f;   // Sekunden je Halt
 	const FVector RoomAt(-7000.f, -7000.f, 0.f);
 
 	// Wochenrate für Opas Schulden (Tab "Zahlen")
@@ -271,21 +275,67 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	EndArmed = 0.f;
 	bNightOverride = false;
 	Phase = 1;
+	Excused = 0.f;
+	OnTime = 0;
+	// Fahrplan aus den Wegen entlang der Straßen berechnen
+	Timetable.Reset();
+	FVector From = Bus->GetActorLocation();
+	float Time = 0.f;
+	for (int32 i = 0; i < Routes[Route].Count; ++i)
+	{
+		const FVector To = Stops[Routes[Route].Stops[i]].Location;
+		Time += static_cast<float>(FMath::Abs(To.X - From.X) + FMath::Abs(To.Y - From.Y)) / PlanSpeed + PlanStop;
+		Timetable.Add(Time);
+		From = To;
+	}
 	// Am ersten Tag kommt die Panne früh, sonst zufällig oder gar nicht.
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
 	Bus->bParked = false;
 	PC->SetViewTarget(Bus);
 	GEngine->ClearOnScreenDebugMessages();
 	SetNightTime(Routes[Route].StartHour >= 20, Bus);
-	Tell(FString::Printf(TEXT("%s: Fahr die Halte in der Reihenfolge ab. Der grüne Turm zeigt den nächsten."), Routes[Route].Name), FColor::Green);
+	Tell(FString::Printf(TEXT("%s: Fahr die Halte der Reihe nach und halte den Fahrplan ein. Der grüne Turm zeigt den nächsten."), Routes[Route].Name), FColor::Green);
 }
 
-void ASTBGameMode::CountStop(int32 StopIndex)
+FString ASTBGameMode::ClockText(float Seconds) const
 {
-	if (Phase == 1 && Progress < Routes[Route].Count && Routes[Route].Stops[Progress] == StopIndex)
+	const int32 Minutes = Routes[Route].StartHour * 60 + static_cast<int32>(Seconds * MinutesPerSecond);
+	return FString::Printf(TEXT("%02d:%02d"), (Minutes / 60) % 24, Minutes % 60);
+}
+
+void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
+{
+	if (Phase != 1 || Progress >= Routes[Route].Count || Routes[Route].Stops[Progress] != StopIndex || !Timetable.IsValidIndex(Progress))
 	{
-		++Progress;
-		Tell(Progress >= Routes[Route].Count ? TEXT("Letzter Halt geschafft!") : TEXT("Halt geschafft."), FColor::Green);
+		return;
+	}
+	const float Late = ShiftSeconds - Excused - Timetable[Progress];
+	++Progress;
+	if (Late <= 0.f)
+	{
+		// Pünktlich: jeder im Bus gibt 2 Euro
+		++OnTime;
+		Money += Riders.Num() * 2;
+		AddRuf(1);
+		Tell(FString::Printf(TEXT("Pünktlich! Trinkgeld: %d Euro"), Riders.Num() * 2), FColor::Green);
+	}
+	else if (Late <= 8.f)
+	{
+		Tell(TEXT("Knapp. Gerade noch ohne Ärger."), FColor::Yellow);
+	}
+	else
+	{
+		AddRuf(-2);
+		Tell(FString::Printf(TEXT("%d Minuten zu spät!"), FMath::RoundToInt(Late * MinutesPerSecond)), FColor::Red);
+		if (Riders.Num() > 0)
+		{
+			const int32 Grumpy = FMath::RandRange(0, Riders.Num() - 1);
+			Speak(Grumpy, Figures[Riders[Grumpy].Figure].Angry[FMath::RandRange(0, 2)], Bus);
+		}
+		for (int32 i = 0; i < Riders.Num(); ++i)
+		{
+			Annoy(i, 1, Bus);
+		}
 	}
 }
 
@@ -295,6 +345,10 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 	ShiftSeconds += DeltaSeconds;
 	const int32 Minutes = Today.StartHour * 60 + static_cast<int32>(ShiftSeconds * MinutesPerSecond);
 	const int32 Hour = (Minutes / 60) % 24;
+	if (Bus->IsBroken())
+	{
+		Excused += DeltaSeconds;
+	}
 
 	// Z schaltet Tag und Nacht zum Ausprobieren um.
 	if (PC->WasInputKeyJustPressed(EKeys::Z))
@@ -308,6 +362,7 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 	}
 
 	FString Next = TEXT("Alle Halte geschafft. Bleib stehen und drück ENTER für Feierabend.");
+	FColor Color = FColor::Green;
 	if (Progress < Today.Count)
 	{
 		const FSTBStop& Stop = Stops[Today.Stops[Progress]];
@@ -317,13 +372,17 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		}
 		const FVector Local = Bus->GetActorTransform().InverseTransformPosition(Stop.Location);
 		const TCHAR* Way = Local.X < -600.f ? TEXT("hinter dir") : Local.Y > FMath::Abs(Local.X) * 0.4f ? TEXT("rechts") : Local.Y < -FMath::Abs(Local.X) * 0.4f ? TEXT("links") : TEXT("geradeaus");
-		Next = FString::Printf(TEXT("Nächster Halt: %s, %d m %s  (%d von %d geschafft)"), *Stop.Name, FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Bus->GetActorLocation(), Stop.Location)) / 100.f), Way, Progress, Today.Count);
+		const float Left = Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused - ShiftSeconds : 0.f;
+		const FString Due = ClockText(Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused : 0.f);
+		const int32 Gap = FMath::RoundToInt(FMath::Abs(Left) * MinutesPerSecond);
+		Color = Left < 0.f ? FColor::Red : Left < 8.f ? FColor::Yellow : FColor::Green;
+		Next = FString::Printf(TEXT("Nächster Halt: %s, %d m %s.  Plan %s, %s %d min  (%d von %d geschafft)"), *Stop.Name, FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Bus->GetActorLocation(), Stop.Location)) / 100.f), Way, *Due, Left < 0.f ? TEXT("zu spät seit") : TEXT("noch"), Gap, Progress, Today.Count);
 	}
 	else if (Marker)
 	{
 		Marker->SetActorLocation(FVector(0.f, 0.f, -500.f));
 	}
-	GEngine->AddOnScreenDebugMessage(8, 0.f, FColor::Green, FString::Printf(TEXT("Tag %d, %02d:%02d Uhr.  %s"), Day, Hour, Minutes % 60, *Next));
+	GEngine->AddOnScreenDebugMessage(8, 0.f, Color, FString::Printf(TEXT("Tag %d, %02d:%02d Uhr.  %s"), Day, Hour, Minutes % 60, *Next));
 
 	// ENTER: Feierabend. Vor dem letzten Halt nur nach zweimal Drücken.
 	EndArmed = FMath::Max(0.f, EndArmed - DeltaSeconds);
@@ -347,15 +406,16 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Contract = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
 	const int32 Tickets = DayRides * 30; // jeder Fahrgast steht für viele über den ganzen Tag
 	const int32 Cash = Money;            // Kassa samt Trinkgeld, abzüglich Ersatzteile
-	const int32 Income = Contract + Tickets + Cash;
+	const int32 Punctual = 200 * OnTime / Today.Count;
+	const int32 Income = Contract + Tickets + Cash + Punctual;
 	const int32 Diesel = 150;
 	const int32 Fixed = 250;
 	const int32 Taxes = FMath::Max(0, Income) / 10;
 	const int32 Profit = Income - Diesel - Fixed - Taxes;
 	Account += Profit;
 
-	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (%s)\n\nGemeindeauftrag (%d von %d Halten):  %d Euro\nFahrkarten den Tag über:  %d Euro\nKassa und Trinkgeld:  %d Euro\nDiesel:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
-		Day, Today.Name, FMath::Min(Progress, Today.Count), Today.Count, Contract, Tickets, Cash, Diesel, Fixed, Taxes, Profit);
+	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (%s)\n\nGemeindeauftrag (%d von %d Halten):  %d Euro\nFahrkarten den Tag über:  %d Euro\nPünktlichkeit (%d von %d):  %d Euro\nKassa und Trinkgeld:  %d Euro\nDiesel:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
+		Day, Today.Name, FMath::Min(Progress, Today.Count), Today.Count, Contract, Tickets, OnTime, Today.Count, Punctual, Cash, Diesel, Fixed, Taxes, Profit);
 
 	// Samstag: Kostgeld und Bankrate
 	if (Day % 6 == 0)

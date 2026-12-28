@@ -504,6 +504,8 @@ void ASTBGameMode::Board(int32 StopIndex, ASTBBus* Bus)
 
 void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 {
+	CountStop(StopIndex, Bus); // Fahrplan: pünktlich oder zu spät
+
 	int32 Paid = 0;
 	int32 Tips = 0;
 	FString Thanks;
@@ -536,7 +538,6 @@ void ASTBGameMode::Arrive(int32 StopIndex, ASTBBus* Bus)
 	{
 		GEngine->AddOnScreenDebugMessage(6, 5.f, FColor::Green, FString::Printf(TEXT("%s  (Trinkgeld %d Euro)"), *Thanks, Tips));
 	}
-	CountStop(StopIndex);
 	Board(StopIndex, Bus);
 }
 
