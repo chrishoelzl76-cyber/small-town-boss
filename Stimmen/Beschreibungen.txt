@@ -1,0 +1,69 @@
+﻿STIMMEN SELBER MACHEN (Voice Design)
+
+Auf elevenlabs.io: Voices, My Voices, Add a new voice, Voice Design.
+1. Beschreibung in das erste Feld kopieren.
+2. Probetext in das Feld fuer den Text kopieren.
+3. Erzeugen, die drei Vorschlaege anhoeren.
+4. Die beste speichern und GENAU so nennen wie oben in der Zeile (zum Beispiel Resi).
+Starter hat 10 Plaetze, deshalb sind es 10 Stimmen. Fange mit Resi an und hoere, ob der Dialekt passt.
+Jedes Erzeugen kostet so viele Credits wie der Probetext Zeichen hat.
+
+=== Name: Resi   (Oma Resi) ===
+Beschreibung:
+An old Austrian woman around 80. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Warm, slightly shaky, cheeky grandmother voice, speaking slowly.
+Probetext:
+Jessas, Bua, wia schaust denn du scho wieda aus? Hock di her, i hob da a Supp'n gwärmt. Und dass ma ja ned wieda mit dem Bus davorennst!
+
+=== Name: Monika   (Mama Monika) ===
+Beschreibung:
+An Austrian mother around 50. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Caring but strict, quick and energetic.
+Probetext:
+Host du heit scho wos gessn? Na, natürli ned. Und dei Zimmer schaut aus, ois wia wenn a Goaß durchgrennt waar. Ramm des bitte zamm!
+
+=== Name: Josef   (Papa Josef) ===
+Beschreibung:
+An Austrian father around 55. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Deep, calm, dry humour, speaks little and slowly.
+Probetext:
+Na servas. Des Gschäft rennt ned von alloa, gö? I sog nix, i hob nix gsogt. Owa wann da Bus wieda steht, donn hoist eahm du söba.
+
+=== Name: Sepp   (Bauer Sepp) ===
+Beschreibung:
+An old Austrian farmer around 70. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Rough, gravelly, loud and grumpy.
+Probetext:
+Kruzifix no amoi! Fohr ned so wia a Deppata, meine Eier san hin! Frühers is da Bus pünktli kemma, do hot's sowos ned gem!
+
+=== Name: Gruber   (Frau Gruber) ===
+Beschreibung:
+An Austrian woman around 60. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Sharp, nosy village gossip, high and fast.
+Probetext:
+Ham S' des scho ghört? Die vom Wirtn drobn hot an neichn Freind. I sog's jo ned weida, owa komisch is des scho, oder wos moanan Sie?
+
+=== Name: Karl   (Postler Karl) ===
+Beschreibung:
+An Austrian man around 45. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Friendly, comfortable, chatty postman.
+Probetext:
+Griaß di! Schens Weda heit, ha? I fohr nur bis zum Kirchenplotz, donn muaß i die Post austrogn. Wennst wos brauchst, sogst as hoit.
+
+=== Name: Kevin   (Student Kevin) ===
+Beschreibung:
+A young Austrian man around 22. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Laid back, sleepy, mumbling student.
+Probetext:
+Oida, is des zach heit. I hob die gonze Nocht glernt, na guat, a bissl zumindest. Konnst mi bei da Uni außeloss'n? Bitte, danke, passt.
+
+=== Name: Nicole   (Friseurin Nicole) ===
+Beschreibung:
+An Austrian woman around 30. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Bright, lively, talkative hairdresser.
+Probetext:
+Na geh, deine Hoar! Kumm bitte amoi bei mir vorbei, des konn ma so ned loss'n. I moch da an Sonderpreis, owa nur weilst du's bist.
+
+=== Name: Franzi   (Saenger Franzi) ===
+Beschreibung:
+An Austrian man around 50. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Hoarse, jovial, slightly tipsy folk singer with a sing-song delivery.
+Probetext:
+Hollareidulijö! A Liadl geht no, a Liadl geht no eini! Fohrer, drah di ned um, i sing da wos, do wirst schaun. Wo is eigentli mei Huat?
+
+=== Name: Mia   (Mia und Zurufe Kind) ===
+Beschreibung:
+A cartoon child character for an animated comedy. Speaks German with a thick Upper Austrian dialect, like a native from a small village. High, bright, cheeky and excited.
+Probetext:
+Sind ma scho do? Mir is so fad! Schau amoi, do draußn steht a Goaß auf da Stroßn! Derf i auf die Hupn druck'n? Nur a oanzigs Moi, bitte!

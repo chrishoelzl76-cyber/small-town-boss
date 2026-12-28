@@ -10,26 +10,26 @@ $wahlDatei = Join-Path $hier 'wahl.csv'
 
 if (-not (Test-Path $audio)) { Write-Host "Der Ordner Audio fehlt. Bitte Stimmen nach C:\Unreal\SmallTownBoss entpacken." -ForegroundColor Red; return }
 
-# Rolle, Name, Vorschlaege aus der Voice Library (Name=ID), Zusatzsuche (Geschlecht, Alter)
+# Rolle, Figur, Namen deiner Stimmen (die erste vorhandene wird vorgeschlagen)
 $rollen = [ordered]@{
-  '0'  = @('Oma Resi', 'Melissa=paJLeKT4SGdqKEMFGc6U', 'female,old')
-  '1'  = @('Mama Monika', 'Louisa=1iF3vHdwHKuVKSPDK23Z;Kerstin=NVSsZwbSE09CUqFt7WmS', '')
-  '2'  = @('Papa Josef', 'Dieter=cLemPw4efsDYbUMhZbhl;Stephan=IWm8DnJ4NGjFI7QAM5lM', '')
-  '3'  = @('Bauer Sepp', 'Michael Danisch=87AwpS6yC86wa2WglbsK;Helmut=5KvpaGteYkNayiswuX2h', 'male,old')
-  '4'  = @('Frau Gruber', 'Mila=dCnu06FiOZma2KVNUoPZ;Julia=5XpnZmJA35ZNSAZfsjaz', '')
-  '5'  = @('Postler Karl', 'Anton=Ay1WwRHxUsu3hEeAp8JZ;Peter=wDnxGeJ6u1xICsO4Agdh', '')
-  '6'  = @('Student Kevin', 'Ben=aTTiK3YzK3dXETpuDE2h;Juan=lx8LAX2EUAKftVz0Dk5z', '')
-  '7'  = @('Friseurin Nicole', 'Susi=v3V1d2rk6528UrLKRuy8;Ava=AnvlJBAqSLDzEevYr9Ap', '')
-  '8'  = @('Mia (Kind)', 'Lolo=vTJTqNHBdjAKhdigDXCC;Alice=3BJlzlfZWFVNGCc1ha9m', '')
-  '9'  = @('Schulbub Tobi', 'Ela=NE7AIW5DoJ7lUosXV2KR;Lolo=vTJTqNHBdjAKhdigDXCC', '')
-  '10' = @('Fahrgast', 'Markus=bVOjN7kZvgHpaTG6B3zK;Manuel=s5Ck9ZGHGnX8GsAkilrd', '')
-  '11' = @('Ein Fremder', 'Horst=YgfD7xnpDbkAqDwKKlOz;Leo=czb8zR3V35utWZxvKd9a', '')
-  '12' = @('Saenger Franzi', 'Lucius=ekJ0doQ5Wa25P7W5HCj7;Horst=YgfD7xnpDbkAqDwKKlOz', '')
-  '80' = @('Zurufe Mann', 'Markus=bVOjN7kZvgHpaTG6B3zK;Dieter=cLemPw4efsDYbUMhZbhl', '')
-  '81' = @('Zurufe Frau', 'Kerstin=NVSsZwbSE09CUqFt7WmS;Louisa=1iF3vHdwHKuVKSPDK23Z', '')
-  '82' = @('Zurufe Kind', 'Lolo=vTJTqNHBdjAKhdigDXCC;Ela=NE7AIW5DoJ7lUosXV2KR', '')
-  '90' = @('Du (Fahrer)', 'Manuel=s5Ck9ZGHGnX8GsAkilrd;Stephan=IWm8DnJ4NGjFI7QAM5lM', '')
-  '91' = @('Radio', 'Max=xvJlFDEsGD0zHqHqKFVJ;Anton=Ay1WwRHxUsu3hEeAp8JZ', '')
+  '0'  = @('Oma Resi', 'Resi')
+  '1'  = @('Mama Monika', 'Monika')
+  '2'  = @('Papa Josef', 'Josef')
+  '3'  = @('Bauer Sepp', 'Sepp')
+  '4'  = @('Frau Gruber', 'Gruber')
+  '5'  = @('Postler Karl', 'Karl')
+  '6'  = @('Student Kevin', 'Kevin')
+  '7'  = @('Friseurin Nicole', 'Nicole')
+  '8'  = @('Mia (Kind)', 'Mia')
+  '9'  = @('Schulbub Tobi', 'Tobi;Mia')
+  '10' = @('Fahrgast', 'Fahrgast;Karl')
+  '11' = @('Ein Fremder', 'Fremder;Josef')
+  '12' = @('Saenger Franzi', 'Franzi')
+  '80' = @('Zurufe Mann', 'Sepp')
+  '81' = @('Zurufe Frau', 'Gruber')
+  '82' = @('Zurufe Kind', 'Mia')
+  '90' = @('Du (Fahrer)', 'Fahrer;Kevin')
+  '91' = @('Radio', 'Radio;Josef')
 }
 
 Write-Host ""
@@ -54,52 +54,58 @@ function Suche($abfrage) {
 # Stimme je Rolle waehlen (wird gemerkt)
 $wahl = @{}
 if (Test-Path $wahlDatei) { Import-Csv $wahlDatei | ForEach-Object { $wahl[$_.rolle] = $_.id } }
-$offen = @($rollen.Keys | Where-Object { -not $wahl[$_] })
-if ($offen.Count -gt 0) {
+$neuWaehlen = @($rollen.Keys | Where-Object { -not $wahl[$_] }).Count -gt 0
+if (-not $neuWaehlen) { $neuWaehlen = (Read-Host "Stimmen neu waehlen? J oder N") -eq 'j' }
+if ($neuWaehlen) {
   Write-Host ""; Write-Host "Ich hole die Hoerproben (kostet nichts) ..."
-  $liste = @{}
+  # Zuerst deine eigenen Stimmen, dann Dialektstimmen aus der Library
+  $kandidaten = @($eigene | Where-Object { $_.category -ne 'premade' } | Sort-Object name)
+  $anzahlEigene = $kandidaten.Count
+  foreach ($akzent in 'austrian', 'bavarian') {
+    foreach ($k in (Suche "page_size=30&language=de&accent=$akzent")) {
+      if (-not ($kandidaten | Where-Object { $_.voice_id -eq $k.voice_id })) { $kandidaten += $k }
+    }
+  }
+  if ($kandidaten.Count -eq 0) { Write-Host "Keine Stimme gefunden. Speichere zuerst Stimmen unter My Voices." -ForegroundColor Red; return }
   $html = '<!doctype html><meta charset="utf-8"><title>Stimmen anhoeren</title><body style="font-family:sans-serif;max-width:700px;margin:auto">'
-  foreach ($r in $offen) {
-    $kandidaten = @()
-    foreach ($paar in $rollen[$r][1].Split(';')) {
-      $name, $id = $paar.Split('=')
-      $treffer = Suche ("page_size=100&search=" + [uri]::EscapeDataString($name)) | Where-Object { $_.voice_id -eq $id } | Select-Object -First 1
-      if ($treffer) { $kandidaten += $treffer }
-    }
-    if ($rollen[$r][2]) {
-      $g, $alter = $rollen[$r][2].Split(',')
-      $kandidaten += @(Suche "page_size=6&language=de&gender=$g&age=$alter" | Where-Object { $k = $_.voice_id; -not ($kandidaten | Where-Object { $_.voice_id -eq $k }) })
-    }
-    if ($kandidaten.Count -eq 0) { $kandidaten = @(Suche "page_size=6&language=de") }
-    $liste[$r] = $kandidaten
-    $html += "<h2>$($rollen[$r][0])</h2>"
-    $n = 0
-    foreach ($k in $kandidaten) {
-      $n++
-      $html += "<p><b>$n</b> " + [Net.WebUtility]::HtmlEncode($k.name) + "<br><audio controls preload=`"none`" src=`"" + [Net.WebUtility]::HtmlEncode($k.preview_url) + "`"></audio></p>"
-    }
+  $html += '<h2>Deine Stimmen</h2>'
+  for ($i = 0; $i -lt $kandidaten.Count; $i++) {
+    if ($i -eq $anzahlEigene) { $html += '<h2>Aus der Library: Oesterreich und Bayern</h2>' }
+    $k = $kandidaten[$i]
+    $info = (@($k.gender, $k.age, $k.accent) | Where-Object { $_ }) -join ', '
+    $html += "<p><b>$($i + 1)</b> " + [Net.WebUtility]::HtmlEncode("$($k.name)  $info")
+    if ($k.preview_url) { $html += "<br><audio controls preload=`"none`" src=`"" + [Net.WebUtility]::HtmlEncode($k.preview_url) + "`"></audio>" }
+    $html += "</p>"
   }
   $seite = Join-Path $hier 'Anhoeren.html'
   Set-Content -Path $seite -Value $html -Encoding UTF8
   Invoke-Item $seite
   Write-Host "Im Browser kannst du jetzt alle Stimmen anhoeren." -ForegroundColor Yellow
-  Write-Host "Tippe dann hier je Figur die Nummer ein. Nur Enter = 1."
-  foreach ($r in $offen) {
-    $kandidaten = @($liste[$r])
-    if ($kandidaten.Count -eq 0) { Write-Host "Keine Stimme gefunden fuer $($rollen[$r][0]). Bitte Screenshot an Claude." -ForegroundColor Red; return }
+  Write-Host "Tippe dann hier je Figur die Nummer ein. Enter nimmt den Vorschlag."
+  foreach ($r in $rollen.Keys) {
+    $vorschlag = 0
+    foreach ($name in $rollen[$r][1].Split(';')) {
+      for ($i = 0; $i -lt $anzahlEigene; $i++) { if ($kandidaten[$i].name -like "*$name*") { $vorschlag = $i + 1; break } }
+      if ($vorschlag) { break }
+    }
+    if (-not $vorschlag -and $wahl[$r]) {
+      for ($i = 0; $i -lt $kandidaten.Count; $i++) { if ($kandidaten[$i].voice_id -eq $wahl[$r]) { $vorschlag = $i + 1; break } }
+    }
     do {
-      $eingabe = Read-Host ("Nummer fuer " + $rollen[$r][0] + " (1 bis " + $kandidaten.Count + ")")
-      if (-not $eingabe) { $eingabe = '1' }
+      $text = "Nummer fuer " + $rollen[$r][0]
+      if ($vorschlag) { $text += " (Enter = $vorschlag, $($kandidaten[$vorschlag - 1].name))" }
+      $eingabe = Read-Host $text
+      if (-not $eingabe -and $vorschlag) { $eingabe = "$vorschlag" }
       $n = 0; [void][int]::TryParse($eingabe, [ref]$n)
     } until ($n -ge 1 -and $n -le $kandidaten.Count)
     $k = $kandidaten[$n - 1]
     $id = $k.voice_id
-    if (-not ($eigene | Where-Object { $_.voice_id -eq $id })) {
+    if ($k.public_owner_id -and -not ($eigene | Where-Object { $_.voice_id -eq $id })) {
       try {
         $neu = Invoke-RestMethod -Method Post -Headers $kopf -ContentType 'application/json' `
           -Uri "$basis/voices/add/$($k.public_owner_id)/$id" -Body (@{ new_name = "STB $($k.name)" } | ConvertTo-Json)
         if ($neu.voice_id) { $id = $neu.voice_id }
-        $eigene += [pscustomobject]@{ voice_id = $id }
+        $eigene += [pscustomobject]@{ voice_id = $id; category = 'professional' }
       }
       catch { Write-Host "Hinweis: Stimme liess sich nicht speichern, ich versuche sie direkt." }
     }
@@ -112,7 +118,9 @@ if (-not (Test-Path $sicherung)) { Write-Host "Sichere die alten Stimmen nach Au
 
 $saetze = Import-Csv (Join-Path $hier 'saetze.csv') -Delimiter ';' -Encoding UTF8
 $fertig = @{}
-if (Test-Path $fertigDatei) { Get-Content $fertigDatei | ForEach-Object { $fertig[$_] = $true } }
+if (Test-Path $fertigDatei) { Get-Content $fertigDatei | ForEach-Object { if ($_) { $fertig[$_.Split('|')[0]] = $_ } } }
+
+function Fertig($satz) { return $fertig[$satz.datei] -eq ($satz.datei + '|' + $wahl[$satz.rolle]) }
 
 function Sprich($satz) {
   $koerper = @{ text = $satz.text; model_id = $modell } | ConvertTo-Json
@@ -137,8 +145,10 @@ function Sprich($satz) {
   $s.Write([int]22050); $s.Write([int]44100); $s.Write([int16]2); $s.Write([int16]16)
   $s.Write([Text.Encoding]::ASCII.GetBytes('data')); $s.Write([int]($anzahl * 2)); $s.Write($roh, 0, $anzahl * 2)
   $s.Close()
-  Add-Content $fertigDatei $satz.datei
-  $fertig[$satz.datei] = $true
+  $marke = $satz.datei + '|' + $wahl[$satz.rolle]
+  # je Datei zaehlt nur die letzte Stimme
+  $fertig[$satz.datei] = $marke
+  Add-Content $fertigDatei $marke
 }
 
 try {
@@ -148,25 +158,22 @@ try {
   $ordner = Join-Path $hier 'Proben'
   New-Item -ItemType Directory -Force $ordner | Out-Null
   foreach ($p in $proben) {
-    if (-not $fertig[$p.datei]) { Sprich $p }
+    if (-not (Fertig $p)) { Sprich $p }
     $name = ($rollen[$p.rolle][0] -replace '[^A-Za-z ]', '') + '.wav'
     Copy-Item (Join-Path $audio ($p.datei + '.wav')) (Join-Path $ordner $name) -Force
   }
   Invoke-Item $ordner
   Write-Host "Die Proben liegen im Ordner Stimmen\Proben. Hoer sie an." -ForegroundColor Yellow
-  Write-Host "Passt eine Stimme nicht, druecke N. Dann kannst du beim naechsten Start neu waehlen."
-  if ((Read-Host "Jetzt alle restlichen Saetze sprechen? J oder N") -ne 'j') {
-    $neu = Read-Host "Fuer welche Figuren neu waehlen? Namen mit Komma, leer = alle"
-    $weg = @($rollen.Keys | Where-Object { $name = $rollen[$_][0]; -not $neu -or ($neu.Split(',') | Where-Object { $_.Trim() -and $name -like "*$($_.Trim())*" }) })
-    foreach ($r in $weg) { $wahl.Remove($r); $saetze | Where-Object { $_.rolle -eq $r } | ForEach-Object { $fertig.Remove($_.datei) } }
-    $rollen.Keys | Where-Object { $wahl[$_] } | ForEach-Object { [pscustomobject]@{ rolle = $_; id = $wahl[$_] } } | Export-Csv $wahlDatei -NoTypeInformation
-    if ($wahl.Count -eq 0) { Remove-Item $wahlDatei -ErrorAction SilentlyContinue }
-    Set-Content $fertigDatei @($fertig.Keys)
-    Write-Host "Gemerkt. Starte das Programm neu."
-    return
-  }
+  Write-Host "Passt eine Stimme nicht, druecke N, starte neu und waehle mit J neu."
+  $rest = @($saetze | Where-Object { -not (Fertig $_) })
+  $braucht = 0; $rest | ForEach-Object { $braucht += $_.text.Length }
+  Write-Host "Die restlichen $($rest.Count) Saetze brauchen etwa $braucht Credits."
+  try {
+    $abo = Invoke-RestMethod -Uri "$basis/user/subscription" -Headers $kopf
+    Write-Host "Du hast noch $($abo.character_limit - $abo.character_count) Credits."
+  } catch {}
+  if ((Read-Host "Jetzt alle restlichen Saetze sprechen? J oder N") -ne 'j') { return }
 
-  $rest = @($saetze | Where-Object { -not $fertig[$_.datei] })
   $k = 0
   foreach ($satz in $rest) {
     $k++
