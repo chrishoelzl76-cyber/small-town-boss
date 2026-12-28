@@ -87,6 +87,11 @@ FSTBPuppet ASTBGameMode::SpawnPuppet(const FVector& Base, float Yaw, int32 Figur
 {
 	FSTBPuppet Puppet;
 	Puppet.Figure = Figure;
+	if (!bSitting && SpawnModel(Puppet, Base, Yaw, Figure))
+	{
+		Puppets.Add(Puppet);
+		return Puppet;
+	}
 	UWorld* World = GetWorld();
 	const FRotator Turn(0.f, Yaw, 0.f);
 	const float Drop = bSitting ? 30.f : 0.f;

@@ -362,6 +362,7 @@ private:
 	// Figuren: alle mit Mund, der sich beim Sprechen bewegt
 	TArray<FSTBPuppet> Puppets;
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
+	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
 	void RemovePuppet(int32 Figure, const FVector& Near);
 	void AnimateMouths(float DeltaSeconds);
 	float MouthClock = 0.f;
