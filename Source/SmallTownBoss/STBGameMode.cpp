@@ -11,6 +11,7 @@
 #include "Engine/Engine.h"
 #include "Engine/SkyLight.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -46,6 +47,7 @@ void ASTBGameMode::StartPlay()
 	BuildWorkshop();
 	BuildHands();
 	Audio = GetWorld()->SpawnActor<ASTBAudio>();
+	GConfig->GetBool(TEXT("SmallTownBoss"), TEXT("Fahrerin"), bFahrerin, GGameUserSettingsIni);
 	Hearts.Init(0, FigureCount);
 	Talks.Init(0, FigureCount);
 	LineCount.Init(0, FigureCount * 4);
@@ -383,7 +385,11 @@ void ASTBGameMode::SayAsDriver(const FString& Text)
 	GEngine->AddOnScreenDebugMessage(5, 5.f, FColor::Cyan, FString::Printf(TEXT("Du: %s"), *Text));
 	if (Audio)
 	{
-		Audio->Say(PlayerVoice, Text);
+		// Fahrerin hat eigene Aufnahmen (92). Fehlen sie, spricht die normale Stimme.
+		if (!bFahrerin || Audio->Say(92, Text) <= 0.f)
+		{
+			Audio->Say(PlayerVoice, Text);
+		}
 	}
 }
 
@@ -998,6 +1004,16 @@ void ASTBGameMode::UpdateSound(float DeltaSeconds, APlayerController* PC, ASTBBu
 		Audio->Play(ASTBAudio::Goat, TEXT("goass"), 0.7f);
 	}
 
+	// V: Fahrer oder Fahrerin (wird gemerkt)
+	if (PC->WasInputKeyJustPressed(EKeys::V))
+	{
+		bFahrerin = !bFahrerin;
+		GConfig->SetBool(TEXT("SmallTownBoss"), TEXT("Fahrerin"), bFahrerin, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+		Tell(bFahrerin ? TEXT("Du bist jetzt die Fahrerin.") : TEXT("Du bist jetzt der Fahrer."), FColor::White);
+		SayAsDriver(STBLines::PlayerTalk[0]);
+	}
+
 	// K: Radio durchschalten
 	if (PC->WasInputKeyJustPressed(EKeys::K))
 	{
@@ -1259,7 +1275,7 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 		const FSTBRider& Seen = Riders[Target];
 		Look = FString::Printf(TEXT("Vor dir: %s (%s). E: reden."), Figures[Seen.Figure].Name, Seen.bAsleep ? TEXT("schläft") : Seen.bLeaving ? TEXT("will raus") : Seen.Mood >= 4 ? TEXT("gut drauf") : Seen.Mood >= 2 ? TEXT("geht so") : TEXT("grantig"));
 	}
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Im Bus: W/S gehen, A/D drehen, G hinsetzen (vorne). B schimpfen, M Finger, R rauchen, N Durchsage, K Radio, Maus umsehen.   Ruf: %d"), Ruf));
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Im Bus: W/S gehen, A/D drehen, G hinsetzen (vorne). B schimpfen, M Finger, R rauchen, N Durchsage, K Radio, V Fahrer/in, Maus umsehen.   Ruf: %d"), Ruf));
 	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Look);
 
 	if (PC->WasInputKeyJustPressed(EKeys::E))
@@ -1463,7 +1479,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		}
 	}
 
-	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Vollbremsung, C Sicht, G aufstehen, B schimpfen, M Finger, R rauchen, N Durchsage, H Hupe, K Radio, Z Tag/Nacht, Maus umsehen.");
+	FString Hint = TEXT("W Gas, S Bremse/Rückwärts, A/D Lenkrad, Leertaste Vollbremsung, C Sicht, G aufstehen, B schimpfen, M Finger, R rauchen, N Durchsage, H Hupe, K Radio, Z Tag/Nacht, V Fahrer/in, Maus umsehen.");
 	if (Bus->IsDoorOpen())
 	{
 		Hint = TEXT("Tür offen. E schließt die Tür.");

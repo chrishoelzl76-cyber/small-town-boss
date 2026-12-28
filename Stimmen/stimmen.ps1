@@ -30,6 +30,7 @@ $rollen = [ordered]@{
   '82' = @('Zurufe Kind', 'Mia')
   '90' = @('Du (Fahrer)', 'Fahrer;Kevin')
   '91' = @('Radio', 'Radio;Josef')
+  '92' = @('Du (Fahrerin)', 'Fahrerin')
 }
 
 Write-Host ""

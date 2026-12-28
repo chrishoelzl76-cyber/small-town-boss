@@ -5,7 +5,7 @@ Auf elevenlabs.io: Voices, My Voices, Add a new voice, Voice Design.
 2. Probetext in das Feld fuer den Text kopieren.
 3. Erzeugen, die drei Vorschlaege anhoeren.
 4. Die beste speichern und GENAU so nennen wie oben in der Zeile (zum Beispiel Resi).
-Starter hat 10 Plaetze, deshalb sind es 10 Stimmen. Fange mit Resi an und hoere, ob der Dialekt passt.
+Starter hat 10 Plaetze. Kevin und Nicole nimmst du aus der Voice Library, nicht selber machen. Fange mit Resi an und hoere, ob der Dialekt passt.
 Jedes Erzeugen kostet so viele Credits wie der Probetext Zeichen hat.
 
 === Name: Resi   (Oma Resi) ===
@@ -44,18 +44,6 @@ An Austrian man around 45. Speaks German with a thick Upper Austrian dialect, li
 Probetext:
 Griaß di! Schens Weda heit, ha? I fohr nur bis zum Kirchenplotz, donn muaß i die Post austrogn. Wennst wos brauchst, sogst as hoit.
 
-=== Name: Kevin   (Student Kevin) ===
-Beschreibung:
-A young Austrian man around 22. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Laid back, sleepy, mumbling student.
-Probetext:
-Oida, is des zach heit. I hob die gonze Nocht glernt, na guat, a bissl zumindest. Konnst mi bei da Uni außeloss'n? Bitte, danke, passt.
-
-=== Name: Nicole   (Friseurin Nicole) ===
-Beschreibung:
-An Austrian woman around 30. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Bright, lively, talkative hairdresser.
-Probetext:
-Na geh, deine Hoar! Kumm bitte amoi bei mir vorbei, des konn ma so ned loss'n. I moch da an Sonderpreis, owa nur weilst du's bist.
-
 === Name: Franzi   (Saenger Franzi) ===
 Beschreibung:
 An Austrian man around 50. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Hoarse, jovial, slightly tipsy folk singer with a sing-song delivery.
@@ -67,3 +55,15 @@ Beschreibung:
 A cartoon child character for an animated comedy. Speaks German with a thick Upper Austrian dialect, like a native from a small village. High, bright, cheeky and excited.
 Probetext:
 Sind ma scho do? Mir is so fad! Schau amoi, do draußn steht a Goaß auf da Stroßn! Derf i auf die Hupn druck'n? Nur a oanzigs Moi, bitte!
+
+=== Name: Fahrer   (Du als Fahrer) ===
+Beschreibung:
+A young Austrian man around 25. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Likeable, relaxed, a bit cheeky, clear and natural, not a narrator voice.
+Probetext:
+So, alle einsteigen, mir foahr'n! Na geh, ned scho wieda die Goaß. Bitte hinten Platz nehma und ned am Fahrer herumzupf'n, i hob heit eh scho gnua Stress.
+
+=== Name: Fahrerin   (Du als Fahrerin) ===
+Beschreibung:
+A young Austrian woman around 25. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Likeable, confident, a bit cheeky, clear and natural, not a narrator voice.
+Probetext:
+So, alle einsteigen, mir foahr'n! Na geh, ned scho wieda die Goaß. Bitte hinten Platz nehma und ned an mir herumzupf'n, i hob heit eh scho gnua Stress.

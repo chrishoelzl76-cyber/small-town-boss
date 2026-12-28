@@ -91,6 +91,7 @@ private:
 
 	TArray<TWeakObjectPtr<ADirectionalLight>> Lights;
 	bool bNight = false;
+	bool bFahrerin = false;
 	float DayTime = 0.f;
 	int32 Station = 0;             // 0 Radio aus
 	float NewsTime = 8.f;
