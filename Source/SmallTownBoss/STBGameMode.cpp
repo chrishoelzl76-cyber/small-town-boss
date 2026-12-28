@@ -218,6 +218,7 @@ void ASTBGameMode::FinishRepair(ASTBBus* Bus)
 {
 	Bus->SetBroken(false);
 	NextBreakdown = Bus->GetDrivenDistance() + FMath::FRandRange(60000.f, 100000.f);
+	BusHealth = FMath::Max(BusHealth, 50); // notdürftig geflickt
 	GEngine->AddOnScreenDebugMessage(4, 5.f, FColor::Green, TEXT("Repariert. Der Bus läuft wieder."));
 }
 
@@ -1882,6 +1883,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		bStarted = true;
 		EnterRoom(PC, Bus);
+		if (bHaveSave && Day >= 2)
+		{
+			OpenMorning();
+		}
 		if (!bHaveSave)
 		{
 			Phase = 3; // Spielstart: Figur, Geschichte, Branche

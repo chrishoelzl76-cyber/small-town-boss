@@ -323,7 +323,7 @@ void ASTBGameMode::GuestSays(int32 Figure, const TCHAR* Text)
 void ASTBGameMode::StartInnShift()
 {
 	bInnOpen = true;
-	GuestsTotal = FMath::Max(6, 8 + Ruf / 20 + WeekMenus[WeekMenuId].Guests);
+	GuestsTotal = FMath::Max(6, 8 + Ruf / 20 + WeekMenus[WeekMenuId].Guests) + (DayEvent == 3 ? 3 : 0);
 	GuestsCome = 0;
 	GuestsServed = 0;
 	GuestsLost = 0;
@@ -860,7 +860,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 {
 	const FWeekMenu& Week = WeekMenus[WeekMenuId];
-	const int32 Trade = GuestsServed * Week.PerGuest; // jeder Gast steht für viele über den ganzen Tag
+	const int32 Trade = DayTrade(GuestsServed * Week.PerGuest); // jeder Gast steht für viele über den ganzen Tag
 	const int32 Kitty = Money;
 	const int32 Supplies = Trade / 4;
 	const int32 Fixed = 150;
@@ -868,6 +868,7 @@ void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 	const int32 Taxes = FMath::Max(0, Income) / 10;
 	const int32 Profit = Income - Supplies - Fixed - InnDamage - Taxes;
 	Account += Profit;
+	LastProfit = Profit;
 	Report = FString::Printf(TEXT("SPERRSTUNDE, Tag %d (%s)\n\nZufriedene Gäste:  %d     Verloren:  %d     Raufereien:  %d\n\nUmsatz den Tag über:  %d Euro\nKassa und Trinkgeld:  %d Euro\nWareneinsatz:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nSchäden:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, Week.Name, GuestsServed, GuestsLost, Brawls, Trade, Kitty, Supplies, Fixed, InnDamage, Taxes, Profit);
 	FinishDay(PC, Bus);

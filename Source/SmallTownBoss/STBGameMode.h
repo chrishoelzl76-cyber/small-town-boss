@@ -74,6 +74,8 @@ struct FSTBLift
 	float Level = 0.f;  // Füllbalken beim Öl und beim Schweißen
 	float Left = 0.f;   // Geduld in Sekunden
 	bool bFound = false;
+	bool bBus = false;  // ein Bus statt einem Auto
+	bool bOwn = false;  // dein eigener Bus
 	FSTBModel Car;
 };
 
@@ -334,7 +336,23 @@ private:
 	void StartGarageShift();
 	void UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker);
-	void CarArrives(int32 Index, int32 Figure);
+	void CarArrives(int32 Index, int32 Figure, bool bBus);
+	void OwnBusArrives(int32 Index);
+	void GarageWalls(ASTBWalker* Walker);
+
+	// Spielkreislauf: Morgenpost, Story, Tagesereignis, Zustand vom Bus
+	int32 BusHealth = 100;                 // 0 bis 100 Prozent
+	int32 StoryDone = 0;                   // schon erlebte Szenen, ein Bit je Szene
+	int32 StoryChoice = 0;                 // Bit gesetzt: mit Ja beantwortet
+	int32 DayEvent = 0;                    // 0 normal, 1 Markttag, 2 Regen, 3 Feuerwehrfest, 4 Glatteis
+	int32 LastProfit = 0;                  // gestern übrig geblieben
+	int32 Scene = -1;                      // Szene in der heutigen Post
+	int32 Ending = 0;                      // 1 verkauft, 2 schuldenfrei, 3 angekommen
+	FString Mail;
+	void OpenMorning();
+	void UpdateMorning(APlayerController* PC);
+	void RollDayEvent();
+	int32 DayTrade(int32 Amount) const;    // Umsatz mit Tagesereignis
 	void EmptyLift(int32 Index);
 	void EndGarageDay(APlayerController* PC, ASTBBus* Bus);
 	bool RunTill(APlayerController* PC, int32 Payer); // Münzautomat bedienen, wahr wenn bezahlt

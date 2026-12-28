@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Misc/ConfigCacheIni.h"
 
 using namespace STBLines;
 
@@ -132,6 +133,33 @@ namespace
 		}
 		AddBlock(World, Car, FVector(-135, 35, 30), FVector(50, 16, 14), FLinearColor(0.25f, 0.25f, 0.27f));
 	}
+
+	void MakeBus(UWorld* World, FSTBModel& Coach, const FLinearColor& Color)
+	{
+		const FLinearColor Black(0.01f, 0.01f, 0.01f);
+		const FLinearColor Glass(0.3f, 0.5f, 0.7f);
+		const FLinearColor White(0.75f, 0.75f, 0.72f);
+		AddBlock(World, Coach, FVector(0, 0, 80), FVector(500, 150, 90), Color);
+		AddBlock(World, Coach, FVector(0, 0, 160), FVector(496, 146, 70), Glass);
+		for (int32 i = 0; i < 6; ++i)
+		{
+			AddBlock(World, Coach, FVector(-246 + i * 98.4f, 0, 160), FVector(12, 152, 72), Color); // Fensterstreben
+		}
+		AddBlock(World, Coach, FVector(0, 0, 208), FVector(504, 154, 26), White);
+		for (const float X : { -160.f, 165.f })
+		{
+			for (const float Y : { -74.f, 74.f })
+			{
+				AddBlock(World, Coach, FVector(X, Y, 38), FVector(72, 24, 72), Black);
+			}
+		}
+		for (const float Y : { -50.f, 50.f })
+		{
+			AddBlock(World, Coach, FVector(251, Y, 65), FVector(4, 28, 16), FLinearColor(0.9f, 0.85f, 0.5f));
+			AddBlock(World, Coach, FVector(-251, Y, 65), FVector(4, 28, 16), FLinearColor(0.5f, 0.02f, 0.02f));
+		}
+		AddBlock(World, Coach, FVector(-230, 40, 30), FVector(60, 20, 18), FLinearColor(0.25f, 0.25f, 0.27f));
+	}
 }
 
 // ------------------------------------------------------------------ Aufbau
@@ -193,21 +221,38 @@ void ASTBGameMode::BuildGarage()
 
 // ------------------------------------------------------------------ Kommen und Gehen
 
-void ASTBGameMode::WalkInGarage(ASTBWalker* Walker, const FVector& At, float Yaw)
+// Wo man in der Halle gehen kann, je nachdem was auf den Bühnen steht
+void ASTBGameMode::GarageWalls(ASTBWalker* Walker)
 {
 	const float Ox = static_cast<float>(GarageAt.X);
 	const float Oy = static_cast<float>(GarageAt.Y);
 	auto Rect = [Ox, Oy](float X0, float Y0, float X1, float Y1) { return FSTBRect{ Ox + X0, Oy + Y0, Ox + X1, Oy + Y1 }; };
 	const TArray<FSTBRect> Floor = { Rect(-590, -540, 490, 540) };
-	const TArray<FSTBRect> Furniture = {
-		Rect(-155, LiftY[0] - 78, 155, LiftY[0] + 78), // Autos auf den Bühnen
-		Rect(-155, LiftY[1] - 78, 155, LiftY[1] + 78),
+	TArray<FSTBRect> Furniture = {
 		Rect(455, -215, 500, 215),                     // Lager
 		Rect(395, 205, 500, 480),                      // Werkbank
 	};
+	const FVector At = Walker->GetActorLocation();
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const float Half = Lifts[i].bBus ? 255.f : 155.f;
+		const float Wide = Lifts[i].bBus ? 82.f : 78.f;
+		const FSTBRect Area = Rect(-Half, LiftY[i] - Wide, Half, LiftY[i] + Wide);
+		Furniture.Add(Area);
+		if (Area.Has(At))
+		{
+			// stand gerade dort, wo jetzt das Fahrzeug steht: in den Mittelgang stellen
+			Walker->SetActorLocation(FVector(At.X, Oy + LiftY[i] + (i == 0 ? Wide + 20.f : -Wide - 20.f), At.Z));
+		}
+	}
 	Walker->SetHome(Floor, Furniture);
+}
+
+void ASTBGameMode::WalkInGarage(ASTBWalker* Walker, const FVector& At, float Yaw)
+{
 	Walker->WalkSpeed = 420.f;
 	Walker->SetActorLocationAndRotation(At, FRotator(0.f, Yaw, 0.f));
+	GarageWalls(Walker);
 }
 
 void ASTBGameMode::EnterGarage(APlayerController* PC, ASTBWalker* Walker)
@@ -260,6 +305,10 @@ void ASTBGameMode::EmptyLift(int32 Index)
 	}
 	DropModel(Lift.Car);
 	Lift = FSTBLift();
+	if (bGarage && HomeWalker.IsValid() && !HomeWalker->bTruck)
+	{
+		GarageWalls(HomeWalker.Get());
+	}
 	if (PayLift == Index)
 	{
 		PayLift = -1;
@@ -267,27 +316,57 @@ void ASTBGameMode::EmptyLift(int32 Index)
 	}
 }
 
-void ASTBGameMode::CarArrives(int32 Index, int32 Figure)
+void ASTBGameMode::CarArrives(int32 Index, int32 Figure, bool bBus)
 {
 	FSTBLift& Lift = Lifts[Index];
 	Lift = FSTBLift();
 	Lift.State = 1;
 	Lift.Figure = Figure;
 	Lift.Fault = FMath::RandRange(0, 4);
-	Lift.Left = 150.f;
-	MakeCar(GetWorld(), Lift.Car, Figures[Figure].Coat);
+	Lift.Left = bBus ? 180.f : 150.f;
+	Lift.bBus = bBus;
+	if (bBus)
+	{
+		MakeBus(GetWorld(), Lift.Car, Figures[Figure].Coat);
+	}
+	else
+	{
+		MakeCar(GetWorld(), Lift.Car, Figures[Figure].Coat);
+	}
 	PutModel(Lift.Car, GarageSpot(0.f, LiftY[Index], 12.f), 180.f);
-	SpawnPuppet(GarageSpot(-210.f, LiftY[Index] + (Index == 0 ? -90.f : 90.f), -3.f), 0.f, Figure, false);
+	SpawnPuppet(GarageSpot(-210.f, LiftY[Index] + (Index == 0 ? -100.f : 100.f), -3.f), 0.f, Figure, false);
+	if (HomeWalker.IsValid())
+	{
+		GarageWalls(HomeWalker.Get());
+	}
 	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.25f); }
 	const TCHAR* Complaint = Faults[Lift.Fault].Sorry[FMath::RandRange(0, 1)];
-	Tell(FString::Printf(TEXT("Bühne %d, %s: \"%s\""), Index + 1, Figures[Figure].Name, Complaint), FColor::Yellow);
+	Tell(FString::Printf(TEXT("Bühne %d, %s mit einem %s: \"%s\""), Index + 1, Figures[Figure].Name, bBus ? TEXT("BUS") : TEXT("Auto"), Complaint), FColor::Yellow);
 	GuestSays(Figure, Greet[Figure].Lines[FMath::RandRange(0, Greet[Figure].Num - 1)]);
+}
+
+// Opas Bus zum Service: keine Rechnung, nur die Teile, dafür keine Panne
+void ASTBGameMode::OwnBusArrives(int32 Index)
+{
+	FSTBLift& Lift = Lifts[Index];
+	Lift = FSTBLift();
+	Lift.State = 1;
+	Lift.Fault = FMath::RandRange(0, 4);
+	Lift.bBus = true;
+	Lift.bOwn = true;
+	MakeBus(GetWorld(), Lift.Car, FLinearColor(0.55f, 0.03f, 0.02f));
+	PutModel(Lift.Car, GarageSpot(0.f, LiftY[Index], 12.f), 180.f);
+	if (HomeWalker.IsValid())
+	{
+		GarageWalls(HomeWalker.Get());
+	}
+	Tell(FString::Printf(TEXT("Dein Bus steht auf Bühne %d. Du hörst: \"%s\""), Index + 1, Faults[Lift.Fault].Sorry[0]), FColor::Yellow);
 }
 
 void ASTBGameMode::StartGarageShift()
 {
 	bGarageOpen = true;
-	JobsTotal = 5 + Ruf / 25;
+	JobsTotal = 5 + Ruf / 25 + (DayEvent == 4 ? 2 : 0);
 	JobsCome = 0;
 	JobsDone = 0;
 	JobsLost = 0;
@@ -348,7 +427,7 @@ void ASTBGameMode::UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTB
 	DropModel(Truck);
 	DropModel(Towed);
 	WalkInGarage(Walker, GarageSpot(-500.f, 0.f, 90.f), 0.f);
-	CarArrives(TowLift, TowFigure);
+	CarArrives(TowLift, TowFigure, false);
 	TowLift = -1;
 }
 
@@ -392,14 +471,32 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 
 	if (!bGarageOpen)
 	{
-		if (ChatWith < 0)
+		const bool bOwnUp = Lifts[0].bOwn;
+		if (ChatWith < 0 && !bOwnUp)
 		{
-			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, TEXT("WERKSTATT\n\nAuto kommt, Kundschaft klagt. Du suchst den Fehler (E vorne, seitlich, hinten),\nholst das Teil aus dem Lager, reparierst und kassierst.\nWenn das Telefon läutet, holst du den Schlüssel beim Tor und schleppst ab.\n\nENTER: aufsperren        Zum Tor und E: wieder gehen"), true, FVector2D(1.3f, 1.3f));
-			if (PC->WasInputKeyJustPressed(EKeys::Enter))
+			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, TEXT("WERKSTATT\n\nAuto kommt, Kundschaft klagt. Du suchst den Fehler (E vorne, seitlich, hinten),\nholst das Teil aus dem Lager, reparierst und kassierst.\nWenn das Telefon läutet, holst du den Schlüssel beim Tor und schleppst ab.\n\nENTER: aufsperren        B: deinen eigenen Bus warten        Zum Tor und E: wieder gehen"), true, FVector2D(1.3f, 1.3f));
+			if (PC->WasInputKeyJustPressed(EKeys::B))
 			{
-				StartGarageShift();
-				return;
+				if (BusHealth >= 100)
+				{
+					Tell(TEXT("Dein Bus ist in Schuss."), FColor::Green);
+				}
+				else
+				{
+					OwnBusArrives(0);
+					GEngine->ClearOnScreenDebugMessages();
+					return;
+				}
 			}
+		}
+		if (bOwnUp)
+		{
+			GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Dein Bus: %s   In der Hand: %s      ENTER: Werkstatt aufsperren"), Lifts[0].bFound ? Faults[Lifts[0].Fault].Found : TEXT("Fehler suchen (E vorne, seitlich, hinten)"), Hand >= 0 ? Faults[Hand].Part : TEXT("nichts")));
+		}
+		if (ChatWith < 0 && PC->WasInputKeyJustPressed(EKeys::Enter))
+		{
+			StartGarageShift();
+			return;
 		}
 	}
 	else
@@ -420,7 +517,8 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 						break;
 					}
 				}
-				CarArrives(Free, Figure);
+				// etwa jedes dritte Fahrzeug ist ein Bus, das erste sicher eines der beiden ersten
+				CarArrives(Free, Figure, JobsCome == 1 || FMath::FRand() < 0.3f);
 				++JobsCome;
 				NextJob = FMath::FRandRange(14.f, 24.f);
 			}
@@ -456,7 +554,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		for (int32 i = 0; i < 2; ++i)
 		{
 			FSTBLift& Lift = Lifts[i];
-			if (Lift.State != 1)
+			if (Lift.State != 1 || Lift.bOwn)
 			{
 				continue;
 			}
@@ -497,6 +595,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			const FString What = Lift.State == 0 ? FString(TEXT("frei"))
 				: Lift.State == -1 ? FString(TEXT("freigehalten"))
 				: Lift.State == 2 ? FString(TEXT("fertig, will zahlen"))
+				: Lift.bOwn ? FString(TEXT("dein Bus"))
 				: FString::Printf(TEXT("%s (%d s)"), Lift.bFound ? Faults[Lift.Fault].Found : TEXT("Fehler suchen"), FMath::Max(0, FMath::CeilToInt(Lift.Left)));
 			List += FString::Printf(TEXT("Bühne %d: %s     "), i + 1, *What);
 		}
@@ -517,7 +616,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 	LeaveArmed = FMath::Max(0.f, LeaveArmed - DeltaSeconds);
 	if (bGarageOpen)
 	{
-		if (JobsCome >= JobsTotal && Lifts[0].State == 0 && Lifts[1].State == 0 && Tow == 0)
+		if (JobsCome >= JobsTotal && (Lifts[0].State == 0 || Lifts[0].bOwn) && Lifts[1].State == 0 && Tow == 0)
 		{
 			EndGarageDay(PC, Bus);
 			return;
@@ -535,7 +634,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 	}
 
 	// Am Auto
-	if (bGarageOpen && Target >= 0 && Target < 6)
+	if (Target >= 0 && Target < 6 && (bGarageOpen || Lifts[Target / 3].bOwn))
 	{
 		const int32 Index = Target / 3;
 		const int32 Side = Target % 3;
@@ -546,7 +645,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT("E: kassieren (dann mit der Maus)"));
 			if (PayLift != Index && PC->WasInputKeyJustPressed(EKeys::E))
 			{
-				const int32 Price = Faults[Lift.Fault].Price * 100;
+				const int32 Price = Faults[Lift.Fault].Price * (Lift.bBus ? 200 : 100);
 				PayLift = Index;
 				Till = FSTBTill();
 				Till.bOpen = true;
@@ -563,17 +662,18 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			return;
 		}
 		const FFault& Fault = Faults[Lift.Fault];
+		const int32 Grips = Fault.Grips > 0 && Lift.bBus ? Fault.Grips + 2 : Fault.Grips; // am Bus ist mehr zu tun
 		if (Hand >= 0 && Hand == Lift.Fault && Side == Fault.Spot)
 		{
 			bool bFinished = false;
-			if (Fault.Grips > 0)
+			if (Grips > 0)
 			{
-				GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E: %s  (%d von %d)"), Fault.Work, Lift.Done, Fault.Grips));
+				GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E: %s  (%d von %d)"), Fault.Work, Lift.Done, Grips));
 				if (PC->WasInputKeyJustPressed(EKeys::E))
 				{
 					++Lift.Done;
 					if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.35f); }
-					bFinished = Lift.Done >= Fault.Grips;
+					bFinished = Lift.Done >= Grips;
 				}
 			}
 			else
@@ -603,8 +703,20 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 				}
 				GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E halten: %s. Im Bereich === loslassen.   [%s]"), Fault.Work, *Bar));
 			}
-			if (bFinished)
+			if (bFinished && Lift.bOwn)
 			{
+				// Teile zahlst du sofort, sonst kostet der eigene Bus nichts
+				PartCost -= Fault.Cost;
+				Account -= Fault.Cost * 2;
+				Hand = -1;
+				BusHealth = 100;
+				SaveGame();
+				Tell(FString::Printf(TEXT("Dein Bus ist wie neu (Teile: %d Euro). Zustand: 100 %%."), Fault.Cost * 2), FColor::Green);
+				EmptyLift(Index);
+			}
+			else if (bFinished)
+			{
+				if (Lift.bBus) { PartCost += Fault.Cost; } // Busteile kosten das Doppelte
 				Lift.State = 2;
 				Hand = -1;
 				GuestSays(Lift.Figure, Figures[Lift.Figure].Happy[FMath::RandRange(0, 1)]);
@@ -629,7 +741,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		return;
 	}
 
-	if (bGarageOpen && Target == 6)
+	if (Target == 6 && (bGarageOpen || Lifts[0].bOwn))
 	{
 		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT("LAGER:  1 Reifen (35)   2 Bremsbeläge (40)   3 Batterie (45)   4 Motoröl (12)   5 Auspuff (40)   E: zurücklegen"));
 		const int32 Take = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : -1;
@@ -710,13 +822,14 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 
 void ASTBGameMode::EndGarageDay(APlayerController* PC, ASTBBus* Bus)
 {
-	const int32 Trade = (JobsDone + Tows) * 90; // dazu Kleinkram und Stammkunden über den Tag
+	const int32 Trade = DayTrade((JobsDone + Tows) * 90); // dazu Kleinkram und Stammkunden über den Tag
 	const int32 Kitty = Money;
 	const int32 Fixed = 150;
 	const int32 Income = Trade + Kitty;
 	const int32 Taxes = FMath::Max(0, Income - PartCost) / 10;
 	const int32 Profit = Income - PartCost - Fixed - Taxes;
 	Account += Profit;
+	LastProfit = Profit;
 	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (Werkstatt)\n\nReparierte Autos:  %d     Verloren:  %d     Abgeschleppt:  %d\n\nKassa, Abschleppen und Trinkgeld:  %d Euro\nKleinkram über den Tag:  %d Euro\nErsatzteile:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, JobsDone, JobsLost, Tows, Kitty, Trade, PartCost, Fixed, Taxes, Profit);
 	FinishDay(PC, Bus);
