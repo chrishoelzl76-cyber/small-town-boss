@@ -131,6 +131,7 @@ void ASTBGameMode::OpenMorning()
 		Mail += TEXT("\n\nDAS BABY IST DA! Mama weint, Papa sagt: Passt schon.");
 	}
 	RefreshLife();
+	WorldMorning();
 
 	// Ende erreicht?
 	if (StoryId == 0 && Debt <= 0 && (StoryDone & (1 << 20)) == 0)

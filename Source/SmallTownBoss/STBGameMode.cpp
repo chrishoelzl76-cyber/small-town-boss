@@ -109,7 +109,7 @@ void ASTBGameMode::BuildTown()
 	const FLinearColor Road(0.03f, 0.03f, 0.035f);
 
 	// Boden knapp unter dem Bus, Straßen als flache Platten ohne Kollision
-	STBShapes::Box(World, FVector(6000, 6000, -55), FVector(30000, 30000, 100), Grass);
+	GroundActor = STBShapes::Box(World, FVector(6000, 6000, -55), FVector(30000, 30000, 100), Grass);
 	const float Side = 12000.f;
 	STBShapes::Box(World, FVector(Side / 2, 0, -3), FVector(Side + 900, 900, 2), Road, false);
 	STBShapes::Box(World, FVector(Side / 2, Side, -3), FVector(Side + 900, 900, 2), Road, false);

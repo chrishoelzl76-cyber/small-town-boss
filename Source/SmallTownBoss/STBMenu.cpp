@@ -61,7 +61,7 @@ FString ASTBGameMode::MenuNote() const
 	}
 	if (MenuPage == 3)
 	{
-		return TEXT("WASD gehen und fahren\nMaus umsehen\nE benutzen, reden, einsteigen\nLeertaste bremsen und weiter\nC Kamera wechseln\nG im Bus aufstehen\nH hupen\nUmschalt+F Fähigkeitenbaum\nX zweite Person am selben PC\nBeim Reden: 6 Geschenk, 7 Liebe\nHaus bauen: Tafel BAUGRUND nach Norden\nTab dieses Menü");
+		return TEXT("WASD gehen und fahren\nMaus umsehen\nE benutzen, reden, einsteigen\nLeertaste bremsen und weiter\nC Kamera wechseln\nG im Bus aufstehen\nH hupen\nUmschalt+F Fähigkeitenbaum\nX zweite Person am selben PC\nBeim Reden: 6 Geschenk, 7 Liebe, 8 Bitte\nZu Fuß: B schimpfen, M Finger (nicht vor Hubert)\nHaus bauen: Tafel BAUGRUND nach Norden\nTab dieses Menü");
 	}
 	return TEXT("Vom Kinderzimmer zum Chef");
 }

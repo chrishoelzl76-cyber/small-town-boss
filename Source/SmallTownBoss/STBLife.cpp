@@ -308,6 +308,7 @@ void ASTBGameMode::RefreshLife()
 {
 	RefreshHouse();
 	RefreshPeople();
+	RefreshWorld();
 	if (HomePartner >= 0)
 	{
 		RemovePuppet(HomePartner, PartnerSpot);

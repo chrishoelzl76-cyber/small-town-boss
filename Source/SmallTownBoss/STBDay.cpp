@@ -204,6 +204,7 @@ void ASTBGameMode::LoadGame()
 		Hearts[i] = FCString::Atoi(*Fields[i + 7]);
 	}
 	LoadLife();
+	LoadWorld();
 	RefreshLife();
 }
 
@@ -245,6 +246,7 @@ void ASTBGameMode::NewGame()
 	Talks.Init(0, FigureCount);
 	GiftDay.Init(0, FigureCount);
 	ResetLife();
+	ResetWorld();
 	RefreshLife();
 	bHaveSave = true;
 	CloseDoor();
@@ -311,6 +313,19 @@ void ASTBGameMode::RefreshPeople()
 			TownNames[i]->SetActorHiddenInGame(bAway);
 		}
 	}
+}
+
+int32 ASTBGameMode::TownPersonNear(const FVector& Here, float Radius, int32 Figure) const
+{
+	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
+	{
+		const FTownPerson& Person = Townsfolk[i];
+		if ((Figure < 0 || Person.Figure == Figure) && !(TownAway.IsValidIndex(i) && TownAway[i]) && FVector::Dist2D(Here, FVector(Person.X, Person.Y, 90.f)) < Radius)
+		{
+			return Person.Figure;
+		}
+	}
+	return -1;
 }
 
 void ASTBGameMode::SetTownWalls(ASTBWalker* Walker)
@@ -455,7 +470,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		UpdateChat(PC, Here);
 		return;
 	}
-	if (UpdateHome(PC, Walker, Here))
+	if (UpdateHome(PC, Walker, Here) || UpdateFest(PC, Walker, Here) || UpdatePolice(PC, Walker, Here))
 	{
 		return;
 	}
@@ -664,6 +679,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 {
 	bShop = false;
 	bBuildMenu = false;
+	bJail = false;
 	SetCursor(PC, false);
 	Till.bOpen = false;
 	bSaleOpen = false;
@@ -927,6 +943,9 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 // Samstag, Kontostand, speichern, heimgehen: für Bus und Wirtshaus gleich
 void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 {
+	SeasonProfit += FMath::Max(0, LastProfit); // fürs Finanzamt
+	SaveWorld();
+
 	// Samstag: Kostgeld und Bankrate
 	if (Day % 6 == 0)
 	{
@@ -1002,6 +1021,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	if (Phase == 7)
 	{
 		UpdateWake(DeltaSeconds, PC);
+		return;
+	}
+	if (Phase == 0 && bJail)
+	{
+		UpdateJail(PC, Walker, Bus);
 		return;
 	}
 	if (Phase == 0 && Store >= 0)

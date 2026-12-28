@@ -515,6 +515,35 @@ private:
 	void GiveGift(int32 Figure);
 	void LoveStep(int32 Figure);
 
+	// Polizei, Jahreszeiten, Feste, Bitten, Steuer (STBWorld.cpp)
+	int32 Offences = 0;
+	int32 OffenceDay = 0;
+	bool bJail = false;
+	bool bJailBuilt = false;
+	bool bJailWorked = false;
+	int32 JailDays = 0;
+	int32 ErrandFrom = -1;                 // wessen Bitte läuft
+	int32 ErrandDoneLow = 0;
+	int32 ErrandDoneHigh = 0;
+	int32 SeasonProfit = 0;
+	int32 TaxDay = 0;
+	TWeakObjectPtr<AActor> GroundActor;
+	TArray<TWeakObjectPtr<AActor>> SeasonPieces;
+	void SaveWorld();
+	void LoadWorld();
+	void ResetWorld();
+	int32 Season() const;
+	bool IsFestDay() const;
+	void RefreshWorld();
+	void WorldMorning();
+	bool UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here);
+	bool UpdatePolice(APlayerController* PC, ASTBWalker* Walker, const FVector& Here);
+	void GoToJail(APlayerController* PC, ASTBWalker* Walker);
+	void UpdateJail(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	int32 TownPersonNear(const FVector& Here, float Radius, int32 Figure) const; // -1 = niemand
+	FString ErrandOption(int32 Figure) const;
+	void DoErrand(int32 Figure);
+
 	UPROPERTY()
 	AActor* Marker = nullptr;
 
