@@ -121,12 +121,26 @@ namespace
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
 bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
 {
+	// Pro Spielstart neu suchen; LookAssets hält die gefundenen Modelle im Speicher
 	static TArray<FSTBLook> CachedLooks;
-	static bool bLooksScanned = false;
-	if (!bLooksScanned)
+	static TWeakObjectPtr<ASTBGameMode> ScannedFor;
+	if (ScannedFor.Get() != this)
 	{
-		bLooksScanned = true;
+		ScannedFor = this;
+		CachedLooks.Reset();
 		FindLooks(CachedLooks);
+		LookAssets.Reset();
+		for (const FSTBLook& Found : CachedLooks)
+		{
+			for (USkeletalMesh* Mesh : Found.Meshes)
+			{
+				LookAssets.Add(Mesh);
+			}
+			LookAssets.Add(Found.Idle);
+			LookAssets.Add(Found.Walk);
+			LookAssets.Add(Found.Wave);
+			LookAssets.Add(Found.Angry);
+		}
 	}
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
 	if (!Look)

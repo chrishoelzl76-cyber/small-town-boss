@@ -7,8 +7,8 @@
 
 namespace
 {
-	UStaticMesh* CachedCubeMesh = nullptr;
-	UMaterialInterface* CachedBaseMat = nullptr;
+	TWeakObjectPtr<UStaticMesh> CachedCubeMesh;
+	TWeakObjectPtr<UMaterialInterface> CachedBaseMat;
 	TMap<uint32, TWeakObjectPtr<UMaterialInstanceDynamic>> CachedColorMats;
 
 	uint32 ColorKey(const FLinearColor& C)
@@ -27,11 +27,11 @@ void STBShapes::Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color)
 	{
 		return;
 	}
-	if (!CachedBaseMat)
+	if (!CachedBaseMat.IsValid())
 	{
 		CachedBaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
 	}
-	if (!CachedBaseMat)
+	if (!CachedBaseMat.IsValid())
 	{
 		return;
 	}
@@ -44,7 +44,7 @@ void STBShapes::Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color)
 			return;
 		}
 	}
-	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(CachedBaseMat, GetTransientPackage());
+	UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(CachedBaseMat.Get(), GetTransientPackage());
 	if (Material)
 	{
 		Material->SetVectorParameterValue(TEXT("Color"), Color);
@@ -58,11 +58,11 @@ AActor* STBShapes::Box(UWorld* World, const FVector& Center, const FVector& Size
 	AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator);
 	UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
 	Mesh->SetMobility(EComponentMobility::Movable);
-	if (!CachedCubeMesh)
+	if (!CachedCubeMesh.IsValid())
 	{
 		CachedCubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	}
-	Mesh->SetStaticMesh(CachedCubeMesh);
+	Mesh->SetStaticMesh(CachedCubeMesh.Get());
 	Actor->SetActorScale3D(Size / 100.f);
 	if (!bSolid)
 	{
