@@ -1,0 +1,41 @@
+SECHS NEUE STIMMEN (Voice Design)
+
+Auf elevenlabs.io: Voices, My Voices, Add a new voice, Voice Design.
+Beschreibung und Probetext kopieren, erzeugen, die beste speichern
+und GENAU so nennen wie in der Zeile "Name".
+
+=== Name: Hanni   (Wirtin) ===
+Beschreibung:
+An Austrian woman around 58. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Hearty, deep, quick-witted innkeeper, warm but commanding.
+Probetext:
+Setz di her, du schaust ja aus wia drei Tog Regnweda! I bring da a Gulasch und a Seidl, und dann dazöhlst ma, wos los is. Owa von mir host des ned!
+
+=== Name: Leni   (Baeckerin) ===
+Beschreibung:
+An Austrian woman around 35. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Bright, cheerful, energetic baker, direct and fast.
+Probetext:
+Guadn Moagn, Sunnschein! D' Semmeln san no worm, greif zua. I bin seit drei in da Frua auf, oiso schau ned so miad, gö? Magst a Kipferl auf d' Hand?
+
+=== Name: Toni   (Mechaniker) ===
+Beschreibung:
+An Austrian man around 40. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Calm, slow, low and dry car mechanic, few words.
+Probetext:
+Servas. Wart, i hea ma des amoi au. Des klingt teia, des sog i da glei. Bring eahm am Montog vorbei, daun schau i eini. Und schoit ned oiwei so grob.
+
+=== Name: Kranz   (Rudi Kranz) ===
+Beschreibung:
+An Austrian businessman around 55. Speaks German with a slight Austrian accent. Smooth, deep, charming but arrogant and cold voice, speaking slowly with confidence.
+Probetext:
+Sehen Sie, mein junger Freund, jeder hat einen Preis. Ihr Bus, Ihr Haus, sogar Ihre Ziege. Denken Sie in Ruhe darüber nach, solange mein Angebot noch steht.
+
+=== Name: Moser   (Buergermeisterin) ===
+Beschreibung:
+An Austrian woman around 50, a small town mayor. Speaks German with a light Austrian accent. Polished, friendly, slightly vain politician voice, sounding like a speech.
+Probetext:
+Liebe Bürgerinnen und Bürger, es ist mir eine ganz besondere Freude, heute diesen Zebrastreifen zu eröffnen. Ist die Zeitung schon da? Dann lächeln wir bitte alle.
+
+=== Name: Benedikt   (Pfarrer) ===
+Beschreibung:
+An Austrian village priest around 65. Speaks German with a soft Austrian dialect. Gentle, round, slow and kind voice, a jolly man who loves food.
+Probetext:
+Grüß Gott, mein Kind. Riecht es hier am End nach Schweinsbraten? Ich will ja nicht drängen, aber nach der Messe ist der Mensch schwach. Friede sei mit dir.

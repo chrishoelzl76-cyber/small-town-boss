@@ -1,0 +1,87 @@
+﻿13 WEITERE STIMMEN (Voice Design)
+
+Wie bei den ersten sechs: Beschreibung und Probetext kopieren und GENAU so
+benennen wie in der Zeile "Name".
+
+Plaetze: Du hast 16 von 30 belegt. Nach diesen 13 sind es 29. Der letzte Platz
+bleibt fuer eine Kinderstimme aus der Library (Mia, Tobi, Zurufe Kind).
+Fuer Alex nimm eine vorhandene Stimme (Enter nimmt Nicole).
+Auch Kevin, Fahrgast, Fremder, Radio und Zurufe: bitte vorhandene Stimmen waehlen.
+
+=== Name: Pichler   (Bank) ===
+Beschreibung:
+An Austrian woman around 45, a bank clerk. Speaks German with a light Austrian accent. Strict, calm, precise voice with very dry humour.
+Probetext:
+Zahlen lügen nicht, das wissen Sie. Ich habe mir Ihr Konto angesehen, zweimal sogar. Einen Monat gebe ich Ihnen noch, und bringen Sie bitte Ihre Belege mit.
+
+=== Name: Hubert   (Inspektor) ===
+Beschreibung:
+An Austrian village policeman around 55. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Comfortable, round, deep and good-natured voice.
+Probetext:
+Griaß Sie, Führerschein bitte. Na, passt eh ois. Habn S' zufällig a Leberkässemmel dabei? Dann hob i heit nix gsehgn, owa nur heit.
+
+=== Name: Ziegler   (Pfandleiher) ===
+Beschreibung:
+An old Austrian pawnbroker around 68. Speaks German with a light Austrian accent. Very polite, quiet, slow and mysterious voice.
+Probetext:
+Habe die Ehre. Sehen Sie diese Uhr? Alles hat eine Vorgeschichte, auch Ihre Familie. Ich habe Zeit. Sehr viel Zeit.
+
+=== Name: Mario   (Autohaendler) ===
+Beschreibung:
+An Austrian car salesman around 40. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Loud, fast, overexcited, optimistic salesman voice.
+Probetext:
+Servas Champion! Schau da den Wogn au, Erstbesitz, foast! Für di moch i an Preis, do werns mi für deppert holtn. Probefoaht? Jederzeit!
+
+=== Name: Jessi   (Tankwartin) ===
+Beschreibung:
+A young Austrian woman around 24, a night shift petrol station attendant. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Cool, relaxed, slightly husky and low voice.
+Probetext:
+Na, Zapfsäule drei, wia oiwei? Da Kranz woa um zwa in da Nocht do, und ned alloa. Von mir host des ned. Kaffee?
+
+=== Name: Amara   (Doktorin) ===
+Beschreibung:
+A woman around 35, a village doctor. Speaks clear standard German with a soft, slight foreign accent. Warm, calm and factual voice.
+Probetext:
+Guten Morgen. Wann haben Sie zuletzt geschlafen? Und bitte nicht wieder nur eine Essiggurke zum Frühstück. Die Praxis hat keine Stammtischzeiten.
+
+=== Name: Walter   (Altfahrer) ===
+Beschreibung:
+An old Austrian retired bus driver around 72. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Grumpy, rough, deep voice with a soft heart.
+Probetext:
+Sanft aufoahn, Bua! Für wos is da Blinker do, ha? Fünfadreißg Joah bin i die Streck gfoahn, ohne an Kratza. Foast ohne.
+
+=== Name: Gerti   (Trafikantin) ===
+Beschreibung:
+An Austrian woman around 55 who runs a tobacco shop. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Fast, curious, superstitious, high chatty voice.
+Probetext:
+Jessas, heit is mei Glückstog, i gspia des! Sog ma schnö a Zoi! Owa ned dreizehn, um Himmels wüün. Und wos gibt's Neichs?
+
+=== Name: Mehmet   (Imbiss) ===
+Beschreibung:
+A man around 45 who runs a kebab shop in an Austrian village. Speaks German with a Turkish and Austrian accent. Warm, generous, lively and funny voice.
+Probetext:
+Servus, mein Freund! Mit alles und scharf? Du bist viel zu dünn, Chef. Heute Abend Dürüm aufs Haus, weil du fährst butterweich!
+
+=== Name: Sabine   (Lehrerin) ===
+Beschreibung:
+An Austrian primary school teacher around 34. Speaks German with a light Austrian accent. Gentle, patient, soft and a little tired voice.
+Probetext:
+Guten Morgen. Verzeihung, ich habe kaum geschlafen, dreiundzwanzig Hefte! Bitte nacheinander aussteigen, auch die Erwachsenen.
+
+=== Name: Ferdl   (Kommandant) ===
+Beschreibung:
+An Austrian volunteer fire chief around 50. Speaks German with a thick Upper Austrian dialect, like a native from a small village. Very loud, booming, hearty and reliable voice.
+Probetext:
+Gut Schlauch! Kummst eh zum Zötfest? I brauch Leit, koane Ausredn! Wannst beitrittst, geht die erste Maß auf mi!
+
+=== Name: Lisa   (Reporterin) ===
+Beschreibung:
+An Austrian female reporter around 30. Speaks German with a light Austrian accent. Quick, clear, determined and curious voice.
+Probetext:
+Hallo, nur kurz eine Frage. Wer kauft hier eigentlich die ganzen Wiesen? Kein Kommentar ist auch ein Kommentar. Darf ich Sie zitieren?
+
+=== Name: Dominik   (Kranz junior) ===
+Beschreibung:
+A young Austrian man around 26, a rich show-off. Speaks German with a light Austrian accent. Cocky, nasal, bragging voice that hides insecurity.
+Probetext:
+Yo, Buschauffeur! Weißt du, wer mein Vater ist? Ich eröffne bald was viel Besseres, mit Neon und allem. Fährt das Ding eigentlich auch schnell?

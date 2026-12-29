@@ -1,0 +1,16 @@
+Binaries/
+Intermediate/
+Saved/
+DerivedDataCache/
+*.sln
+.vs/
+
+# entsteht beim Sprechen der Stimmen auf dem PC
+Audio_alt/
+Stimmen/Proben/
+Stimmen/Anhoeren.html
+Stimmen/fertig.txt
+
+# niemals Schluessel ablegen
+*.key
+.env

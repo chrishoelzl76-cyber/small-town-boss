@@ -1,0 +1,7 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.9",
+  "Category": "",
+  "Description": "Small Town Boss",
+  "Modules": [ { "Name": "SmallTownBoss", "Type": "Runtime", "LoadingPhase": "Default" } ]
+}
