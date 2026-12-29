@@ -1,5 +1,6 @@
 // Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch, Dorf-Register.
 #include "STBGameMode.h"
+#include "Animation/AnimSequence.h"
 #include "STBHud.h"
 #include "STBAudio.h"
 #include "STBDialog.h"
@@ -874,6 +875,7 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		Stroll.Wave -= DeltaSeconds;
 		Stroll.Angry -= DeltaSeconds;
 		Stroll.Calm -= DeltaSeconds;
+		Stroll.ActTime -= DeltaSeconds;
 		TownSingCooldown = FMath::Max(0.f, TownSingCooldown - DeltaSeconds);
 		if (Stroll.Calm <= 0.f && Stroll.Angry <= 0.f && FVector::Dist2D(Player, Pos) < 550.f)
 		{
@@ -897,6 +899,11 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 			Motion = Stroll.Angry > 0.f ? 3 : 2;
 			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw);
 		}
+		else if (Stroll.ActTime > 0.f && (bNear || ChatWith == Person.Figure || Speaking == Person.Figure))
+		{
+			Motion = Stroll.Act;
+			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw);
+		}
 		else if (bNear || ChatWith == Person.Figure || Speaking == Person.Figure)
 		{
 			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw);
@@ -904,7 +911,8 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		else if (Stroll.Wait > 0.f)
 		{
 			Stroll.Wait -= DeltaSeconds;
-			Yaw = Person.Y > 0.f ? -90.f : 90.f;
+			Yaw = Person.Y > 0.f ? -90.f : 90.f; // zur Straße
+			Motion = Stroll.ActTime > 0.f ? Stroll.Act : 0;
 		}
 		else if (!Puppet->bModel || Puppet->Walk.IsValid())
 		{
@@ -914,6 +922,7 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 			{
 				Stroll.Target = Person.X + FMath::FRandRange(-350.f, 350.f);
 				Stroll.Wait = FMath::FRandRange(2.f, 8.f);
+				Gesture(Person.Figure, 7); // beim Stehenbleiben das Gewicht verlagern
 			}
 			else
 			{
@@ -935,6 +944,29 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		{
 			TownNames[i]->SetActorLocationAndRotation(FVector(Pos.X, Pos.Y, 215.f), FRotator(0.f, static_cast<float>((Player - Pos).Rotation().Yaw), 0.f));
 		}
+	}
+}
+
+void ASTBGameMode::Gesture(int32 Figure, int32 Motion)
+{
+	for (int32 i = 0; i < TownStroll.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
+	{
+		if (Townsfolk[i].Figure != Figure || Motion < 4 || Motion > 8)
+		{
+			continue;
+		}
+		FSTBStroll& Stroll = TownStroll[i];
+		float Length = 2.5f;
+		for (const FSTBPuppet& Puppet : Puppets)
+		{
+			if (Puppet.Figure == Figure && Puppet.Gestures[Motion - 4].IsValid() && FVector::Dist2D(Puppet.Base, Stroll.Pos) < 5.f)
+			{
+				Length = Puppet.Gestures[Motion - 4]->GetPlayLength();
+			}
+		}
+		Stroll.Act = Motion;
+		Stroll.ActTime = Length;
+		Stroll.Wave = 0.f;
 	}
 }
 

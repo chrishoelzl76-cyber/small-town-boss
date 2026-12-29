@@ -58,6 +58,8 @@ struct FSTBStroll
 	float Wave = 0.f;   // winkt noch so lange
 	float Angry = 0.f;  // schimpft noch so lange
 	float Calm = 0.f;   // bis zum nächsten Winken
+	int32 Act = 0;      // Geste (4 bis 8)
+	float ActTime = 0.f; // so lange läuft sie noch
 };
 
 // Eine Figur aus Klötzen in der Welt, mit beweglichem Mund
@@ -70,11 +72,12 @@ struct FSTBPuppet
 	FVector Base = FVector::ZeroVector; // wo sie steht
 	float Yaw = 0.f;
 	bool bModel = false;                // echtes Figurenmodell statt Klötze
-	int32 Motion = 0;                   // 0 stehen, 1 gehen, 2 winken, 3 schimpfen
+	int32 Motion = 0;                   // 0 stehen, 1 gehen, 2 winken, 3 schimpfen, 4 nicken, 5 Kopfschütteln, 6 freuen, 7 ausruhen, 8 abwinken
 	TWeakObjectPtr<UAnimSequence> Idle;
 	TWeakObjectPtr<UAnimSequence> Walk;
 	TWeakObjectPtr<UAnimSequence> Wave;
 	TWeakObjectPtr<UAnimSequence> Angry;
+	TWeakObjectPtr<UAnimSequence> Gestures[5]; // Nod, Shake, Happy, Rest, Dismiss
 	TWeakObjectPtr<AActor> Arm;         // der rechte Arm der Klotzfigur
 };
 
@@ -693,6 +696,7 @@ private:
 	void MoveTown(float DeltaSeconds);
 	void PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Motion); // STBModels.cpp
 	void UpsetPerson(int32 Figure);
+	void Gesture(int32 Figure, int32 Motion); // eine Geste, während jemand redet
 	TArray<int32> GiftDay;
 	void SaveLife();
 	void LoadLife();
