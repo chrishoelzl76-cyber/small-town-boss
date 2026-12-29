@@ -1029,6 +1029,9 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 	DrawRect(RoadCol, P00.X, P11.Y - RoadT * 0.5f, P11.X - P00.X, RoadT);
 	DrawRect(RoadCol, P00.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
 	DrawRect(RoadCol, P11.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
+	const FVector2D PMid = ToMap(6000.f, 6000.f);
+	DrawRect(RoadCol, P00.X, PMid.Y - RoadT * 0.4f, P11.X - P00.X, RoadT * 0.8f);
+	DrawRect(RoadCol, PMid.X - RoadT * 0.4f, P00.Y, RoadT * 0.8f, P11.Y - P00.Y);
 
 	// Haltestellen (gelbe Punkte)
 	const FVector2D StopPts[4] = { ToMap(5000.f, 0.f), ToMap(12000.f, 6000.f), ToMap(6000.f, 12000.f), ToMap(0.f, 6000.f) };

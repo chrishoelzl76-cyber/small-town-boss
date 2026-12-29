@@ -86,12 +86,12 @@ void ASTBGameMode::CheckTaxiStop(int32 StopIndex, ASTBBus* Bus)
 	{
 		if (AddRider(TaxiFigure, StopIndex, Bus))
 		{
-			const int32Idx = FindFigure(TaxiFigure);
-			if (const int32Idx != INDEX_NONE)
+			const int32 Idx = FindFigure(TaxiFigure);
+			if (Idx != INDEX_NONE)
 			{
-				Riders[const int32Idx].Ticket = 0;
-				Riders[const int32Idx].bChecked = true;
-				Speak(const int32Idx, TEXT("Danke fürs Abholen! Bitte schnell weiter!"), Bus);
+				Riders[Idx].Ticket = 0;
+				Riders[Idx].bChecked = true;
+				Speak(Idx, TEXT("Danke fürs Abholen! Bitte schnell weiter!"), Bus);
 			}
 			TaxiStage = 3;
 			TaxiTime = 95.f;
@@ -105,10 +105,10 @@ void ASTBGameMode::CheckTaxiStop(int32 StopIndex, ASTBBus* Bus)
 	}
 	else if (TaxiStage == 3 && StopIndex == TaxiToStop)
 	{
-		const int32Idx = FindFigure(TaxiFigure);
-		if (const int32Idx != INDEX_NONE)
+		const int32 Idx = FindFigure(TaxiFigure);
+		if (Idx != INDEX_NONE)
 		{
-			Riders.RemoveAt(const int32Idx);
+			Riders.RemoveAt(Idx);
 		}
 		const int32 Bonus = TaxiTime > 0.f ? 20 : 0;
 		const int32 Total = TaxiFare + Bonus;
