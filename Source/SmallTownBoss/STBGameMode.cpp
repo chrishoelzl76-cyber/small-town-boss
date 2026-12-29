@@ -2626,6 +2626,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (bStarted)
+	{
+		UpdateTutorial(PC);
+	}
 	if (bStarted && UpdateTree(PC))
 	{
 		return;

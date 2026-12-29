@@ -215,6 +215,42 @@ namespace
 		}
 		return Label;
 	}
+
+	// Authentischer österreichischer Holz-Wegweiser an Kreuzungen in Bad Radau
+	void SpawnSignpost(UWorld* World, const FVector& At, const TCHAR* LeftText, const TCHAR* RightText)
+	{
+		const FLinearColor PostWood(0.24f, 0.13f, 0.04f);
+		const FLinearColor BoardWhite(0.92f, 0.90f, 0.82f);
+		const FLinearColor BoardEdge(0.06f, 0.28f, 0.10f);
+
+		// Stabiler Holzpfosten + kleines Holzdach oben drauf
+		STBShapes::Box(World, At + FVector(0.f, 0.f, 130.f), FVector(16.f, 16.f, 260.f), PostWood, false);
+		STBShapes::Box(World, At + FVector(0.f, 0.f, 262.f), FVector(28.f, 28.f, 10.f), PostWood, false);
+
+		// Obere Tafel (zeigt nach Westen / links entlang -X)
+		STBShapes::Box(World, At + FVector(-58.f, 0.f, 224.f), FVector(136.f, 8.f, 32.f), BoardEdge, false);
+		STBShapes::Box(World, At + FVector(-58.f, 0.f, 224.f), FVector(128.f, 10.f, 24.f), BoardWhite, false);
+		if (ATextRenderActor* LFront = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(-58.f, -8.f, 214.f), -90.f, LeftText, 16.f)))
+		{
+			LFront->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
+		}
+		if (ATextRenderActor* LBack = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(-58.f, 8.f, 214.f), 90.f, LeftText, 16.f)))
+		{
+			LBack->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
+		}
+
+		// Untere Tafel (zeigt nach Osten / rechts entlang +X)
+		STBShapes::Box(World, At + FVector(58.f, 0.f, 184.f), FVector(136.f, 8.f, 32.f), BoardEdge, false);
+		STBShapes::Box(World, At + FVector(58.f, 0.f, 184.f), FVector(128.f, 10.f, 24.f), BoardWhite, false);
+		if (ATextRenderActor* RFront = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(58.f, -8.f, 174.f), -90.f, RightText, 16.f)))
+		{
+			RFront->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
+		}
+		if (ATextRenderActor* RBack = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(58.f, 8.f, 174.f), 90.f, RightText, 16.f)))
+		{
+			RBack->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
+		}
+	}
 }
 
 // ------------------------------------------------------------------ Speicherplätze (3 Slots)
@@ -310,6 +346,177 @@ FString ASTBGameMode::GetStatusLine() const
 	const FString SavTag = SavingsAccount > 0 ? FString::Printf(TEXT("   |   Sparbuch: %d €"), SavingsAccount) : FString();
 	return FString::Printf(TEXT("Slot %d  |  %s  |  %s%s"),
 		SaveSlot + 1, Branch == 1 ? TEXT("Wirt") : Branch == 2 ? TEXT("Werkstatt-Chef") : TEXT("Bus & Taxi"), *BusTag, *SavTag);
+}
+
+bool ASTBGameMode::GetMinimapGoal(FVector2D& OutGoalPos) const
+{
+	if (Phase == 1 && (TaxiStage == 2 || TaxiStage == 3))
+	{
+		const int32 StopIdx = TaxiStage == 2 ? TaxiFromStop : TaxiToStop;
+		if (Stops.IsValidIndex(StopIdx))
+		{
+			OutGoalPos = FVector2D(static_cast<float>(Stops[StopIdx].Location.X), static_cast<float>(Stops[StopIdx].Location.Y));
+			return true;
+		}
+	}
+	if (!bHasGoal)
+	{
+		return false;
+	}
+	OutGoalPos = FVector2D(static_cast<float>(ActiveGoal.X), static_cast<float>(ActiveGoal.Y));
+	return true;
+}
+
+void ASTBGameMode::SaveTutorial()
+{
+	GConfig->SetInt(*SlotSection(), TEXT("TutorialSchritt"), TutorialStep, GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void ASTBGameMode::AdvanceTutorial(int32 MinNextStep)
+{
+	if (TutorialStep >= 7 || MinNextStep <= TutorialStep)
+	{
+		return;
+	}
+	TutorialStep = FMath::Clamp(MinNextStep, 0, 7);
+	SaveTutorial();
+	if (Audio)
+	{
+		Audio->Play(ASTBAudio::Door, TutorialStep >= 7 ? TEXT("muenze") : TEXT("piep"), 0.45f);
+	}
+	if (TutorialStep >= 7)
+	{
+		Account += 100;
+		AddXP(50);
+		SaveGame();
+		Tell(TEXT("TUTORIAL ABGESCHLOSSEN! (+100 Euro Startbonus & +50 XP) — Viel Erfolg in Bad Radau!"), FColor::Green);
+	}
+}
+
+void ASTBGameMode::UpdateTutorial(APlayerController* PC)
+{
+	if (!IsTutorialActive() || Phase == 3 || Phase == 6 || Phase == 7 || IsMenu() || IsRenamingCompany())
+	{
+		return;
+	}
+	if (PC && PC->WasInputKeyJustPressed(EKeys::F1))
+	{
+		bTutorialCollapsed = !bTutorialCollapsed;
+	}
+	if (TutorialStep == 0 && bAtPC)
+	{
+		AdvanceTutorial(1);
+	}
+	else if (TutorialStep == 1 && bOutside && (Branch != 0 || PlannedRoute >= 0))
+	{
+		AdvanceTutorial(2);
+	}
+	else if (TutorialStep == 2 && (Phase == 1 || bInn || bGarage))
+	{
+		AdvanceTutorial(3);
+	}
+	else if (TutorialStep == 3)
+	{
+		const bool bBusDone = (Phase == 1 && (Progress >= 1 || DayRides >= 1));
+		const bool bInnDone = (bInn && GuestsServed >= 1);
+		const bool bGarDone = (bGarage && JobsDone >= 1);
+		if (bBusDone || bInnDone || bGarDone)
+		{
+			AdvanceTutorial(4);
+		}
+	}
+	else if (TutorialStep == 4 && (Phase == 2 || Day >= 2))
+	{
+		AdvanceTutorial(5);
+	}
+	else if (TutorialStep == 5 && ChatWith >= 0)
+	{
+		AdvanceTutorial(6);
+	}
+	else if (TutorialStep == 6)
+	{
+		if (bSkillMenu)
+		{
+			bTutorialSawTree = true;
+		}
+		if (SkillSum() > 0 || (bTutorialSawTree && !bSkillMenu))
+		{
+			AdvanceTutorial(7);
+		}
+	}
+}
+
+void ASTBGameMode::GetTutorialHudInfo(FString& OutMentor, FString& OutTitle, FString& OutBody, int32& OutStep, int32& OutTotal) const
+{
+	OutStep = FMath::Clamp(TutorialStep + 1, 1, 7);
+	OutTotal = 7;
+	const FString BranchMentor = Branch == 1 ? TEXT("Wirtin Hanni") : Branch == 2 ? TEXT("Mechaniker Toni") : TEXT("Altfahrer Walter");
+	const FString FirmName = GetCompanyName(Branch);
+
+	switch (TutorialStep)
+	{
+	case 0:
+		OutMentor = TEXT("Mama Monika");
+		OutTitle = TEXT("1. An deinen PC gehen");
+		OutBody = TEXT("Lauf im Kinderzimmer zum Schreibtisch und drücke E. Am PC planst du deinen Tag, siehst ins Dorf-Register und benennst unter 'I' deine Firmengebäude.");
+		break;
+	case 1:
+		OutMentor = TEXT("Mama Monika");
+		if (Branch == 0)
+		{
+			OutTitle = TEXT("2. Route wählen & hinausgehen");
+			OutBody = TEXT("Wähle am PC deine erste Bus-Route (z. B. 1 Dorfrunde) und geh danach durch die Haustür auf die Straße. Tipp: Unter 'I' kannst du dein Busdepot umbenennen!");
+		}
+		else
+		{
+			OutTitle = TEXT("2. Hinaus nach Bad Radau");
+			OutBody = FString::Printf(TEXT("Schau kurz unter 'I' (Firmennamen) oder verlass den PC mit E und geh durch die Haustür hinaus zu deinem Betrieb (%s)."), *FirmName);
+		}
+		break;
+	case 2:
+		OutMentor = BranchMentor;
+		OutTitle = FString::Printf(TEXT("3. Zu %s gehen"), *FirmName);
+		OutBody = Branch == 0
+			? FString::Printf(TEXT("Folge den Holz-Wegweisern nach links (Westen) und dem Kompass oben zur blauen Halle (%s). Geh zum Bus und drücke E zum Einsteigen!"), *FirmName)
+			: FString::Printf(TEXT("Folge den Holz-Wegweisern nach rechts (Osten) und dem Kompass oben zu %s und tritt mit E ein!"), *FirmName);
+		break;
+	case 3:
+		OutMentor = BranchMentor;
+		if (Branch == 0)
+		{
+			OutTitle = TEXT("4. Erste Haltestelle & Kassa");
+			OutBody = TEXT("Fahren: W/S & A/D, Leertaste bremst. Fahr zur markierten Haltestelle, halte an und öffne die Tür mit E. Klicke in der Kassa das passende Rückgeld an!");
+		}
+		else if (Branch == 1)
+		{
+			OutTitle = TEXT("4. Ersten Gast bedienen");
+			OutBody = TEXT("Wähle ein Wochenmenü, sperr mit ENTER auf! Zapfe an der Schank (1-3 halten), brate am Herd (1-2, mit E nehmen), bring's zum Tisch und kassiere per Maus.");
+		}
+		else
+		{
+			OutTitle = TEXT("4. Erstes Auto reparieren");
+			OutBody = TEXT("Sperr mit ENTER auf! Geh zur Hebebühne, suche mit E den Schaden, hol das passende Ersatzteil im Lager (1-5), repariere und kassiere per Maus.");
+		}
+		break;
+	case 4:
+		OutMentor = BranchMentor;
+		OutTitle = TEXT("5. Erste Schicht abschließen");
+		OutBody = Branch == 0
+			? TEXT("Fahre die übrigen Halte deiner Route ab (oder beende früh mit 2x ENTER) und schau dir deine erste Tagesabrechnung an.")
+			: TEXT("Bedien die restlichen Kunden deiner ersten Schicht, bis abends automatisch deine erste Tagesabrechnung erscheint.");
+		break;
+	case 5:
+		OutMentor = TEXT("Mama Monika");
+		OutTitle = TEXT("6. Mit jemandem plaudern");
+		OutBody = TEXT("Sprich draußen auf der Straße (oder daheim in der Küche) jemanden mit E an! Wer dich mag (ab 3 Herzen), verrät Geheimnisse und gibt dir Bitten.");
+		break;
+	default:
+		OutMentor = BranchMentor;
+		OutTitle = TEXT("7. Fähigkeitenbaum (Umschalt+F)");
+		OutBody = TEXT("Drücke Umschalt + F! Du hast schon 1 freien Punkt zum Start — klicke auf ein weißes Feld für deinen ersten Bonus und hol dir +100 € Tutorial-Prämie!");
+		break;
+	}
 }
 
 bool ASTBGameMode::GetCompassInfo(FString& OutLabel, float& OutAngleDeg, int32& OutMeters) const
@@ -809,6 +1016,10 @@ void ASTBGameMode::LoadGame()
 		GConfig->GetString(*Sec, *FString::Printf(TEXT("FirmaName%d"), i), CompanyNames[i], GGameUserSettingsIni);
 	}
 	RefreshCompanySigns();
+	TutorialStep = Day >= 2 ? 7 : 0;
+	GConfig->GetInt(*Sec, TEXT("TutorialSchritt"), TutorialStep, GGameUserSettingsIni);
+	bTutorialCollapsed = false;
+	bTutorialSawTree = false;
 
 	int32 Packed = 0;
 	GConfig->GetInt(*Sec, TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
@@ -935,6 +1146,10 @@ void ASTBGameMode::NewGame()
 	CompanyNames[1] = TEXT("WIRTSHAUS");
 	CompanyNames[2] = TEXT("WERKSTATT");
 	RefreshCompanySigns();
+	TutorialStep = 0;
+	bTutorialCollapsed = false;
+	bTutorialSawTree = false;
+	SaveTutorial();
 	bNotebookRewarded = false;
 	BoughtDay = 0;
 	BusHealth = 100;
@@ -993,6 +1208,12 @@ void ASTBGameMode::BuildStreetLife()
 	// Schild am großen gelben Balken der blauen Busdepot-Halle (-4100, 0)
 	CompanySigns[0] = SpawnLabel(World, FVector(-3614.f, 0.f, 442.f), 0.f, *GetCompanyName(0), 96.f);
 	RefreshCompanySigns();
+
+	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau
+	SpawnSignpost(World, FVector(460.f, 620.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("WIRTSHAUS & DORF >>>"));
+	SpawnSignpost(World, FVector(-540.f, 540.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("HAUPTPLATZ >>>"));
+	SpawnSignpost(World, FVector(4800.f, 620.f, 0.f), TEXT("<<< DAHEIM & DEPOT"), TEXT("WERKSTATT >>>"));
+	SpawnSignpost(World, FVector(9150.f, 620.f, 0.f), TEXT("<<< WIRTSHAUS"), TEXT("WERKSTATT >>>"));
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
@@ -1282,7 +1503,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	ActiveGoalName = Branch == 1 ? GetCompanyName(1) : Branch == 2 ? GetCompanyName(2) : bToWork ? GetCompanyName(0) : FString(TEXT("Daheim"));
 	if (Marker)
 	{
-		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
+		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 3.f));
 	}
 
 	FString Prompt;
@@ -1453,7 +1674,7 @@ void ASTBGameMode::BuildRoom()
 	SpawnPuppet(RoomAt + FVector(-520.f, -200.f, -3.f), 180.f, Monika, false);
 	SpawnPuppet(RoomAt + FVector(-730.f, 230.f, -3.f), 0.f, Josef, false);
 
-	Marker = STBShapes::Box(World, FVector(0.f, 0.f, -500.f), FVector(70, 70, 900), FLinearColor(0.05f, 0.9f, 0.3f), false);
+	Marker = STBShapes::Box(World, FVector(0.f, 0.f, -500.f), FVector(260, 260, 6), FLinearColor(0.95f, 0.72f, 0.08f), false);
 }
 
 void ASTBGameMode::ResetBus(ASTBBus* Bus)
@@ -1786,7 +2007,7 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		ActiveGoalName = Stop.Name;
 		if (Marker)
 		{
-			Marker->SetActorLocation(Stop.Location + (Today.Stops[Progress] % 2 == 0 ? FVector(0.f, 750.f, 900.f) : FVector(750.f, 0.f, 900.f)));
+			Marker->SetActorLocation(Stop.Location + FVector(0.f, 0.f, 3.f));
 		}
 	}
 	else if (Marker)
@@ -1794,7 +2015,7 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		if (TaxiStage == 2 || TaxiStage == 3)
 		{
 			const int32 TStop = TaxiStage == 2 ? TaxiFromStop : TaxiToStop;
-			Marker->SetActorLocation(Stops[TStop].Location + FVector(0.f, 0.f, 900.f));
+			Marker->SetActorLocation(Stops[TStop].Location + FVector(0.f, 0.f, 3.f));
 		}
 		else
 		{

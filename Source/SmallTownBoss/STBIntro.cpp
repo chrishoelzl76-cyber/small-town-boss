@@ -502,10 +502,10 @@ void ASTBGameMode::EndWake(APlayerController* PC)
 	}
 	else if (Branch == 1)
 	{
-		Tell(FString::Printf(TEXT("Tag 1 startet! Geh durch die Haustür ins %s (grüner Wegweiser) oder ändere am PC unter 'I' Firmennamen."), *GetCompanyName(1)), FColor::Green);
+		Tell(FString::Printf(TEXT("Tag 1 startet! Folge draußen den Holz-Wegweisern & dem Kompass zu %s."), *GetCompanyName(1)), FColor::Green);
 	}
 	else
 	{
-		Tell(FString::Printf(TEXT("Tag 1 startet! Geh durch die Haustür in deine %s (grüner Wegweiser) oder ändere am PC unter 'I' Firmennamen."), *GetCompanyName(2)), FColor::Green);
+		Tell(FString::Printf(TEXT("Tag 1 startet! Folge draußen den Holz-Wegweisern & dem Kompass zu %s."), *GetCompanyName(2)), FColor::Green);
 	}
 }
