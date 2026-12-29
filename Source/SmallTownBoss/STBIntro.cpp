@@ -8,9 +8,14 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
+#include "FileMediaSource.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Kismet/GameplayStatics.h"
+#include "MediaPlayer.h"
+#include "MediaSoundComponent.h"
+#include "MediaTexture.h"
+#include "Misc/Paths.h"
 
 using namespace STBLines;
 
@@ -280,8 +285,99 @@ FString ASTBGameMode::FilmTitle() const
 	return Titles[FMath::Clamp(StoryId, 0, 2)];
 }
 
+void ASTBGameMode::StopFilmMedia()
+{
+	if (FilmPlayer)
+	{
+		FilmPlayer->Close();
+	}
+	if (FilmSound)
+	{
+		FilmSound->SetMediaPlayer(nullptr);
+		FilmSound->DestroyComponent();
+		FilmSound = nullptr;
+	}
+	if (FilmVideoTexture)
+	{
+		FilmVideoTexture->SetMediaPlayer(nullptr);
+		FilmVideoTexture = nullptr;
+	}
+	FilmPlayer = nullptr;
+	bFilmVideo = false;
+	bFilmVideoStarted = false;
+	if (FilmCamera.IsValid())
+	{
+		FilmCamera->Destroy();
+		FilmCamera = nullptr;
+	}
+}
+
+void ASTBGameMode::UpdateFilmCamera()
+{
+	AActor* Cam = FilmCamera.Get();
+	if (!Cam)
+	{
+		return;
+	}
+	const float T = FMath::SmoothStep(0.f, 1.f, FMath::Clamp(FilmProgress(), 0.f, 1.f));
+	FVector StartPos(0.f), EndPos(0.f), StartLook(0.f), EndLook(0.f);
+	if (FilmShot == 0)
+	{
+		// Schwenk über die lebendige Hauptstraße von Bad Radau (mit Verkehr, Sepp & Holz-Wegweisern)
+		StartPos = FVector(-200.f, -1450.f, 880.f);
+		EndPos = FVector(4600.f, -1080.f, 520.f);
+		StartLook = FVector(2800.f, 250.f, 130.f);
+		EndLook = FVector(5600.f, 350.f, 110.f);
+	}
+	else if (FilmShot == 1)
+	{
+		// Tiefer Kamerafahrt-Blick vorbei am Elternhaus, der Bäckerei und dem Dorfleben
+		StartPos = FVector(380.f, -320.f, 280.f);
+		EndPos = FVector(3300.f, -220.f, 250.f);
+		StartLook = FVector(1450.f, 820.f, 190.f);
+		EndLook = FVector(4250.f, 680.f, 160.f);
+	}
+	else if (FilmShot == 2)
+	{
+		// Hero-Kamerafahrt direkt zu deinem gewählten Betrieb (Busdepot, Wirtshaus oder Werkstatt)
+		if (Branch == 1)
+		{
+			StartPos = FVector(2450.f, -460.f, 330.f);
+			EndPos = FVector(4050.f, 80.f, 240.f);
+			StartLook = FVector(3600.f, 1040.f, 220.f);
+			EndLook = FVector(3600.f, 1040.f, 250.f);
+		}
+		else if (Branch == 2)
+		{
+			StartPos = FVector(8850.f, -460.f, 330.f);
+			EndPos = FVector(10450.f, 80.f, 240.f);
+			StartLook = FVector(10000.f, 1040.f, 220.f);
+			EndLook = FVector(10000.f, 1040.f, 250.f);
+		}
+		else
+		{
+			StartPos = FVector(-1150.f, -1100.f, 380.f);
+			EndPos = FVector(-1900.f, 680.f, 260.f);
+			StartLook = FVector(-3100.f, 0.f, 240.f);
+			EndLook = FVector(-3350.f, 0.f, 280.f);
+		}
+	}
+	else
+	{
+		// Großer aufsteigender Finale-Blick über ganz Bad Radau
+		StartPos = FVector(2600.f, -900.f, 420.f);
+		EndPos = FVector(6200.f, -2450.f, 1480.f);
+		StartLook = FVector(5200.f, 2400.f, 140.f);
+		EndLook = FVector(5800.f, 4200.f, 120.f);
+	}
+	const FVector Pos = FMath::Lerp(StartPos, EndPos, T);
+	const FVector Look = FMath::Lerp(StartLook, EndLook, T);
+	Cam->SetActorLocationAndRotation(Pos, (Look - Pos).Rotation());
+}
+
 void ASTBGameMode::StartFilm(APlayerController* PC)
 {
+	StopFilmMedia();
 	Phase = 6;
 	FilmShot = 0;
 	UE_LOG(LogTemp, Display, TEXT("STB: Film startet, Geschichte %d"), StoryId);
@@ -289,12 +385,63 @@ void ASTBGameMode::StartFilm(APlayerController* PC)
 	{
 		Walker->bFrozen = true;
 	}
+
+	// 1. Prüfen, ob eine echte MP4-Videodatei im Ordner Intro liegt (erbe.mp4 / heimkehrer.mp4 / lotto.mp4 / intro.mp4)
+	const TCHAR* const StoryFiles[3] = { TEXT("erbe.mp4"), TEXT("heimkehrer.mp4"), TEXT("lotto.mp4") };
+	const FString IntroDir = FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"));
+	FString Mp4Path = FPaths::Combine(IntroDir, StoryFiles[FMath::Clamp(StoryId, 0, 2)]);
+	if (!FPaths::FileExists(Mp4Path))
+	{
+		Mp4Path = FPaths::Combine(IntroDir, TEXT("intro.mp4"));
+	}
+	if (FPaths::FileExists(Mp4Path))
+	{
+		FilmPlayer = NewObject<UMediaPlayer>(this);
+		FilmPlayer->PlayOnOpen = true;
+		FilmPlayer->SetLooping(false);
+
+		FilmVideoTexture = NewObject<UMediaTexture>(this);
+		FilmVideoTexture->SetMediaPlayer(FilmPlayer);
+		FilmVideoTexture->UpdateResource();
+
+		FilmSound = NewObject<UMediaSoundComponent>(this);
+		FilmSound->SetMediaPlayer(FilmPlayer);
+		FilmSound->RegisterComponent();
+
+		UFileMediaSource* Source = NewObject<UFileMediaSource>(this);
+		Source->SetFilePath(Mp4Path);
+		if (FilmPlayer->OpenSource(Source))
+		{
+			bFilmVideo = true;
+			bFilmVideoStarted = false;
+			SceneTime = 0.f;
+			SceneLength = 120.f;
+			if (Audio)
+			{
+				Audio->StopVoice();
+				Audio->Stop(ASTBAudio::Radio);
+			}
+			UE_LOG(LogTemp, Display, TEXT("STB: Echte MP4-Videodatei gestartet: %s"), *Mp4Path);
+			return;
+		}
+		StopFilmMedia();
+	}
+
+	// 2. Kein MP4 vorhanden -> Lebendige 3D-Kamerafahrt direkt über dein Bad Radau!
+	ACameraActor* Cam = GetWorld()->SpawnActor<ACameraActor>(FVector(-200.f, -1450.f, 880.f), FRotator(-15.f, 35.f, 0.f));
+	if (Cam)
+	{
+		Cam->GetCameraComponent()->bConstrainAspectRatio = false;
+		FilmCamera = Cam;
+		PC->SetViewTargetWithBlend(Cam);
+	}
 	if (Audio)
 	{
 		Audio->StopVoice();
 		Audio->Play(ASTBAudio::Radio, TEXT("welle_berg"), 0.06f, true);
 	}
 	ShowShot();
+	UpdateFilmCamera();
 }
 
 void ASTBGameMode::ShowShot()
@@ -318,6 +465,37 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 	const bool bReady = SceneTime > 0.8f;
 	const bool bSkipAll = bReady && PC->WasInputKeyJustPressed(EKeys::Enter);
 	const bool bSkip = bReady && PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+
+	if (bFilmVideo)
+	{
+		if (FilmPlayer && FilmPlayer->IsPlaying())
+		{
+			bFilmVideoStarted = true;
+		}
+		const bool bVideoEnded = bFilmVideoStarted && FilmPlayer && !FilmPlayer->IsPlaying();
+		const bool bTimedOut = !bFilmVideoStarted && SceneTime > 4.f;
+		if (!bSkipAll && !bSkip && !bVideoEnded && !bTimedOut && SceneTime < SceneLength)
+		{
+			return;
+		}
+		StopFilmMedia();
+		if (FilmReturn >= 0)
+		{
+			Phase = FilmReturn;
+			FilmReturn = -1;
+			if (ASTBWalker* Walker = HomeWalker.Get())
+			{
+				Walker->bFrozen = false;
+				PC->SetViewTargetWithBlend(Walker);
+			}
+			OpenMenu(PC, true);
+			return;
+		}
+		StartWake(PC);
+		return;
+	}
+
+	UpdateFilmCamera();
 	if (bSkipAll || bSkip)
 	{
 		UE_LOG(LogTemp, Display, TEXT("STB: Film per Taste weiter (Enter %d), Bild %d nach %.1f s"), bSkipAll ? 1 : 0, FilmShot, SceneTime);
@@ -330,8 +508,10 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 	{
 		++FilmShot;
 		ShowShot();
+		UpdateFilmCamera();
 		return;
 	}
+	StopFilmMedia();
 	if (Audio)
 	{
 		Audio->StopVoice();
@@ -344,6 +524,7 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 		if (ASTBWalker* Walker = HomeWalker.Get())
 		{
 			Walker->bFrozen = false;
+			PC->SetViewTargetWithBlend(Walker);
 		}
 		OpenMenu(PC, true);
 		return;

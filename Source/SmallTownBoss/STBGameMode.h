@@ -10,6 +10,9 @@ class ASTBHud;
 class ASTBWalker;
 class ASTBAudio;
 class ADirectionalLight;
+class UMediaPlayer;
+class UMediaTexture;
+class UMediaSoundComponent;
 
 struct FSTBStop
 {
@@ -189,6 +192,8 @@ public:
 
 	// Für das Bild am Schirm während des Films und beim Aufwachen
 	bool IsFilm() const { return Phase == 6; }
+	bool IsFilmVideo() const { return bFilmVideo; }
+	UMediaTexture* GetFilmVideoTexture() const { return FilmVideoTexture; }
 	FString FilmPicture() const;
 	FString FilmText() const;
 	FString FilmTitle() const;
@@ -559,11 +564,22 @@ private:
 	int32 FilmReturn = -1;    // Film nur angeschaut: danach zurück zu dieser Phase und ins Menü
 	float SceneTime = 0.f;
 	float SceneLength = 0.f;
+	bool bFilmVideo = false;
+	bool bFilmVideoStarted = false;
+	TWeakObjectPtr<AActor> FilmCamera;
+	UPROPERTY()
+	UMediaPlayer* FilmPlayer = nullptr;
+	UPROPERTY()
+	UMediaTexture* FilmVideoTexture = nullptr;
+	UPROPERTY()
+	UMediaSoundComponent* FilmSound = nullptr;
 	int32 WakeLine = -1;
 	float WakeElapsed = 0.f;
 	FSTBPuppet WakeMum;
 	TWeakObjectPtr<AActor> WakeCamera;
 	void StartFilm(APlayerController* PC);
+	void StopFilmMedia();
+	void UpdateFilmCamera();
 	void ShowShot();
 	void UpdateFilm(float DeltaSeconds, APlayerController* PC);
 	void StartWake(APlayerController* PC);
