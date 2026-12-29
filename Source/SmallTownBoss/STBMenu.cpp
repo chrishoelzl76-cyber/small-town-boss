@@ -74,7 +74,11 @@ FString ASTBGameMode::MenuNote() const
 	}
 	if (MenuPage == 3)
 	{
-		return TEXT("WASD gehen und fahren\nMaus umsehen\nE benutzen, reden, einsteigen\nLeertaste bremsen und weiter\nC Kamera wechseln\nG im Bus aufstehen\nH hupen\nUmschalt+F Fähigkeitenbaum\nX zweite Person am selben PC\nBeim Reden: 6 Geschenk, 7 Liebe, 8 Bitte\nZu Fuß: B schimpfen, M Finger (nicht vor Hubert)\nHaus bauen: Tafel BAUGRUND nach Norden\nTab dieses Menü");
+		return TEXT("WASD gehen und fahren\nMaus umsehen\nE benutzen, reden, einsteigen\nLeertaste bremsen und weiter\nC Kamera wechseln\nG im Bus aufstehen\nH hupen\nUmschalt+F Fähigkeitenbaum\nF1 Tutorial ein-/ausblenden\nX zweite Person am selben PC\nBeim Reden: 6 Geschenk, 7 Liebe, 8 Bitte\nZu Fuß: B schimpfen, M Finger (nicht vor Hubert)\nHaus bauen: Tafel BAUGRUND nach Norden\nTab dieses Menü");
+	}
+	if (MenuPage == 6)
+	{
+		return TEXT("SPIELHANDBUCH BAD RADAU\n\nBUS & TAXI: Route am PC wählen -> zur blauen Busdepot-Halle (Westen) -> mit E einsteigen. An Haltestellen anhalten, E öffnet die Tür, Rückgeld in der Kassa anklicken. Zwischendurch Taxi-Funk (1/2)!\n\nWIRTSHAUS: Wochenmenü wählen, ENTER sperrt auf. Schank (1-3 halten), Herd (1-2, mit E abnehmen), Tische bedienen & kassieren.\n\nWERKSTATT: ENTER sperrt auf, Schaden an Hebebühne suchen (E), Teil im Lager holen (1-5), reparieren. Bei Telefon-Notruf: Abschleppwagen nutzen!\n\nIMPERIUM & NAMEN: Am PC unter 'I' kannst du alle 3 Firmengebäude frei benennen, weitere Betriebe kaufen und Personal anwerben.\n\nDORF & LEBEN: Mit Leuten reden (E) bringt Herzen (ab 3 Herzen: Geheimnisse, Bitten, Liebe & eigenes Haus am BAUGRUND).");
 	}
 	return FString::Printf(TEXT("Vom Kinderzimmer zum Chef  (Aktiver Slot: %d)"), SaveSlot + 1);
 }
@@ -106,8 +110,18 @@ void ASTBGameMode::MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) 
 			Add(MenuFilmPreview, TEXT("Intro-Film ansehen"));
 		}
 		Add(MenuSettings, TEXT("Einstellungen"));
+		Add(MenuTutorial, TEXT("Handbuch & Tutorial"));
 		Add(MenuKeys, TEXT("Steuerung"));
 		Add(MenuQuit, TEXT("Beenden"));
+		return;
+	}
+	if (MenuPage == 6)
+	{
+		if (!bMenuAtStart)
+		{
+			Add(MenuTutorialToggle, IsTutorialActive() ? TEXT("Aktives Tutorial überspringen") : TEXT("Mentor-Tutorial neu starten"));
+		}
+		Add(MenuBack, TEXT("Zurück"));
 		return;
 	}
 	if (MenuPage == 1 || MenuPage == 4)
@@ -244,6 +258,26 @@ bool ASTBGameMode::UpdateMenu(APlayerController* PC, ASTBBus* Bus)
 		break;
 	case MenuKeys:
 		MenuPage = 3;
+		break;
+	case MenuTutorial:
+		MenuPage = 6;
+		break;
+	case MenuTutorialToggle:
+		if (IsTutorialActive())
+		{
+			TutorialStep = 7;
+			SaveTutorial();
+			Tell(TEXT("Tutorial übersprungen. Du kannst es jederzeit im Menü neu starten."), FColor::Yellow);
+		}
+		else
+		{
+			TutorialStep = 0;
+			bTutorialCollapsed = false;
+			bTutorialSawTree = false;
+			SaveTutorial();
+			Tell(TEXT("Mentor-Tutorial neu gestartet! (F1 zum Ein-/Ausblenden)"), FColor::Green);
+		}
+		CloseMenu(PC);
 		break;
 	case MenuBack:
 		MenuPage = 0;

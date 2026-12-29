@@ -437,12 +437,12 @@ void ASTBGameMode::UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTB
 	const float Distance = static_cast<float>(FVector::Dist2D(Ground, Goal));
 	if (Marker)
 	{
-		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
+		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 3.f));
 	}
 	const FVector To = Walker->GetActorTransform().InverseTransformPosition(FVector(Goal.X, Goal.Y, Here.Z));
 	const TCHAR* Way = To.X < -600.f ? TEXT("hinter dir") : To.Y > FMath::Abs(To.X) * 0.4f ? TEXT("rechts") : To.Y < -FMath::Abs(To.X) * 0.4f ? TEXT("links") : TEXT("geradeaus");
 	TowTime += DeltaSeconds;
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("ABSCHLEPPWAGEN   %s: %d m %s (grüner Turm)   W Gas, S Bremse/zurück, A/D lenken   %d km/h"),
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("ABSCHLEPPWAGEN   %s: %d m %s (goldene Zielmarkierung)   W Gas, S Bremse/zurück, A/D lenken   %d km/h"),
 		Tow == 2 ? *FString::Printf(TEXT("Zum Liegengebliebenen %s"), Spot.Name) : TEXT("Zurück zur Werkstatt"), FMath::RoundToInt(Distance / 100.f), Way, FMath::RoundToInt(FMath::Abs(Walker->TruckSpeed) * 0.036f)));
 	const bool bThere = Distance < 650.f && FMath::Abs(Walker->TruckSpeed) < 150.f;
 	SetPrompt(!bThere ? TEXT("W Gas  |  S Bremse/Rückwärts  |  A/D Lenken") : Tow == 2 ? TEXT("E: Auto aufladen") : TEXT("E: in der Werkstatt abladen"));

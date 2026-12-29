@@ -158,7 +158,7 @@ class ASTBGameMode : public AGameModeBase
 public:
 	// Startbildschirm und Pausenmenü (Tab), gezeichnet in STBHud
 	enum ESTBMenuAction {
-		MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit,
+		MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuTutorial, MenuTutorialToggle, MenuBack, MenuQuit,
 		MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuFilmPreview,
 		MenuRegister, MenuSlotLoad0, MenuSlotLoad1, MenuSlotLoad2, MenuSlotNew0, MenuSlotNew1, MenuSlotNew2
 	};
@@ -219,6 +219,10 @@ public:
 	void OnRenameChar(TCHAR Ch);
 	bool IsIcyWeather() const { return DayEvent == 4 || Season() == 2; }
 	void GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const;
+	bool GetMinimapGoal(FVector2D& OutGoalPos) const;
+	bool IsTutorialActive() const { return TutorialStep >= 0 && TutorialStep < 7; }
+	bool IsTutorialCollapsed() const { return bTutorialCollapsed; }
+	void GetTutorialHudInfo(FString& OutMentor, FString& OutTitle, FString& OutBody, int32& OutStep, int32& OutTotal) const;
 	int32 GetDay() const { return Day; }
 	int32 GetDebt() const { return Debt; }
 	int32 GetRuf() const { return Ruf; }
@@ -380,6 +384,12 @@ private:
 	int32 RenamingCompany = -1;
 	FString RenameBuffer;
 	TSharedPtr<class IInputProcessor> RenameInput;
+	int32 TutorialStep = 7; // 0..6 aktiv, 7 = erledigt oder übersprungen
+	bool bTutorialCollapsed = false;
+	bool bTutorialSawTree = false;
+	void SaveTutorial();
+	void AdvanceTutorial(int32 MinNextStep);
+	void UpdateTutorial(APlayerController* PC);
 	void SetCompanyName(int32 Index, const FString& NewName);
 	void RefreshCompanySigns();
 	void StartCompanyRename(int32 Index);

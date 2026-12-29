@@ -145,6 +145,7 @@ void ASTBHud::DrawHUD()
 		{
 			DrawPC(*Game);
 		}
+		DrawTutorial(*Game);
 		DrawBanner(*Game);
 		return;
 	}
@@ -196,6 +197,7 @@ void ASTBHud::DrawHUD()
 	}
 
 	DrawSubtitles(*Game);
+	DrawTutorial(*Game);
 
 	if (!Game->GetTill().bOpen)
 	{
@@ -381,6 +383,52 @@ void ASTBHud::DrawPrompt(const ASTBGameMode& Game)
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.86f), BoxX, BoxY, BoxW, BoxH);
 	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, BoxW, 3.f * S);
 	Label(Prompt, FLinearColor::White, BoxX + 22.f * S, BoxY + 8.f * S, 1.2f * S);
+}
+
+void ASTBHud::DrawTutorial(const ASTBGameMode& Game)
+{
+	if (!Game.IsTutorialActive() || Game.GetTill().bOpen || Game.IsRenamingCompany())
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const bool bHasShiftCard = Game.IsBusShift() || Game.IsInnOpen() || Game.IsGarageOpen() || Game.IsInJail();
+	const float BoxX = 18.f * S;
+	const float BoxY = (bHasShiftCard ? 196.f : 52.f) * S;
+
+	if (Game.IsTutorialCollapsed())
+	{
+		const float MiniW = 240.f * S;
+		const float MiniH = 34.f * S;
+		DrawRect(FLinearColor(0.02f, 0.025f, 0.04f, 0.85f), BoxX, BoxY, MiniW, MiniH);
+		DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, 4.f * S, MiniH);
+		Label(TEXT("F1: Mentor-Tutorial zeigen"), FLinearColor(0.95f, 0.78f, 0.25f), BoxX + 12.f * S, BoxY + 7.f * S, 0.95f * S);
+		return;
+	}
+
+	FString Mentor, Title, Body;
+	int32 StepNum = 1, TotalSteps = 7;
+	Game.GetTutorialHudInfo(Mentor, Title, Body, StepNum, TotalSteps);
+
+	const float BoxW = 430.f * S;
+	const float BoxH = 186.f * S;
+	DrawRect(FLinearColor(0.018f, 0.024f, 0.038f, 0.92f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, BoxW, 4.f * S);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, 4.f * S, BoxH);
+
+	Label(FString::Printf(TEXT("MENTOR: %s  (%d/%d)"), *Mentor.ToUpper(), StepNum, TotalSteps), FLinearColor(0.95f, 0.72f, 0.15f), BoxX + 14.f * S, BoxY + 10.f * S, 0.95f * S);
+	Label(Title, FLinearColor::White, BoxX + 14.f * S, BoxY + 32.f * S, 1.15f * S);
+
+	// Kleiner Fortschrittsbalken
+	const float ProgW = BoxW - 28.f * S;
+	const float ProgY = BoxY + 58.f * S;
+	DrawRect(FLinearColor(0.15f, 0.17f, 0.22f, 0.9f), BoxX + 14.f * S, ProgY, ProgW, 5.f * S);
+	DrawRect(FLinearColor(0.2f, 0.85f, 0.4f), BoxX + 14.f * S, ProgY, ProgW * (static_cast<float>(StepNum - 1) / static_cast<float>(TotalSteps)), 5.f * S);
+
+	Wrapped(Body, FLinearColor(0.88f, 0.91f, 0.96f), BoxX + 14.f * S, BoxY + 70.f * S, BoxW - 28.f * S, 0.96f * S);
+	Label(TEXT("F1: einklappen   |   Tab: Handbuch / überspringen"), FLinearColor(0.58f, 0.62f, 0.68f), BoxX + 14.f * S, BoxY + BoxH - 22.f * S, 0.82f * S);
 }
 
 void ASTBHud::DrawBusShift(const ASTBGameMode& Game)
@@ -1104,6 +1152,17 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 	{
 		const FVector2D TP = ToMap(TrafficPos[i].X, TrafficPos[i].Y);
 		DrawRect(TrafficCols[i], TP.X - 3.f * S, TP.Y - 3.f * S, 6.f * S, 6.f * S);
+	}
+
+	// Aktives Ziel als sanft blinkender goldener Punkt auf der Minimap
+	FVector2D GoalPos;
+	if (Game.GetMinimapGoal(GoalPos))
+	{
+		const FVector2D GP = ToMap(GoalPos.X, GoalPos.Y);
+		const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(GetWorld()->GetRealTimeSeconds()) * 5.f);
+		const float Ring = (5.f + 3.5f * Pulse) * S;
+		DrawRect(FLinearColor(1.f, 0.85f, 0.1f, 0.45f + 0.5f * Pulse), GP.X - Ring, GP.Y - Ring, Ring * 2.f, Ring * 2.f);
+		DrawRect(FLinearColor(1.f, 0.95f, 0.35f, 1.f), GP.X - 3.f * S, GP.Y - 3.f * S, 6.f * S, 6.f * S);
 	}
 
 	// Spieler-Position + Blickrichtung

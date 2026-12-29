@@ -63,6 +63,7 @@ private:
 	void DrawJail(const class ASTBGameMode& Game);
 	void DrawStatusBar(const class ASTBGameMode& Game);
 	void DrawCompass(const class ASTBGameMode& Game);
+	void DrawTutorial(const class ASTBGameMode& Game);
 	void DrawPrompt(const class ASTBGameMode& Game);
 	void DrawBar(float X, float Y, float W, float H, float Pct, float ZoneStart, const FLinearColor& FillColor, const FString& Text, float Scale);
 	void DrawBackdrop();
