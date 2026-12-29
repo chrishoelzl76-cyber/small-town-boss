@@ -1,0 +1,470 @@
+﻿// Polizei und Zelle, Jahreszeiten, Feste, Bitten der Leute und das Finanzamt.
+#include "STBGameMode.h"
+#include "STBAudio.h"
+#include "STBLines.h"
+#include "STBShapes.h"
+#include "STBWalker.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
+#include "Misc/ConfigCacheIni.h"
+
+using namespace STBLines;
+
+namespace
+{
+	struct FSTBErrand { int32 Figure; int32 Target; int32 Reward; const TCHAR* Text; };
+	const FSTBErrand Errands[] =
+	{
+		{ Resi, Benedikt, 40, TEXT("Bringst du dem Pfarrer meine Kerze? Ich hör die Glocken eh nicht.") },
+		{ Monika, Leni, 30, TEXT("Holst du mir bei der Leni das Rezept für die Krapfen?") },
+		{ Josef, Toni, 50, TEXT("Frag den Toni, ob er Arbeit für einen alten Werkler hat. Aber sag nicht, dass ich frag.") },
+		{ Sepp, Pichler, 60, TEXT("Gib der Pichler den Brief. Es geht um meinen Hof.") },
+		{ Gruber, Karl, 30, TEXT("Sag dem Karl, mein Paket ist seit drei Wochen unterwegs.") },
+		{ Karl, Ziegler, 50, TEXT("Der Ziegler hat einen alten Fahrplan von 1958. Ich brauche ihn.") },
+		{ Kevin, Mehmet, 20, TEXT("Sag dem Mehmet, ich zahl die Kebabs am Ersten. Wirklich.") },
+		{ Nicole, Sabine, 30, TEXT("Sag der Lehrerin, mein Bub kommt morgen später.") },
+		{ Mia, Tobi, 10, TEXT("Der Tobi weiß, wo meine Katze ist. Frag ihn!") },
+		{ Tobi, Mia, 10, TEXT("Sag der Mia, die Katze sitzt beim Feuerwehrhaus.") },
+		{ Franzi, Hanni, 40, TEXT("Frag die Hanni, ob ich am Samstag bei ihr singen darf.") },
+		{ Hanni, Sepp, 60, TEXT("Der Sepp soll die Eier bringen. Heute, nicht zu Ostern.") },
+		{ Leni, Moser, 50, TEXT("Die Bürgermeisterin soll wissen, dass mir der Supermarkt die Kunden nimmt.") },
+		{ Toni, Mario, 60, TEXT("Sag dem Mario, sein Vorführwagen hat keine Bremsen mehr.") },
+		{ Kranz, Dominik, 80, TEXT("Sag meinem Sohn, er soll mich anrufen. Bitte. Das hast du nicht gehört.") },
+		{ Moser, Lisa, 50, TEXT("Die Reporterin soll zur Eröffnung kommen, mit Foto.") },
+		{ Benedikt, Ferdl, 40, TEXT("Frag den Ferdl, ob er eine lange Leiter fürs Kirchendach hat.") },
+		{ Pichler, Hubert, 50, TEXT("Bringen Sie dem Inspektor diese Mappe. Ungeöffnet.") },
+		{ Hubert, Ziegler, 70, TEXT("Frag den Ziegler unauffällig nach einer goldenen Uhr.") },
+		{ Ziegler, Resi, 60, TEXT("Sagen Sie der alten Resi, ihr Brief liegt bei mir sicher.") },
+		{ Mario, Jessi, 40, TEXT("Die Jessi soll sich das Motorrad anschauen. Für sie fast geschenkt.") },
+		{ Jessi, Amara, 40, TEXT("Bring der Doktorin meine Schlaftabletten zurück, ich brauch sie nicht.") },
+		{ Amara, Walter, 50, TEXT("Erinnern Sie den Walter an seine Blutdruckmessung.") },
+		{ Walter, Karl, 40, TEXT("Der Karl schuldet mir eine Revanche beim Schnapsen. Sag ihm das.") },
+		{ Gerti, Franzi, 30, TEXT("Der Franzi hat seinen Lottoschein vergessen. Sag es ihm.") },
+		{ Mehmet, Gerti, 30, TEXT("Frag die Gerti, ob sie meine Speisekarte in der Trafik aufhängt.") },
+		{ Sabine, Moser, 50, TEXT("Die Bürgermeisterin muss hören, dass die Schule bleiben soll.") },
+		{ Ferdl, Kevin, 40, TEXT("Frag den Studenten, ob er zur Feuerwehr will. Wir brauchen junge Leute.") },
+		{ Lisa, Gruber, 50, TEXT("Die Frau Gruber weiß etwas über die Grundstücke. Frag sie.") },
+		{ Dominik, Toni, 60, TEXT("Frag den Toni, ob er meinen Sportwagen richtet. Vater darf nichts erfahren.") },
+		{ Alex, Nicole, 30, TEXT("Ich trau mich nicht. Frag die Nicole, ob sie mir die Haare rettet.") },
+	};
+
+	const FSTBErrand* ErrandOf(int32 Figure)
+	{
+		for (const FSTBErrand& Errand : Errands)
+		{
+			if (Errand.Figure == Figure)
+			{
+				return &Errand;
+			}
+		}
+		return nullptr;
+	}
+
+	const TCHAR* const SeasonNames[] = { TEXT("Sommer"), TEXT("Herbst"), TEXT("Winter"), TEXT("Frühling") };
+	const TCHAR* const FestNames[] = { TEXT("KIRTAG"), TEXT("ERNTEDANKFEST"), TEXT("WEIHNACHTSMARKT"), TEXT("FRÜHLINGSFEST") };
+	const FLinearColor GroundColors[] = { FLinearColor(0.05f, 0.18f, 0.03f), FLinearColor(0.2f, 0.13f, 0.02f), FLinearColor(0.75f, 0.77f, 0.8f), FLinearColor(0.08f, 0.26f, 0.05f) };
+
+	const FVector FestAt(4400.f, 2700.f, 0.f);
+	const FVector CanStall(4100.f, 2600.f, 90.f);
+	const FVector BeerStall(4700.f, 2600.f, 90.f);
+	const FVector HeartStall(4400.f, 3000.f, 90.f);
+
+	const FVector JailAt(-6500.f, 6500.f, 0.f);
+
+	void StoreValue(const FString& Sec, const TCHAR* Key, int32 Value)
+	{
+		GConfig->SetInt(*Sec, Key, Value, GGameUserSettingsIni);
+	}
+}
+
+void ASTBGameMode::SaveWorld()
+{
+	StoreValue(SlotSection(), TEXT("Delikte"), Offences);
+	StoreValue(SlotSection(), TEXT("DeliktTag"), OffenceDay);
+	StoreValue(SlotSection(), TEXT("Bitte"), ErrandFrom);
+	StoreValue(SlotSection(), TEXT("BittenA"), ErrandDoneLow);
+	StoreValue(SlotSection(), TEXT("BittenB"), ErrandDoneHigh);
+	StoreValue(SlotSection(), TEXT("Jahreszeitgewinn"), SeasonProfit);
+	StoreValue(SlotSection(), TEXT("Steuertag"), TaxDay);
+	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+void ASTBGameMode::LoadWorld()
+{
+	GConfig->GetInt(*SlotSection(), TEXT("Delikte"), Offences, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("DeliktTag"), OffenceDay, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Bitte"), ErrandFrom, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("BittenA"), ErrandDoneLow, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("BittenB"), ErrandDoneHigh, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Jahreszeitgewinn"), SeasonProfit, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Steuertag"), TaxDay, GGameUserSettingsIni);
+}
+
+void ASTBGameMode::ResetWorld()
+{
+	Offences = 0;
+	OffenceDay = 0;
+	ErrandFrom = -1;
+	ErrandDoneLow = 0;
+	ErrandDoneHigh = 0;
+	SeasonProfit = 0;
+	TaxDay = 0;
+	SaveWorld();
+}
+
+int32 ASTBGameMode::Season() const
+{
+	return ((Day - 1) / 12) % 4;
+}
+
+bool ASTBGameMode::IsFestDay() const
+{
+	return (Day - 1) % 12 == 5;
+}
+
+// Boden, Schmuck an der Straße und die Buden auf der Festwiese
+void ASTBGameMode::RefreshWorld()
+{
+	const int32 Now = Season();
+	if (AStaticMeshActor* Ground = Cast<AStaticMeshActor>(GroundActor.Get()))
+	{
+		STBShapes::Paint(Ground->GetStaticMeshComponent(), GroundColors[Now]);
+	}
+	for (const TWeakObjectPtr<AActor>& Piece : SeasonPieces)
+	{
+		if (Piece.IsValid())
+		{
+			Piece->Destroy();
+		}
+	}
+	SeasonPieces.Reset();
+	UWorld* World = GetWorld();
+	auto Box = [this, World](const FVector& At, const FVector& Size, const FLinearColor& Color)
+	{
+		SeasonPieces.Add(STBShapes::Box(World, At, Size, Color, false));
+	};
+	const FLinearColor Trunk(0.12f, 0.06f, 0.02f);
+	const FLinearColor Snow(0.8f, 0.82f, 0.85f);
+	const FLinearColor Orange(0.7f, 0.25f, 0.0f);
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const float X = 1500.f + i * 1100.f;
+		const float Y = i % 2 == 0 ? 560.f : -560.f;
+		if (Now == 2)
+		{
+			Box(FVector(X, Y, 35), FVector(70, 70, 70), Snow);
+			Box(FVector(X, Y, 95), FVector(50, 50, 50), Snow);
+			Box(FVector(X, Y, 138), FVector(34, 34, 34), Snow);
+			Box(FVector(X, Y, 165), FVector(40, 40, 18), FLinearColor(0.01f, 0.01f, 0.01f));
+		}
+		else
+		{
+			Box(FVector(X, Y, 90), FVector(30, 30, 180), Trunk);
+			Box(FVector(X, Y, 240), FVector(150, 150, 130), Now == 1 ? Orange : Now == 3 ? FLinearColor(0.8f, 0.4f, 0.55f) : FLinearColor(0.04f, 0.22f, 0.04f));
+		}
+	}
+	if (!IsFestDay())
+	{
+		return;
+	}
+	const FVector Stalls[] = { CanStall, BeerStall, HeartStall };
+	const FLinearColor Roofs[] = { FLinearColor(0.6f, 0.03f, 0.03f), FLinearColor(0.9f, 0.65f, 0.05f), FLinearColor(0.6f, 0.05f, 0.3f) };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FVector At(Stalls[i].X, Stalls[i].Y + 90.f, 0.f);
+		Box(At + FVector(0, 0, 50), FVector(260, 80, 100), Trunk);
+		Box(At + FVector(-125, 0, 160), FVector(10, 10, 220), Trunk);
+		Box(At + FVector(125, 0, 160), FVector(10, 10, 220), Trunk);
+		Box(At + FVector(0, 0, 280), FVector(320, 160, 30), Roofs[i]);
+	}
+	for (int32 i = 0; i < 9; ++i)
+	{
+		Box(FestAt + FVector(-400.f + i * 100.f, -450.f, 260.f), FVector(40, 8, 30), Roofs[i % 3]); // Girlande
+	}
+}
+
+// Was am Morgen dazukommt: Jahreszeit, Fest und Steuer
+void ASTBGameMode::WorldMorning()
+{
+	if (Day > 1 && (Day - 1) % 12 == 0)
+	{
+		Mail += FString::Printf(TEXT("\n\nAb heute ist %s."), SeasonNames[Season()]);
+		if (TaxDay != Day)
+		{
+			const int32 Tax = FMath::Max(0, SeasonProfit - 2000) * 20 / 100;
+			Account -= Tax;
+			Mail += FString::Printf(TEXT("\nFINANZAMT: Gewinn %d Euro, davon 2.000 frei. Steuer: %d Euro."), SeasonProfit, Tax);
+			SeasonProfit = 0;
+			TaxDay = Day;
+			SaveWorld();
+			SaveGame();
+		}
+	}
+	if (IsFestDay())
+	{
+		DayEvent = 3;
+		Mail += FString::Printf(TEXT("\n\nHEUTE IST %s! Die Festwiese liegt hinter der Lücke zwischen Wirtshaus und Bank."), FestNames[Season()]);
+	}
+	RefreshWorld();
+}
+
+bool ASTBGameMode::UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here)
+{
+	if (!IsFestDay())
+	{
+		return false;
+	}
+	const bool bCans = FVector::Dist2D(Here, CanStall) < 180.f;
+	const bool bBeer = FVector::Dist2D(Here, BeerStall) < 180.f;
+	const bool bHeart = FVector::Dist2D(Here, HeartStall) < 180.f;
+	if (!bCans && !bBeer && !bHeart)
+	{
+		return false;
+	}
+	const int32 Price = bCans ? 5 : bBeer ? 6 : 8;
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, bCans ? TEXT("E: Dosenschießen (5 Euro)") : bBeer ? TEXT("E: ein Seidel im Bierzelt (6 Euro)") : TEXT("E: Lebkuchenherz (8 Euro)"));
+	if (!PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		return true;
+	}
+	if (Account < Price)
+	{
+		Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);
+		return true;
+	}
+	Account -= Price;
+	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+	if (bCans)
+	{
+		const bool bWin = FMath::RandBool();
+		Account += bWin ? 20 : 0;
+		Tell(bWin ? TEXT("Alle Dosen gefallen! 20 Euro gewonnen.") : TEXT("Eine Dose steht noch. Schiebung!"), bWin ? FColor::Green : FColor::Yellow);
+	}
+	else if (bBeer)
+	{
+		bFit = true;
+		Walker->WalkSpeed = 620.f;
+		Tell(TEXT("Prost! Die Blasmusik spielt, du gehst beschwingt weiter."), FColor::Green);
+	}
+	else if (LovePartner >= 0)
+	{
+		Hearts[LovePartner] = FMath::Min(5, Hearts[LovePartner] + 1);
+		Tell(FString::Printf(TEXT("Ein Herz für %s. Das kommt an."), Figures[LovePartner].Name), FColor::Green);
+	}
+	else
+	{
+		Tell(TEXT("Du isst das Herz selber. Auch schön."), FColor::Green);
+	}
+	SaveGame();
+	return true;
+}
+
+// Frech sein auf offener Straße (B schimpfen, M Finger)
+bool ASTBGameMode::UpdatePolice(APlayerController* PC, ASTBWalker* Walker, const FVector& Here)
+{
+	const bool bSwear = PC->WasInputKeyJustPressed(EKeys::B);
+	const bool bFinger = PC->WasInputKeyJustPressed(EKeys::M);
+	if (!bSwear && !bFinger)
+	{
+		return false;
+	}
+	SayAsDriver(bSwear ? TEXT("Jetzt reicht's aber!") : TEXT("Da, für dich!"));
+	const int32 Hubertus = TownPersonNear(Here, 600.f, Hubert);
+	const int32 Other = TownPersonNear(Here, 350.f, -1);
+	if (Hubertus < 0)
+	{
+		if (Other >= 0)
+		{
+			ChatWith = Other;
+			SayTown(Figures[Other].Angry[FMath::RandRange(0, 2)]);
+			ChatWith = -1;
+			UpsetPerson(Other);
+			Hearts[Other] = FMath::Max(0, Hearts[Other] - 1);
+			AddRuf(-1);
+		}
+		return true;
+	}
+	if (Day - OffenceDay >= 12)
+	{
+		Offences = 0; // nach zwei braven Wochen vergessen
+	}
+	++Offences;
+	OffenceDay = Day;
+	AddRuf(-3);
+	UpsetPerson(Hubert);
+	ChatWith = Hubert;
+	SayTown(Figures[Hubert].Angry[FMath::Min(Offences - 1, 2)]);
+	ChatWith = -1;
+	if (Offences >= 3)
+	{
+		Offences = 0;
+		SaveWorld();
+		GoToJail(PC, Walker);
+		return true;
+	}
+	const int32 Fine = Offences == 1 ? 100 : 400;
+	Account -= Fine;
+	Tell(FString::Printf(TEXT("Beamtenbeleidigung: %d Euro Strafe. Beim dritten Mal gibt es die Zelle."), Fine), FColor::Red);
+	SaveWorld();
+	SaveGame();
+	return true;
+}
+
+void ASTBGameMode::GoToJail(APlayerController* PC, ASTBWalker* Walker)
+{
+	bJail = true;
+	JailDays = 3;
+	bJailWorked = false;
+	bOutside = false;
+	if (!bJailBuilt)
+	{
+		bJailBuilt = true;
+		UWorld* World = GetWorld();
+		auto Box = [World](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+		{
+			STBShapes::Box(World, JailAt + FVector(X, Y, Z), Size, Color, false);
+		};
+		const FLinearColor Stone(0.18f, 0.18f, 0.2f);
+		const FLinearColor Iron(0.03f, 0.03f, 0.03f);
+		Box(0, 0, 0, FVector(600, 500, 6), Stone);
+		Box(-300, 0, 150, FVector(10, 500, 300), Stone);
+		Box(0, -250, 150, FVector(600, 10, 300), Stone);
+		Box(0, 250, 150, FVector(600, 10, 300), Stone);
+		for (int32 i = 0; i < 13; ++i)
+		{
+			Box(300, -240.f + i * 40.f, 150, FVector(8, 8, 300), Iron); // Gitter
+		}
+		Box(-200, -180, 35, FVector(180, 100, 30), Iron);        // Pritsche
+		Box(-200, -180, 55, FVector(170, 90, 12), FLinearColor(0.3f, 0.3f, 0.25f));
+		Box(-200, 180, 70, FVector(130, 90, 10), FLinearColor(0.22f, 0.1f, 0.03f)); // Tisch
+		SpawnPuppet(JailAt + FVector(60.f, 180.f, -3.f), -90.f, Thief, false);
+	}
+	const float Ox = static_cast<float>(JailAt.X);
+	const float Oy = static_cast<float>(JailAt.Y);
+	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 270.f, Oy - 220.f, Ox + 270.f, Oy + 220.f } };
+	const TArray<FSTBRect> Furniture = {
+		FSTBRect{ Ox - 290.f, Oy - 230.f, Ox - 110.f, Oy - 130.f },
+		FSTBRect{ Ox - 265.f, Oy + 135.f, Ox - 135.f, Oy + 225.f }
+	};
+	Walker->SetHome(Floor, Furniture);
+	Walker->WalkSpeed = 220.f;
+	Walker->SetActorLocationAndRotation(JailAt + FVector(100.f, 0.f, 90.f), FRotator(0.f, 180.f, 0.f));
+	GEngine->ClearOnScreenDebugMessages();
+	Tell(TEXT("Inspektor Hubert: Drei Mal ist einmal zu viel. Drei Tage."), FColor::Red);
+}
+
+void ASTBGameMode::UpdateJail(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	const FVector Here = Walker->GetActorLocation() - JailAt;
+	const bool bCot = FVector::Dist2D(Here, FVector(-200.f, -180.f, 0.f)) < 170.f;
+	const bool bTable = FVector::Dist2D(Here, FVector(-200.f, 180.f, 0.f)) < 170.f;
+	const bool bMate = FVector::Dist2D(Here, FVector(60.f, 180.f, 0.f)) < 150.f;
+	const bool bBars = Here.X > 200.f;
+	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("In der Zelle. Noch %d Tage. Die Aushilfe führt deinen Betrieb mit halbem Gewinn."), JailDays));
+	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, bCot ? TEXT("E: schlafen (ein Tag vergeht)") : bTable ? TEXT("E: Wäsche falten (+20 Euro)") : bMate ? TEXT("E: mit dem Zellennachbarn reden") : bBars ? TEXT("E: freikaufen (2.000 Euro)") : TEXT(""));
+	if (!PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		return;
+	}
+	bool bFree = false;
+	if (bCot)
+	{
+		--JailDays;
+		bJailWorked = false;
+		Account += 450;
+		bFree = JailDays <= 0;
+		Tell(TEXT("Eine Nacht weniger. Deine Aushilfe bringt 450 Euro."), FColor::Green);
+	}
+	else if (bTable)
+	{
+		if (!bJailWorked)
+		{
+			bJailWorked = true;
+			Account += 20;
+			Tell(TEXT("Alles gefaltet. 20 Euro Taschengeld."), FColor::Green);
+		}
+		else
+		{
+			Tell(TEXT("Für heute ist alles gefaltet."), FColor::Yellow);
+		}
+	}
+	else if (bMate)
+	{
+		const TCHAR* const Tips[] = { TEXT("Der Kranz? Der kauft heimlich Gründe hinter dem Gewerbegebiet."), TEXT("Beim Ziegler liegt mehr, als man glaubt."), TEXT("Dem Inspektor sagt man nichts. Man nickt."), TEXT("Die Wirtin weiß alles. Frag sie beim dritten Bier.") };
+		Tell(FString::Printf(TEXT("Zellennachbar: %s"), Tips[JailDays % 4]), FColor::Cyan);
+	}
+	else if (bBars)
+	{
+		if (Account >= 2000)
+		{
+			Account -= 2000;
+			bFree = true;
+		}
+		else
+		{
+			Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);
+		}
+	}
+	if (bFree)
+	{
+		AddRuf(-5);
+		SaveGame();
+		EnterRoom(PC, Bus);
+		Tell(TEXT("Du bist wieder draußen. Die Stadt redet."), FColor::Green);
+	}
+}
+
+FString ASTBGameMode::ErrandOption(int32 Figure) const
+{
+	if (ErrandFrom >= 0)
+	{
+		const FSTBErrand* Active = ErrandOf(ErrandFrom);
+		return Active && Active->Target == Figure ? FString::Printf(TEXT("   8: Von %s ausrichten"), Figures[ErrandFrom].Name) : FString();
+	}
+	const bool bDone = Figure < 16 ? (ErrandDoneLow & (1 << Figure)) != 0 : (ErrandDoneHigh & (1 << (Figure - 16))) != 0;
+	if (!ErrandOf(Figure) || bDone)
+	{
+		return FString();
+	}
+	return Hearts[Figure] >= 3 ? TEXT("   8: Kann ich dir helfen?") : TEXT("   (Bitte ab 3 Herzen)");
+}
+
+void ASTBGameMode::DoErrand(int32 Figure)
+{
+	if (ErrandFrom >= 0)
+	{
+		const FSTBErrand* Active = ErrandOf(ErrandFrom);
+		if (!Active || Active->Target != Figure)
+		{
+			return;
+		}
+		SayTown(Figures[Figure].Happy[0]);
+		const int32 Giver = ErrandFrom;
+		Account += Active->Reward;
+		Hearts[Giver] = 5;
+		if (Giver < 16) { ErrandDoneLow |= 1 << Giver; }
+		else { ErrandDoneHigh |= 1 << (Giver - 16); }
+		ErrandFrom = -1;
+		AddRuf(3);
+		AddXP(100);
+		Tell(FString::Printf(TEXT("Erledigt! %s dankt dir: %d Euro, Ruf +3, 5 Herzen."), Figures[Giver].Name, Active->Reward), FColor::Green);
+	}
+	else
+	{
+		const FSTBErrand* Wish = ErrandOf(Figure);
+		const bool bDone = Figure < 16 ? (ErrandDoneLow & (1 << Figure)) != 0 : (ErrandDoneHigh & (1 << (Figure - 16))) != 0;
+		if (!Wish || bDone || Hearts[Figure] < 3)
+		{
+			return;
+		}
+		ErrandFrom = Figure;
+		SayTown(Wish->Text);
+		Tell(FString::Printf(TEXT("Neue Bitte: rede mit %s und drück 8."), Figures[Wish->Target].Name), FColor::Green);
+	}
+	SaveWorld();
+	SaveGame();
+}
