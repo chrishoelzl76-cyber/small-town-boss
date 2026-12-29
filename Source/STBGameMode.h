@@ -124,7 +124,7 @@ struct FSTBConvo
 	float Wait = 0.f;
 };
 
-// Ein KI-Fahrzeug im Gegenverkehr von Bad Radau
+// Ein KI-Fahrzeug im dichten Verkehr von Bad Radau (unterstützt beliebige Rundkurse bis 4x4 km)
 struct FSTBTrafficCar
 {
 	int32 Figure = 0;
@@ -138,6 +138,10 @@ struct FSTBTrafficCar
 	float BaseSpeed = 650.f;
 	int32 Leg = 0;         // 0 Süd, 1 Ost, 2 Nord, 3 West
 	bool bClockwise = true;
+	float MinX = -220.f;
+	float MaxX = 12220.f;
+	float MinY = -220.f;
+	float MaxY = 12220.f;
 	float HonkCooldown = 0.f;
 	float HitCooldown = 0.f;
 };
