@@ -10,7 +10,7 @@ struct FSTBButton
 	int32 Code;
 };
 
-// Zeichnet den Münzautomaten
+// Zeichnet komplettes Spiel-HUD, Münzautomat, Dialoge, Läden, Dorf-Register, Statusleiste & Kompass
 UCLASS()
 class ASTBHud : public AHUD
 {
@@ -20,10 +20,17 @@ public:
 	static constexpr int32 GiveButton = -1;
 	static constexpr int32 BackButton = -2;
 	static constexpr int32 CardButton = -3;
+	static constexpr int32 ContinueButton = -4;
 	static constexpr int32 MenuButton = 200000;
 	static constexpr int32 SetupButton = 300000;
 	static constexpr int32 BuildButton = 400000;
-	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe (weit über jedem Münzwert)
+	static constexpr int32 PCButton = 500000;
+	static constexpr int32 StoreButton = 600000;
+	static constexpr int32 ChatButton = 700000;
+	static constexpr int32 ChoiceButton = 800000;
+	static constexpr int32 TaxiButton = 900000;
+	static constexpr int32 EmpireButton = 1100000;
+	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe
 
 	virtual void DrawHUD() override;
 	int32 ButtonAt(float X, float Y) const; // 0 = daneben, sonst Münzwert in Cent oder eine Taste
@@ -37,11 +44,31 @@ private:
 	void DrawMenu(const class ASTBGameMode& Game);
 	void DrawSetup(const class ASTBGameMode& Game);
 	void DrawBuild(const class ASTBGameMode& Game);
-	void DrawBackdrop();             // das Bild hinter Startbildschirm und Auswahl
-	void Fade(const FString& Screen); // jeder neue Schirm blendet aus dem Schwarz auf
+	void DrawMorning(const class ASTBGameMode& Game);
+	void DrawReport(const class ASTBGameMode& Game);
+	void DrawPC(const class ASTBGameMode& Game);
+	void DrawEmpire(const class ASTBGameMode& Game);
+	void DrawMinimap(const class ASTBGameMode& Game);
+	void DrawRegister(const class ASTBGameMode& Game, bool bFromPauseMenu);
+	void DrawStore(const class ASTBGameMode& Game);
+	void DrawVisit(const class ASTBGameMode& Game);
+	void DrawDialogue(const class ASTBGameMode& Game);
+	void DrawSubtitles(const class ASTBGameMode& Game);
+	void DrawBanner(const class ASTBGameMode& Game);
+	void DrawBusShift(const class ASTBGameMode& Game);
+	void DrawInn(const class ASTBGameMode& Game);
+	void DrawGarage(const class ASTBGameMode& Game);
+	void DrawJail(const class ASTBGameMode& Game);
+	void DrawStatusBar(const class ASTBGameMode& Game);
+	void DrawCompass(const class ASTBGameMode& Game);
+	void DrawPrompt(const class ASTBGameMode& Game);
+	void DrawBar(float X, float Y, float W, float H, float Pct, float ZoneStart, const FLinearColor& FillColor, const FString& Text, float Scale);
+	void DrawBackdrop();
+	void Fade(const FString& Screen);
 	FString FadeScreen;
 	float FadeStart = 0.f;
-	float Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size); // gibt die Höhe zurück
+	float Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size);
+	float WrappedLines(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size);
 
 	TArray<FSTBButton> Buttons;
 	void Coin(float CenterX, float CenterY, float Radius, int32 Value, float Scale);

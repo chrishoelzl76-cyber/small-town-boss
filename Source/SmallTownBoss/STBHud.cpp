@@ -24,7 +24,6 @@ void ASTBHud::Label(const FString& Text, const FLinearColor& Color, float X, flo
 	DrawText(Text, Color, X, Y, GEngine->GetMediumFont(), Size);
 }
 
-// Runde Münze aus Streifen, Scheine als Rechtecke
 void ASTBHud::Coin(float CenterX, float CenterY, float Radius, int32 Value, float Scale)
 {
 	if (Value >= 500)
@@ -54,8 +53,26 @@ void ASTBHud::Coin(float CenterX, float CenterY, float Radius, int32 Value, floa
 void ASTBHud::Key(float X, float Y, float W, float H, int32 Code, const FString& Text, const FLinearColor& Color, float Scale)
 {
 	DrawRect(Color, X, Y, W, H);
-	Label(Text, FLinearColor::White, X + 14.f * Scale, Y + H / 2.f - 11.f * Scale, 1.3f * Scale);
-	Buttons.Add({ X, Y, W, H, Code });
+	Label(Text, FLinearColor::White, X + 14.f * Scale, Y + H / 2.f - 11.f * Scale, 1.25f * Scale);
+	if (Code != 0)
+	{
+		Buttons.Add({ X, Y, W, H, Code });
+	}
+}
+
+void ASTBHud::DrawBar(float X, float Y, float W, float H, float Pct, float ZoneStart, const FLinearColor& FillColor, const FString& Text, float Scale)
+{
+	DrawRect(FLinearColor(0.08f, 0.09f, 0.11f, 0.92f), X, Y, W, H);
+	if (ZoneStart > 0.f && ZoneStart < 1.f)
+	{
+		DrawRect(FLinearColor(0.1f, 0.45f, 0.15f, 0.45f), X + W * ZoneStart, Y, W * (1.f - ZoneStart), H);
+	}
+	const float Clamped = FMath::Clamp(Pct, 0.f, 1.f);
+	if (Clamped > 0.f)
+	{
+		DrawRect(FillColor, X + 2.f * Scale, Y + 2.f * Scale, (W - 4.f * Scale) * Clamped, H - 4.f * Scale);
+	}
+	Label(Text, FLinearColor::White, X + 10.f * Scale, Y + (H - 18.f * Scale) * 0.5f, 1.05f * Scale);
 }
 
 void ASTBHud::DrawHUD()
@@ -63,36 +80,118 @@ void ASTBHud::DrawHUD()
 	Super::DrawHUD();
 	Buttons.Reset();
 	const ASTBGameMode* Game = Cast<ASTBGameMode>(GetWorld()->GetAuthGameMode());
-	if (Game && Canvas && Game->IsMenu() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	if (!Game || !Canvas || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
 	{
-		DrawMenu(*Game);
+		return;
+	}
+	if (Game->IsMenu())
+	{
+		if (Game->GetMenuPage() == 5)
+		{
+			DrawRegister(*Game, true);
+		}
+		else
+		{
+			DrawMenu(*Game);
+		}
 		Fade(FString());
 		return;
 	}
-	if (Game && Canvas && Game->IsFilm() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	if (Game->IsFilm())
 	{
 		DrawFilm(*Game);
 		Fade(FString::Printf(TEXT("film %s"), *Game->FilmPicture()));
 		return;
 	}
-	if (Game && Canvas && Game->IsSkillScreen() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	if (Game->IsSkillScreen())
 	{
 		DrawTree(*Game);
 		Fade(FString());
 		return;
 	}
-	if (Game && Canvas && Game->IsSetup() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	if (Game->IsSetup())
 	{
 		DrawSetup(*Game);
 		Fade(FString::Printf(TEXT("auswahl %d"), Game->GetSetupStep()));
 		return;
 	}
-	if (Game && Canvas && Game->IsBuilding() && GetOwningPlayerController() == GetWorld()->GetFirstPlayerController())
+	if (Game->IsMorning())
 	{
-		DrawBuild(*Game);
+		DrawMorning(*Game);
 		return;
 	}
-	if (!Game || !Canvas || !Game->GetTill().bOpen || GetOwningPlayerController() != GetWorld()->GetFirstPlayerController())
+	if (Game->IsReport())
+	{
+		DrawReport(*Game);
+		return;
+	}
+	if (Game->IsAtPC())
+	{
+		if (Game->IsPCRegister())
+		{
+			DrawRegister(*Game, false);
+		}
+		else if (Game->IsPCEmpire())
+		{
+			DrawEmpire(*Game);
+		}
+		else
+		{
+			DrawPC(*Game);
+		}
+		DrawBanner(*Game);
+		return;
+	}
+	if (Game->IsBuilding())
+	{
+		DrawBuild(*Game);
+		DrawBanner(*Game);
+		return;
+	}
+
+	// Dauerhafte Statusleiste, Kompass & Minimap im aktiven Spiel
+	DrawStatusBar(*Game);
+	DrawCompass(*Game);
+	DrawMinimap(*Game);
+	DrawBanner(*Game);
+
+	if (Game->IsBusShift())
+	{
+		DrawBusShift(*Game);
+	}
+	else if (Game->IsInnMenu() || Game->IsInnOpen())
+	{
+		DrawInn(*Game);
+	}
+	else if (Game->IsGarageMenu() || Game->IsGarageOpen())
+	{
+		DrawGarage(*Game);
+	}
+	else if (Game->IsInStore())
+	{
+		DrawStore(*Game);
+	}
+	else if (Game->IsVisitOpen())
+	{
+		DrawVisit(*Game);
+	}
+	else if (Game->IsInJail())
+	{
+		DrawJail(*Game);
+	}
+
+	if (Game->IsChatting())
+	{
+		DrawDialogue(*Game);
+	}
+	else
+	{
+		DrawPrompt(*Game);
+	}
+
+	DrawSubtitles(*Game);
+
+	if (!Game->GetTill().bOpen)
 	{
 		return;
 	}
@@ -119,7 +218,6 @@ void ASTBHud::DrawHUD()
 	Coin(X + 470.f * S, Y + 62.f * S, 30.f * S, Till.Given, S);
 	Label(FString::Printf(TEXT("Rückgeld %d,%02d    hingelegt %d,%02d"), Change / 100, Change % 100, Till.Sum / 100, Till.Sum % 100), FLinearColor(0.4f, 1.f, 1.f), X + 20.f * S, Y + 100.f * S, 1.3f * S);
 
-	// der Münzautomat: eine Säule je Sorte, anklicken wirft eine aus
 	const int32 Values[] = { 500, 200, 100, 50, 20, 10 };
 	const float Radius[] = { 30.f, 40.f, 36.f, 34.f, 31.f, 28.f };
 	for (int32 i = 0; i < 6; ++i)
@@ -130,7 +228,6 @@ void ASTBHud::DrawHUD()
 		Buttons.Add({ Cx - 52.f * S, Y + 132.f * S, 104.f * S, 104.f * S, Values[i] });
 	}
 
-	// Zahlteller
 	DrawRect(FLinearColor(0.09f, 0.05f, 0.02f), X + 20.f * S, Y + 248.f * S, W - 40.f * S, 56.f * S);
 	for (int32 i = 0; i < Till.Coins.Num(); ++i)
 	{
@@ -140,7 +237,833 @@ void ASTBHud::DrawHUD()
 	Key(X + W - 250.f * S, Y + 316.f * S, 230.f * S, 50.f * S, GiveButton, TEXT("Rückgeld geben"), FLinearColor(0.02f, 0.35f, 0.12f), S);
 }
 
-// Der Film am Anfang: Bilder, die langsam näher kommen, darunter der erzählte Text
+void ASTBHud::DrawStatusBar(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float S = FMath::Min(W / 1600.f, Canvas->SizeY / 900.f);
+	const float BarH = 40.f * S;
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.85f), 0.f, 0.f, W, BarH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.85f), 0.f, BarH - 2.f * S, W, 2.f * S);
+
+	const int32 Day = Game.GetDay();
+	const int32 Week = (Day - 1) / 6 + 1;
+	const FString LeftText = FString::Printf(TEXT("Tag %d  |  Woche %d  |  %s"), Day, Week, *Game.GetSeasonName());
+	Label(LeftText, FLinearColor(0.95f, 0.65f, 0.05f), 18.f * S, 9.f * S, 1.15f * S);
+
+	const FString MidText = Game.GetStatusLine();
+	float MidW = 0.f;
+	float MidH = 0.f;
+	GetTextSize(MidText, MidW, MidH, GEngine->GetMediumFont(), 1.15f * S);
+	Label(MidText, FLinearColor::White, (W - MidW) * 0.5f, 9.f * S, 1.15f * S);
+
+	const FString RightText = Game.GetDebt() > 0
+		? FString::Printf(TEXT("Konto: %d €  |  Schulden: %d €  |  Ruf: %d"), Game.GetAccount(), Game.GetDebt(), Game.GetRuf())
+		: FString::Printf(TEXT("Konto: %d €  |  Ruf: %d/100"), Game.GetAccount(), Game.GetRuf());
+	float RightW = 0.f;
+	float RightH = 0.f;
+	GetTextSize(RightText, RightW, RightH, GEngine->GetMediumFont(), 1.15f * S);
+	Label(RightText, FLinearColor(0.4f, 1.f, 0.6f), W - RightW - 18.f * S, 9.f * S, 1.15f * S);
+}
+
+void ASTBHud::DrawCompass(const ASTBGameMode& Game)
+{
+	FString GoalLabel;
+	float AngleDeg = 0.f;
+	int32 Meters = 0;
+	if (!Game.GetCompassInfo(GoalLabel, AngleDeg, Meters))
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float S = FMath::Min(W / 1600.f, Canvas->SizeY / 900.f);
+	const float BoxW = 480.f * S;
+	const float BoxH = 38.f * S;
+	const float BoxX = (W - BoxW) * 0.5f;
+	const float BoxY = 46.f * S;
+
+	DrawRect(FLinearColor(0.02f, 0.04f, 0.02f, 0.82f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(FLinearColor(0.05f, 0.85f, 0.3f, 0.9f), BoxX, BoxY, 4.f * S, BoxH);
+	DrawRect(FLinearColor(0.05f, 0.85f, 0.3f, 0.9f), BoxX + BoxW - 4.f * S, BoxY, 4.f * S, BoxH);
+
+	const TCHAR* Arrow = FMath::Abs(AngleDeg) > 135.f ? TEXT("v HINTER DIR v")
+		: AngleDeg > 25.f ? TEXT("RECHTS >>>")
+		: AngleDeg < -25.f ? TEXT("<<< LINKS")
+		: TEXT("^ GERADEAUS ^");
+
+	const FString Text = FString::Printf(TEXT("ZIEL: %s   |   %d m   |   %s"), *GoalLabel, Meters, Arrow);
+	float TextW = 0.f;
+	float TextH = 0.f;
+	GetTextSize(Text, TextW, TextH, GEngine->GetMediumFont(), 1.1f * S);
+	Label(Text, FLinearColor(0.4f, 1.f, 0.5f), (W - TextW) * 0.5f, BoxY + 8.f * S, 1.1f * S);
+}
+
+void ASTBHud::DrawBanner(const ASTBGameMode& Game)
+{
+	FString Text;
+	FLinearColor Color;
+	if (!Game.GetBanner(Text, Color))
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float S = FMath::Min(W / 1600.f, Canvas->SizeY / 900.f);
+	float TextW = 0.f;
+	float TextH = 0.f;
+	GetTextSize(Text, TextW, TextH, GEngine->GetMediumFont(), 1.2f * S);
+	const float BoxW = TextW + 40.f * S;
+	const float BoxH = 38.f * S;
+	const float BoxX = (W - BoxW) * 0.5f;
+	const float BoxY = 92.f * S;
+
+	DrawRect(FLinearColor(0.03f, 0.03f, 0.04f, 0.90f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(Color, BoxX, BoxY, 5.f * S, BoxH);
+	Label(Text, Color, BoxX + 20.f * S, BoxY + 8.f * S, 1.2f * S);
+}
+
+void ASTBHud::DrawSubtitles(const ASTBGameMode& Game)
+{
+	if (Game.GetTill().bOpen)
+	{
+		return;
+	}
+	FString Speaker;
+	FString Text;
+	FLinearColor Color;
+	if (!Game.GetSubtitle(Speaker, Text, Color))
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const FString Full = FString::Printf(TEXT("%s: \"%s\""), *Speaker, *Text);
+	float TextW = 0.f;
+	float TextH = 0.f;
+	GetTextSize(Full, TextW, TextH, GEngine->GetMediumFont(), 1.2f * S);
+	const float BoxW = FMath::Min(W - 80.f * S, TextW + 48.f * S);
+	const float BoxH = 44.f * S;
+	const float BoxX = (W - BoxW) * 0.5f;
+	const float BoxY = H - 118.f * S;
+
+	DrawRect(FLinearColor(0.015f, 0.015f, 0.02f, 0.88f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(Color, BoxX, BoxY, 5.f * S, BoxH);
+	Label(Full, Color, BoxX + 20.f * S, BoxY + 10.f * S, 1.2f * S);
+}
+
+void ASTBHud::DrawPrompt(const ASTBGameMode& Game)
+{
+	if (Game.GetTill().bOpen)
+	{
+		return;
+	}
+	const FString Prompt = Game.GetCurrentPrompt();
+	if (Prompt.IsEmpty())
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	float TextW = 0.f;
+	float TextH = 0.f;
+	GetTextSize(Prompt, TextW, TextH, GEngine->GetMediumFont(), 1.2f * S);
+	const float BoxW = TextW + 44.f * S;
+	const float BoxH = 40.f * S;
+	const float BoxX = (W - BoxW) * 0.5f;
+	const float BoxY = H - 62.f * S;
+
+	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.86f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, BoxW, 3.f * S);
+	Label(Prompt, FLinearColor::White, BoxX + 22.f * S, BoxY + 8.f * S, 1.2f * S);
+}
+
+void ASTBHud::DrawBusShift(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+
+	// Fahrplan-Karte links oben
+	const float BoxX = 18.f * S;
+	const float BoxY = 50.f * S;
+	const float BoxW = 540.f * S;
+	const FString Alert = Game.GetShiftAlert();
+	const float BoxH = (Alert.IsEmpty() ? 78.f : 112.f) * S;
+
+	DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.86f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(FLinearColor(0.08f, 0.55f, 0.95f), BoxX, BoxY, 4.f * S, BoxH);
+	Label(Game.GetShiftHeader(), FLinearColor(0.5f, 0.85f, 1.f), BoxX + 14.f * S, BoxY + 10.f * S, 1.15f * S);
+
+	FLinearColor StopColor;
+	const FString StopLine = Game.GetShiftNextStop(StopColor);
+	Label(StopLine, StopColor, BoxX + 14.f * S, BoxY + 40.f * S, 1.1f * S);
+
+	if (!Alert.IsEmpty())
+	{
+		Label(Alert, FLinearColor(1.f, 0.55f, 0.15f), BoxX + 14.f * S, BoxY + 74.f * S, 1.05f * S);
+	}
+	else if (Game.IsIcyWeather())
+	{
+		Label(TEXT("GLATTEIS / WINTER: Verlängerter Bremsweg — vorsichtig fahren!"), FLinearColor(0.55f, 0.85f, 1.f), BoxX + 14.f * S, BoxY + 74.f * S, 1.0f * S);
+	}
+
+	// Taxi-Funk Karte rechts oben
+	int32 TaxiStage = 0;
+	FString TaxiTitle, TaxiDetail;
+	int32 TaxiSec = 0;
+	if (Game.GetTaxiHudInfo(TaxiStage, TaxiTitle, TaxiDetail, TaxiSec))
+	{
+		const float TW = 460.f * S;
+		const float TH = (TaxiStage == 1 ? 116.f : 78.f) * S;
+		const float TX = W - TW - 18.f * S;
+		const float TY = 50.f * S;
+		DrawRect(FLinearColor(0.04f, 0.03f, 0.01f, 0.90f), TX, TY, TW, TH);
+		DrawRect(FLinearColor(0.95f, 0.75f, 0.05f), TX, TY, 5.f * S, TH);
+		Label(FString::Printf(TEXT("%s  (%d s)"), *TaxiTitle, TaxiSec), FLinearColor(1.f, 0.85f, 0.2f), TX + 14.f * S, TY + 10.f * S, 1.15f * S);
+		Label(TaxiDetail, FLinearColor::White, TX + 14.f * S, TY + 40.f * S, 1.05f * S);
+		if (TaxiStage == 1)
+		{
+			Key(TX + 14.f * S, TY + 70.f * S, 200.f * S, 36.f * S, TaxiButton, TEXT("1  Annehmen"), FLinearColor(0.02f, 0.4f, 0.15f), S * 0.9f);
+			Key(TX + 230.f * S, TY + 70.f * S, 200.f * S, 36.f * S, TaxiButton + 1, TEXT("2  Ablehnen"), FLinearColor(0.35f, 0.1f, 0.1f), S * 0.9f);
+		}
+	}
+
+	// Interaktive Auswahl (Betrunkener, Schwarzfahrer, Fahrgast-Frage, Small Talk)
+	const int32 ChoiceMode = Game.GetBusChoiceMode();
+	if (ChoiceMode != 0 && !Game.GetTill().bOpen)
+	{
+		TArray<FString> Opts;
+		Game.GetBusChoiceOptions(Opts);
+		const float CW = 660.f * S;
+		const float CH = (68.f + Opts.Num() * 48.f) * S;
+		const float CX = (W - CW) * 0.5f;
+		const float CY = H - CH - 130.f * S;
+
+		DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.94f), CX, CY, CW, CH);
+		DrawRect(FLinearColor(0.2f, 0.75f, 1.f), CX, CY, CW, 4.f * S);
+		Label(Game.GetBusChoiceTitle(), FLinearColor(0.45f, 0.88f, 1.f), CX + 18.f * S, CY + 12.f * S, 1.25f * S);
+
+		float MouseX = 0.f;
+		float MouseY = 0.f;
+		const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+		float OY = CY + 48.f * S;
+		for (int32 i = 0; i < Opts.Num(); ++i)
+		{
+			const float BW = CW - 36.f * S;
+			const float BH = 40.f * S;
+			const bool bOver = bMouse && MouseX >= CX + 18.f * S && MouseX <= CX + 18.f * S + BW && MouseY >= OY && MouseY <= OY + BH;
+			Key(CX + 18.f * S, OY, BW, BH, ChoiceButton + i, Opts[i], bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.16f, 0.20f), S * 0.95f);
+			OY += 46.f * S;
+		}
+	}
+}
+
+void ASTBHud::DrawInn(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+
+	if (Game.IsInnMenu() && !Game.IsChatting())
+	{
+		const float BoxW = 780.f * S;
+		const float BoxH = 440.f * S;
+		const float X = (W - BoxW) * 0.5f;
+		const float Y = (H - BoxH) * 0.5f;
+		DrawRect(FLinearColor(0.03f, 0.02f, 0.02f, 0.95f), X, Y, BoxW, BoxH);
+		DrawRect(FLinearColor(0.8f, 0.45f, 0.05f), X, Y, BoxW, 6.f * S);
+
+		const int32 Week = (Game.GetDay() - 1) / 6 + 1;
+		Label(FString::Printf(TEXT("WIRTSHAUS  —  Woche %d"), Week), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
+
+		float MouseX = 0.f;
+		float MouseY = 0.f;
+		const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+
+		if (Game.NeedsWeekMenuChoice())
+		{
+			Label(TEXT("Wochenmenü festlegen:"), FLinearColor::White, X + 28.f * S, Y + 74.f * S, 1.3f * S);
+			const TCHAR* Menus[3] = {
+				TEXT("1   Hausmannskost: Schnitzel & Gulasch (normaler Andrang)"),
+				TEXT("2   Sparwoche: Würstel & Knödel (viele Gäste, schnell gekocht)"),
+				TEXT("3   Feine Woche: Forelle & Tafelspitz (wenige Gäste, hoher Umsatz)")
+			};
+			float RY = Y + 118.f * S;
+			for (int32 i = 0; i < 3; ++i)
+			{
+				const float BW = BoxW - 56.f * S;
+				const float BH = 52.f * S;
+				const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+				Key(X + 28.f * S, RY, BW, BH, PCButton + i, Menus[i], bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.15f, 0.14f, 0.14f), S);
+				RY += 64.f * S;
+			}
+		}
+		else
+		{
+			const TCHAR* Names[3] = { TEXT("Hausmannskost (Schnitzel, Gulasch)"), TEXT("Sparwoche (Würstel, Knödel)"), TEXT("Feine Woche (Forelle, Tafelspitz)") };
+			WrappedLines(FString::Printf(TEXT("Aktuelles Wochenmenü: %s\n\nZapfe an der Schank (1-3 gedrückt halten), brate am Herd (1-2, mit E abnehmen), bediene die Tische und kassiere per Maus."), Names[Game.GetWeekMenuId()]),
+				FLinearColor::White, X + 28.f * S, Y + 82.f * S, BoxW - 56.f * S, 1.25f * S);
+			Key(X + 28.f * S, Y + BoxH - 72.f * S, 310.f * S, 50.f * S, ContinueButton, TEXT("Aufsperren (ENTER)"), FLinearColor(0.02f, 0.38f, 0.14f), S);
+		}
+		Key(X + BoxW - 250.f * S, Y + BoxH - 72.f * S, 222.f * S, 50.f * S, BackButton, TEXT("Hinausgehen"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+		return;
+	}
+
+	if (Game.IsInnOpen())
+	{
+		FString Summary, Tables, PourName, Pan0Name, Pan1Name;
+		float PourPct = -1.f, Pan0Pct = -1.f, Pan1Pct = -1.f;
+		Game.GetInnHudInfo(Summary, Tables, PourPct, PourName, Pan0Pct, Pan0Name, Pan1Pct, Pan1Name);
+
+		const float BoxX = 18.f * S;
+		const float BoxY = 50.f * S;
+		const float BoxW = 760.f * S;
+		const float BoxH = 82.f * S;
+		DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.86f), BoxX, BoxY, BoxW, BoxH);
+		DrawRect(FLinearColor(0.85f, 0.5f, 0.05f), BoxX, BoxY, 4.f * S, BoxH);
+		Label(Summary, FLinearColor(1.f, 0.85f, 0.25f), BoxX + 14.f * S, BoxY + 10.f * S, 1.1f * S);
+		Label(Tables, FLinearColor::White, BoxX + 14.f * S, BoxY + 42.f * S, 1.05f * S);
+
+		// Grafische Balken für Zapfhahn und Pfannen
+		float BarY = BoxY + BoxH + 10.f * S;
+		if (PourPct >= 0.f)
+		{
+			DrawBar(BoxX, BarY, 360.f * S, 32.f * S, PourPct, 0.75f, FLinearColor(0.9f, 0.65f, 0.05f), FString::Printf(TEXT("Zapfhahn: %s (%d %%)"), *PourName, FMath::RoundToInt(PourPct * 100.f)), S);
+			BarY += 38.f * S;
+		}
+		if (Pan0Pct >= 0.f)
+		{
+			const FLinearColor Col = Pan0Pct > 1.1f ? FLinearColor(0.85f, 0.1f, 0.1f) : Pan0Pct >= 1.f ? FLinearColor(0.1f, 0.75f, 0.2f) : FLinearColor(0.9f, 0.45f, 0.05f);
+			DrawBar(BoxX, BarY, 360.f * S, 32.f * S, FMath::Min(1.f, Pan0Pct), 0.f, Col, FString::Printf(TEXT("Pfanne 1: %s"), *Pan0Name), S);
+			BarY += 38.f * S;
+		}
+		if (Pan1Pct >= 0.f)
+		{
+			const FLinearColor Col = Pan1Pct > 1.1f ? FLinearColor(0.85f, 0.1f, 0.1f) : Pan1Pct >= 1.f ? FLinearColor(0.1f, 0.75f, 0.2f) : FLinearColor(0.9f, 0.45f, 0.05f);
+			DrawBar(BoxX, BarY, 360.f * S, 32.f * S, FMath::Min(1.f, Pan1Pct), 0.f, Col, FString::Printf(TEXT("Pfanne 2: %s"), *Pan1Name), S);
+		}
+	}
+}
+
+void ASTBHud::DrawGarage(const ASTBGameMode& Game)
+{
+	if (Game.IsGarageTruck())
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+
+	if (Game.IsGarageMenu() && !Game.IsChatting())
+	{
+		const float BoxW = 780.f * S;
+		const float BoxH = 420.f * S;
+		const float X = (W - BoxW) * 0.5f;
+		const float Y = (H - BoxH) * 0.5f;
+		DrawRect(FLinearColor(0.025f, 0.03f, 0.035f, 0.95f), X, Y, BoxW, BoxH);
+		DrawRect(FLinearColor(0.15f, 0.55f, 0.9f), X, Y, BoxW, 6.f * S);
+
+		Label(TEXT("WERKSTATT & ABSCHLEPPDIENST"), FLinearColor(0.45f, 0.85f, 1.f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
+		WrappedLines(TEXT("Auto kommt auf die Bühne -> Fehler suchen (E vorne, seitlich, hinten) -> Ersatzteil aus dem Lager holen (1-5) -> reparieren und per Maus kassieren.\n\nWenn das Telefon läutet: Schlüssel beim Tor nehmen und mit dem Abschleppwagen ausrücken!"),
+			FLinearColor::White, X + 28.f * S, Y + 76.f * S, BoxW - 56.f * S, 1.25f * S);
+
+		Key(X + 28.f * S, Y + BoxH - 72.f * S, 240.f * S, 50.f * S, ContinueButton, TEXT("Aufsperren (ENTER)"), FLinearColor(0.02f, 0.38f, 0.14f), S);
+		Key(X + 284.f * S, Y + BoxH - 72.f * S, 250.f * S, 50.f * S, PCButton, TEXT("Eigenen Bus warten (B)"), FLinearColor(0.15f, 0.3f, 0.55f), S);
+		Key(X + BoxW - 220.f * S, Y + BoxH - 72.f * S, 192.f * S, 50.f * S, BackButton, TEXT("Hinausgehen"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+		return;
+	}
+
+	if (Game.IsGarageOpen())
+	{
+		FString Summary, Lifts, WorkName;
+		float WorkPct = -1.f;
+		int32 TowSec = 0;
+		Game.GetGarageHudInfo(Summary, Lifts, WorkPct, WorkName, TowSec);
+
+		const float BoxX = 18.f * S;
+		const float BoxY = 50.f * S;
+		const float BoxW = 760.f * S;
+		const float BoxH = 82.f * S;
+		DrawRect(FLinearColor(0.02f, 0.025f, 0.03f, 0.86f), BoxX, BoxY, BoxW, BoxH);
+		DrawRect(FLinearColor(0.15f, 0.55f, 0.9f), BoxX, BoxY, 4.f * S, BoxH);
+		Label(Summary, FLinearColor(0.5f, 0.85f, 1.f), BoxX + 14.f * S, BoxY + 10.f * S, 1.1f * S);
+		Label(Lifts, FLinearColor::White, BoxX + 14.f * S, BoxY + 42.f * S, 1.05f * S);
+
+		float ExtraY = BoxY + BoxH + 10.f * S;
+		if (TowSec > 0)
+		{
+			DrawRect(FLinearColor(0.45f, 0.04f, 0.04f, 0.92f), BoxX, ExtraY, 460.f * S, 36.f * S);
+			Label(FString::Printf(TEXT("TELEFON: Abschlepp-Notruf! Schlüssel beim Tor (%d s)"), TowSec), FLinearColor::White, BoxX + 12.f * S, ExtraY + 8.f * S, 1.1f * S);
+			ExtraY += 42.f * S;
+		}
+		if (WorkPct >= 0.f)
+		{
+			DrawBar(BoxX, ExtraY, 360.f * S, 32.f * S, WorkPct, 0.75f, FLinearColor(0.15f, 0.75f, 0.25f), FString::Printf(TEXT("%s (%d %%)"), *WorkName, FMath::RoundToInt(WorkPct * 100.f)), S);
+		}
+	}
+}
+
+void ASTBHud::DrawStore(const ASTBGameMode& Game)
+{
+	if (Game.IsChatting())
+	{
+		return;
+	}
+	FString ShopName, KeeperName, ExtraInfo;
+	TArray<FString> Items;
+	TArray<bool> Owned;
+	Game.GetStoreHudInfo(ShopName, KeeperName, ExtraInfo, Items, Owned);
+
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const float BoxW = 840.f * S;
+	const float BoxH = (220.f + Items.Num() * 62.f) * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+
+	DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.95f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), X, Y, BoxW, 6.f * S);
+
+	Label(FString::Printf(TEXT("%s  —  %s"), *ShopName, *KeeperName), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 20.f * S, 1.75f * S);
+	Label(ExtraInfo, FLinearColor(0.45f, 1.f, 0.65f), X + 28.f * S, Y + 64.f * S, 1.2f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	float RY = Y + 108.f * S;
+	for (int32 i = 0; i < Items.Num(); ++i)
+	{
+		const float BW = BoxW - 56.f * S;
+		const float BH = 50.f * S;
+		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		const FLinearColor Col = Owned[i] ? FLinearColor(0.06f, 0.25f, 0.1f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f);
+		Key(X + 28.f * S, RY, BW, BH, StoreButton + i, Items[i], Col, S);
+		RY += 60.f * S;
+	}
+
+	const float FootY = Y + BoxH - 68.f * S;
+	Key(X + 28.f * S, FootY, 310.f * S, 48.f * S, StoreButton + 10, FString::Printf(TEXT("E   Mit %s reden"), *KeeperName), FLinearColor(0.14f, 0.28f, 0.45f), S);
+	Key(X + BoxW - 250.f * S, FootY, 222.f * S, 48.f * S, BackButton, TEXT("Hinausgehen (ESC)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+}
+
+void ASTBHud::DrawVisit(const ASTBGameMode& Game)
+{
+	FString VisitorName, Text, YesText, NoText;
+	bool bChoice = false;
+	Game.GetVisitHudInfo(VisitorName, Text, bChoice, YesText, NoText);
+
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const float BoxW = 820.f * S;
+	const float BoxH = 400.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+
+	DrawRect(FLinearColor(0.025f, 0.02f, 0.03f, 0.95f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), X, Y, BoxW, 6.f * S);
+	Label(FString::Printf(TEXT("BESUCH AN DER HAUSTÜR: %s"), *VisitorName), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 22.f * S, 1.65f * S);
+	WrappedLines(Text, FLinearColor::White, X + 28.f * S, Y + 74.f * S, BoxW - 56.f * S, 1.25f * S);
+
+	if (bChoice)
+	{
+		Key(X + 28.f * S, Y + BoxH - 126.f * S, BoxW - 56.f * S, 46.f * S, ChoiceButton, FString::Printf(TEXT("J   %s"), *YesText), FLinearColor(0.05f, 0.35f, 0.14f), S);
+		Key(X + 28.f * S, Y + BoxH - 68.f * S, BoxW - 56.f * S, 46.f * S, ChoiceButton + 1, FString::Printf(TEXT("N   %s"), *NoText), FLinearColor(0.38f, 0.1f, 0.1f), S);
+	}
+	else
+	{
+		Key(X + BoxW - 290.f * S, Y + BoxH - 68.f * S, 262.f * S, 48.f * S, ContinueButton, TEXT("Tür schließen (ENTER)"), FLinearColor(0.15f, 0.3f, 0.45f), S);
+	}
+}
+
+void ASTBHud::DrawDialogue(const ASTBGameMode& Game)
+{
+	FString Name;
+	int32 Hearts = 0;
+	int32 Step = 0;
+	TArray<FString> Options;
+	TArray<int32> Codes;
+	Game.GetChatHudInfo(Name, Hearts, Step, Options, Codes);
+
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const float BoxW = 740.f * S;
+	const float BoxH = (74.f + Options.Num() * 46.f) * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = H - BoxH - 135.f * S;
+
+	DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.94f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.25f, 0.8f, 0.45f), X, Y, BoxW, 4.f * S);
+
+	FString HeartBar;
+	for (int32 i = 0; i < 5; ++i)
+	{
+		HeartBar += i < Hearts ? TEXT("[+]") : TEXT("[ ]");
+	}
+	Label(FString::Printf(TEXT("%s   |   Freundschaft: %s (%d/5)"), *Name, *HeartBar, Hearts), FLinearColor(0.45f, 1.f, 0.65f), X + 20.f * S, Y + 14.f * S, 1.3f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	float RY = Y + 52.f * S;
+	for (int32 i = 0; i < Options.Num(); ++i)
+	{
+		const float BW = BoxW - 40.f * S;
+		const float BH = 38.f * S;
+		const bool bOver = Codes[i] != 0 && bMouse && MouseX >= X + 20.f * S && MouseX <= X + 20.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		const FLinearColor Col = Codes[i] == 0 ? FLinearColor(0.1f, 0.1f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.16f, 0.19f);
+		Key(X + 20.f * S, RY, BW, BH, Codes[i], Options[i], Col, S * 0.95f);
+		RY += 44.f * S;
+	}
+}
+
+void ASTBHud::DrawRegister(const ASTBGameMode& Game, bool bFromPauseMenu)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 0.96f), 0.f, 0.f, W, H);
+
+	const float BoxW = 1440.f * S;
+	const float BoxH = 820.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+	DrawRect(FLinearColor(0.025f, 0.03f, 0.04f, 0.98f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), X, Y, BoxW, 6.f * S);
+
+	Label(TEXT("DORF-REGISTER BAD RADAU  —  Einwohner, Freundschaft & Bitten"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 18.f * S, 1.75f * S);
+
+	TArray<FString> Names, Status, Errands;
+	TArray<int32> Hearts;
+	Game.GetRegisterEntries(Names, Hearts, Status, Errands);
+
+	const int32 Cols = 3;
+	const int32 Rows = (Names.Num() + Cols - 1) / Cols;
+	const float ColW = (BoxW - 56.f * S) / Cols;
+	const float RowH = 54.f * S;
+	const float StartY = Y + 66.f * S;
+
+	for (int32 i = 0; i < Names.Num(); ++i)
+	{
+		const int32 c = i / Rows;
+		const int32 r = i % Rows;
+		const float CX = X + 28.f * S + c * ColW;
+		const float CY = StartY + r * RowH;
+		DrawRect(FLinearColor(0.08f, 0.09f, 0.11f, 0.9f), CX, CY, ColW - 14.f * S, RowH - 6.f * S);
+
+		FString HB;
+		for (int32 h = 0; h < 5; ++h) { HB += h < Hearts[i] ? TEXT("*") : TEXT("-"); }
+		Label(FString::Printf(TEXT("%s  [%s %d/5]"), *Names[i], *HB, Hearts[i]), FLinearColor::White, CX + 10.f * S, CY + 5.f * S, 1.0f * S);
+		const FString Sub = Errands[i].IsEmpty() ? Status[i] : FString::Printf(TEXT("%s  |  %s"), *Status[i], *Errands[i]);
+		const FLinearColor SubCol = Errands[i].Contains(TEXT("aktiv")) ? FLinearColor(1.f, 0.75f, 0.2f) : Errands[i].Contains(TEXT("Erledigt")) ? FLinearColor(0.4f, 1.f, 0.5f) : FLinearColor(0.7f, 0.75f, 0.8f);
+		Label(Sub, SubCol, CX + 10.f * S, CY + 25.f * S, 0.9f * S);
+	}
+
+	Key(X + BoxW - 260.f * S, Y + BoxH - 62.f * S, 232.f * S, 46.f * S, BackButton, bFromPauseMenu ? TEXT("Zurück (TAB)") : TEXT("Zurück (E)"), FLinearColor(0.35f, 0.05f, 0.04f), S);
+}
+
+void ASTBHud::DrawJail(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float S = FMath::Min(W / 1600.f, Canvas->SizeY / 900.f);
+	const float BoxX = 18.f * S;
+	const float BoxY = 50.f * S;
+	const float BoxW = 680.f * S;
+	const float BoxH = 74.f * S;
+	DrawRect(FLinearColor(0.05f, 0.02f, 0.02f, 0.88f), BoxX, BoxY, BoxW, BoxH);
+	DrawRect(FLinearColor(0.85f, 0.15f, 0.15f), BoxX, BoxY, 4.f * S, BoxH);
+	Label(FString::Printf(TEXT("ARRESTZELLE — Noch %d Tage (Pritsche: schlafen | Tisch: falten | Gitter: freikaufen 2.000 €)"), Game.GetJailDays()),
+		FLinearColor(1.f, 0.45f, 0.45f), BoxX + 14.f * S, BoxY + 24.f * S, 1.05f * S);
+}
+
+void ASTBHud::DrawMorning(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), 0.f, 0.f, W, H);
+
+	const float BoxW = 860.f * S;
+	const float BoxH = 620.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+	DrawRect(FLinearColor(0.03f, 0.03f, 0.04f, 0.95f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), X, Y, BoxW, 6.f * S);
+
+	const TCHAR* Header = Game.GetMorningEnding() != 0 ? TEXT("MEILENSTEIN IN BAD RADAU") : TEXT("MORGENPOST");
+	Label(Header, FLinearColor(0.95f, 0.65f, 0.05f), X + 30.f * S, Y + 22.f * S, 1.9f * S);
+	WrappedLines(Game.GetMorningText(), FLinearColor::White, X + 30.f * S, Y + 78.f * S, BoxW - 60.f * S, 1.25f * S);
+
+	Key(X + BoxW - 290.f * S, Y + BoxH - 72.f * S, 260.f * S, 50.f * S, ContinueButton, TEXT("Aufstehen (ENTER)"), FLinearColor(0.02f, 0.35f, 0.12f), S);
+}
+
+void ASTBHud::DrawReport(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.65f), 0.f, 0.f, W, H);
+
+	const float BoxW = 820.f * S;
+	const float BoxH = 650.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+	DrawRect(FLinearColor(0.03f, 0.03f, 0.04f, 0.95f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.55f, 0.03f, 0.02f), X, Y, BoxW, 6.f * S);
+
+	Label(TEXT("TAGESABRECHNUNG"), FLinearColor(0.95f, 0.65f, 0.05f), X + 30.f * S, Y + 22.f * S, 1.9f * S);
+	WrappedLines(Game.GetReportText(), FLinearColor::White, X + 30.f * S, Y + 76.f * S, BoxW - 60.f * S, 1.25f * S);
+
+	Key(X + BoxW - 330.f * S, Y + BoxH - 72.f * S, 300.f * S, 50.f * S, ContinueButton, TEXT("Schlafen gehen (ENTER)"), FLinearColor(0.02f, 0.35f, 0.12f), S);
+}
+
+void ASTBHud::DrawPC(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.68f), 0.f, 0.f, W, H);
+
+	const float BoxW = 940.f * S;
+	const float BoxH = 720.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.05f, 0.96f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.08f, 0.45f, 0.85f), X, Y, BoxW, 6.f * S);
+
+	const int32 Day = Game.GetDay();
+	const int32 Week = (Day - 1) / 6 + 1;
+	const int32 ToSaturday = (6 - (Day - 1) % 6) - 1;
+	Label(FString::Printf(TEXT("DEIN PC (Slot %d)  —  Tag %d (Woche %d)"), Game.GetSaveSlot() + 1, Day, Week), FLinearColor(0.4f, 0.8f, 1.f), X + 28.f * S, Y + 20.f * S, 1.8f * S);
+	Label(FString::Printf(TEXT("Konto: %d €   |   Schulden: %d €   |   Ruf: %d   |   Samstag in %d Tagen"), Game.GetAccount(), Game.GetDebt(), Game.GetRuf(), ToSaturday),
+		FLinearColor::White, X + 28.f * S, Y + 64.f * S, 1.2f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+
+	if (Game.IsPCNotebook())
+	{
+		WrappedLines(Game.GetNotebookText(), FLinearColor::White, X + 28.f * S, Y + 106.f * S, BoxW - 56.f * S, 1.12f * S);
+		Key(X + BoxW - 260.f * S, Y + BoxH - 68.f * S, 230.f * S, 48.f * S, BackButton, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+		return;
+	}
+
+	if (Game.IsPCShop())
+	{
+		Label(TEXT("BUS AUSBAUEN"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 110.f * S, 1.5f * S);
+		const TCHAR* Names[] = { TEXT("1   Wackeldackel (Gäste besser gelaunt)"), TEXT("2   Dreiklanghupe (Taste H)"), TEXT("3   Kaffeemaschine (Kaffee zum Fahrschein)") };
+		const int32 Prices[] = { 60, 40, 200 };
+		const int32 Upgrades = Game.GetUpgrades();
+		float RowY = Y + 160.f * S;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const bool bOwned = (Upgrades & (1 << i)) != 0;
+			const FString BtnText = bOwned ? FString::Printf(TEXT("%s  —  EINGEBAUT"), Names[i]) : FString::Printf(TEXT("%s  —  %d Euro"), Names[i], Prices[i]);
+			const float BtnW = BoxW - 56.f * S;
+			const float BtnH = 54.f * S;
+			const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BtnW && MouseY >= RowY && MouseY <= RowY + BtnH;
+			const FLinearColor Col = bOwned ? FLinearColor(0.05f, 0.25f, 0.1f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f);
+			Key(X + 28.f * S, RowY, BtnW, BtnH, PCButton + i, BtnText, Col, S);
+			RowY += 68.f * S;
+		}
+		Key(X + BoxW - 260.f * S, Y + BoxH - 68.f * S, 230.f * S, 48.f * S, BackButton, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+		return;
+	}
+
+	const bool bOwnsBus = (Game.GetOwnedBranches() & 1) != 0;
+	if (!bOwnsBus)
+	{
+		const int32 Branch = Game.GetBranch();
+		const FString Info = FString::Printf(TEXT("%s wartet auf dich!\n\nGeh durch die Haustür auf die Straße und folge dem grünen Turm zum Schild %s.\n\nTipp: Unter 'I  Imperium & Personal' kannst du später auch den Busbetrieb und weitere Geschäfte dazukaufen!"),
+			Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"),
+			Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT"));
+		WrappedLines(Info, FLinearColor::White, X + 28.f * S, Y + 120.f * S, BoxW - 56.f * S, 1.35f * S);
+	}
+	else
+	{
+		Label(TEXT("ROUTE FÜR HEUTE WÄHLEN:"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 104.f * S, 1.35f * S);
+		TArray<FString> RouteNames;
+		TArray<FString> RouteInfos;
+		TArray<int32> RoutePays;
+		Game.GetPCRoutes(RouteNames, RouteInfos, RoutePays);
+
+		float RowY = Y + 142.f * S;
+		const float BtnW = BoxW - 56.f * S;
+		const float BtnH = 48.f * S;
+		for (int32 i = 0; i < RouteNames.Num(); ++i)
+		{
+			const FString BtnText = FString::Printf(TEXT("%d   %s: %s  (%d Euro)"), i + 1, *RouteNames[i], *RouteInfos[i], RoutePays[i]);
+			const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BtnW && MouseY >= RowY && MouseY <= RowY + BtnH;
+			Key(X + 28.f * S, RowY, BtnW, BtnH, PCButton + i, BtnText, bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S);
+			RowY += 56.f * S;
+		}
+
+		RowY += 10.f * S;
+		const bool bOverShop = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BtnW && MouseY >= RowY && MouseY <= RowY + BtnH;
+		Key(X + 28.f * S, RowY, BtnW, BtnH, PCButton + 5, TEXT("6   Bus ausbauen (Wackeldackel, Hupe, Kaffeemaschine)"), bOverShop ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.12f, 0.22f, 0.32f), S);
+		RowY += 56.f * S;
+
+		const int32 Cost = Game.GetRepairCost();
+		const FString RepText = FString::Printf(TEXT("7   Toni richtet den Bus (Zustand %d %%, kostet %d Euro)"), Game.GetBusHealth(), Cost);
+		const bool bOverRep = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BtnW && MouseY >= RowY && MouseY <= RowY + BtnH;
+		Key(X + 28.f * S, RowY, BtnW, BtnH, PCButton + 6, RepText, bOverRep ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.12f, 0.22f, 0.32f), S);
+	}
+
+	const float FootY = Y + BoxH - 68.f * S;
+	const FString BookLabel = Game.GetStoryId() == 0 ? TEXT("N   Notizbuch") : TEXT("N   Kontakte");
+	Key(X + 28.f * S, FootY, 200.f * S, 48.f * S, PCButton + 7, BookLabel, FLinearColor(0.42f, 0.26f, 0.05f), S * 0.95f);
+	Key(X + 240.f * S, FootY, 220.f * S, 48.f * S, PCButton + 9, TEXT("R   Dorf-Register"), FLinearColor(0.12f, 0.32f, 0.24f), S * 0.95f);
+	Key(X + 472.f * S, FootY, 240.f * S, 48.f * S, PCButton + 10, TEXT("I   Imperium"), FLinearColor(0.45f, 0.14f, 0.35f), S * 0.95f);
+	Key(X + BoxW - 210.f * S, FootY, 182.f * S, 48.f * S, PCButton + 8, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S * 0.95f);
+}
+
+void ASTBHud::DrawEmpire(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.68f), 0.f, 0.f, W, H);
+
+	const float BoxW = 980.f * S;
+	const float BoxH = 740.f * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+	DrawRect(FLinearColor(0.025f, 0.02f, 0.035f, 0.96f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.75f, 0.22f, 0.55f), X, Y, BoxW, 6.f * S);
+
+	Label(TEXT("SMALL TOWN BOSS  —  IMPERIUM & PERSONAL"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 18.f * S, 1.75f * S);
+	Label(FString::Printf(TEXT("Konto: %d €   |   Überimm alle Betriebe in Bad Radau und stelle Personal für tägliche Einnahmen ein!"), Game.GetAccount()),
+		FLinearColor(0.45f, 1.f, 0.65f), X + 28.f * S, Y + 60.f * S, 1.15f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	const int32 Owned = Game.GetOwnedBranches();
+	const int32 Staff = Game.GetHiredStaff();
+
+	Label(TEXT("BETRIEBE IN BAD RADAU (volle Tagesgewinne bei eigener Schicht):"), FLinearColor(0.5f, 0.85f, 1.f), X + 28.f * S, Y + 100.f * S, 1.2f * S);
+	const TCHAR* BNames[3] = {
+		TEXT("1   Bus- & Taxiunternehmen (Linienfahrten & Taxi-Funk)"),
+		TEXT("2   Wirtshaus Bad Radau (Gaststube, Küche & Stammtisch)"),
+		TEXT("3   Kfz-Werkstatt & Abschleppdienst (Hebebühnen & Abschleppwagen)")
+	};
+	const int32 BPrices[3] = { 12000, 18000, 22000 };
+	float RY = Y + 134.f * S;
+	const float BW = BoxW - 56.f * S;
+	const float BH = 46.f * S;
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const bool bHas = (Owned & (1 << i)) != 0;
+		const FString Txt = bHas ? FString::Printf(TEXT("%s  —  IN DEINEM BESITZ"), BNames[i]) : FString::Printf(TEXT("%s  —  Kaufen: %d Euro"), BNames[i], BPrices[i]);
+		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		Key(X + 28.f * S, RY, BW, BH, EmpireButton + i, Txt, bHas ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S * 0.95f);
+		RY += 54.f * S;
+	}
+
+	RY += 14.f * S;
+	Label(TEXT("PERSONAL EINSTELLEN (bringt jeden Tag automatisch Gewinn aufs Konto):"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, RY, 1.2f * S);
+	RY += 34.f * S;
+	const TCHAR* SNames[4] = {
+		TEXT("4   Altfahrer Walter (Bus-Aushilfe: +240 €/Tag, braucht Busbetrieb)"),
+		TEXT("5   Wirtin Hanni (Wirtshaus-Leitung: +280 €/Tag, braucht Wirtshaus)"),
+		TEXT("6   Mechaniker Toni (Werkstattleiter: +310 €/Tag, braucht Werkstatt)"),
+		TEXT("7   Disponent Alex (Büro & Kassa: +160 €/Tag & +1 Ruf jeden Morgen)")
+	};
+	const int32 SFees[4] = { 4500, 5000, 5500, 3500 };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const bool bHired = (Staff & (1 << i)) != 0;
+		const FString Txt = bHired ? FString::Printf(TEXT("%s  —  EINGESTELLT"), SNames[i]) : FString::Printf(TEXT("%s  —  Anwerben: %d Euro"), SNames[i], SFees[i]);
+		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		Key(X + 28.f * S, RY, BW, BH, EmpireButton + 3 + i, Txt, bHired ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S * 0.95f);
+		RY += 54.f * S;
+	}
+
+	Key(X + BoxW - 240.f * S, Y + BoxH - 64.f * S, 212.f * S, 46.f * S, BackButton, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+}
+
+void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
+{
+	FVector2D PlayerPos;
+	float PlayerYaw = 0.f;
+	TArray<FVector2D> TrafficPos;
+	TArray<FLinearColor> TrafficCols;
+	Game.GetMinimapData(PlayerPos, PlayerYaw, TrafficPos, TrafficCols);
+
+	// Minimap nur anzeigen, wenn man draußen in Bad Radau oder auf Bus-Schicht ist
+	if (PlayerPos.X < -4600.f)
+	{
+		return;
+	}
+	const float W = Canvas->SizeX;
+	const float S = FMath::Min(W / 1600.f, Canvas->SizeY / 900.f);
+
+	int32 TaxiStage = 0; FString T1, T2; int32 T3 = 0;
+	const bool bHasTaxi = Game.IsBusShift() && Game.GetTaxiHudInfo(TaxiStage, T1, T2, T3);
+
+	const float MapSize = 185.f * S;
+	const float MapX = W - MapSize - 18.f * S;
+	const float MapY = (bHasTaxi ? 178.f : 50.f) * S;
+
+	DrawRect(FLinearColor(0.02f, 0.035f, 0.02f, 0.85f), MapX, MapY, MapSize, MapSize);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.8f), MapX, MapY, MapSize, 2.f * S);
+
+	// Weltbereich [-4200..13200] x [-2200..13800] -> [0..1]
+	auto ToMap = [&](float WX, float WY) -> FVector2D
+	{
+		const float U = FMath::Clamp((WX + 4200.f) / 17400.f, 0.04f, 0.96f);
+		const float V = FMath::Clamp((WY + 2200.f) / 16000.f, 0.04f, 0.96f);
+		return FVector2D(MapX + U * MapSize, MapY + V * MapSize);
+	};
+
+	// Hauptstraßen-Quadrat (0..12000)
+	const FVector2D P00 = ToMap(0.f, 0.f);
+	const FVector2D P11 = ToMap(12000.f, 12000.f);
+	const float RoadT = 4.f * S;
+	const FLinearColor RoadCol(0.28f, 0.30f, 0.33f, 0.95f);
+	DrawRect(RoadCol, P00.X, P00.Y - RoadT * 0.5f, P11.X - P00.X, RoadT);
+	DrawRect(RoadCol, P00.X, P11.Y - RoadT * 0.5f, P11.X - P00.X, RoadT);
+	DrawRect(RoadCol, P00.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
+	DrawRect(RoadCol, P11.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
+	const FVector2D PMid = ToMap(6000.f, 6000.f);
+	DrawRect(RoadCol, P00.X, PMid.Y - RoadT * 0.4f, P11.X - P00.X, RoadT * 0.8f);
+	DrawRect(RoadCol, PMid.X - RoadT * 0.4f, P00.Y, RoadT * 0.8f, P11.Y - P00.Y);
+
+	// Haltestellen (gelbe Punkte)
+	const FVector2D StopPts[4] = { ToMap(5000.f, 0.f), ToMap(12000.f, 6000.f), ToMap(6000.f, 12000.f), ToMap(0.f, 6000.f) };
+	for (const FVector2D& SP : StopPts)
+	{
+		DrawRect(FLinearColor(0.95f, 0.78f, 0.1f), SP.X - 3.f * S, SP.Y - 3.f * S, 6.f * S, 6.f * S);
+	}
+
+	// Daheim / Bus (grün), Wirtshaus (orange), Werkstatt (blau)
+	const FVector2D HomeP = ToMap(400.f, 600.f);
+	DrawRect(FLinearColor(0.15f, 0.9f, 0.35f), HomeP.X - 3.5f * S, HomeP.Y - 3.5f * S, 7.f * S, 7.f * S);
+	const FVector2D InnP = ToMap(3600.f, 1000.f);
+	DrawRect(FLinearColor(0.95f, 0.45f, 0.1f), InnP.X - 3.f * S, InnP.Y - 3.f * S, 6.f * S, 6.f * S);
+	const FVector2D GarP = ToMap(10000.f, 1000.f);
+	DrawRect(FLinearColor(0.25f, 0.65f, 1.f), GarP.X - 3.f * S, GarP.Y - 3.f * S, 6.f * S, 6.f * S);
+
+	// KI-Gegenverkehr
+	for (int32 i = 0; i < TrafficPos.Num(); ++i)
+	{
+		const FVector2D TP = ToMap(TrafficPos[i].X, TrafficPos[i].Y);
+		DrawRect(TrafficCols[i], TP.X - 3.f * S, TP.Y - 3.f * S, 6.f * S, 6.f * S);
+	}
+
+	// Spieler-Position + Blickrichtung
+	const FVector2D Me = ToMap(PlayerPos.X, PlayerPos.Y);
+	const float Rad = FMath::DegreesToRadians(PlayerYaw);
+	const FVector2D Nose(Me.X + FMath::Cos(Rad) * 9.f * S, Me.Y + FMath::Sin(Rad) * 9.f * S);
+	DrawRect(FLinearColor::White, Me.X - 4.f * S, Me.Y - 4.f * S, 8.f * S, 8.f * S);
+	DrawRect(FLinearColor(1.f, 0.2f, 0.2f), Nose.X - 2.5f * S, Nose.Y - 2.5f * S, 5.f * S, 5.f * S);
+	Label(TEXT("BAD RADAU"), FLinearColor(0.8f, 0.85f, 0.8f), MapX + 8.f * S, MapY + MapSize - 20.f * S, 0.85f * S);
+}
+
 void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 {
 	const float W = Canvas->SizeX;
@@ -152,15 +1075,10 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 	{
 		FilmLoaded = Name;
 		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), Name + TEXT(".jpg")));
-		if (!FilmImage)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("STB: Filmbild fehlt: Intro/%s.jpg"), *Name);
-		}
 	}
 	const float Progress = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
 	if (FilmImage)
 	{
-		// Ausschnitt passend zum Fenster, dazu eine langsame Kamerafahrt
 		const float Zoom = 1.f + 0.12f * Progress;
 		const float Screen = W / H;
 		const float Picture = 16.f / 9.f;
@@ -175,7 +1093,6 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		DrawText(FString::Printf(TEXT("Bild fehlt: Ordner Intro neben der .uproject, Datei %s.jpg"), *Name), FLinearColor(1.f, 0.3f, 0.2f), W * 0.1f, H * 0.3f, GEngine->GetMediumFont(), 1.4f);
 	}
 
-	// Text umbrechen, höchstens so breit wie das Bild
 	UFont* Font = GEngine->GetMediumFont();
 	const float Size = FMath::Max(1.f, H / 520.f);
 	TArray<FString> Words;
@@ -241,7 +1158,26 @@ float ASTBHud::Wrapped(const FString& Text, const FLinearColor& Color, float X, 
 	return Down + Row;
 }
 
-// Der Fähigkeitenbaum: vier Äste nebeneinander, von unten nach oben wachsend
+float ASTBHud::WrappedLines(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size)
+{
+	TArray<FString> Paragraphs;
+	Text.ParseIntoArray(Paragraphs, TEXT("\n"), false);
+	float Down = 0.f;
+	const float Row = 18.f * Size;
+	for (const FString& Para : Paragraphs)
+	{
+		if (Para.IsEmpty())
+		{
+			Down += Row * 0.65f;
+		}
+		else
+		{
+			Down += Wrapped(Para, Color, X, Y + Down, MaxWidth, Size);
+		}
+	}
+	return Down;
+}
+
 void ASTBHud::DrawTree(const ASTBGameMode& Game)
 {
 	const float W = Canvas->SizeX;
@@ -273,7 +1209,6 @@ void ASTBHud::DrawTree(const ASTBGameMode& Game)
 			const bool bGot = Step < Have;
 			const bool bNext = Step == Have && Game.SkillPoints() > 0;
 			Buttons.Add(FSTBButton{ X, Y, Box, Tall, SkillButton + Which * 10 + Step });
-			// Ast nach oben
 			if (Step > 0)
 			{
 				DrawRect(bGot ? Gold : FLinearColor(0.15f, 0.15f, 0.15f), X + Box * 0.5f - 4.f * S, Y + Tall, 8.f * S, Gap);
@@ -334,23 +1269,21 @@ void ASTBHud::DrawMenu(const ASTBGameMode& Game)
 	const float W = Canvas->SizeX;
 	const float H = Canvas->SizeY;
 	const float S = FMath::Min(W / 1600.f, H / 900.f);
-	DrawRect(FLinearColor(0.01f, 0.015f, 0.02f, 1.f), 0.f, 0.f, W, H);
 	DrawBackdrop();
 
 	UFont* Font = GEngine->GetMediumFont();
 	const float Left = 90.f * S;
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), Left - 40.f * S, 0.f, 600.f * S, H);
-	DrawText(TEXT("SMALL TOWN BOSS"), FLinearColor(0.95f, 0.65f, 0.05f), Left, 60.f * S, Font, 3.2f * S);
+	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.75f), Left - 40.f * S, 0.f, 640.f * S, H);
+	DrawText(TEXT("SMALL TOWN BOSS"), FLinearColor(0.95f, 0.65f, 0.05f), Left, 50.f * S, Font, 3.0f * S);
 
-	float Y = 150.f * S;
-	// Der Hinweis kann mehrere Zeilen haben
+	float Y = 130.f * S;
 	TArray<FString> Note;
 	Game.MenuNote().ParseIntoArray(Note, TEXT("\n"), true);
 	for (const FString& Line : Note)
 	{
-		Y += Wrapped(Line, FLinearColor::White, Left, Y, 500.f * S, 1.3f * S);
+		Y += Wrapped(Line, FLinearColor::White, Left, Y, 540.f * S, 1.25f * S);
 	}
-	Y += 25.f * S;
+	Y += 18.f * S;
 
 	TArray<int32> Actions;
 	TArray<FString> Labels;
@@ -360,17 +1293,16 @@ void ASTBHud::DrawMenu(const ASTBGameMode& Game)
 	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
 	for (int32 i = 0; i < Actions.Num(); ++i)
 	{
-		const float Tall = 52.f * S;
-		const float Box = 480.f * S;
+		const float Tall = 48.f * S;
+		const float Box = 540.f * S;
 		const bool bOver = bMouse && MouseX >= Left && MouseX <= Left + Box && MouseY >= Y && MouseY <= Y + Tall;
 		DrawRect(bOver ? FLinearColor(0.55f, 0.03f, 0.02f, 0.95f) : FLinearColor(0.12f, 0.12f, 0.12f, 0.9f), Left, Y, Box, Tall);
-		DrawText(Labels[i], FLinearColor::White, Left + 20.f * S, Y + 13.f * S, Font, 1.5f * S);
+		DrawText(Labels[i], FLinearColor::White, Left + 18.f * S, Y + 12.f * S, Font, 1.35f * S);
 		Buttons.Add(FSTBButton{ Left, Y, Box, Tall, MenuButton + Actions[i] });
-		Y += Tall + 12.f * S;
+		Y += Tall + 10.f * S;
 	}
 }
 
-// Die Auswahl beim neuen Spiel: groß in der Mitte, mit Maus oder Zifferntaste
 void ASTBHud::DrawSetup(const ASTBGameMode& Game)
 {
 	const float W = Canvas->SizeX;
@@ -421,7 +1353,6 @@ void ASTBHud::DrawSetup(const ASTBGameMode& Game)
 	DrawText(TEXT("Anklicken oder Zifferntaste drücken"), FLinearColor(0.6f, 0.6f, 0.6f), Left, Y + 16.f * S, Font, 1.2f * S);
 }
 
-// Baumenü links, damit man rechts sieht, was entsteht
 void ASTBHud::DrawBuild(const ASTBGameMode& Game)
 {
 	const float H = Canvas->SizeY;

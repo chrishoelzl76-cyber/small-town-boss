@@ -73,33 +73,33 @@ namespace
 	const FVector PartnerSpot(2600.f, 3150.f, -5.f);
 	const FVector CradleSpot(3150.f, 3350.f, 90.f);
 
-	void SaveValue(const TCHAR* Key, int32 Value)
+	void SaveValue(const FString& Sec, const TCHAR* Key, int32 Value)
 	{
-		GConfig->SetInt(TEXT("SmallTownBoss"), Key, Value, GGameUserSettingsIni);
+		GConfig->SetInt(*Sec, Key, Value, GGameUserSettingsIni);
 	}
 }
 
 void ASTBGameMode::SaveLife()
 {
-	SaveValue(TEXT("Haus"), HouseMask);
-	SaveValue(TEXT("HausWand"), WallColor);
-	SaveValue(TEXT("HausDach"), RoofColor);
-	SaveValue(TEXT("Partner"), LovePartner);
-	SaveValue(TEXT("Beziehung"), LoveStage);
-	SaveValue(TEXT("LiebeTag"), LoveDay);
-	SaveValue(TEXT("BabyTag"), BabyDay);
+	SaveValue(SlotSection(), TEXT("Haus"), HouseMask);
+	SaveValue(SlotSection(), TEXT("HausWand"), WallColor);
+	SaveValue(SlotSection(), TEXT("HausDach"), RoofColor);
+	SaveValue(SlotSection(), TEXT("Partner"), LovePartner);
+	SaveValue(SlotSection(), TEXT("Beziehung"), LoveStage);
+	SaveValue(SlotSection(), TEXT("LiebeTag"), LoveDay);
+	SaveValue(SlotSection(), TEXT("BabyTag"), BabyDay);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void ASTBGameMode::LoadLife()
 {
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Haus"), HouseMask, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("HausWand"), WallColor, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("HausDach"), RoofColor, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Partner"), LovePartner, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Beziehung"), LoveStage, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("LiebeTag"), LoveDay, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("BabyTag"), BabyDay, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Haus"), HouseMask, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("HausWand"), WallColor, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("HausDach"), RoofColor, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Partner"), LovePartner, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Beziehung"), LoveStage, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("LiebeTag"), LoveDay, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("BabyTag"), BabyDay, GGameUserSettingsIni);
 	WallColor = FMath::Clamp(WallColor, 0, 3);
 	RoofColor = FMath::Clamp(RoofColor, 0, 2);
 	if (!LoverOf(LovePartner))

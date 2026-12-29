@@ -1,6 +1,7 @@
 ﻿// Der Spielkreislauf: jeden Morgen Post mit Frist, Tagesereignis und Szenen aus der gewählten Geschichte.
 #include "STBGameMode.h"
 #include "STBAudio.h"
+#include "STBHud.h"
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
@@ -13,23 +14,21 @@ using namespace STBLines;
 
 namespace
 {
-	const FVector DoorStep(-7850.f, -7000.f, -3.f); // in der Haustür vom Elternhaus
+	const FVector DoorStep(-7850.f, -7000.f, -3.f);
 
 	enum ESTBStoryId
 	{
 		StoryNotebook, StoryAnschreiben, StoryOffer, StorySecret,
 		StoryReunion, StoryFirstJob, StoryAlexLoan, StoryLie, StoryRepay, StoryTruth,
 		StoryClub, StoryInventor, StoryAdvisor, StoryCrash, StoryFriends,
-		// Besuche, die immer wieder kommen können
 		VisitKid, VisitNeighbour, VisitBrigade, VisitMechanic, VisitPriest, VisitBaker, VisitTeacher, VisitLotto,
-		// später dazugekommen (hinten anhängen, die Nummern stehen im Spielstand)
 		StoryDeadline, StoryBakery, StoryBigBuy, StoryRegroup, StoryParty
 	};
 
 	struct FSTBStoryScene
 	{
 		ESTBStoryId Id;
-		int32 Visitor; // Figur an der Haustür, -1 = steht nur in der Post
+		int32 Visitor;
 		int32 Story;
 		int32 Day;
 		bool bChoice;
@@ -40,7 +39,7 @@ namespace
 
 	const FSTBStoryScene Scenes[] =
 	{
-		{ StoryNotebook, -1, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht?"), TEXT(""), TEXT("") },
+		{ StoryNotebook, -1, 0, 2, false, TEXT("Im Staub liegt Opas Notizbuch. Lauter Namen und Beträge.\nWofür hat er so viel Geld gebraucht? (Schau an deinem PC ins Notizbuch!)"), TEXT(""), TEXT("") },
 		{ StoryAnschreiben, Resi, 0, 3, true, TEXT("Oma Resi: \"Beim Opa hab ich immer anschreiben dürfen, gell?\"\nDarf sie weiter anschreiben lassen?"), TEXT("Ja, wie beim Opa (-40 Euro, Ruf +4)"), TEXT("Nein, bar oder gar nicht (Ruf -2)") },
 		{ StoryOffer, Kranz, 0, 8, true, TEXT("Rudi Kranz sitzt am Küchentisch: \"Ich zahl alle deine Schulden. Du musst mir nur alles verkaufen.\"\nMama schaut dich an, Papa schaut in den Kaffee."), TEXT("Verkaufen (das Spiel endet)"), TEXT("Niemals (Ruf +6)") },
 		{ StoryDeadline, Pichler, 0, 20, false, TEXT("Frau Pichler: \"Bis Ende Woche vier will ich die 5.000 Euro sehen. Ich vergess nichts.\""), TEXT(""), TEXT("") },
@@ -64,7 +63,6 @@ namespace
 		{ StoryRegroup, Walter, 2, 24, false, TEXT("Walter: \"Geld kommt und geht, zwei Hände hast du noch. Morgen sperrst du auf, ich helf dir.\" (Ruf +8)"), TEXT(""), TEXT("") },
 		{ StoryFriends, Benedikt, 2, 30, false, TEXT("Seit sich herumspricht, dass du selber arbeitest, grüßen dich andere Leute. Die besseren. (Ruf +8)"), TEXT(""), TEXT("") },
 
-		// Story -1: an irgendeinem Tag
 		{ VisitKid, Mia, -1, 0, true, TEXT("Mia: \"Ich verkauf Lose für die Volksschule. Du nimmst doch eins, oder?\""), TEXT("Ein Los (-5 Euro, Ruf +2)"), TEXT("Heute nicht (Ruf -1)") },
 		{ VisitNeighbour, Gruber, -1, 0, true, TEXT("Frau Gruber: \"Ihr Bus steht schon wieder halb vor meinem Fenster!\""), TEXT("Entschuldigen, mit Kuchen (-10 Euro, Ruf +3)"), TEXT("Er steht dort gut (Ruf -3)") },
 		{ VisitBrigade, Ferdl, -1, 0, true, TEXT("Ferdl: \"Die Feuerwehr sammelt für eine neue Spritze. Die alte spritzt nach hinten.\""), TEXT("Spenden (-30 Euro, Ruf +4)"), TEXT("Nächstes Mal (Ruf -1)") },
@@ -104,7 +102,11 @@ void ASTBGameMode::OpenMorning()
 	Ending = 0;
 	if (SkillLevel[0] >= 3)
 	{
-		Ruf = FMath::Min(100, Ruf + (SkillLevel[0] >= 5 ? 2 : 1)); // "Dorfliebling", "Ehrenbürger"
+		Ruf = FMath::Min(100, Ruf + (SkillLevel[0] >= 5 ? 2 : 1));
+	}
+	if ((HiredStaff & 8) != 0)
+	{
+		Ruf = FMath::Min(100, Ruf + 1);
 	}
 	const int32 Weekday = (Day - 1) % 6;
 	const int32 Week = (Day - 1) / 6 + 1;
@@ -121,6 +123,10 @@ void ASTBGameMode::OpenMorning()
 			Mail += FString::Printf(TEXT("\nMahnung: %d Euro sind überfällig."), Arrears);
 		}
 	}
+	if (SavingsAccount > 0)
+	{
+		Mail += FString::Printf(TEXT("\nSparbuch: %d Euro (3 %% Zinsen am Samstag)."), SavingsAccount);
+	}
 	if (BusHealth <= 60)
 	{
 		Mail += FString::Printf(TEXT("\nDein Bus ist nur noch bei %d %%. Ab in die Werkstatt, sonst bleibt er liegen."), BusHealth);
@@ -133,7 +139,6 @@ void ASTBGameMode::OpenMorning()
 	RefreshLife();
 	WorldMorning();
 
-	// Ende erreicht?
 	if (StoryId == 0 && Debt <= 0 && (StoryDone & (1 << 20)) == 0)
 	{
 		Ending = 2;
@@ -147,14 +152,13 @@ void ASTBGameMode::OpenMorning()
 	if (Ending != 0)
 	{
 		Phase = 5;
-		Mail = Ending == 2 ? TEXT("SCHULDENFREI!\n\nFrau Pichler bringt persönlich Blumen. Der Betrieb gehört dir.\nUnd du entscheidest, ob du wie Opa anschreiben lässt.\n\nENTER: weiterspielen")
-			: StoryId == 1 ? TEXT("DIE ERÖFFNUNGSFEIER\n\nWer früher gelacht hat, steht jetzt in der Schlange. Du bist wirklich daheim.\n\nENTER: weiterspielen")
-			: TEXT("REICH ODER NICHT\n\nDu weißt jetzt, auf wen du zählen kannst.\n\nENTER: weiterspielen");
+		Mail = Ending == 2 ? TEXT("SCHULDENFREI!\n\nFrau Pichler bringt persönlich Blumen. Der Betrieb gehört dir.\nUnd du entscheidest, ob du wie Opa anschreiben lässt.")
+			: StoryId == 1 ? TEXT("DIE ERÖFFNUNGSFEIER\n\nWer früher gelacht hat, steht jetzt in der Schlange. Du bist wirklich daheim.")
+			: TEXT("REICH ODER NICHT\n\nDu weißt jetzt, auf wen du zählen kannst.");
 		SaveGame();
 		return;
 	}
 
-	// Die nächste fällige Szene, höchstens eine je Morgen. Meistens steht wer vor der Tür.
 	TArray<int32> Anyday;
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Scenes)); ++i)
 	{
@@ -185,10 +189,8 @@ void ASTBGameMode::OpenMorning()
 	{
 		Mail += TEXT("\n\nKLOPF KLOPF! Jemand steht vor der Haustür.");
 	}
-	Mail += TEXT("\n\nENTER: aufstehen");
 }
 
-// Tür auf: die Person steht da und sagt, was sie will
 void ASTBGameMode::OpenDoor()
 {
 	bVisitOpen = true;
@@ -196,13 +198,12 @@ void ASTBGameMode::OpenDoor()
 	const int32 Who = Scenes[Visit].Visitor;
 	DoorGap = STBShapes::Box(GetWorld(), DoorStep + FVector(-39.f, 0.f, 111.f), FVector(4, 108, 208), FLinearColor(0.45f, 0.65f, 0.9f), false);
 	SpawnPuppet(DoorStep, 0.f, Who, false);
-	GEngine->ClearOnScreenDebugMessages();
-	// einen Schritt zurück, damit man die Person ganz sieht
 	if (ASTBWalker* Walker = HomeWalker.Get())
 	{
 		Walker->SetActorLocationAndRotation(DoorStep + FVector(170.f, 0.f, 93.f), FRotator(0.f, 180.f, 0.f));
 	}
 	const TCHAR* Hello = Greet[Who].Lines[FMath::RandRange(0, Greet[Who].Num - 1)];
+	ShowSubtitle(Who, Hello, 5.f);
 	if (Audio)
 	{
 		Audio->Say(Who, Hello);
@@ -225,13 +226,25 @@ void ASTBGameMode::CloseDoor()
 
 void ASTBGameMode::UpdateMorning(APlayerController* PC)
 {
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Mail, true, FVector2D(1.4f, 1.4f));
-	if (PC->WasInputKeyJustPressed(EKeys::Enter))
+	SetCursor(PC, true);
+	if (ASTBWalker* Walker = HomeWalker.Get())
 	{
-		GEngine->ClearOnScreenDebugMessages();
+		Walker->bNoLook = true;
+	}
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const bool bClicked = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) && Hud->ButtonAt(MouseX, MouseY) == ASTBHud::ContinueButton;
+	if (PC->WasInputKeyJustPressed(EKeys::Enter) || bClicked)
+	{
+		SetCursor(PC, false);
+		if (ASTBWalker* Walker = HomeWalker.Get())
+		{
+			Walker->bNoLook = false;
+		}
 		if (Phase == 5 && Ending == 1)
 		{
-			Phase = 3; // verkauft: neues Spiel
+			Phase = 3;
 			SetupStep = 0;
 		}
 		else
@@ -242,26 +255,45 @@ void ASTBGameMode::UpdateMorning(APlayerController* PC)
 	}
 }
 
-void ASTBGameMode::UpdateVisit(APlayerController* PC)
+void ASTBGameMode::GetVisitHudInfo(FString& OutVisitorName, FString& OutText, bool& bOutChoice, FString& OutYes, FString& OutNo) const
 {
+	if (!IsVisitOpen())
+	{
+		return;
+	}
 	const FSTBStoryScene& Now = Scenes[Visit];
-	const ESTBStoryId Id = Now.Id;
-	FString Text = Now.Text;
-
-	// Manche Szenen hängen davon ab, was du früher gesagt hast
+	OutVisitorName = Figures[Now.Visitor].Name;
+	OutText = Now.Text;
 	const bool bHonest = (StoryChoice & (1 << StoryReunion)) != 0;
 	const bool bBorrowed = (StoryChoice & (1 << StoryAlexLoan)) != 0;
 	const bool bInvested = (StoryChoice & (1 << StoryAdvisor)) != 0;
-	if (Id == StoryLie) { Text += bHonest ? TEXT("\nWar eh nichts Neues, du warst ja ehrlich. (Ruf +5)") : TEXT("\nDeine Geschichte vom Geschäftsführer ist geplatzt. (Ruf -25)"); }
-	if (Id == StoryRepay) { Text += bBorrowed ? TEXT("\nDu gibst Alex die 2.000 Euro zurück.") : TEXT("\nAlex will nur auf ein Bier. Du schuldest nichts."); }
-	if (Id == StoryCrash) { Text += bInvested ? TEXT("\nDeine 400.000 Euro sind mit ihm verreist. Jetzt zeigt sich, wer bleibt.") : TEXT("\nDein Geld hat er nicht. Dafür das vom Obmann der Schützen."); }
+	if (Now.Id == StoryLie) { OutText += bHonest ? TEXT("\n\nWar eh nichts Neues, du warst ja ehrlich. (Ruf +5)") : TEXT("\n\nDeine Geschichte vom Geschäftsführer ist geplatzt. (Ruf -25)"); }
+	if (Now.Id == StoryRepay) { OutText += bBorrowed ? TEXT("\n\nDu gibst Alex die 2.000 Euro zurück.") : TEXT("\n\nAlex will nur auf ein Bier. Du schuldest nichts."); }
+	if (Now.Id == StoryCrash) { OutText += bInvested ? TEXT("\n\nDeine 400.000 Euro sind mit ihm verreist. Jetzt zeigt sich, wer bleibt.") : TEXT("\n\nDein Geld hat er nicht. Dafür das vom Obmann der Schützen."); }
+	bOutChoice = Now.bChoice;
+	OutYes = Now.Yes;
+	OutNo = Now.No;
+}
 
-	Text += Now.bChoice ? FString::Printf(TEXT("\n\n  J  %s\n  N  %s"), Now.Yes, Now.No) : FString(TEXT("\n\nENTER: Tür zumachen"));
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.4f, 1.4f));
+void ASTBGameMode::UpdateVisit(APlayerController* PC)
+{
+	SetCursor(PC, true);
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->bNoLook = true;
+	}
 
-	const bool bYes = Now.bChoice && PC->WasInputKeyJustPressed(EKeys::J);
-	const bool bNo = Now.bChoice && !bYes && PC->WasInputKeyJustPressed(EKeys::N);
-	const bool bClose = !Now.bChoice && PC->WasInputKeyJustPressed(EKeys::Enter);
+	const FSTBStoryScene& Now = Scenes[Visit];
+	const ESTBStoryId Id = Now.Id;
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+	const bool bYes = Now.bChoice && (PC->WasInputKeyJustPressed(EKeys::J) || Code == ASTBHud::ChoiceButton);
+	const bool bNo = Now.bChoice && !bYes && (PC->WasInputKeyJustPressed(EKeys::N) || Code == ASTBHud::ChoiceButton + 1);
+	const bool bClose = !Now.bChoice && (PC->WasInputKeyJustPressed(EKeys::Enter) || Code == ASTBHud::ContinueButton);
 	if (!bYes && !bNo && !bClose)
 	{
 		return;
@@ -288,10 +320,10 @@ void ASTBGameMode::UpdateVisit(APlayerController* PC)
 		else { AddRuf(2); }
 		break;
 	case StoryLie:
-		AddRuf(bHonest ? 5 : -25);
+		AddRuf(((StoryChoice & (1 << StoryReunion)) != 0) ? 5 : -25);
 		break;
 	case StoryRepay:
-		if (bBorrowed) { Account -= 2000; }
+		if ((StoryChoice & (1 << StoryAlexLoan)) != 0) { Account -= 2000; }
 		break;
 	case StoryAnschreiben:
 		if (bYes) { Account -= 40; AddRuf(4); }
@@ -303,8 +335,7 @@ void ASTBGameMode::UpdateVisit(APlayerController* PC)
 			CloseDoor();
 			Phase = 5;
 			Ending = 1;
-			Mail = TEXT("VERKAUFT.\n\nKranz zahlt, die Schulden sind weg. Über dem Betrieb hängt jetzt sein Schild.\nIm Wirtshaus redet keiner mehr mit dir.\n\nENTER: noch einmal von vorne");
-			GEngine->ClearOnScreenDebugMessages();
+			Mail = TEXT("VERKAUFT.\n\nKranz zahlt, die Schulden sind weg. Über dem Betrieb hängt jetzt sein Schild.\nIm Wirtshaus redet keiner mehr mit dir.");
 			return;
 		}
 		AddRuf(6);
@@ -368,10 +399,16 @@ void ASTBGameMode::UpdateVisit(APlayerController* PC)
 		break;
 	}
 	CloseDoor();
-	GEngine->ClearOnScreenDebugMessages();
+	SetCursor(PC, false);
+	if (ASTBWalker* Walker = HomeWalker.Get())
+	{
+		Walker->bNoLook = false;
+	}
 	SaveGame();
+	const TCHAR* Reply = Figures[Who].Happy[FMath::RandRange(0, 1)];
+	ShowSubtitle(Who, Reply, 4.5f);
 	if (Audio && !Audio->IsSpeaking())
 	{
-		Audio->Say(Who, Figures[Who].Happy[FMath::RandRange(0, 1)]);
+		Audio->Say(Who, Reply);
 	}
 }

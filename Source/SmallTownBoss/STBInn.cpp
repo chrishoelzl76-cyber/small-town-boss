@@ -268,10 +268,10 @@ void ASTBGameMode::EnterInn(APlayerController* PC, ASTBWalker* Walker)
 	}
 	Furniture.Add(Rect(RoundAt.X - 80, RoundAt.Y - 130, RoundAt.X + 125, RoundAt.Y + 130));
 	Walker->SetHome(Floor, Furniture);
-	Walker->WalkSpeed = 380.f;
+	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
 	Walker->SetActorLocationAndRotation(InnAt + FVector(-500.f, 0.f, 90.f), FRotator::ZeroRotator);
 	GEngine->ClearOnScreenDebugMessages();
-	Tell(Branch == 1 ? TEXT("Dein Wirtshaus. Hanni hilft dir noch in den ersten Wochen.") : TEXT("Hanni: Magst du heute die Wirtschaft machen?"), FColor::Cyan);
+	Tell(((OwnedBranches & 2) != 0) ? TEXT("Dein Wirtshaus. Hanni hilft dir noch in den ersten Wochen.") : TEXT("Hanni: Magst du heute die Wirtschaft machen?"), FColor::Cyan);
 }
 
 void ASTBGameMode::LeaveInn(APlayerController* PC, ASTBWalker* Walker)
@@ -321,12 +321,70 @@ void ASTBGameMode::EmptyTable(int32 Index)
 
 void ASTBGameMode::GuestSays(int32 Figure, const TCHAR* Text)
 {
-	// Nicht dazwischenreden: sonst nur als Untertitel
-	GEngine->AddOnScreenDebugMessage(6, 6.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Figure].Name, Text));
+	ShowSubtitle(Figure, Text, 5.5f);
 	if (Audio && !Audio->IsSpeaking() && ChatWith < 0)
 	{
 		Audio->Say(Figure, Text);
 	}
+}
+
+void ASTBGameMode::GetInnHudInfo(FString& OutSummary, FString& OutTables, float& OutPourPct, FString& OutPourName, float& OutPan0Pct, FString& OutPan0Name, float& OutPan1Pct, FString& OutPan1Name) const
+{
+	FString Carry;
+	for (const int32 Item : Tray)
+	{
+		Carry += Carry.IsEmpty() ? TEXT("") : TEXT(" & ");
+		Carry += ItemName(Item, WeekMenuId);
+	}
+	OutSummary = FString::Printf(TEXT("Wirtshaus (%s)  |  Gäste: %d/%d (zufrieden %d, verloren %d)  |  Kassa: %d €  |  Tablett: %s"),
+		WeekMenus[WeekMenuId].Name, GuestsCome, GuestsTotal, GuestsServed, GuestsLost, Money, Carry.IsEmpty() ? TEXT("leer") : *Carry);
+
+	OutTables.Reset();
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FSTBTable& T = Tables[i];
+		const int32 Sec = FMath::Max(0, FMath::CeilToInt(T.Left));
+		const FString What = T.State == 0 ? FString(TEXT("frei"))
+			: T.State == 1 ? FString::Printf(TEXT("bestellt (%d s)"), Sec)
+			: T.State == 2 ? FString::Printf(TEXT("wartet auf %s (%d s)"), ItemName(T.Order, WeekMenuId), Sec)
+			: T.State == 3 ? FString(TEXT("isst/trinkt"))
+			: T.State == 4 ? FString::Printf(TEXT("zahlt (%d s)"), Sec)
+			: FString::Printf(TEXT("RAUFT! (%d s)"), Sec);
+		OutTables += FString::Printf(TEXT("Tisch %d: %s   |   "), i + 1, *What);
+	}
+	OutTables += RoundOrder >= 0 ? FString::Printf(TEXT("Stammtisch: %s!"), Drinks[RoundOrder]) : TEXT("Stammtisch: versorgt");
+
+	OutPourPct = PourKind >= 0 ? FMath::Clamp(PourLevel / 100.f, 0.f, 1.f) : -1.f;
+	OutPourName = PourKind >= 0 ? Drinks[PourKind] : TEXT("");
+
+	auto FillPan = [&](int32 p, float& OutPct, FString& OutName)
+	{
+		if (PanDish[p] < 0)
+		{
+			OutPct = -1.f;
+			OutName = TEXT("leer");
+			return;
+		}
+		const float Need = CookTime(WeekMenuId, Goods) * (Craft(1, 2) ? 0.75f : 1.f);
+		const float BurnAt = Need + (Craft(1, 3) ? 20.f : 10.f);
+		if (PanTime[p] < Need)
+		{
+			OutPct = FMath::Clamp(PanTime[p] / FMath::Max(0.1f, Need), 0.f, 1.f);
+			OutName = FString::Printf(TEXT("%s (brät noch %d s)"), ItemName(PanDish[p], WeekMenuId), FMath::CeilToInt(Need - PanTime[p]));
+		}
+		else if (PanTime[p] < BurnAt)
+		{
+			OutPct = 1.0f;
+			OutName = FString::Printf(TEXT("%s (FERTIG! E drücken)"), ItemName(PanDish[p], WeekMenuId));
+		}
+		else
+		{
+			OutPct = 1.5f; // signalisiert verbrannt
+			OutName = FString::Printf(TEXT("%s (VERBRANNT!)"), ItemName(PanDish[p], WeekMenuId));
+		}
+	};
+	FillPan(0, OutPan0Pct, OutPan0Name);
+	FillPan(1, OutPan1Pct, OutPan1Name);
 }
 
 void ASTBGameMode::StartInnShift()
@@ -343,6 +401,7 @@ void ASTBGameMode::StartInnShift()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
+	InnSingTime = 15.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(FString::Printf(TEXT("Aufgesperrt! %s. Heute kommen etwa %d Gäste."), WeekMenus[WeekMenuId].Name, GuestsTotal), FColor::Green);
 }
@@ -397,7 +456,7 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		}
 		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
 		const bool bWaits = T.State == 1 || T.State == 2 || T.State == 4;
-		T.Left -= DeltaSeconds * (bWaits && Branch == 1 && SkillLevel[2] >= 2 ? 0.7f : 1.f);
+		T.Left -= DeltaSeconds * (bWaits && ((OwnedBranches & 2) != 0) && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 		const bool bRowdy = T.Figure == Kevin || T.Figure == Mario || T.Figure == Dominik;
 		if (T.State == 3 && T.Left <= 0.f)
 		{
@@ -558,31 +617,46 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	if (!bInnOpen)
 	{
 		const bool bChoose = MenuWeek != Week;
-		FString Board = bChoose
-			? FString::Printf(TEXT("WOCHENMENÜ für Woche %d wählen:\n  1  Hausmannskost: Schnitzel, Gulasch (normaler Andrang)\n  2  Sparwoche: Würstel, Knödel (viele Gäste, wenig je Gast, schnell gekocht)\n  3  Feine Woche: Forelle, Tafelspitz (wenige Gäste, viel je Gast, langsam gekocht)"), Week)
-			: FString::Printf(TEXT("Diese Woche: %s (%s, %s)\n\nENTER: aufsperren und die Schicht beginnen"), WeekMenus[WeekMenuId].Name, WeekMenus[WeekMenuId].Dish[0], WeekMenus[WeekMenuId].Dish[1]);
-		Board += TEXT("\n\nZur Tür und E: wieder gehen");
 		if (ChatWith < 0)
 		{
-			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Board, true, FVector2D(1.3f, 1.3f));
-		}
-		if (bChoose && ChatWith < 0)
-		{
-			const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
-			if (Choice >= 0)
+			SetCursor(PC, true);
+			Walker->bNoLook = true;
+			float MouseX = 0.f;
+			float MouseY = 0.f;
+			const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+			const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+			if (bChoose)
 			{
-				WeekMenuId = Choice;
-				MenuWeek = Week;
-				GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Wochenmenue"), WeekMenuId, GGameUserSettingsIni);
-				GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
-				GConfig->Flush(false, GGameUserSettingsIni);
+				int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+				if (Code >= ASTBHud::PCButton && Code < ASTBHud::PCButton + 3)
+				{
+					Choice = Code - ASTBHud::PCButton;
+				}
+				if (Choice >= 0)
+				{
+					WeekMenuId = Choice;
+					MenuWeek = Week;
+					GConfig->SetInt(*SlotSection(), TEXT("Wochenmenue"), WeekMenuId, GGameUserSettingsIni);
+					GConfig->SetInt(*SlotSection(), TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
+					GConfig->Flush(false, GGameUserSettingsIni);
+					return;
+				}
+			}
+			else if (PC->WasInputKeyJustPressed(EKeys::Enter) || Code == ASTBHud::ContinueButton)
+			{
+				SetCursor(PC, false);
+				Walker->bNoLook = false;
+				StartInnShift();
 				return;
 			}
-		}
-		else if (!bChoose && PC->WasInputKeyJustPressed(EKeys::Enter))
-		{
-			StartInnShift();
-			return;
+			if (Code == ASTBHud::BackButton)
+			{
+				SetCursor(PC, false);
+				Walker->bNoLook = false;
+				LeaveInn(PC, Walker);
+				return;
+			}
 		}
 	}
 	else
@@ -593,6 +667,29 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			if (PanDish[p] >= 0) { PanTime[p] += DeltaSeconds; }
 		}
 		UpdatePaying(PC, Walker);
+
+		// Sänger Franzi singt regelmäßig am Stammtisch und hebt die Stimmung der Gäste!
+		InnSingTime -= DeltaSeconds;
+		if (InnSingTime <= 0.f && ChatWith < 0)
+		{
+			InnSingTime = 26.f;
+			static const TCHAR* const InnSongs[] = {
+				TEXT("♪ Ein Prosit, ein Prosit der Gemütlichkeit in Bad Radau! ♪"),
+				TEXT("♪ Schnitzel, Gulasch, frisches Bier — beim Wirten da bleiben wir! ♪"),
+				TEXT("♪ Hanni zapft das Beste ein, da muss der Franzi lustig sein! ♪"),
+				TEXT("♪ Hoch die Krüge, alle Mann, heute fangt die Gaudi an! ♪"),
+			};
+			if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.42f); }
+			ShowSubtitle(Franzi, InnSongs[FranziSongIndex++ % 4], 5.5f);
+			for (FSTBTable& T : Tables)
+			{
+				if (T.State == 1 || T.State == 2 || T.State == 4)
+				{
+					T.Left += 6.f; // Gäste warten durch die Musik länger
+				}
+			}
+			Money += 2; // Musik-Spende in die Kassa
+		}
 
 		// Am Stammtisch wird geredet
 		BanterTime -= DeltaSeconds;
@@ -717,7 +814,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		{
 			Glass += i < static_cast<int32>(PourLevel / 5.f) ? TEXT("#") : i >= 15 ? TEXT("=") : TEXT(".");
 		}
-		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("SCHANK: 1 Bier, 2 Spritzer, 3 Apfelsaft halten. Loslassen im Bereich ===   [%s]   (E: Tablett ausleeren)"), *Glass));
+		SetPrompt(TEXT("SCHANK: 1 Bier, 2 Spritzer, 3 Apfelsaft gedrückt halten (im grünen Bereich loslassen)  |  E: Tablett leeren"));
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
 			Tray.Reset();
@@ -731,7 +828,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 
 	if (bInnOpen && Target == 4)
 	{
-		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("HERD: 1 %s aufsetzen, 2 %s aufsetzen, E fertiges Essen nehmen"), WeekMenus[WeekMenuId].Dish[0], WeekMenus[WeekMenuId].Dish[1]));
+		SetPrompt(FString::Printf(TEXT("HERD: 1 %s aufsetzen  |  2 %s aufsetzen  |  E: fertiges Essen nehmen"), WeekMenus[WeekMenuId].Dish[0], WeekMenus[WeekMenuId].Dish[1]));
 		const int32 Dish = PC->WasInputKeyJustPressed(EKeys::One) ? 3 : PC->WasInputKeyJustPressed(EKeys::Two) ? 4 : -1;
 		if (Dish >= 0)
 		{
@@ -791,7 +888,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	{
 		Prompt = bInnOpen ? TEXT("Erst zusperren: zweimal ENTER.") : TEXT("E: hinausgehen");
 	}
-	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Prompt);
+	SetPrompt(Prompt);
 	if (Target == INDEX_NONE || !PC->WasInputKeyJustPressed(EKeys::E))
 	{
 		return;
@@ -875,6 +972,26 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 
 void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 {
+	if (((OwnedBranches & 2) == 0))
+	{
+		// Aushilfe bei Hanni: fairer Schichtlohn + Trinkgeldanteil + Freundschaft
+		const int32 BaseWage = 120;
+		const int32 GuestPay = GuestsServed * 35;
+		const int32 TipShare = FMath::Max(0, Money / 2);
+		const int32 Profit = BaseWage + GuestPay + TipShare - InnDamage;
+		Account += Profit;
+		AddXP(25);
+		if (GuestsServed >= 3)
+		{
+			Hearts[Hanni] = FMath::Min(5, Hearts[Hanni] + 1);
+		}
+		LastProfit = Profit;
+		Report = FString::Printf(TEXT("SPERRSTUNDE, Tag %d (Aushilfe bei Hanni)\n\nBediente Gäste:  %d     Verloren:  %d     Raufereien:  %d\n\nGrundlohn von Hanni:  %d Euro\nBedienungsprämie:  %d Euro\nTrinkgeld-Anteil:  %d Euro\nBruch & Schäden:  -%d Euro\n\nHeute verdient:  %d Euro"),
+			Day, GuestsServed, GuestsLost, Brawls, BaseWage, GuestPay, TipShare, InnDamage, Profit);
+		FinishDay(PC, Bus);
+		return;
+	}
+
 	const FWeekMenu& Week = WeekMenus[WeekMenuId];
 	const int32 Trade = DayTrade(GuestsServed * Week.PerGuest); // jeder Gast steht für viele über den ganzen Tag
 	const int32 Kitty = Money;

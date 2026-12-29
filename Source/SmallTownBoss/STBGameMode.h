@@ -124,6 +124,28 @@ struct FSTBConvo
 	float Wait = 0.f;
 };
 
+// Ein KI-Fahrzeug im dichten Verkehr von Bad Radau (unterstützt beliebige Rundkurse bis 4x4 km)
+struct FSTBTrafficCar
+{
+	int32 Figure = 0;
+	FString Name;
+	FLinearColor Color = FLinearColor::Black;
+	TArray<TWeakObjectPtr<AActor>> Parts;
+	TArray<FVector> Offsets;
+	FVector Pos = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Speed = 0.f;
+	float BaseSpeed = 650.f;
+	int32 Leg = 0;         // 0 Süd, 1 Ost, 2 Nord, 3 West
+	bool bClockwise = true;
+	float MinX = -220.f;
+	float MaxX = 12220.f;
+	float MinY = -220.f;
+	float MaxY = 12220.f;
+	float HonkCooldown = 0.f;
+	float HitCooldown = 0.f;
+};
+
 UCLASS()
 class ASTBGameMode : public AGameModeBase
 {
@@ -131,10 +153,17 @@ class ASTBGameMode : public AGameModeBase
 
 public:
 	// Startbildschirm und Pausenmenü (Tab), gezeichnet in STBHud
-	enum ESTBMenuAction { MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit, MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuFilmPreview };
+	enum ESTBMenuAction {
+		MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuBack, MenuQuit,
+		MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuFilmPreview,
+		MenuRegister, MenuSlotLoad0, MenuSlotLoad1, MenuSlotLoad2, MenuSlotNew0, MenuSlotNew1, MenuSlotNew2
+	};
 	bool IsMenu() const { return MenuPage >= 0; }
+	int32 GetMenuPage() const { return MenuPage; }
 	FString MenuNote() const;
 	void MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) const;
+	int32 GetSaveSlot() const { return SaveSlot; }
+	void GetSlotSummary(int32 Slot, bool& bOutExists, int32& OutDay, int32& OutStory, int32& OutAccount) const;
 
 	// Für den Baum am Schirm
 	static constexpr int32 SkillBranches = 4;
@@ -160,6 +189,78 @@ public:
 	FString FilmText() const;
 	float FilmProgress() const { return SceneLength > 0.f ? SceneTime / SceneLength : 0.f; }
 
+	// HUD-Fenster, Statusleiste, Kompass, Notizbuch, Dorf-Register, Taxi & Schicht-Widgets
+	bool IsMorning() const { return Phase == 4 || Phase == 5; }
+	FString GetMorningText() const { return Mail; }
+	int32 GetMorningEnding() const { return Ending; }
+	bool IsReport() const { return Phase == 2; }
+	FString GetReportText() const { return Report; }
+	bool IsAtPC() const { return Phase == 0 && bAtPC && !bOutside && !bInn && !bGarage && Store < 0 && !bJail; }
+	bool IsPCShop() const { return bShop; }
+	bool IsPCNotebook() const { return bNotebook; }
+	bool IsPCRegister() const { return bRegister; }
+	bool IsPCEmpire() const { return bEmpire; }
+	int32 GetOwnedBranches() const { return OwnedBranches; }
+	int32 GetHiredStaff() const { return HiredStaff; }
+	bool IsIcyWeather() const { return DayEvent == 4 || Season() == 2; }
+	void GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const;
+	int32 GetDay() const { return Day; }
+	int32 GetDebt() const { return Debt; }
+	int32 GetRuf() const { return Ruf; }
+	int32 GetBranch() const { return Branch; }
+	int32 GetBusHealth() const { return BusHealth; }
+	int32 GetUpgrades() const { return Upgrades; }
+	int32 GetStoryId() const { return StoryId; }
+	bool IsModernBus() const { return bModernBus; }
+	int32 GetSavingsAccount() const { return SavingsAccount; }
+	int32 GetRepairCost() const { return (100 - BusHealth) * (Craft(0, 5) ? 2 : 4); }
+	FString GetSeasonName() const;
+	FString GetStatusLine() const;
+	FString GetCurrentPrompt() const { return HudPrompt; }
+	bool GetCompassInfo(FString& OutLabel, float& OutAngleDeg, int32& OutMeters) const;
+	void GetPCRoutes(TArray<FString>& OutNames, TArray<FString>& OutInfos, TArray<int32>& OutPays) const;
+	FString GetNotebookText() const;
+	void GetRegisterEntries(TArray<FString>& OutNames, TArray<int32>& OutHearts, TArray<FString>& OutStatus, TArray<FString>& OutErrandStatus) const;
+
+	// Untertitel & Hinweis-Banner
+	bool GetSubtitle(FString& OutSpeaker, FString& OutText, FLinearColor& OutColor) const;
+	bool GetBanner(FString& OutText, FLinearColor& OutColor) const;
+
+	// Bus-Schicht & Taxi-Funk
+	bool IsBusShift() const { return Phase == 1; }
+	bool IsBusOnFoot() const;
+	FString GetShiftHeader() const;
+	FString GetShiftNextStop(FLinearColor& OutColor) const;
+	FString GetShiftAlert() const;
+	int32 GetBusChoiceMode() const; // 0 keine, 1 Betrunkener, 2 Schwarzfahrer, 3 Fahrgast-Frage
+	FString GetBusChoiceTitle() const;
+	void GetBusChoiceOptions(TArray<FString>& OutOptions) const;
+	bool GetTaxiHudInfo(int32& OutStage, FString& OutTitle, FString& OutDetail, int32& OutSeconds) const;
+
+	// Wirtshaus, Werkstatt, Läden, Haustür, Gespräche, Zelle
+	bool IsInnOpen() const { return Phase == 0 && bInn && bInnOpen; }
+	bool IsInnMenu() const { return Phase == 0 && bInn && !bInnOpen; }
+	int32 GetWeekMenuId() const { return WeekMenuId; }
+	bool NeedsWeekMenuChoice() const { return MenuWeek != ((Day - 1) / 6 + 1); }
+	void GetInnHudInfo(FString& OutSummary, FString& OutTables, float& OutPourPct, FString& OutPourName, float& OutPan0Pct, FString& OutPan0Name, float& OutPan1Pct, FString& OutPan1Name) const;
+
+	bool IsGarageOpen() const { return Phase == 0 && bGarage && bGarageOpen; }
+	bool IsGarageMenu() const { return Phase == 0 && bGarage && !bGarageOpen; }
+	bool IsGarageTruck() const;
+	void GetGarageHudInfo(FString& OutSummary, FString& OutLifts, float& OutWorkPct, FString& OutWorkName, int32& OutTowSeconds) const;
+
+	bool IsInStore() const { return Phase == 0 && Store >= 0 && !bInn && !bGarage && !bJail; }
+	void GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName, FString& OutExtraInfo, TArray<FString>& OutItems, TArray<bool>& OutOwned) const;
+
+	bool IsVisitOpen() const { return Phase == 0 && bVisitOpen && Visit >= 0; }
+	void GetVisitHudInfo(FString& OutVisitorName, FString& OutText, bool& bOutChoice, FString& OutYes, FString& OutNo) const;
+
+	bool IsChatting() const { return ChatWith >= 0; }
+	void GetChatHudInfo(FString& OutName, int32& OutHearts, int32& OutStep, TArray<FString>& OutOptions, TArray<int32>& OutCodes) const;
+
+	bool IsInJail() const { return Phase == 0 && bJail; }
+	int32 GetJailDays() const { return JailDays; }
+
 	// Online-Gast: dieselbe Stadt auf seinem Rechner bauen (nur Kulisse, ohne Spielablauf)
 	static bool BuildGuestWorld(UWorld* World, TArray<FSTBRect>& OutSolids);
 
@@ -173,6 +274,12 @@ private:
 	TArray<FSTBStop> Stops;
 	TArray<FSTBRider> Riders;
 	int32 Money = 0;
+
+	// Speicherplätze (0..2 -> Spielstand_1.txt .. Spielstand_3.txt)
+	int32 SaveSlot = 0;
+	FString SlotSection() const { return FString::Printf(TEXT("SmallTownBoss_Slot%d"), SaveSlot); }
+	FString SlotFile(int32 Slot) const;
+	void MigrateLegacySave();
 
 	// Panne und Werkstatt
 	float NextBreakdown = 20000.f; // erste Panne nach 200 Metern
@@ -229,9 +336,64 @@ private:
 	int32 ParcelStop = -1;         // Packerl für diese Haltestelle
 	float LateTime = 0.f;          // Nachzügler läuft noch
 
-	// Bus-Ausbau: 1 Dackel, 2 Dreiklanghupe, 4 Kaffeemaschine
+	// Taxi-Funkaufträge ("Bus und Taxi")
+	int32 TaxiStage = 0;           // 0 keiner, 1 Funkangebot, 2 Abholung anfahren, 3 Fahrgast an Bord -> Ziel
+	int32 TaxiFigure = -1;
+	int32 TaxiFromStop = 0;
+	int32 TaxiToStop = 1;
+	int32 TaxiFare = 55;
+	float TaxiTime = 0.f;
+	float NextTaxiTime = 45.f;
+	void UpdateTaxi(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
+	void CheckTaxiStop(int32 StopIndex, ASTBBus* Bus);
+
+	// Bus-Ausbau, Moderner Reisebus, Imperium & Personal
 	int32 Upgrades = 0;
+	bool bModernBus = false;
+	int32 SavingsAccount = 0;
+	int32 LoanWeek = 0;
+	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt
+	int32 HiredStaff = 0;          // Bit 0 Walter, Bit 1 Hanni, Bit 2 Toni, Bit 3 Alex
 	bool bShop = false;
+	bool bNotebook = false;
+	bool bRegister = false;
+	bool bEmpire = false;
+	bool bNotebookRewarded = false;
+	int32 StaffBonus() const;
+	void HandleEmpireAction(int32 ActionIndex);
+
+	// KI-Gegenverkehr, Wetter & Straßenlaternen
+	TArray<FSTBTrafficCar> TrafficCars;
+	void SpawnTraffic();
+	void UpdateTraffic(float DeltaSeconds, ASTBBus* Bus);
+	TArray<TWeakObjectPtr<AActor>> StreetLampBulbs;
+	TArray<TWeakObjectPtr<AActor>> WeatherDrops;
+	TArray<FVector> WeatherOffsets;
+	int32 ActiveWeatherKind = 0;   // 0 klar, 1 Regen, 2 Schnee
+	void UpdateWeather(float DeltaSeconds);
+
+	// Sänger Franzi singt regelmäßig
+	int32 FranziSongIndex = 0;
+	float InnSingTime = 18.f;
+	float TownSingCooldown = 0.f;
+	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
+
+	// HUD-Status, Untertitel, Banner & Kompass
+	FString HudPrompt;
+	bool bHasGoal = false;
+	FVector ActiveGoal = FVector::ZeroVector;
+	FString ActiveGoalName;
+	void SetPrompt(const FString& Text) { HudPrompt = Text; }
+
+	FString SubtitleSpeaker;
+	FString SubtitleText;
+	FLinearColor SubtitleColor = FLinearColor::White;
+	float SubtitleTimer = 0.f;
+	void ShowSubtitle(int32 FigureOrVoice, const FString& Text, float Duration = 5.5f);
+
+	FString BannerText;
+	FColor BannerColor = FColor::Yellow;
+	float BannerTimer = 0.f;
 
 	void SetCursor(APlayerController* PC, bool bOn);
 	void UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
@@ -330,7 +492,8 @@ private:
 	int32 SkillLevel[4] = { 0, 0, 0, 0 };
 	bool bSkillMenu = false;  // Baum offen (Umschalt+F), das Spiel steht solange
 	bool bCursorBefore = false;
-	int32 MenuPage = -1;      // -1 zu, 0 Hauptmenü, 1 Sicherheitsfrage, 2 Einstellungen, 3 Steuerung
+	int32 MenuPage = -1;      // -1 zu, 0 Hauptmenü, 1 Slot-Auswahl Neues Spiel, 2 Einstellungen, 3 Steuerung, 4 Slot-Auswahl Laden, 5 Dorf-Register
+	int32 MenuReturnPage = -1;
 	bool bMenuAtStart = false;
 	int32 VolumeStep = 5;     // 0..5, je 20 Prozent
 	int32 MouseStep = 2;
@@ -465,7 +628,7 @@ private:
 	bool RunTill(APlayerController* PC, int32 Payer); // Münzautomat bedienen, wahr wenn bezahlt
 
 	// Wirtshaus
-	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus
+	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus, 2 Werkstatt
 	bool bInn = false;                     // du bist im Wirtshaus
 	bool bInnOpen = false;                 // Schicht läuft
 	bool bInnBuilt = false;

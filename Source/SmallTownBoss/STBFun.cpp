@@ -1,6 +1,7 @@
-﻿// Ereignisse während der Fahrt, Haltewunsch, Bitten der Stammgäste und der Bus-Ausbau
+﻿// Ereignisse während der Fahrt, Taxi-Funk, Haltewunsch, Bitten der Stammgäste und der Bus-Ausbau
 #include "STBGameMode.h"
 #include "STBAudio.h"
+#include "STBHud.h"
 #include "STBBus.h"
 #include "STBLines.h"
 #include "Engine/Engine.h"
@@ -8,6 +9,11 @@
 #include "Misc/ConfigCacheIni.h"
 
 using namespace STBLines;
+
+namespace
+{
+	const int32 TaxiVIPs[] = { Benedikt, Moser, Franzi, Amara, Pichler, Kranz, Ziegler, Sabine };
+}
 
 int32 ASTBGameMode::RiderById(int32 Id) const
 {
@@ -20,7 +26,7 @@ int32 ASTBGameMode::RandomAdult() const
 	for (int32 i = 0; i < Riders.Num(); ++i)
 	{
 		const FSTBRider& R = Riders[i];
-		if (!R.bAsleep && !R.bLeaving && R.Ticket == 0 && R.Figure != Thief && R.Figure != Sepp && !Figures[R.Figure].bChild)
+		if (!R.bAsleep && !R.bLeaving && R.Ticket == 0 && R.Figure != Thief && R.Figure != Sepp && !(TaxiStage == 3 && R.Figure == TaxiFigure) && !Figures[R.Figure].bChild)
 		{
 			Free.Add(i);
 		}
@@ -45,7 +51,143 @@ void ASTBGameMode::ResetFun(ASTBBus* Bus)
 	}
 }
 
-// 0 Gebiss aufheben, 1 Henne fangen
+// ------------------------------------------------------------------ Taxi-Funk ("Bus und Taxi")
+
+bool ASTBGameMode::GetTaxiHudInfo(int32& OutStage, FString& OutTitle, FString& OutDetail, int32& OutSeconds) const
+{
+	OutStage = TaxiStage;
+	if (TaxiStage == 0 || TaxiFigure < 0 || !Stops.IsValidIndex(TaxiFromStop) || !Stops.IsValidIndex(TaxiToStop))
+	{
+		return false;
+	}
+	OutSeconds = FMath::Max(0, FMath::CeilToInt(TaxiTime));
+	const TCHAR* Name = Figures[TaxiFigure].Name;
+	if (TaxiStage == 1)
+	{
+		OutTitle = FString::Printf(TEXT("TAXI-FUNK: %s (%d Euro)"), Name, TaxiFare);
+		OutDetail = FString::Printf(TEXT("Abholung: %s  ->  Ziel: %s"), *Stops[TaxiFromStop].Name, *Stops[TaxiToStop].Name);
+	}
+	else if (TaxiStage == 2)
+	{
+		OutTitle = FString::Printf(TEXT("TAXI-FAHRT: %s abholen (%d Euro)"), Name, TaxiFare);
+		OutDetail = FString::Printf(TEXT("Halt bei %s anfahren & Tür öffnen"), *Stops[TaxiFromStop].Name);
+	}
+	else
+	{
+		OutTitle = FString::Printf(TEXT("TAXI-GAST AN BORD: %s"), Name);
+		OutDetail = FString::Printf(TEXT("Ziel: %s  (%d Euro + 20 € Schnellbonus)"), *Stops[TaxiToStop].Name, TaxiFare);
+	}
+	return true;
+}
+
+void ASTBGameMode::CheckTaxiStop(int32 StopIndex, ASTBBus* Bus)
+{
+	if (TaxiStage == 2 && StopIndex == TaxiFromStop)
+	{
+		if (AddRider(TaxiFigure, StopIndex, Bus))
+		{
+			const int32 Idx = FindFigure(TaxiFigure);
+			if (Idx != INDEX_NONE)
+			{
+				Riders[Idx].Ticket = 0;
+				Riders[Idx].bChecked = true;
+				Speak(Idx, TEXT("Danke fürs Abholen! Bitte schnell weiter!"), Bus);
+			}
+			TaxiStage = 3;
+			TaxiTime = 95.f;
+			Tell(FString::Printf(TEXT("Taxi-Gast %s eingestiegen! Ziel: %s."), Figures[TaxiFigure].Name, *Stops[TaxiToStop].Name), FColor::Cyan);
+		}
+		else
+		{
+			Tell(TEXT("Kein freier Sitzplatz mehr fürs Taxi!"), FColor::Red);
+			TaxiStage = 0;
+		}
+	}
+	else if (TaxiStage == 3 && StopIndex == TaxiToStop)
+	{
+		const int32 Idx = FindFigure(TaxiFigure);
+		if (Idx != INDEX_NONE)
+		{
+			Riders.RemoveAt(Idx);
+		}
+		const int32 Bonus = TaxiTime > 0.f ? 20 : 0;
+		const int32 Total = TaxiFare + Bonus;
+		Money += Total;
+		AddXP(25);
+		AddRuf(2);
+		Hearts[TaxiFigure] = FMath::Min(5, Hearts[TaxiFigure] + 1);
+		ShowSubtitle(TaxiFigure, TEXT("Besten Dank für die flotte Fahrt! Stimmt so."), 5.f);
+		Tell(FString::Printf(TEXT("Taxi-Auftrag erledigt! +%d Euro%s, Ruf +2"), Total, Bonus > 0 ? TEXT(" (inkl. 20 € Schnellbonus)") : TEXT("")), FColor::Green);
+		TaxiStage = 0;
+		TaxiFigure = -1;
+	}
+}
+
+void ASTBGameMode::UpdateTaxi(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel)
+{
+	if (TaxiStage == 0)
+	{
+		if (bAtWheel && !Bus->IsBroken() && !HasCustomer() && DlgStep == 0 && (NextTaxiTime -= DeltaSeconds) <= 0.f)
+		{
+			NextTaxiTime = FMath::FRandRange(65.f, 110.f);
+			if (Stops.Num() >= 2 && Riders.Num() < Bus->ActiveSeatCount())
+			{
+				int32 Candidate = TaxiVIPs[FMath::RandRange(0, static_cast<int32>(UE_ARRAY_COUNT(TaxiVIPs)) - 1)];
+				if (FindFigure(Candidate) == INDEX_NONE)
+				{
+					TaxiFigure = Candidate;
+					TaxiFromStop = FMath::RandRange(0, Stops.Num() - 1);
+					TaxiToStop = (TaxiFromStop + FMath::RandRange(1, Stops.Num() - 1)) % Stops.Num();
+					TaxiFare = FMath::RandRange(45, 85);
+					TaxiTime = 20.f;
+					TaxiStage = 1;
+					if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.5f); }
+				}
+			}
+		}
+		return;
+	}
+
+	TaxiTime -= DeltaSeconds;
+	if (TaxiStage == 1)
+	{
+		float MouseX = 0.f;
+		float MouseY = 0.f;
+		const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+		const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+		const bool bAccept = (bAtWheel && GetBusChoiceMode() == 0 && PC->WasInputKeyJustPressed(EKeys::One)) || Code == ASTBHud::TaxiButton;
+		const bool bDecline = (bAtWheel && GetBusChoiceMode() == 0 && PC->WasInputKeyJustPressed(EKeys::Two)) || Code == ASTBHud::TaxiButton + 1;
+
+		if (bAccept)
+		{
+			TaxiStage = 2;
+			TaxiTime = 95.f;
+			SayAsDriver(TEXT("Verstanden, ich bin unterwegs!"));
+			Tell(FString::Printf(TEXT("Taxi angenommen: %s bei %s abholen!"), Figures[TaxiFigure].Name, *Stops[TaxiFromStop].Name), FColor::Cyan);
+		}
+		else if (bDecline || TaxiTime <= 0.f)
+		{
+			TaxiStage = 0;
+			TaxiFigure = -1;
+		}
+	}
+	else if (TaxiStage == 2 && TaxiTime <= 0.f)
+	{
+		Tell(FString::Printf(TEXT("Taxi-Auftrag verpasst: %s hat ein anderes Auto genommen."), Figures[TaxiFigure].Name), FColor::Red);
+		AddRuf(-1);
+		TaxiStage = 0;
+		TaxiFigure = -1;
+	}
+	else if (TaxiStage == 3 && FindFigure(TaxiFigure) == INDEX_NONE)
+	{
+		TaxiStage = 0;
+		TaxiFigure = -1;
+	}
+}
+
+// ------------------------------------------------------------------ Items & Ereignisse
+
 bool ASTBGameMode::UseItem(int32 Item, ASTBBus* Bus)
 {
 	int32& Id = Item == 0 ? TeethId : HenId;
@@ -73,7 +215,6 @@ void ASTBGameMode::CheckParcel(int32 StopIndex, ASTBBus* Bus)
 	}
 }
 
-// An der Haltestelle hat manchmal wer eine Bitte.
 void ASTBGameMode::StartRequest(ASTBBus* Bus)
 {
 	const int32 Who = RandomAdult();
@@ -88,7 +229,7 @@ void ASTBGameMode::StartRequest(ASTBBus* Bus)
 		Speak(Who, TEXT("Nimmst du mir das Packerl mit? Nur eine Station."), Bus);
 		Tell(FString::Printf(TEXT("Packerl für %s. Gibt 15 Euro."), *Stops[NextStop].Name), FColor::Cyan);
 	}
-	else if (Riders.Num() < ASTBBus::SeatCount)
+	else if (Riders.Num() < Bus->ActiveSeatCount())
 	{
 		LateTime = 14.f;
 		Speak(Who, TEXT("Wart! Mein Nachbar rennt noch her!"), Bus);
@@ -119,10 +260,6 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 				Tell(TEXT("Er hat's geschafft. Fahrschein und 3 Euro Trinkgeld."), FColor::Green);
 			}
 		}
-		else
-		{
-			GEngine->AddOnScreenDebugMessage(13, 0.f, FColor::Cyan, FString::Printf(TEXT("Warten! Nachzügler in %d Sekunden. Tür offen lassen."), FMath::CeilToInt(LateTime)));
-		}
 	}
 
 	// Haltewunsch: Klingel, dann rechts ran
@@ -152,10 +289,6 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 			Animate(Who, 2, 4.f);
 			Annoy(Who, 2, Bus);
 			AddRuf(-2);
-		}
-		else
-		{
-			GEngine->AddOnScreenDebugMessage(14, 0.f, FColor::Orange, FString::Printf(TEXT("HALTEWUNSCH: %s will raus. Anhalten und Tür auf (noch %d s)."), Figures[Riders[Who].Figure].Name, FMath::CeilToInt(BellTime)));
 		}
 	}
 	else if (bAtWheel && Speed > 500.f && (NextBell -= DeltaSeconds) <= 0.f)
@@ -190,15 +323,19 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 		}
 		else if (bAtWheel)
 		{
-			GEngine->AddOnScreenDebugMessage(15, 0.f, FColor::Cyan, FString::Printf(TEXT("%s: \"Do wohn i! Lass mi raus!\"   1: rauslassen (anhalten, Tür auf)   2: gut zureden"), Figures[Riders[Who].Figure].Name));
-			if (PC->WasInputKeyJustPressed(EKeys::One))
+			float MouseX = 0.f;
+			float MouseY = 0.f;
+			const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+			const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+			if (PC->WasInputKeyJustPressed(EKeys::One) || Code == ASTBHud::ChoiceButton)
 			{
 				DrunkTime = 0.f;
 				Riders[Who].bLeaving = true;
 				AddRuf(1);
 				SayAsDriver(TEXT("Ist ja gut, ich halt gleich."));
 			}
-			else if (PC->WasInputKeyJustPressed(EKeys::Two))
+			else if (PC->WasInputKeyJustPressed(EKeys::Two) || Code == ASTBHud::ChoiceButton + 1)
 			{
 				DrunkTime = 0.f;
 				if (FMath::FRand() < 0.6f)
@@ -234,21 +371,14 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 	{
 		HenTime += DeltaSeconds;
 		HenX = -80.f + 220.f * FMath::Sin(HenTime * 0.8f);
-		GEngine->AddOnScreenDebugMessage(16, 0.f, FColor::Orange, TEXT("Die Henne ist los! Anhalten, G, fangen (E)."));
-	}
-	if (TeethId >= 0)
-	{
-		GEngine->AddOnScreenDebugMessage(17, 0.f, FColor::Orange, TEXT("Irgendwo im Gang liegt ein Gebiss. Anhalten, G, suchen (E)."));
 	}
 
-	// P: nächstes Ereignis zum Testen sofort
 	if (PC->WasInputKeyJustPressed(EKeys::P))
 	{
 		EventTime = 0.f;
 		NextBell = FMath::Min(NextBell, 8.f);
 	}
 
-	// Alle paar Minuten passiert etwas.
 	if (bAtWheel && Speed > 300.f && !HasCustomer() && !Bus->IsBroken() && DrunkTime <= 0.f && DlgStep == 0 && TeethId < 0 && HenId < 0 && (EventTime -= DeltaSeconds) <= 0.f)
 	{
 		EventTime = FMath::FRandRange(80.f, 130.f);
@@ -289,26 +419,25 @@ void ASTBGameMode::UpdateFun(float DeltaSeconds, APlayerController* PC, ASTBBus*
 	Bus->SetDackel((Upgrades & 1) != 0);
 }
 
-// Am PC: Trinkgeld in den Bus stecken
+// Am PC: Trinkgeld in den Bus stecken (wird in STBHud::DrawPC gezeichnet)
 void ASTBGameMode::UpdateShop(APlayerController* PC)
 {
-	const TCHAR* Names[] = { TEXT("Wackeldackel (Gäste besser gelaunt)"), TEXT("Dreiklanghupe (Taste H)"), TEXT("Kaffeemaschine (Kaffee zum Fahrschein)") };
 	const int32 Prices[] = { 60, 40, 200 };
-	FString Menu = FString::Printf(TEXT("BUS AUSBAUEN      Konto:  %d Euro\n\n"), Account);
-	for (int32 i = 0; i < 3; ++i)
-	{
-		Menu = Menu + FString::Printf(TEXT("  %d  %s:  %d Euro %s\n"), i + 1, Names[i], Prices[i], (Upgrades & (1 << i)) != 0 ? TEXT("(eingebaut)") : TEXT(""));
-	}
-	Menu = Menu + TEXT("\nE: zurück");
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Menu, true, FVector2D(1.4f, 1.4f));
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
 
-	if (PC->WasInputKeyJustPressed(EKeys::E))
+	if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::BackButton)
 	{
 		bShop = false;
-		GEngine->ClearOnScreenDebugMessages();
 		return;
 	}
-	const int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
+	if (Code >= ASTBHud::PCButton && Code < ASTBHud::PCButton + 3)
+	{
+		Choice = Code - ASTBHud::PCButton;
+	}
 	if (Choice < 0 || (Upgrades & (1 << Choice)) != 0)
 	{
 		return;
@@ -320,7 +449,8 @@ void ASTBGameMode::UpdateShop(APlayerController* PC)
 	}
 	Account -= Prices[Choice];
 	Upgrades |= 1 << Choice;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
+	GConfig->SetInt(*SlotSection(), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	SaveGame();
+	Tell(TEXT("Eingebaut!"), FColor::Green);
 }
