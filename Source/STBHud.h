@@ -29,6 +29,7 @@ public:
 	static constexpr int32 ChatButton = 700000;
 	static constexpr int32 ChoiceButton = 800000;
 	static constexpr int32 TaxiButton = 900000;
+	static constexpr int32 EmpireButton = 1100000;
 	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe
 
 	virtual void DrawHUD() override;
@@ -46,6 +47,8 @@ private:
 	void DrawMorning(const class ASTBGameMode& Game);
 	void DrawReport(const class ASTBGameMode& Game);
 	void DrawPC(const class ASTBGameMode& Game);
+	void DrawEmpire(const class ASTBGameMode& Game);
+	void DrawMinimap(const class ASTBGameMode& Game);
 	void DrawRegister(const class ASTBGameMode& Game, bool bFromPauseMenu);
 	void DrawStore(const class ASTBGameMode& Game);
 	void DrawVisit(const class ASTBGameMode& Game);

@@ -124,6 +124,24 @@ struct FSTBConvo
 	float Wait = 0.f;
 };
 
+// Ein KI-Fahrzeug im Gegenverkehr von Bad Radau
+struct FSTBTrafficCar
+{
+	int32 Figure = 0;
+	FString Name;
+	FLinearColor Color = FLinearColor::Black;
+	TArray<TWeakObjectPtr<AActor>> Parts;
+	TArray<FVector> Offsets;
+	FVector Pos = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Speed = 0.f;
+	float BaseSpeed = 650.f;
+	int32 Leg = 0;         // 0 Süd, 1 Ost, 2 Nord, 3 West
+	bool bClockwise = true;
+	float HonkCooldown = 0.f;
+	float HitCooldown = 0.f;
+};
+
 UCLASS()
 class ASTBGameMode : public AGameModeBase
 {
@@ -177,6 +195,11 @@ public:
 	bool IsPCShop() const { return bShop; }
 	bool IsPCNotebook() const { return bNotebook; }
 	bool IsPCRegister() const { return bRegister; }
+	bool IsPCEmpire() const { return bEmpire; }
+	int32 GetOwnedBranches() const { return OwnedBranches; }
+	int32 GetHiredStaff() const { return HiredStaff; }
+	bool IsIcyWeather() const { return DayEvent == 4 || Season() == 2; }
+	void GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const;
 	int32 GetDay() const { return Day; }
 	int32 GetDebt() const { return Debt; }
 	int32 GetRuf() const { return Ruf; }
@@ -320,15 +343,36 @@ private:
 	void UpdateTaxi(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	void CheckTaxiStop(int32 StopIndex, ASTBBus* Bus);
 
-	// Bus-Ausbau, Moderner Reisebus & Bank-Sparbuch
+	// Bus-Ausbau, Moderner Reisebus, Imperium & Personal
 	int32 Upgrades = 0;
 	bool bModernBus = false;
 	int32 SavingsAccount = 0;
 	int32 LoanWeek = 0;
+	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt
+	int32 HiredStaff = 0;          // Bit 0 Walter, Bit 1 Hanni, Bit 2 Toni, Bit 3 Alex
 	bool bShop = false;
 	bool bNotebook = false;
 	bool bRegister = false;
+	bool bEmpire = false;
 	bool bNotebookRewarded = false;
+	int32 StaffBonus() const;
+	void HandleEmpireAction(int32 ActionIndex);
+
+	// KI-Gegenverkehr, Wetter & Straßenlaternen
+	TArray<FSTBTrafficCar> TrafficCars;
+	void SpawnTraffic();
+	void UpdateTraffic(float DeltaSeconds, ASTBBus* Bus);
+	TArray<TWeakObjectPtr<AActor>> StreetLampBulbs;
+	TArray<TWeakObjectPtr<AActor>> WeatherDrops;
+	TArray<FVector> WeatherOffsets;
+	int32 ActiveWeatherKind = 0;   // 0 klar, 1 Regen, 2 Schnee
+	void UpdateWeather(float DeltaSeconds);
+
+	// Sänger Franzi singt regelmäßig
+	int32 FranziSongIndex = 0;
+	float InnSingTime = 18.f;
+	float TownSingCooldown = 0.f;
+	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
 
 	// HUD-Status, Untertitel, Banner & Kompass
 	FString HudPrompt;

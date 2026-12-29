@@ -268,7 +268,7 @@ void ASTBGameMode::EnterGarage(APlayerController* PC, ASTBWalker* Walker)
 	ChatWith = -1;
 	WalkInGarage(Walker, GarageSpot(-500.f, 0.f, 90.f), 0.f);
 	GEngine->ClearOnScreenDebugMessages();
-	Tell(Branch == 2 ? TEXT("Deine Werkstatt. Der Toni steht dir noch zur Seite.") : TEXT("Toni: Kannst mir heute zur Hand gehen?"), FColor::Cyan);
+	Tell(((OwnedBranches & 4) != 0) ? TEXT("Deine Werkstatt. Der Toni steht dir noch zur Seite.") : TEXT("Toni: Kannst mir heute zur Hand gehen?"), FColor::Cyan);
 }
 
 void ASTBGameMode::LeaveGarage(APlayerController* PC, ASTBWalker* Walker)
@@ -614,7 +614,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			{
 				continue;
 			}
-			Lift.Left -= DeltaSeconds * (Branch == 2 && SkillLevel[2] >= 2 ? 0.7f : 1.f);
+			Lift.Left -= DeltaSeconds * (((OwnedBranches & 4) != 0) && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 			if (Lift.Left <= 0.f)
 			{
 				GuestSays(Lift.Figure, Figures[Lift.Figure].Angry[FMath::RandRange(0, 2)]);
@@ -889,7 +889,7 @@ void ASTBGameMode::EndGarageDay(APlayerController* PC, ASTBBus* Bus)
 		PartCost = FMath::Max(0, PartCost - Faults[Hand].Cost);
 		Hand = -1;
 	}
-	if (Branch != 2)
+	if (((OwnedBranches & 4) == 0))
 	{
 		// Aushilfe beim Toni: Schichtlohn + Prämie pro Auto/Abschleppen + Freundschaft
 		const int32 BaseWage = 140;
