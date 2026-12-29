@@ -844,6 +844,7 @@ float ASTBGameMode::BusParkingYaw() const
 
 void ASTBGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	StopFilmMedia();
 	if (RenameInput.IsValid() && FSlateApplication::IsInitialized())
 	{
 		FSlateApplication::Get().UnregisterInputPreProcessor(RenameInput);
@@ -1779,6 +1780,7 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 
 void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 {
+	StopFilmMedia();
 	if (WakeCamera.IsValid())
 	{
 		WakeCamera->Destroy();

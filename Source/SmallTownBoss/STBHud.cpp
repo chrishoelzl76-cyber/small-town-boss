@@ -5,6 +5,7 @@
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
 #include "ImageUtils.h"
+#include "MediaTexture.h"
 #include "Misc/Paths.h"
 
 int32 ASTBHud::ButtonAt(float X, float Y) const
@@ -100,7 +101,7 @@ void ASTBHud::DrawHUD()
 	if (Game->IsFilm())
 	{
 		DrawFilm(*Game);
-		Fade(FString::Printf(TEXT("film %s"), *Game->FilmPicture()));
+		Fade(Game->IsFilmVideo() ? FString(TEXT("film video")) : FString::Printf(TEXT("film3d %d"), Game->FilmShotIndex()));
 		return;
 	}
 	if (Game->IsWake())
@@ -1179,38 +1180,34 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 	const float W = Canvas->SizeX;
 	const float H = Canvas->SizeY;
 	const float S = FMath::Min(W / 1600.f, H / 900.f);
-	DrawRect(FLinearColor::Black, 0.f, 0.f, W, H);
-
-	const FString Name = Game.FilmPicture();
-	if (Name != FilmLoaded)
-	{
-		FilmLoaded = Name;
-		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), Name + TEXT(".jpg")));
-	}
-	const int32 ShotIdx = FMath::Clamp(Game.FilmShotIndex(), 0, 3);
-	const float ShotProg = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
-	if (FilmImage)
-	{
-		const float Zoom = 1.04f + 0.12f * ShotProg;
-		const float Screen = W / H;
-		const float Picture = 16.f / 9.f;
-		const float Wide = FMath::Min(1.f, Screen / Picture) / Zoom;
-		const float High = FMath::Min(1.f, Picture / Screen) / Zoom;
-		const float MaxPanX = FMath::Max(0.f, 1.f - Wide);
-		const float PanT = (ShotIdx % 2 == 0) ? ShotProg : (1.f - ShotProg);
-		const float U = MaxPanX * (0.25f + 0.5f * PanT);
-		const float V = (1.f - High) * 0.5f;
-		const float ShotAlpha = FMath::Clamp(FMath::Min(ShotProg, 1.f - ShotProg) * 10.f, 0.f, 1.f);
-		DrawTexture(FilmImage, 0.f, 0.f, W, H, U, V, Wide, High, FLinearColor(ShotAlpha, ShotAlpha, ShotAlpha, 1.f), BLEND_Opaque);
-	}
-
-	if (!FilmImage)
-	{
-		DrawText(FString::Printf(TEXT("Bild fehlt: Ordner Intro neben der .uproject, Datei %s.jpg"), *Name), FLinearColor(1.f, 0.3f, 0.2f), W * 0.1f, H * 0.3f, GEngine->GetMediumFont(), 1.4f);
-	}
-
 	UFont* Font = GEngine->GetMediumFont();
 	const FLinearColor Gold(0.95f, 0.65f, 0.05f);
+
+	// 1. Echte MP4-Videodatei aus dem Ordner Intro abspielen, falls vorhanden
+	if (Game.IsFilmVideo())
+	{
+		DrawRect(FLinearColor::Black, 0.f, 0.f, W, H);
+		if (UMediaTexture* VideoTex = Game.GetFilmVideoTexture())
+		{
+			DrawTexture(VideoTex, 0.f, 0.f, W, H, 0.f, 0.f, 1.f, 1.f, FLinearColor::White, BLEND_Opaque);
+		}
+		const FString VideoHint = TEXT("LEERTASTE / ENTER: überspringen");
+		float VHintW = 0.f;
+		float VHintH = 0.f;
+		GetTextSize(VideoHint, VHintW, VHintH, Font, 1.05f * S);
+		DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.65f), (W - VHintW) * 0.5f - 20.f * S, H - 44.f * S, VHintW + 40.f * S, 32.f * S);
+		DrawText(VideoHint, FLinearColor(0.85f, 0.85f, 0.88f), (W - VHintW) * 0.5f, H - 38.f * S, Font, 1.05f * S);
+		return;
+	}
+
+	// 2. Lebendige 3D-Kamerafahrt direkt über Bad Radau: weiches Ein-/Ausblenden pro Szene
+	const int32 ShotIdx = FMath::Clamp(Game.FilmShotIndex(), 0, 3);
+	const float ShotProg = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
+	const float ShotAlpha = FMath::Clamp(FMath::Min(ShotProg, 1.f - ShotProg) * 10.f, 0.f, 1.f);
+	if (ShotAlpha < 0.99f)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 1.f - ShotAlpha), 0.f, 0.f, W, H);
+	}
 
 	// Kino-Balken oben mit Kapitelname und Szenen-Fortschritt
 	const float TopBarH = 62.f * S;
