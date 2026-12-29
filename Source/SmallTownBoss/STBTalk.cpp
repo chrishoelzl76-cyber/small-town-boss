@@ -18,6 +18,7 @@ void ASTBGameMode::SayTown(const TCHAR* Text)
 	{
 		Audio->Say(ChatWith, Text);
 	}
+	Gesture(ChatWith, 4); // nickt beim Reden; einzelne Themen wählen danach eine andere Geste
 }
 
 void ASTBGameMode::StartChat(int32 Figure, const FVector& At)
@@ -31,6 +32,7 @@ void ASTBGameMode::StartChat(int32 Figure, const FVector& At)
 	}
 	const int32 N = ChatCount[Figure * 5]++ % 8;
 	SayTown(N % 2 == 0 ? Greet[Figure].Lines[(N / 2) % Greet[Figure].Num] : Figures[Figure].Talk[N / 2]);
+	Gesture(Figure, 6); // freut sich beim Begrüßen
 }
 
 void ASTBGameMode::GetChatHudInfo(FString& OutName, int32& OutHearts, int32& OutStep, TArray<FString>& OutOptions, TArray<int32>& OutCodes) const
@@ -209,11 +211,13 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 			}
 		}
 		SayTown(Sayings[ChatCount[Figure * 5 + 2]++ % Sayings.Num()]);
+		Gesture(Figure, 5); // Kopfschütteln beim Tratschen
 	}
 	else if (Key == 3)
 	{
 		SayAsDriver(PlayerTalk[2]);
 		SayTown(Friend[Figure].Lines[ChatCount[Figure * 5 + 3]++ % Friend[Figure].Num]);
+		Gesture(Figure, 6);
 	}
 	else if (Key == 4)
 	{
@@ -238,5 +242,6 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 		int32& Line = ChatCount[Figure * 5];
 		const int32 N = Line++ % (Who.bChild ? 3 : 5);
 		SayTown(N < 3 ? Who.Angry[N] : Who.Adult[N - 3]);
+		Gesture(Figure, 8); // winkt ab
 	}
 }

@@ -24,7 +24,11 @@ namespace
 		UAnimSequence* Walk = nullptr;
 		UAnimSequence* Wave = nullptr;
 		UAnimSequence* Angry = nullptr;
+		UAnimSequence* Gestures[5] = {};
 	};
+
+	// Gesten erkennt man am Namen, z. B. Sepp_Nod
+	const TCHAR* const GestureNames[5] = { TEXT("Nod"), TEXT("Shake"), TEXT("Happy"), TEXT("Rest"), TEXT("Dismiss") };
 
 	void FindLooks(TArray<FSTBLook>& Looks)
 	{
@@ -81,6 +85,13 @@ namespace
 				if (Name.Contains(TEXT("Angry")))
 				{
 					Looks[At].Angry = Sequence;
+				}
+				for (int32 g = 0; g < 5; ++g)
+				{
+					if (Name.Contains(GestureNames[g]))
+					{
+						Looks[At].Gestures[g] = Sequence;
+					}
 				}
 				if (Name.Contains(TEXT("Idle")) && (!Looks[At].Idle || Name.Len() < Looks[At].IdleName.Len()))
 				{
@@ -187,6 +198,10 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	Puppet.Walk = Look->Walk;
 	Puppet.Wave = Look->Wave;
 	Puppet.Angry = Look->Angry;
+	for (int32 g = 0; g < 5; ++g)
+	{
+		Puppet.Gestures[g] = Look->Gestures[g];
+	}
 	// Der Mund bleibt unsichtbar; er merkt sich nur, wo die Figur steht
 	AActor* Spot = STBShapes::Box(GetWorld(), Base + FVector(0.f, 0.f, 157.f), FVector(3, 3, 3), FLinearColor::Black, false);
 	Spot->SetActorHiddenInGame(true);
@@ -194,6 +209,31 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	Puppet.Mouth = Spot;
 	UE_LOG(LogTemp, Display, TEXT("STB: Modell %s für %s (%d Teile, Bewegung: %s)"), *Look->Folder, Figures[Figure].Name, Look->Meshes.Num(), Look->Idle ? *Look->IdleName : TEXT("keine"));
 	return true;
+}
+
+// Die Bewegung zu einer Nummer. Fehlt das Winken, freut sie sich; fehlt das Abwinken, schimpft sie.
+namespace
+{
+	UAnimSequence* ClipFor(const FSTBPuppet& Puppet, int32 Motion)
+	{
+		if (Motion == 1)
+		{
+			return Puppet.Walk.Get();
+		}
+		if (Motion == 2)
+		{
+			return Puppet.Wave.IsValid() ? Puppet.Wave.Get() : Puppet.Gestures[2].Get();
+		}
+		if (Motion == 3)
+		{
+			return Puppet.Angry.Get();
+		}
+		if (Motion == 8 && !Puppet.Gestures[4].IsValid())
+		{
+			return Puppet.Angry.Get();
+		}
+		return Motion >= 4 && Motion <= 8 ? Puppet.Gestures[Motion - 4].Get() : nullptr;
+	}
 }
 
 // Stellt eine Figur woanders hin und wechselt zwischen Stehen und Gehen
@@ -213,7 +253,7 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		Turn.Yaw += Yaw - Puppet.Yaw;
 		Actor->SetActorLocationAndRotation(Base + Now.RotateVector(Offset), Turn);
 		ASkeletalMeshActor* Model = Motion != Puppet.Motion ? Cast<ASkeletalMeshActor>(Actor) : nullptr;
-		UAnimSequence* Clip = Motion == 1 ? Puppet.Walk.Get() : Motion == 2 ? Puppet.Wave.Get() : Motion == 3 ? Puppet.Angry.Get() : nullptr;
+		UAnimSequence* Clip = ClipFor(Puppet, Motion);
 		Clip = Clip ? Clip : Puppet.Idle.Get();
 		if (Model && Clip)
 		{

@@ -476,6 +476,7 @@ void ASTBGameMode::GiveGift(int32 Figure)
 	GiftDay[Figure] = Day;
 	Hearts[Figure] = FMath::Min(5, Hearts[Figure] + 1);
 	SayTown(Figures[Figure].Happy[Day % 2]);
+	Gesture(Figure, 6);
 	Tell(FString::Printf(TEXT("Freundschaft mit %s: %d/5"), Figures[Figure].Name, Hearts[Figure]), FColor::Green);
 	SaveGame();
 }
@@ -555,6 +556,7 @@ void ASTBGameMode::LoveStep(int32 Figure)
 	}
 	LoveDay = Day;
 	SayTown(Answer);
+	Gesture(Figure, 6);
 	Tell(Note, FColor::Green);
 	SaveLife();
 	SaveGame();
