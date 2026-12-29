@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -209,6 +210,42 @@ ASTBBus::ASTBBus()
 	CabinLight->SetAttenuationRadius(900.f);
 	CabinLight->SetLightColor(FLinearColor(1.0f, 0.8f, 0.55f));
 	CabinLight->SetCastShadows(false);
+
+	// Scheinwerfer & Rücklichter
+	HeadlightMeshes.Add(AddPart(TEXT("HeadLampL"), Chassis, FVector(452, -92, -45), FVector(8, 28, 18), FLinearColor(0.95f, 0.9f, 0.7f), Cube.Object));
+	HeadlightMeshes.Add(AddPart(TEXT("HeadLampR"), Chassis, FVector(452, 92, -45), FVector(8, 28, 18), FLinearColor(0.95f, 0.9f, 0.7f), Cube.Object));
+	TaillightMeshes.Add(AddPart(TEXT("TailLampL"), Chassis, FVector(-452, -92, -45), FVector(8, 30, 18), FLinearColor(0.55f, 0.02f, 0.02f), Cube.Object));
+	TaillightMeshes.Add(AddPart(TEXT("TailLampR"), Chassis, FVector(-452, 92, -45), FVector(8, 30, 18), FLinearColor(0.55f, 0.02f, 0.02f), Cube.Object));
+
+	HeadlightL = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadlightL"));
+	HeadlightL->SetupAttachment(Chassis);
+	HeadlightL->SetRelativeLocation(FVector(460.f, -92.f, -40.f));
+	HeadlightL->SetRelativeRotation(FRotator(-8.f, 0.f, 0.f));
+	HeadlightL->SetInnerConeAngle(22.f);
+	HeadlightL->SetOuterConeAngle(46.f);
+	HeadlightL->SetAttenuationRadius(4500.f);
+	HeadlightL->SetIntensity(0.f);
+	HeadlightL->SetLightColor(FLinearColor(1.0f, 0.95f, 0.82f));
+	HeadlightL->SetCastShadows(false);
+
+	HeadlightR = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadlightR"));
+	HeadlightR->SetupAttachment(Chassis);
+	HeadlightR->SetRelativeLocation(FVector(460.f, 92.f, -40.f));
+	HeadlightR->SetRelativeRotation(FRotator(-8.f, 0.f, 0.f));
+	HeadlightR->SetInnerConeAngle(22.f);
+	HeadlightR->SetOuterConeAngle(46.f);
+	HeadlightR->SetAttenuationRadius(4500.f);
+	HeadlightR->SetIntensity(0.f);
+	HeadlightR->SetLightColor(FLinearColor(1.0f, 0.95f, 0.82f));
+	HeadlightR->SetCastShadows(false);
+
+	TaillightGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("TaillightGlow"));
+	TaillightGlow->SetupAttachment(Chassis);
+	TaillightGlow->SetRelativeLocation(FVector(-475.f, 0.f, -45.f));
+	TaillightGlow->SetAttenuationRadius(650.f);
+	TaillightGlow->SetIntensity(0.f);
+	TaillightGlow->SetLightColor(FLinearColor(1.0f, 0.08f, 0.04f));
+	TaillightGlow->SetCastShadows(false);
 
 	// Die Goaß vom Bauern Sepp
 	const FLinearColor Fur(0.7f, 0.66f, 0.55f);
@@ -663,7 +700,18 @@ void ASTBBus::SetStroller(bool bShow, float X, float Y)
 
 void ASTBBus::SetNight(bool bNewNight)
 {
+	bIsNight = bNewNight;
 	CabinLight->SetIntensity(bNewNight ? 2500.f : 1200.f);
+	const float Beam = bNewNight ? 22000.f : 0.f;
+	if (HeadlightL) { HeadlightL->SetIntensity(Beam); }
+	if (HeadlightR) { HeadlightR->SetIntensity(Beam); }
+	for (UStaticMeshComponent* Lamp : HeadlightMeshes)
+	{
+		if (Lamp)
+		{
+			STBShapes::Paint(Lamp, bNewNight ? FLinearColor(1.f, 0.98f, 0.85f) : FLinearColor(0.55f, 0.55f, 0.5f));
+		}
+	}
 }
 
 void ASTBBus::SetBall(bool bShow, const FVector& At)
@@ -870,9 +918,10 @@ void ASTBBus::Tick(float DeltaSeconds)
 	GasPedal = FMath::FInterpConstantTo(GasPedal, FMath::Abs(Drive), Dt, Drive != 0.f ? 1.2f : 4.f);
 	BrakePedal = FMath::FInterpConstantTo(BrakePedal, bBrake ? 1.f : 0.f, Dt, bBrake ? 1.5f : 5.f);
 
+	const float Grip = bIcyRoad ? 0.55f : 1.0f;
 	const float TopForward = bModernBus ? 2080.f : MaxForward;
-	const float AccelRate = bModernBus ? Acceleration * 1.35f : Acceleration;
-	const float BrakeRate = bModernBus ? BrakeForce * 1.25f : BrakeForce;
+	const float AccelRate = (bModernBus ? Acceleration * 1.35f : Acceleration) * (bIcyRoad ? 0.82f : 1.0f);
+	const float BrakeRate = (bModernBus ? BrakeForce * 1.25f : BrakeForce) * Grip;
 	const float OldSpeed = Speed;
 	if (Drive > 0.f)
 	{
@@ -882,7 +931,14 @@ void ASTBBus::Tick(float DeltaSeconds)
 	{
 		Speed -= AccelRate * 0.6f * GasPedal * Dt;
 	}
-	const float Stopping = (Drive == 0.f ? RollDrag : 0.f) + BrakeRate * BrakePedal + (bHandBrake || bDoorOpen ? HandBrake : 0.f);
+	const float Stopping = (Drive == 0.f ? RollDrag * Grip : 0.f) + BrakeRate * BrakePedal + (bHandBrake || bDoorOpen ? HandBrake * Grip : 0.f);
+
+	// Bremslichter leuchten hellrot beim Bremsen
+	const bool bBrakingNow = bBrake || bHandBrake || bDoorOpen;
+	if (TaillightGlow)
+	{
+		TaillightGlow->SetIntensity(bBrakingNow ? 3200.f : bIsNight ? 700.f : 0.f);
+	}
 	Speed = FMath::FInterpConstantTo(Speed, 0.f, Dt, Stopping);
 	Speed = FMath::Clamp(Speed, -MaxReverse, TopForward);
 	if (bBroken)
@@ -899,7 +955,7 @@ void ASTBBus::Tick(float DeltaSeconds)
 	const float Limit = FMath::Lerp(MaxSteer, 8.f, FMath::Sqrt(SpeedShare));
 	if (Steer != 0.f)
 	{
-		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, SteerRate);
+		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, SteerRate * (bIcyRoad ? 0.72f : 1.0f));
 	}
 	else if (FMath::Abs(Speed) > 20.f)
 	{

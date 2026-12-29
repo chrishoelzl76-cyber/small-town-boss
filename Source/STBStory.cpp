@@ -104,6 +104,10 @@ void ASTBGameMode::OpenMorning()
 	{
 		Ruf = FMath::Min(100, Ruf + (SkillLevel[0] >= 5 ? 2 : 1));
 	}
+	if ((HiredStaff & 8) != 0)
+	{
+		Ruf = FMath::Min(100, Ruf + 1);
+	}
 	const int32 Weekday = (Day - 1) % 6;
 	const int32 Week = (Day - 1) / 6 + 1;
 	Mail = FString::Printf(TEXT("GUTEN MORGEN. Tag %d, Woche %d\nGestern übrig: %d Euro.   Konto: %d Euro.   Ruf: %d\n%s"), Day, Week, LastProfit, Account, Ruf, EventTexts[FMath::Clamp(DayEvent, 0, 4)]);

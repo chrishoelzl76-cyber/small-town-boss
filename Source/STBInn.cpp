@@ -271,7 +271,7 @@ void ASTBGameMode::EnterInn(APlayerController* PC, ASTBWalker* Walker)
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
 	Walker->SetActorLocationAndRotation(InnAt + FVector(-500.f, 0.f, 90.f), FRotator::ZeroRotator);
 	GEngine->ClearOnScreenDebugMessages();
-	Tell(Branch == 1 ? TEXT("Dein Wirtshaus. Hanni hilft dir noch in den ersten Wochen.") : TEXT("Hanni: Magst du heute die Wirtschaft machen?"), FColor::Cyan);
+	Tell(((OwnedBranches & 2) != 0) ? TEXT("Dein Wirtshaus. Hanni hilft dir noch in den ersten Wochen.") : TEXT("Hanni: Magst du heute die Wirtschaft machen?"), FColor::Cyan);
 }
 
 void ASTBGameMode::LeaveInn(APlayerController* PC, ASTBWalker* Walker)
@@ -401,6 +401,7 @@ void ASTBGameMode::StartInnShift()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
+	InnSingTime = 15.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(FString::Printf(TEXT("Aufgesperrt! %s. Heute kommen etwa %d Gäste."), WeekMenus[WeekMenuId].Name, GuestsTotal), FColor::Green);
 }
@@ -455,7 +456,7 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		}
 		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
 		const bool bWaits = T.State == 1 || T.State == 2 || T.State == 4;
-		T.Left -= DeltaSeconds * (bWaits && Branch == 1 && SkillLevel[2] >= 2 ? 0.7f : 1.f);
+		T.Left -= DeltaSeconds * (bWaits && ((OwnedBranches & 2) != 0) && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 		const bool bRowdy = T.Figure == Kevin || T.Figure == Mario || T.Figure == Dominik;
 		if (T.State == 3 && T.Left <= 0.f)
 		{
@@ -666,6 +667,29 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			if (PanDish[p] >= 0) { PanTime[p] += DeltaSeconds; }
 		}
 		UpdatePaying(PC, Walker);
+
+		// Sänger Franzi singt regelmäßig am Stammtisch und hebt die Stimmung der Gäste!
+		InnSingTime -= DeltaSeconds;
+		if (InnSingTime <= 0.f && ChatWith < 0)
+		{
+			InnSingTime = 26.f;
+			static const TCHAR* const InnSongs[] = {
+				TEXT("♪ Ein Prosit, ein Prosit der Gemütlichkeit in Bad Radau! ♪"),
+				TEXT("♪ Schnitzel, Gulasch, frisches Bier — beim Wirten da bleiben wir! ♪"),
+				TEXT("♪ Hanni zapft das Beste ein, da muss der Franzi lustig sein! ♪"),
+				TEXT("♪ Hoch die Krüge, alle Mann, heute fangt die Gaudi an! ♪"),
+			};
+			if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.42f); }
+			ShowSubtitle(Franzi, InnSongs[FranziSongIndex++ % 4], 5.5f);
+			for (FSTBTable& T : Tables)
+			{
+				if (T.State == 1 || T.State == 2 || T.State == 4)
+				{
+					T.Left += 6.f; // Gäste warten durch die Musik länger
+				}
+			}
+			Money += 2; // Musik-Spende in die Kassa
+		}
 
 		// Am Stammtisch wird geredet
 		BanterTime -= DeltaSeconds;
@@ -948,7 +972,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 
 void ASTBGameMode::EndInnDay(APlayerController* PC, ASTBBus* Bus)
 {
-	if (Branch != 1)
+	if (((OwnedBranches & 2) == 0))
 	{
 		// Aushilfe bei Hanni: fairer Schichtlohn + Trinkgeldanteil + Freundschaft
 		const int32 BaseWage = 120;

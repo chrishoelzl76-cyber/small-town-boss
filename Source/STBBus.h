@@ -8,6 +8,7 @@ class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class USpringArmComponent;
 
 // Was auf einem Sitz zu sehen ist
@@ -96,6 +97,8 @@ public:
 	void SetSuitcase(bool bShow, float X, float Y);
 	void SetStroller(bool bShow, float X, float Y);
 	void SetNight(bool bNewNight);
+	void SetIcyRoad(bool bNewIcy) { bIcyRoad = bNewIcy; }
+	bool IsIcyRoad() const { return bIcyRoad; }
 	void SetBall(bool bShow, const FVector& At); // Papierkugel
 	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
 
@@ -177,6 +180,21 @@ private:
 	UPointLightComponent* CabinLight;
 
 	UPROPERTY()
+	USpotLightComponent* HeadlightL;
+
+	UPROPERTY()
+	USpotLightComponent* HeadlightR;
+
+	UPROPERTY()
+	UPointLightComponent* TaillightGlow;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> HeadlightMeshes;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> TaillightMeshes;
+
+	UPROPERTY()
 	UStaticMeshComponent* Ball;
 
 	UPROPERTY()
@@ -239,6 +257,8 @@ private:
 	float DoorSlide = 0.f;
 	bool bDoorOpen = false;
 	bool bDriverView = false;
+	bool bIcyRoad = false;
+	bool bIsNight = false;
 
 	UStaticMeshComponent* AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape);
 	void ApplyView();

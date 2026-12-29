@@ -10,6 +10,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/TextRenderActor.h"
@@ -571,6 +572,8 @@ void ASTBGameMode::SaveGame() const
 	GConfig->SetBool(*Sec, TEXT("ModernBus"), bModernBus, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Sparbuch"), SavingsAccount, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Imperium"), OwnedBranches, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Personal"), HiredStaff, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
@@ -615,6 +618,10 @@ void ASTBGameMode::LoadGame()
 	LoanWeek = 0;
 	GConfig->GetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
 	GConfig->GetInt(*Sec, TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
+	OwnedBranches = (1 << Branch);
+	GConfig->GetInt(*Sec, TEXT("Imperium"), OwnedBranches, GGameUserSettingsIni);
+	HiredStaff = 0;
+	GConfig->GetInt(*Sec, TEXT("Personal"), HiredStaff, GGameUserSettingsIni);
 
 	int32 Packed = 0;
 	GConfig->GetInt(*Sec, TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
@@ -641,6 +648,74 @@ void ASTBGameMode::LoadGame()
 	RefreshLife();
 }
 
+int32 ASTBGameMode::StaffBonus() const
+{
+	int32 Total = 0;
+	if ((HiredStaff & 1) != 0 && (OwnedBranches & 1) != 0) { Total += 240; } // Walter: Bus-Aushilfe
+	if ((HiredStaff & 2) != 0 && (OwnedBranches & 2) != 0) { Total += 280; } // Hanni: Wirtshaus-Leitung
+	if ((HiredStaff & 4) != 0 && (OwnedBranches & 4) != 0) { Total += 310; } // Toni: Werkstattleiter
+	if ((HiredStaff & 8) != 0) { Total += 160; }                              // Alex: Disposition & Büro
+	return Total;
+}
+
+void ASTBGameMode::HandleEmpireAction(int32 ActionIndex)
+{
+	// 0..2: Betriebe kaufen (Bus, Wirtshaus, Werkstatt)
+	if (ActionIndex >= 0 && ActionIndex < 3)
+	{
+		const int32 Bit = (1 << ActionIndex);
+		if ((OwnedBranches & Bit) != 0)
+		{
+			return;
+		}
+		const int32 Prices[3] = { 12000, 18000, 22000 };
+		const TCHAR* Names[3] = { TEXT("Bus- & Taxiunternehmen"), TEXT("Wirtshaus Bad Radau"), TEXT("Kfz-Werkstatt & Abschleppdienst") };
+		if (Account < Prices[ActionIndex])
+		{
+			Tell(TEXT("Dafür reicht dein Konto noch nicht."), FColor::Red);
+			return;
+		}
+		Account -= Prices[ActionIndex];
+		OwnedBranches |= Bit;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		AddRuf(5);
+		AddXP(120);
+		SaveGame();
+		Tell(FString::Printf(TEXT("Übernommen: %s gehört jetzt zu deinem Imperium!"), Names[ActionIndex]), FColor::Green);
+		return;
+	}
+	// 3..6: Personal einstellen (Walter, Hanni, Toni, Alex)
+	if (ActionIndex >= 3 && ActionIndex < 7)
+	{
+		const int32 StaffIdx = ActionIndex - 3;
+		const int32 Bit = (1 << StaffIdx);
+		if ((HiredStaff & Bit) != 0)
+		{
+			return;
+		}
+		const int32 ReqBranch[4] = { 1, 2, 4, 0 };
+		if (ReqBranch[StaffIdx] != 0 && (OwnedBranches & ReqBranch[StaffIdx]) == 0)
+		{
+			Tell(TEXT("Kaufe zuerst den dazugehörigen Betrieb!"), FColor::Yellow);
+			return;
+		}
+		const int32 Fees[4] = { 4500, 5000, 5500, 3500 };
+		const TCHAR* Names[4] = { TEXT("Altfahrer Walter"), TEXT("Wirtin Hanni"), TEXT("Mechaniker Toni"), TEXT("Disponent Alex") };
+		if (Account < Fees[StaffIdx])
+		{
+			Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);
+			return;
+		}
+		Account -= Fees[StaffIdx];
+		HiredStaff |= Bit;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		AddRuf(3);
+		AddXP(80);
+		SaveGame();
+		Tell(FString::Printf(TEXT("%s eingestellt! Bringt dir ab sofort täglichen Gewinn."), Names[StaffIdx]), FColor::Green);
+	}
+}
+
 int32 ASTBGameMode::WeekDue(int32 Week) const
 {
 	// "Freund der Bank": kleinere Raten
@@ -664,6 +739,9 @@ void ASTBGameMode::NewGame()
 	LoanWeek = 0;
 	bNotebook = false;
 	bRegister = false;
+	bEmpire = false;
+	OwnedBranches = (1 << Branch);
+	HiredStaff = 0;
 	bNotebookRewarded = false;
 	BoughtDay = 0;
 	BusHealth = 100;
@@ -790,10 +868,22 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		Stroll.Wave -= DeltaSeconds;
 		Stroll.Angry -= DeltaSeconds;
 		Stroll.Calm -= DeltaSeconds;
+		TownSingCooldown = FMath::Max(0.f, TownSingCooldown - DeltaSeconds);
 		if (Stroll.Calm <= 0.f && Stroll.Angry <= 0.f && FVector::Dist2D(Player, Pos) < 550.f)
 		{
 			Stroll.Wave = 2.5f;
 			Stroll.Calm = 40.f;
+			if (Person.Figure == Franzi && TownSingCooldown <= 0.f && ChatWith < 0)
+			{
+				TownSingCooldown = 35.f;
+				static const TCHAR* const StreetSongs[] = {
+					TEXT("♪ Servus Chef von Bad Radau, die Sonne lacht und der Himmel ist blau! ♪"),
+					TEXT("♪ Ob Bus, ob Wirtshaus, ob Werkstatt-Tor — der Franzi singt dir ein Ständchen vor! ♪"),
+					TEXT("♪ In Bad Radau da kennt di jedes Kind, weil deine Betriebe die besten sind! ♪"),
+				};
+				if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.38f); }
+				ShowSubtitle(Franzi, StreetSongs[FranziSongIndex++ % 3], 5.5f);
+			}
 		}
 		const bool bNear = FVector::Dist2D(Player, Pos) < 320.f;
 		if (Stroll.Angry > 0.f || Stroll.Wave > 0.f)
@@ -881,6 +971,9 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	bShop = false;
 	bNotebook = false;
 	bRegister = false;
+	bEmpire = false;
+	OwnedBranches = (1 << Branch);
+	HiredStaff = 0;
 	ChatWith = -1;
 	bBuildMenu = false;
 	SetTownWalls(Walker);
@@ -995,8 +1088,8 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (Place != INDEX_NONE)
 	{
-		Prompt = Place == 1 ? FString(Branch == 1 ? TEXT("E: in dein Wirtshaus") : TEXT("E: ins Wirtshaus (bei Hanni aushelfen)"))
-			: Place == 9 ? FString(Branch == 2 ? TEXT("E: in deine Werkstatt") : TEXT("E: in die Werkstatt (beim Toni aushelfen)"))
+		Prompt = Place == 1 ? FString((OwnedBranches & 2) != 0 ? TEXT("E: in dein Wirtshaus") : TEXT("E: ins Wirtshaus (bei Hanni aushelfen)"))
+			: Place == 9 ? FString((OwnedBranches & 4) != 0 ? TEXT("E: in deine Werkstatt") : TEXT("E: in die Werkstatt (beim Toni aushelfen)"))
 			: FString::Printf(TEXT("E: %s betreten"), Places[Place].Sign);
 	}
 
@@ -1206,6 +1299,13 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 			Light->GetLightComponent()->SetLightColor(bNight ? FLinearColor(0.35f, 0.45f, 1.0f) : FLinearColor::White);
 		}
 	}
+	for (const TWeakObjectPtr<AActor>& Bulb : StreetLampBulbs)
+	{
+		if (AStaticMeshActor* LampActor = Cast<AStaticMeshActor>(Bulb.Get()))
+		{
+			STBShapes::Paint(LampActor->GetStaticMeshComponent(), bNight ? FLinearColor(1.0f, 0.85f, 0.30f) : FLinearColor(0.45f, 0.45f, 0.42f));
+		}
+	}
 	Bus->SetNight(bNight);
 }
 
@@ -1214,6 +1314,9 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 	bShop = false;
 	bNotebook = false;
 	bRegister = false;
+	bEmpire = false;
+	OwnedBranches = (1 << Branch);
+	HiredStaff = 0;
 	bBuildMenu = false;
 	bJail = false;
 	SetCursor(PC, false);
@@ -1324,6 +1427,7 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	}
 	HomeWalker = nullptr;
 	SetNightTime(Routes[Route].StartHour >= 20, Bus);
+	Bus->SetIcyRoad(IsIcyWeather());
 
 	if (Route == 3)
 	{
@@ -1658,6 +1762,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		bShop = false;
 		bNotebook = false;
 		bRegister = false;
+		bEmpire = false;
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
 	}
@@ -1712,6 +1817,24 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			}
 			return;
 		}
+		if (bEmpire)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::BackButton)
+			{
+				bEmpire = false;
+				return;
+			}
+			int32 EmpChoice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : PC->WasInputKeyJustPressed(EKeys::Six) ? 5 : PC->WasInputKeyJustPressed(EKeys::Seven) ? 6 : -1;
+			if (Code >= ASTBHud::EmpireButton && Code < ASTBHud::EmpireButton + 7)
+			{
+				EmpChoice = Code - ASTBHud::EmpireButton;
+			}
+			if (EmpChoice >= 0)
+			{
+				HandleEmpireAction(EmpChoice);
+			}
+			return;
+		}
 
 		if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::PCButton + 8)
 		{
@@ -1730,7 +1853,13 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			bRegister = true;
 			return;
 		}
-		if (Branch == 0 && (PC->WasInputKeyJustPressed(EKeys::Seven) || Code == ASTBHud::PCButton + 6))
+		if (PC->WasInputKeyJustPressed(EKeys::I) || Code == ASTBHud::PCButton + 10)
+		{
+			bEmpire = true;
+			return;
+		}
+		const bool bOwnsBus = (OwnedBranches & 1) != 0;
+		if (bOwnsBus && (PC->WasInputKeyJustPressed(EKeys::Seven) || Code == ASTBHud::PCButton + 6))
 		{
 			const int32 Cost = GetRepairCost();
 			if (Account < Cost)
@@ -1746,7 +1875,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			}
 			return;
 		}
-		if (Branch == 0 && (PC->WasInputKeyJustPressed(EKeys::Six) || Code == ASTBHud::PCButton + 5))
+		if (bOwnsBus && (PC->WasInputKeyJustPressed(EKeys::Six) || Code == ASTBHud::PCButton + 5))
 		{
 			bShop = true;
 			return;
@@ -1756,7 +1885,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		{
 			Choice = Code - ASTBHud::PCButton;
 		}
-		if (Branch == 0 && Choice >= 0 && Choice < RouteCount)
+		if (bOwnsBus && Choice >= 0 && Choice < RouteCount)
 		{
 			PlannedRoute = Choice;
 			bAtPC = false;

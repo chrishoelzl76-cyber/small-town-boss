@@ -64,6 +64,7 @@ void ASTBGameMode::StartPlay()
 	DuoDone.Init(0, STBDialog::DuoCount);
 	BuildRoom();
 	BuildStreetLife();
+	SpawnTraffic();
 	LoadGame();
 	GConfig->GetInt(*SlotSection(), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	Super::StartPlay();
@@ -143,6 +144,274 @@ void ASTBGameMode::BuildTown()
 		STBShapes::Box(World, Sign, FVector(20, 20, 300), FLinearColor(0.3f, 0.3f, 0.3f), false);
 		STBShapes::Box(World, Sign + FVector(0, 0, 170), FVector(80, 80, 60), FLinearColor(0.9f, 0.7f, 0.0f), false);
 		AddWaiting(i, 2);
+	}
+
+	// Straßenlaternen entlang der Hauptstraßen
+	const FLinearColor PoleColor(0.15f, 0.16f, 0.18f);
+	const FLinearColor BulbOff(0.45f, 0.45f, 0.42f);
+	for (float P = 1500.f; P <= Side - 1500.f; P += 2200.f)
+	{
+		const FVector LampSpots[4] = {
+			FVector(P, 480.f, 0.f),
+			FVector(P, Side - 480.f, 0.f),
+			FVector(480.f, P, 0.f),
+			FVector(Side - 480.f, P, 0.f)
+		};
+		for (const FVector& Base : LampSpots)
+		{
+			STBShapes::Box(World, Base + FVector(0.f, 0.f, 210.f), FVector(16, 16, 420), PoleColor, false);
+			StreetLampBulbs.Add(STBShapes::Box(World, Base + FVector(0.f, 0.f, 425.f), FVector(46, 46, 22), BulbOff, false));
+		}
+	}
+}
+
+// ------------------------------------------------------------------ KI-Gegenverkehr
+
+void ASTBGameMode::SpawnTraffic()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	auto MakeTrafficVehicle = [World](FSTBTrafficCar& Car, bool bTractor)
+	{
+		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
+		{
+			Car.Parts.Add(STBShapes::Box(World, FVector(0.f, 0.f, -3000.f), Size, Col, false));
+			Car.Offsets.Add(Off);
+		};
+		const FLinearColor Black(0.01f, 0.01f, 0.01f);
+		const FLinearColor Glass(0.28f, 0.48f, 0.68f);
+		if (bTractor)
+		{
+			// Bauer Sepps Traktor
+			AddPart(FVector(20, 0, 75), FVector(210, 125, 65), Car.Color);
+			AddPart(FVector(-35, 0, 155), FVector(110, 115, 95), Car.Color);
+			AddPart(FVector(-35, 0, 162), FVector(114, 95, 60), Glass);
+			AddPart(FVector(85, -35, 130), FVector(14, 14, 65), Black); // Auspuffrohr
+			AddPart(FVector(-55, -75, 55), FVector(105, 32, 105), Black);
+			AddPart(FVector(-55, 75, 55), FVector(105, 32, 105), Black);
+			AddPart(FVector(80, -68, 36), FVector(68, 24, 68), Black);
+			AddPart(FVector(80, 68, 36), FVector(68, 24, 68), Black);
+		}
+		else
+		{
+			AddPart(FVector(0, 0, 55), FVector(320, 145, 48), Car.Color);
+			AddPart(FVector(15, 0, 105), FVector(165, 132, 54), Car.Color);
+			AddPart(FVector(15, 0, 108), FVector(170, 102, 36), Glass);
+			AddPart(FVector(15, 0, 108), FVector(120, 136, 36), Glass);
+			for (const float X : { -100.f, 100.f })
+			{
+				for (const float Y : { -72.f, 72.f })
+				{
+					AddPart(FVector(X, Y, 32), FVector(60, 22, 60), Black);
+				}
+			}
+			for (const float Y : { -46.f, 46.f })
+			{
+				AddPart(FVector(161, Y, 60), FVector(4, 26, 14), FLinearColor(0.95f, 0.9f, 0.6f));
+				AddPart(FVector(-161, Y, 60), FVector(4, 26, 14), FLinearColor(0.6f, 0.02f, 0.02f));
+			}
+			if (Car.Figure == Hubert)
+			{
+				// Blaulichtbalken am Streifenwagen
+				AddPart(FVector(15, -26, 138), FVector(22, 36, 14), FLinearColor(0.05f, 0.25f, 0.95f));
+				AddPart(FVector(15, 26, 138), FVector(22, 36, 14), FLinearColor(0.9f, 0.1f, 0.1f));
+			}
+		}
+	};
+
+	struct FTrafficDef { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Leg; bool bCW; FVector Start; float Yaw; bool bTractor; };
+	const FTrafficDef Defs[4] = {
+		{ Kranz, TEXT("Kranz Limousine"), FLinearColor(0.02f, 0.02f, 0.03f), 760.f, 0, true, FVector(3400.f, 220.f, 0.f), 0.f, false },
+		{ Hubert, TEXT("Polizei Hubert"), FLinearColor(0.82f, 0.84f, 0.88f), 680.f, 2, true, FVector(8500.f, 11780.f, 0.f), 180.f, false },
+		{ Mario, TEXT("Marios Flitzer"), FLinearColor(0.03f, 0.35f, 0.42f), 820.f, 1, false, FVector(12220.f, 8200.f, 0.f), -90.f, false },
+		{ Sepp, TEXT("Sepps Traktor"), FLinearColor(0.06f, 0.32f, 0.06f), 430.f, 3, false, FVector(-220.f, 3800.f, 0.f), 90.f, true },
+	};
+
+	for (const FTrafficDef& D : Defs)
+	{
+		FSTBTrafficCar Car;
+		Car.Figure = D.Fig;
+		Car.Name = D.Name;
+		Car.Color = D.Col;
+		Car.BaseSpeed = D.Spd;
+		Car.Speed = D.Spd;
+		Car.Leg = D.Leg;
+		Car.bClockwise = D.bCW;
+		Car.Pos = D.Start;
+		Car.Yaw = D.Yaw;
+		MakeTrafficVehicle(Car, D.bTractor);
+		TrafficCars.Add(Car);
+	}
+}
+
+void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
+{
+	if (GetWorld()->IsPaused() || TrafficCars.Num() == 0)
+	{
+		return;
+	}
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
+	const FVector PlayerLoc = PlayerPawn ? PlayerPawn->GetActorLocation() : FVector(0.f, 0.f, -50000.f);
+
+	for (int32 i = 0; i < TrafficCars.Num(); ++i)
+	{
+		FSTBTrafficCar& Car = TrafficCars[i];
+		Car.HonkCooldown = FMath::Max(0.f, Car.HonkCooldown - DeltaSeconds);
+		Car.HitCooldown = FMath::Max(0.f, Car.HitCooldown - DeltaSeconds);
+
+		const FRotator Facing(0.f, Car.Yaw, 0.f);
+		const FVector Fwd = Facing.Vector();
+
+		// Prüfen, ob der Spielerbus oder ein anderes Auto direkt voraus ist
+		float TargetSpeed = Car.BaseSpeed;
+		const FVector ToPlayer = PlayerLoc - Car.Pos;
+		const float DistPlayer = static_cast<float>(ToPlayer.Size2D());
+		const float AheadPlayer = static_cast<float>(FVector::DotProduct(ToPlayer, Fwd));
+		const float SidePlayer = FMath::Abs(static_cast<float>(FVector::DotProduct(ToPlayer, FRotationMatrix(Facing).GetUnitAxis(EAxis::Y))));
+
+		if (AheadPlayer > 0.f && AheadPlayer < 950.f && SidePlayer < 260.f)
+		{
+			TargetSpeed = AheadPlayer < 480.f ? 0.f : Car.BaseSpeed * 0.35f;
+			if (AheadPlayer < 560.f && Car.HonkCooldown <= 0.f && Phase == 1)
+			{
+				Car.HonkCooldown = 7.f;
+				if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.35f); }
+			}
+		}
+
+		// Zusammenstoß während der Busfahrt
+		if (Phase == 1 && DistPlayer < 360.f && Car.HitCooldown <= 0.f && Bus && FMath::Abs(Bus->GetSpeed()) > 160.f)
+		{
+			Car.HitCooldown = 6.f;
+			Bus->Jolt();
+			if (Car.Figure == Hubert)
+			{
+				Money -= 100;
+				AddRuf(-4);
+				ShowSubtitle(Hubert, TEXT("Das ist ein Streifenwagen! 100 Euro Organmandat!"), 5.5f);
+				Tell(TEXT("Unfall mit Inspektor Hubert! 100 Euro Strafe & Ruf -4."), FColor::Red);
+			}
+			else
+			{
+				Money -= 50;
+				AddRuf(-2);
+				ShowSubtitle(Car.Figure, Figures[Car.Figure].Angry[0], 5.f);
+				Tell(FString::Printf(TEXT("Blechschaden mit %s! 50 Euro Selbstbehalt & Ruf -2."), *Car.Name), FColor::Red);
+			}
+		}
+
+		Car.Speed = FMath::FInterpConstantTo(Car.Speed, TargetSpeed, DeltaSeconds, 650.f);
+		Car.Pos += Fwd * Car.Speed * DeltaSeconds;
+
+		// Wegpunkte entlang der 4 Straßen (Rechtsverkehr in beide Richtungen)
+		if (Car.bClockwise)
+		{
+			if (Car.Leg == 0 && Car.Pos.X >= 11780.f) { Car.Pos.X = 11780.f; Car.Leg = 1; Car.Yaw = 90.f; }
+			else if (Car.Leg == 1 && Car.Pos.Y >= 11780.f) { Car.Pos.Y = 11780.f; Car.Leg = 2; Car.Yaw = 180.f; }
+			else if (Car.Leg == 2 && Car.Pos.X <= 220.f) { Car.Pos.X = 220.f; Car.Leg = 3; Car.Yaw = -90.f; }
+			else if (Car.Leg == 3 && Car.Pos.Y <= 220.f) { Car.Pos.Y = 220.f; Car.Leg = 0; Car.Yaw = 0.f; }
+		}
+		else
+		{
+			if (Car.Leg == 0 && Car.Pos.X <= -220.f) { Car.Pos.X = -220.f; Car.Leg = 3; Car.Yaw = 90.f; }
+			else if (Car.Leg == 3 && Car.Pos.Y >= 12220.f) { Car.Pos.Y = 12220.f; Car.Leg = 2; Car.Yaw = 0.f; }
+			else if (Car.Leg == 2 && Car.Pos.X >= 12220.f) { Car.Pos.X = 12220.f; Car.Leg = 1; Car.Yaw = -90.f; }
+			else if (Car.Leg == 1 && Car.Pos.Y <= -220.f) { Car.Pos.Y = -220.f; Car.Leg = 0; Car.Yaw = 180.f; }
+		}
+
+		const FRotator NowRot(0.f, Car.Yaw, 0.f);
+		for (int32 p = 0; p < Car.Parts.Num(); ++p)
+		{
+			if (Car.Parts[p].IsValid())
+			{
+				Car.Parts[p]->SetActorLocationAndRotation(Car.Pos + NowRot.RotateVector(Car.Offsets[p]), NowRot);
+			}
+		}
+	}
+}
+
+void ASTBGameMode::GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (Pawn)
+	{
+		const FVector Loc = Pawn->GetActorLocation();
+		OutPlayerPos = FVector2D(static_cast<float>(Loc.X), static_cast<float>(Loc.Y));
+		OutPlayerYaw = static_cast<float>(Pawn->GetActorRotation().Yaw);
+	}
+	for (const FSTBTrafficCar& Car : TrafficCars)
+	{
+		OutTrafficPos.Add(FVector2D(static_cast<float>(Car.Pos.X), static_cast<float>(Car.Pos.Y)));
+		OutTrafficColors.Add(Car.Figure == Hubert ? FLinearColor(0.25f, 0.6f, 1.f) : Car.Figure == Sepp ? FLinearColor(0.3f, 0.9f, 0.3f) : FLinearColor(1.f, 0.55f, 0.2f));
+	}
+}
+
+// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
+
+void ASTBGameMode::UpdateWeather(float DeltaSeconds)
+{
+	const int32 DesiredKind = (Season() == 2 || DayEvent == 4) ? 2 : (DayEvent == 2) ? 1 : 0;
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	if (DesiredKind != ActiveWeatherKind)
+	{
+		ActiveWeatherKind = DesiredKind;
+		for (const TWeakObjectPtr<AActor>& Drop : WeatherDrops)
+		{
+			if (Drop.IsValid()) { Drop->Destroy(); }
+		}
+		WeatherDrops.Reset();
+		WeatherOffsets.Reset();
+
+		if (ActiveWeatherKind != 0)
+		{
+			const bool bSnow = (ActiveWeatherKind == 2);
+			const FVector Size = bSnow ? FVector(9.f, 9.f, 9.f) : FVector(3.f, 3.f, 38.f);
+			const FLinearColor Col = bSnow ? FLinearColor(0.92f, 0.95f, 1.0f) : FLinearColor(0.45f, 0.65f, 0.95f);
+			for (int32 i = 0; i < 65; ++i)
+			{
+				WeatherOffsets.Add(FVector(FMath::FRandRange(-1600.f, 1600.f), FMath::FRandRange(-1600.f, 1600.f), FMath::FRandRange(40.f, 950.f)));
+				WeatherDrops.Add(STBShapes::Box(World, FVector(0.f, 0.f, -4000.f), Size, Col, false));
+			}
+		}
+	}
+
+	if (ActiveWeatherKind == 0 || WeatherDrops.Num() == 0)
+	{
+		return;
+	}
+	const APlayerController* PC = World->GetFirstPlayerController();
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	const FVector Center = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
+	const bool bSnow = (ActiveWeatherKind == 2);
+	const float FallSpeed = bSnow ? 210.f : 980.f;
+
+	for (int32 i = 0; i < WeatherDrops.Num(); ++i)
+	{
+		FVector& Off = WeatherOffsets[i];
+		Off.Z -= FallSpeed * DeltaSeconds;
+		if (bSnow)
+		{
+			Off.X += FMath::Sin(MouthClock * 2.f + i) * 35.f * DeltaSeconds;
+		}
+		if (Off.Z < -40.f)
+		{
+			Off.Z = 950.f;
+			Off.X = FMath::FRandRange(-1600.f, 1600.f);
+			Off.Y = FMath::FRandRange(-1600.f, 1600.f);
+		}
+		if (WeatherDrops[i].IsValid())
+		{
+			WeatherDrops[i]->SetActorLocation(FVector(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z));
+		}
 	}
 }
 
@@ -656,6 +925,46 @@ void ASTBGameMode::Annoy(int32 RiderIndex, int32 Amount, ASTBBus* Bus)
 	}
 }
 
+void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
+{
+	if (!Riders.IsValidIndex(FranziIndex))
+	{
+		return;
+	}
+	static const TCHAR* const BusSongs[] =
+	{
+		TEXT("♪ Der Bus, der Bus, er fahrt durch Bad Radau, vorne sitzt der Chef und hinten schaut die Frau! ♪"),
+		TEXT("♪ Oh Zenzi, liebe Goaß, im Bus da wird es hoaß, fress uns net die Fahrkartn auf! ♪"),
+		TEXT("♪ Achtzigtausend Schulden, aber mir san guat drauf, mach ma halt beim Wirten die nächste Runde auf! ♪"),
+		TEXT("♪ Übern Hauptplatz, zur Schul und wieder zruck, im alten roten Bus da find ma unser Glück! ♪"),
+		TEXT("♪ Die Pichler zählt die Zinsen, der Postler zählt die Zeit, doch wenn der Franzi singt, dann gfrein si alle Leut! ♪"),
+		TEXT("♪ Schifoan, Busfoan, durchs ganze Weinviertel, in Bad Radau da spielt die Musi im ersten Viertel! ♪"),
+	};
+	const TCHAR* Verse = BusSongs[FranziSongIndex++ % static_cast<int32>(UE_ARRAY_COUNT(BusSongs))];
+	if (Audio)
+	{
+		Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.45f);
+	}
+	ShowSubtitle(Franzi, Verse, 6.f);
+	Animate(FranziIndex, 1, 4.5f);
+	if (Bus)
+	{
+		Bus->Speak(Riders[FranziIndex].Seat, 3.5f);
+	}
+	// Gute Laune für die Fahrgäste (außer Frau Gruber grantelt manchmal)
+	for (int32 i = 0; i < Riders.Num(); ++i)
+	{
+		if (Riders[i].Figure == Gruber && FMath::RandBool())
+		{
+			Annoy(i, 1, Bus);
+		}
+		else if (Riders[i].Figure != Thief)
+		{
+			Riders[i].Mood = FMath::Min(5, Riders[i].Mood + 1);
+		}
+	}
+}
+
 void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
 {
 	const float Now = FMath::Abs(Bus->GetSpeed());
@@ -729,17 +1038,17 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 	const int32 FranziIndex = FindFigure(Franzi);
 	if (FranziIndex != INDEX_NONE && !Riders[FranziIndex].bAsleep && !(TaxiStage == 3 && TaxiFigure == Franzi))
 	{
-		Riders[FranziIndex].Awake -= DeltaSeconds;
+		Riders[FranziIndex].Awake -= DeltaSeconds * 0.45f; // bleibt deutlich länger munter zum Singen
 		Riders[FranziIndex].Chatter -= DeltaSeconds;
 		if (Riders[FranziIndex].Awake <= 0.f)
 		{
 			Riders[FranziIndex].bAsleep = true;
 			Speak(FranziIndex, TEXT("Schnarch."), Bus);
 		}
-		else if (Riders[FranziIndex].Chatter <= 0.f && Audio && !Audio->IsSpeaking())
+		else if (Riders[FranziIndex].Chatter <= 0.f)
 		{
-			Riders[FranziIndex].Chatter = 45.f;
-			Speak(FranziIndex, TEXT("Ein Lied geht noch."), Bus);
+			Riders[FranziIndex].Chatter = 16.f;
+			SingFranziInBus(FranziIndex, Bus);
 		}
 	}
 
@@ -1971,6 +2280,8 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	MoveTown(DeltaSeconds);
+	UpdateTraffic(DeltaSeconds, Bus);
+	UpdateWeather(DeltaSeconds);
 	AnimateMouths(DeltaSeconds);
 	UpdateMatePlayer(PC);
 	if (Phase != 1)
