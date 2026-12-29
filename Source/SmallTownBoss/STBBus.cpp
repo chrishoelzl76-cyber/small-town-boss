@@ -4,6 +4,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -159,12 +160,17 @@ ASTBBus::ASTBBus()
 	{
 		const FVector At = GetSeatOffset(Seat);
 		Inside(FString::Printf(TEXT("Seat%d"), Seat), FVector(At.X, At.Y, -45), FVector(48, 60, 12), Leatherette, Cube.Object);
+		SeatMeshes.Add(InteriorParts.Last());
 		Inside(FString::Printf(TEXT("SeatBack%d"), Seat), FVector(At.X - 26, At.Y, -12), FVector(11, 60, 62), Leatherette, Cube.Object);
+		SeatMeshes.Add(InteriorParts.Last());
 		Inside(FString::Printf(TEXT("SeatTop%d"), Seat), FVector(At.X - 26, At.Y, 19), FVector(11, 60, 14), Leatherette, Cylinder.Object);
 		InteriorParts.Last()->SetRelativeRotation(FRotator(0.f, 0.f, 90.f));
 		InteriorParts.Last()->SetRelativeScale3D(FVector(0.14f, 0.14f, 0.60f));
+		SeatMeshes.Add(InteriorParts.Last());
 		Inside(FString::Printf(TEXT("Grip%d"), Seat), FVector(At.X - 26, At.Y, 30), FVector(5, 44, 4), Brass, Cube.Object);
+		SeatMeshes.Add(InteriorParts.Last());
 		Inside(FString::Printf(TEXT("Leg%d"), Seat), FVector(At.X, At.Y, -61), FVector(8, 40, 20), Plank, Cube.Object);
+		SeatMeshes.Add(InteriorParts.Last());
 	}
 	Ball = AddPart(TEXT("PaperBall"), Chassis, FVector::ZeroVector, FVector(14, 14, 14), FLinearColor(0.85f, 0.85f, 0.8f), Sphere.Object);
 
@@ -204,6 +210,42 @@ ASTBBus::ASTBBus()
 	CabinLight->SetAttenuationRadius(900.f);
 	CabinLight->SetLightColor(FLinearColor(1.0f, 0.8f, 0.55f));
 	CabinLight->SetCastShadows(false);
+
+	// Scheinwerfer & Rücklichter
+	HeadlightMeshes.Add(AddPart(TEXT("HeadLampL"), Chassis, FVector(452, -92, -45), FVector(8, 28, 18), FLinearColor(0.95f, 0.9f, 0.7f), Cube.Object));
+	HeadlightMeshes.Add(AddPart(TEXT("HeadLampR"), Chassis, FVector(452, 92, -45), FVector(8, 28, 18), FLinearColor(0.95f, 0.9f, 0.7f), Cube.Object));
+	TaillightMeshes.Add(AddPart(TEXT("TailLampL"), Chassis, FVector(-452, -92, -45), FVector(8, 30, 18), FLinearColor(0.55f, 0.02f, 0.02f), Cube.Object));
+	TaillightMeshes.Add(AddPart(TEXT("TailLampR"), Chassis, FVector(-452, 92, -45), FVector(8, 30, 18), FLinearColor(0.55f, 0.02f, 0.02f), Cube.Object));
+
+	HeadlightL = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadlightL"));
+	HeadlightL->SetupAttachment(Chassis);
+	HeadlightL->SetRelativeLocation(FVector(460.f, -92.f, -40.f));
+	HeadlightL->SetRelativeRotation(FRotator(-8.f, 0.f, 0.f));
+	HeadlightL->SetInnerConeAngle(22.f);
+	HeadlightL->SetOuterConeAngle(46.f);
+	HeadlightL->SetAttenuationRadius(4500.f);
+	HeadlightL->SetIntensity(0.f);
+	HeadlightL->SetLightColor(FLinearColor(1.0f, 0.95f, 0.82f));
+	HeadlightL->SetCastShadows(false);
+
+	HeadlightR = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadlightR"));
+	HeadlightR->SetupAttachment(Chassis);
+	HeadlightR->SetRelativeLocation(FVector(460.f, 92.f, -40.f));
+	HeadlightR->SetRelativeRotation(FRotator(-8.f, 0.f, 0.f));
+	HeadlightR->SetInnerConeAngle(22.f);
+	HeadlightR->SetOuterConeAngle(46.f);
+	HeadlightR->SetAttenuationRadius(4500.f);
+	HeadlightR->SetIntensity(0.f);
+	HeadlightR->SetLightColor(FLinearColor(1.0f, 0.95f, 0.82f));
+	HeadlightR->SetCastShadows(false);
+
+	TaillightGlow = CreateDefaultSubobject<UPointLightComponent>(TEXT("TaillightGlow"));
+	TaillightGlow->SetupAttachment(Chassis);
+	TaillightGlow->SetRelativeLocation(FVector(-475.f, 0.f, -45.f));
+	TaillightGlow->SetAttenuationRadius(650.f);
+	TaillightGlow->SetIntensity(0.f);
+	TaillightGlow->SetLightColor(FLinearColor(1.0f, 0.08f, 0.04f));
+	TaillightGlow->SetCastShadows(false);
 
 	// Die Goaß vom Bauern Sepp
 	const FLinearColor Fur(0.7f, 0.66f, 0.55f);
@@ -419,8 +461,52 @@ void ASTBBus::TowTo(const FVector& Location, float Yaw)
 
 FVector ASTBBus::GetSeatOffset(int32 Seat) const
 {
-	// Zwei Reihen zu je fünf Sitzen, der Mittelgang bleibt frei
-	return FVector(120.f - (Seat / 2) * 115.f, Seat % 2 == 0 ? -90.f : 90.f, 0.f);
+	// Klassischer Bus: 5 Reihen (10 Sitze). Moderner Reisebus: 7 Reihen (14 Sitze).
+	const float StartX = bModernBus ? 155.f : 120.f;
+	const float StepX = bModernBus ? 92.f : 115.f;
+	return FVector(StartX - (Seat / 2) * StepX, Seat % 2 == 0 ? -90.f : 90.f, 0.f);
+}
+
+void ASTBBus::UpdateSeatLayout()
+{
+	const int32 Active = ActiveSeatCount();
+	for (int32 Seat = 0; Seat < SeatCount; ++Seat)
+	{
+		const FVector At = GetSeatOffset(Seat);
+		const bool bShow = Seat < Active && ShowsInside();
+		const float Zs[5] = { -45.f, -12.f, 19.f, 30.f, -61.f };
+		const float Xs[5] = { 0.f, -26.f, -26.f, -26.f, 0.f };
+		for (int32 m = 0; m < 5; ++m)
+		{
+			const int32 Idx = Seat * 5 + m;
+			if (SeatMeshes.IsValidIndex(Idx) && SeatMeshes[Idx])
+			{
+				SeatMeshes[Idx]->SetRelativeLocation(FVector(At.X + Xs[m], At.Y, Zs[m]));
+				SeatMeshes[Idx]->SetVisibility(bShow);
+			}
+		}
+	}
+}
+
+void ASTBBus::SetModernBus(bool bModern)
+{
+	bModernBus = bModern;
+	const FLinearColor BodyColor = bModernBus ? FLinearColor(0.03f, 0.14f, 0.42f) : FLinearColor(0.6f, 0.03f, 0.02f);
+	for (int32 i : { 0, 2 })
+	{
+		if (OutsideParts.IsValidIndex(i) && OutsideParts[i])
+		{
+			STBShapes::Paint(OutsideParts[i], BodyColor);
+		}
+	}
+	for (int32 i : { 1, 2, 3, 5 })
+	{
+		if (CockpitParts.IsValidIndex(i) && CockpitParts[i])
+		{
+			STBShapes::Paint(CockpitParts[i], BodyColor);
+		}
+	}
+	UpdateSeatLayout();
 }
 
 void ASTBBus::SetInterior(bool bOn)
@@ -614,7 +700,18 @@ void ASTBBus::SetStroller(bool bShow, float X, float Y)
 
 void ASTBBus::SetNight(bool bNewNight)
 {
+	bIsNight = bNewNight;
 	CabinLight->SetIntensity(bNewNight ? 2500.f : 1200.f);
+	const float Beam = bNewNight ? 22000.f : 0.f;
+	if (HeadlightL) { HeadlightL->SetIntensity(Beam); }
+	if (HeadlightR) { HeadlightR->SetIntensity(Beam); }
+	for (UStaticMeshComponent* Lamp : HeadlightMeshes)
+	{
+		if (Lamp)
+		{
+			STBShapes::Paint(Lamp, bNewNight ? FLinearColor(1.f, 0.98f, 0.85f) : FLinearColor(0.55f, 0.55f, 0.5f));
+		}
+	}
 }
 
 void ASTBBus::SetBall(bool bShow, const FVector& At)
@@ -741,6 +838,7 @@ void ASTBBus::ApplyView()
 	{
 		Part->SetVisibility(ShowsInside());
 	}
+	UpdateSeatLayout();
 }
 
 void ASTBBus::UpdateEffects(float Dt)
@@ -820,18 +918,29 @@ void ASTBBus::Tick(float DeltaSeconds)
 	GasPedal = FMath::FInterpConstantTo(GasPedal, FMath::Abs(Drive), Dt, Drive != 0.f ? 1.2f : 4.f);
 	BrakePedal = FMath::FInterpConstantTo(BrakePedal, bBrake ? 1.f : 0.f, Dt, bBrake ? 1.5f : 5.f);
 
+	const float Grip = bIcyRoad ? 0.55f : 1.0f;
+	const float TopForward = bModernBus ? 2080.f : MaxForward;
+	const float AccelRate = (bModernBus ? Acceleration * 1.35f : Acceleration) * (bIcyRoad ? 0.82f : 1.0f);
+	const float BrakeRate = (bModernBus ? BrakeForce * 1.25f : BrakeForce) * Grip;
 	const float OldSpeed = Speed;
 	if (Drive > 0.f)
 	{
-		Speed += Acceleration * GasPedal * (1.f - 0.6f * FMath::Clamp(Speed / MaxForward, 0.f, 1.f)) * Dt;
+		Speed += AccelRate * GasPedal * (1.f - 0.6f * FMath::Clamp(Speed / TopForward, 0.f, 1.f)) * Dt;
 	}
 	else if (Drive < 0.f)
 	{
-		Speed -= Acceleration * 0.6f * GasPedal * Dt;
+		Speed -= AccelRate * 0.6f * GasPedal * Dt;
 	}
-	const float Stopping = (Drive == 0.f ? RollDrag : 0.f) + BrakeForce * BrakePedal + (bHandBrake || bDoorOpen ? HandBrake : 0.f);
+	const float Stopping = (Drive == 0.f ? RollDrag * Grip : 0.f) + BrakeRate * BrakePedal + (bHandBrake || bDoorOpen ? HandBrake * Grip : 0.f);
+
+	// Bremslichter leuchten hellrot beim Bremsen
+	const bool bBrakingNow = bBrake || bHandBrake || bDoorOpen;
+	if (TaillightGlow)
+	{
+		TaillightGlow->SetIntensity(bBrakingNow ? 3200.f : bIsNight ? 700.f : 0.f);
+	}
 	Speed = FMath::FInterpConstantTo(Speed, 0.f, Dt, Stopping);
-	Speed = FMath::Clamp(Speed, -MaxReverse, MaxForward);
+	Speed = FMath::Clamp(Speed, -MaxReverse, TopForward);
 	if (bBroken)
 	{
 		// Notlauf: der Bus rollt aus und schafft nur noch Schritttempo.
@@ -846,7 +955,7 @@ void ASTBBus::Tick(float DeltaSeconds)
 	const float Limit = FMath::Lerp(MaxSteer, 8.f, FMath::Sqrt(SpeedShare));
 	if (Steer != 0.f)
 	{
-		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, SteerRate);
+		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, SteerRate * (bIcyRoad ? 0.72f : 1.0f));
 	}
 	else if (FMath::Abs(Speed) > 20.f)
 	{

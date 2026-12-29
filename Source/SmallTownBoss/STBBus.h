@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "STBBus.generated.h"
@@ -8,6 +8,7 @@ class UCameraComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class USpringArmComponent;
 
 // Was auf einem Sitz zu sehen ist
@@ -72,8 +73,13 @@ public:
 	float GetDrivenDistance() const { return Driven; }
 	bool bParked = true; // im Kinderzimmer nimmt der Bus keine Tasten an
 
+	// Moderner Reisebus (bei Autohändler Mario gekauft): 14 Sitze, schneller, edle Lackierung
+	static constexpr int32 SeatCount = 14;
+	int32 ActiveSeatCount() const { return bModernBus ? 14 : 10; }
+	void SetModernBus(bool bModern);
+	bool IsModernBus() const { return bModernBus; }
+
 	// Innenraum und Fahrgäste
-	static constexpr int32 SeatCount = 10;
 	void SetInterior(bool bOn);
 	void SetPassengers(const TArray<FSTBSeat>& NewSeats); // ein Eintrag je Sitz
 	void SetGoat(bool bShow, float X, float Y, float Yaw);
@@ -91,6 +97,8 @@ public:
 	void SetSuitcase(bool bShow, float X, float Y);
 	void SetStroller(bool bShow, float X, float Y);
 	void SetNight(bool bNewNight);
+	void SetIcyRoad(bool bNewIcy) { bIcyRoad = bNewIcy; }
+	bool IsIcyRoad() const { return bIcyRoad; }
 	void SetBall(bool bShow, const FVector& At); // Papierkugel
 	void Upset(int32 Seat) { UpsetSeat = Seat; UpsetTime = 1.2f; }
 
@@ -154,6 +162,9 @@ private:
 	TArray<UStaticMeshComponent*> InteriorParts;
 
 	UPROPERTY()
+	TArray<UStaticMeshComponent*> SeatMeshes;
+
+	UPROPERTY()
 	USceneComponent* SuitcaseRoot;
 
 	UPROPERTY()
@@ -169,6 +180,21 @@ private:
 	UPointLightComponent* CabinLight;
 
 	UPROPERTY()
+	USpotLightComponent* HeadlightL;
+
+	UPROPERTY()
+	USpotLightComponent* HeadlightR;
+
+	UPROPERTY()
+	UPointLightComponent* TaillightGlow;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> HeadlightMeshes;
+
+	UPROPERTY()
+	TArray<UStaticMeshComponent*> TaillightMeshes;
+
+	UPROPERTY()
 	UStaticMeshComponent* Ball;
 
 	UPROPERTY()
@@ -177,6 +203,7 @@ private:
 	float LookYaw = 0.f;   // mit der Maus umsehen
 	float LookPitch = 0.f;
 	bool ShowsInside() const { return bInterior || bDriverView; }
+	bool bModernBus = false;
 
 	TArray<FSTBPerson> People;
 	float Clock = 0.f;
@@ -216,6 +243,7 @@ private:
 	void UpdateEffects(float Dt);
 	void UpdatePeople(float Dt);
 	void BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, UStaticMesh* Cylinder);
+	void UpdateSeatLayout();
 	bool bBroken = false;
 	float Driven = 0.f;    // gefahrene Strecke in cm
 	float SmokeTime = 0.f;
@@ -229,6 +257,8 @@ private:
 	float DoorSlide = 0.f;
 	bool bDoorOpen = false;
 	bool bDriverView = false;
+	bool bIcyRoad = false;
+	bool bIsNight = false;
 
 	UStaticMeshComponent* AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape);
 	void ApplyView();

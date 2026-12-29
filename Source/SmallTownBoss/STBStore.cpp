@@ -1,6 +1,8 @@
-﻿// Die Läden: hineingehen, mit der Person hinter der Budel reden, einkaufen.
+// Die Läden, Bank & Autohaus Mario: hineingehen, im HUD einkaufen & reden.
 #include "STBGameMode.h"
 #include "STBAudio.h"
+#include "STBBus.h"
+#include "STBHud.h"
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
@@ -16,7 +18,7 @@ using namespace STBLines;
 
 namespace
 {
-	enum EEffect { Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap, PayDebt };
+	enum EEffect { Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap, PayDebt, SaveDeposit, SaveWithdraw, TakeLoan, BuyModernBus, OverhaulBus, CabrioRide };
 
 	struct FWare
 	{
@@ -34,10 +36,10 @@ namespace
 		float Side;  // Seite der Straße, wie das Schild draußen
 		FLinearColor Color;
 		int32 Count;
-		FWare Wares[3];
+		FWare Wares[5];
 	};
 
-	// Reihenfolge wie die Schilder in der Stadt, Platz 1 ist das Wirtshaus
+	// Reihenfolge wie die Schilder in der Stadt (Platz 1 = Wirtshaus, Platz 9 = Werkstatt, Platz 10 = Autohaus Mario)
 	const FShop Shops[] =
 	{
 		{ TEXT("Bäckerei"), Leni, 2000.f, 1.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
@@ -45,9 +47,12 @@ namespace
 			{ TEXT("Häferlkaffee"), 3, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Torte für Mama"), 18, Mum, TEXT("Mama mag dich mehr") } } },
 		{ TEXT("Wirtshaus"), Hanni, 3600.f, 1.f, FLinearColor::White, 0, {} },
-		{ TEXT("Bank"), Pichler, 5200.f, 1.f, FLinearColor(0.02f, 0.1f, 0.4f), 2, {
-			{ TEXT("500 Euro extra zurückzahlen"), 500, PayDebt, TEXT("weniger Schulden") },
-			{ TEXT("5.000 Euro extra zurückzahlen"), 5000, PayDebt, TEXT("weniger Schulden") } } },
+		{ TEXT("Raiffeisen-Bank Bad Radau"), Pichler, 5200.f, 1.f, FLinearColor(0.02f, 0.1f, 0.4f), 5, {
+			{ TEXT("Sondertilgung: 500 Euro zurückzahlen"), 500, PayDebt, TEXT("Restschuld direkt senken, Ruf +1") },
+			{ TEXT("Große Sondertilgung: 2.500 Euro"), 2500, PayDebt, TEXT("oder komplette Restschuld tilgen, Ruf +3") },
+			{ TEXT("Sparbuch: 1.000 Euro einzahlen"), 1000, SaveDeposit, TEXT("3 % Zinsen jeden Samstag") },
+			{ TEXT("Sparbuch: Guthaben abheben"), 0, SaveWithdraw, TEXT("Sparbuch komplett aufs Konto auszahlen") },
+			{ TEXT("Überbrückungskredit (+1.000 € bar)"), 0, TakeLoan, TEXT("Schuld +1.150 €, ab Ruf 35, 1x pro Woche") } } },
 		{ TEXT("Trafik"), Gerti, 6800.f, 1.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
 			{ TEXT("Rubbellos"), 3, Scratch, TEXT("vielleicht gewinnst du") },
 			{ TEXT("Große Lose, zehn Stück"), 30, Scratch, TEXT("zehnmal Glück") } } },
@@ -68,11 +73,59 @@ namespace
 		{ TEXT("Tankstelle"), Jessi, 8400.f, 1.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
 			{ TEXT("Energiedrink"), 4, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Mitternachts-Toast"), 6, Fit, TEXT("heute schneller zu Fuß") } } },
+		{ TEXT("Werkstatt"), Toni, 10000.f, 1.f, FLinearColor::White, 0, {} },
+		{ TEXT("Autohaus Mario"), Mario, 8400.f, -1.f, FLinearColor(0.02f, 0.25f, 0.3f), 3, {
+			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
+			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") },
+			{ TEXT("Sonntags-Ausfahrt im Cabrio"), 45, CabrioRide, TEXT("Ruf +2, Mario mag dich mehr") } } },
 	};
 
 	FVector StoreAt(int32 Which)
 	{
 		return FVector(-7000.f, 9000.f + Which * 1100.f, 0.f);
+	}
+}
+
+void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName, FString& OutExtraInfo, TArray<FString>& OutItems, TArray<bool>& OutOwned) const
+{
+	if (Store < 0 || Store >= static_cast<int32>(UE_ARRAY_COUNT(Shops)))
+	{
+		return;
+	}
+	const FShop& Shop = Shops[Store];
+	OutShopName = Shop.Name;
+	OutKeeperName = Figures[Shop.Keeper].Name;
+	if (Store == 2)
+	{
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Restschuld: %d €   |   Sparbuch: %d € (3 %%/Woche)"), Account, Debt, SavingsAccount);
+	}
+	else if (Store == 10)
+	{
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Aktueller Bus: %s (%d %%)"), Account, bModernBus ? TEXT("Moderner Reisebus (14 Sitze)") : TEXT("Opas Oldtimer-Bus (10 Sitze)"), BusHealth);
+	}
+	else
+	{
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €"), Account);
+	}
+
+	for (int32 i = 0; i < Shop.Count; ++i)
+	{
+		const FWare& W = Shop.Wares[i];
+		const int32 Bit = W.Effect == Stove ? 1 : W.Effect == Chairs ? 2 : W.Effect == Tap ? 4 : 0;
+		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus);
+		OutOwned.Add(bOwned);
+		if (bOwned)
+		{
+			OutItems.Add(FString::Printf(TEXT("%d   %s  —  BEREITS VORHANDEN"), i + 1, W.Name));
+		}
+		else if (W.Price > 0)
+		{
+			OutItems.Add(FString::Printf(TEXT("%d   %s:  %d Euro  (%s)"), i + 1, W.Name, W.Price, W.Note));
+		}
+		else
+		{
+			OutItems.Add(FString::Printf(TEXT("%d   %s  (%s)"), i + 1, W.Name, W.Note));
+		}
 	}
 }
 
@@ -93,11 +146,10 @@ void ASTBGameMode::BuildStore(int32 Which)
 	Box(0, -355, 160, FVector(720, 10, 320), Wall);
 	Box(0, 355, 160, FVector(720, 10, 320), Wall);
 	Box(-355, 0, 160, FVector(10, 720, 320), Wall);
-	Box(-348, 0, 110, FVector(6, 120, 220), FLinearColor(0.08f, 0.04f, 0.01f)); // Tür
-	// Budel in der Farbe vom Schild
+	Box(-348, 0, 110, FVector(6, 120, 220), FLinearColor(0.08f, 0.04f, 0.01f));
 	Box(140, 0, 52, FVector(70, 340, 100), Shop.Color);
 	Box(140, 0, 107, FVector(90, 360, 10), Wood);
-	// Regale mit Ware
+
 	const FLinearColor Stuff[] = { Shop.Color, FLinearColor(0.7f, 0.55f, 0.2f), FLinearColor(0.75f, 0.75f, 0.72f), FLinearColor(0.1f, 0.25f, 0.5f) };
 	for (const float Z : { 110.f, 180.f, 250.f })
 	{
@@ -150,17 +202,19 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	const float Oy = static_cast<float>(At.Y);
 	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 340.f, Oy - 340.f, Ox + 340.f, Oy + 340.f } };
 	const TArray<FSTBRect> Furniture = {
-		FSTBRect{ Ox + 85.f, Oy - 200.f, Ox + 340.f, Oy + 200.f },  // Budel
+		FSTBRect{ Ox + 85.f, Oy - 200.f, Ox + 340.f, Oy + 200.f },
 		FSTBRect{ Ox - 240.f, Oy - 340.f, Ox + 120.f, Oy - 285.f },
 		FSTBRect{ Ox - 240.f, Oy + 285.f, Ox + 120.f, Oy + 340.f },
 	};
 	Walker->SetHome(Floor, Furniture);
-	Walker->WalkSpeed = 380.f;
+	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
 	Walker->SetActorLocationAndRotation(At + FVector(-240.f, 0.f, 90.f), FRotator::ZeroRotator);
-	GEngine->ClearOnScreenDebugMessages();
+	SetCursor(PC, true);
+	Walker->bNoLook = true;
+
 	const int32 Keeper = Shops[Which].Keeper;
 	const TCHAR* Hello = Greet[Keeper].Lines[FMath::RandRange(0, Greet[Keeper].Num - 1)];
-	GEngine->AddOnScreenDebugMessage(6, 8.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Keeper].Name, Hello));
+	ShowSubtitle(Keeper, Hello, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
 		Audio->Say(Keeper, Hello);
@@ -171,18 +225,17 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 {
 	const FWare& Ware = Shops[Store].Wares[Item];
 	const int32 Keeper = Shops[Store].Keeper;
-	const int32 Id = Store * 3 + Item;
+	const int32 Id = Store * 5 + Item;
 	if (BoughtDay != Day)
 	{
 		BoughtDay = Day;
 		BoughtToday.Reset();
 	}
 	const int32 Bit = Ware.Effect == Stove ? 1 : Ware.Effect == Chairs ? 2 : Ware.Effect == Tap ? 4 : 0;
-	// Ein Friseurbesuch und ein Geschenk für dieselbe Person zählen nur einmal am Tag
-	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102 : -1;
-	if (Bit != 0 && (Goods & Bit) != 0)
+	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102 : Ware.Effect == CabrioRide ? 103 : -1;
+	if ((Bit != 0 && (Goods & Bit) != 0) || (Ware.Effect == BuyModernBus && bModernBus))
 	{
-		Tell(TEXT("Das hast du schon."), FColor::Yellow);
+		Tell(TEXT("Das besitzt du bereits."), FColor::Yellow);
 		return;
 	}
 	if (Once >= 0 && BoughtToday.IndexOfByPredicate([Once](int32 Had) { return Had == Once; }) != INDEX_NONE)
@@ -190,13 +243,40 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Tell(TEXT("Heute schon erledigt. Morgen wieder."), FColor::Yellow);
 		return;
 	}
-	const int32 Price = Ware.Effect == PayDebt ? FMath::Min(Ware.Price, Debt) : Ware.Price;
 	if (Ware.Effect == PayDebt && Debt <= 0)
 	{
 		Tell(TEXT("Du hast keine Schulden mehr."), FColor::Green);
 		return;
 	}
-	if (Account < Price)
+	if (Ware.Effect == SaveWithdraw && SavingsAccount <= 0)
+	{
+		Tell(TEXT("Auf deinem Sparbuch liegt aktuell kein Geld."), FColor::Yellow);
+		return;
+	}
+	if (Ware.Effect == TakeLoan)
+	{
+		const int32 Week = (Day - 1) / 6 + 1;
+		if (Ruf < 35)
+		{
+			Tell(TEXT("Frau Pichler: Ohne mindestens 35 Ruf gibt es keinen Kredit!"), FColor::Red);
+			return;
+		}
+		if (LoanWeek == Week)
+		{
+			Tell(TEXT("Frau Pichler: Diese Woche haben Sie schon einen Kredit aufgenommen."), FColor::Yellow);
+			return;
+		}
+		LoanWeek = Week;
+		Account += 1000;
+		Debt += 1150;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		SaveGame();
+		Tell(TEXT("Überbrückungskredit genehmigt: +1.000 Euro aufs Konto (Schuld +1.150 Euro)."), FColor::Green);
+		return;
+	}
+
+	const int32 Price = Ware.Effect == PayDebt ? FMath::Min(Ware.Price, Debt) : Ware.Price;
+	if (Price > 0 && Account < Price)
 	{
 		Tell(TEXT("Dafür reicht dein Konto nicht."), FColor::Red);
 		return;
@@ -204,7 +284,8 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	Account -= Price;
 	BoughtToday.Add(Once >= 0 ? Once : Id);
 	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
-	FString Done = FString::Printf(TEXT("Gekauft: %s (-%d Euro)"), Ware.Name, Price);
+	FString Done = Price > 0 ? FString::Printf(TEXT("Erledigt: %s (-%d Euro)"), Ware.Name, Price) : FString::Printf(TEXT("Erledigt: %s"), Ware.Name);
+
 	switch (Ware.Effect)
 	{
 	case Fit:
@@ -236,11 +317,47 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	case Chairs:
 	case Tap:
 		Goods |= Bit;
-		GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
+		GConfig->SetInt(*SlotSection(), TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 		break;
 	case PayDebt:
 		Debt -= Price;
+		AddRuf(Price >= 2500 ? 3 : 1);
+		Done = FString::Printf(TEXT("Sondertilgung: -%d Euro Schulden (Restschuld: %d Euro)"), Price, Debt);
+		break;
+	case SaveDeposit:
+		SavingsAccount += Price;
+		Done = FString::Printf(TEXT("1.000 Euro aufs Sparbuch eingezahlt (Guthaben: %d Euro)"), SavingsAccount);
+		break;
+	case SaveWithdraw:
+	{
+		const int32 Out = SavingsAccount;
+		Account += Out;
+		SavingsAccount = 0;
+		Done = FString::Printf(TEXT("Sparbuch abgehoben: +%d Euro aufs Konto"), Out);
+		break;
+	}
+	case BuyModernBus:
+		bModernBus = true;
+		BusHealth = 100;
+		if (ASTBBus* Bus = BusRef.Get())
+		{
+			Bus->SetModernBus(true);
+		}
+		Hearts[Mario] = FMath::Min(5, Hearts[Mario] + 1);
+		AddRuf(5);
+		AddXP(100);
+		Done = TEXT("Moderner Reisebus (14 Sitze) gekauft! Steht bereit vor dem Haus.");
+		break;
+	case OverhaulBus:
+		BusHealth = 100;
+		AddRuf(1);
+		Done = TEXT("Generalüberholung abgeschlossen: Bus-Zustand 100 %!");
+		break;
+	case CabrioRide:
+		bFit = true;
+		Hearts[Mario] = FMath::Min(5, Hearts[Mario] + 1);
+		AddRuf(2);
 		break;
 	default:
 		break;
@@ -248,7 +365,7 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	SaveGame();
 	Tell(Done, FColor::Green);
 	const TCHAR* Thanks = Figures[Keeper].Happy[FMath::RandRange(0, 1)];
-	GEngine->AddOnScreenDebugMessage(6, 8.f, FColor::Green, FString::Printf(TEXT("%s: %s"), Figures[Keeper].Name, Thanks));
+	ShowSubtitle(Keeper, Thanks, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
 		Audio->Say(Keeper, Thanks);
@@ -258,50 +375,45 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 {
 	const FShop& Shop = Shops[Store];
-	const FVector Here = Walker->GetActorLocation() - StoreAt(Store);
-	const bool bAtCounter = Here.X > -40.f && FMath::Abs(Here.Y) < 230.f;
-	const bool bAtDoor = Here.X < -250.f && FMath::Abs(Here.Y) < 130.f;
-
-	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("%s, Tag %d.   Konto: %d Euro%s"), Shop.Name, Day, Account, Store == 2 ? *FString::Printf(TEXT("   Schulden: %d Euro"), Debt) : TEXT("")));
 	if (ChatWith >= 0)
 	{
-		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT(""));
 		UpdateChat(PC, Walker->GetActorLocation());
 		return;
 	}
-	FString Prompt;
-	if (bAtCounter)
-	{
-		for (int32 i = 0; i < Shop.Count; ++i)
-		{
-			Prompt += FString::Printf(TEXT("%d: %s, %d Euro (%s)\n"), i + 1, Shop.Wares[i].Name, Shop.Wares[i].Price, Shop.Wares[i].Note);
-		}
-		Prompt += FString::Printf(TEXT("E: mit %s reden"), Figures[Shop.Keeper].Name);
-		const int32 Item = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
-		if (Item >= 0 && Item < Shop.Count)
-		{
-			BuyItem(Item, Walker);
-		}
-	}
-	else
-	{
-		Prompt = bAtDoor ? TEXT("E: hinausgehen") : TEXT("Geh zur Budel zum Einkaufen. Hinaus geht es bei der Tür hinter dir.");
-	}
-	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, Prompt);
 
-	if (!PC->WasInputKeyJustPressed(EKeys::E))
+	SetCursor(PC, true);
+	Walker->bNoLook = true;
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+	int32 Item = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : -1;
+	if (Code >= ASTBHud::StoreButton && Code < ASTBHud::StoreButton + Shop.Count)
 	{
+		Item = Code - ASTBHud::StoreButton;
+	}
+	if (Item >= 0 && Item < Shop.Count)
+	{
+		BuyItem(Item, Walker);
 		return;
 	}
-	if (bAtCounter)
+
+	if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::StoreButton + 10)
 	{
 		StartChat(Shop.Keeper, Walker->GetActorLocation());
+		return;
 	}
-	else if (bAtDoor)
+
+	const FVector Here = Walker->GetActorLocation() - StoreAt(Store);
+	const bool bAtDoor = Here.X < -250.f && FMath::Abs(Here.Y) < 130.f;
+	if (bAtDoor || Code == ASTBHud::BackButton || PC->WasInputKeyJustPressed(EKeys::Escape))
 	{
 		const float Side = Shop.Side;
 		const float DoorX = Shop.DoorX;
 		Store = -1;
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
 		GoOutside(Walker);
 		Walker->SetActorLocationAndRotation(FVector(DoorX, Side * 900.f, 90.f), FRotator(0.f, -Side * 90.f, 0.f));
 	}

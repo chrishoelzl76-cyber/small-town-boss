@@ -75,33 +75,33 @@ namespace
 
 	const FVector JailAt(-6500.f, 6500.f, 0.f);
 
-	void StoreValue(const TCHAR* Key, int32 Value)
+	void StoreValue(const FString& Sec, const TCHAR* Key, int32 Value)
 	{
-		GConfig->SetInt(TEXT("SmallTownBoss"), Key, Value, GGameUserSettingsIni);
+		GConfig->SetInt(*Sec, Key, Value, GGameUserSettingsIni);
 	}
 }
 
 void ASTBGameMode::SaveWorld()
 {
-	StoreValue(TEXT("Delikte"), Offences);
-	StoreValue(TEXT("DeliktTag"), OffenceDay);
-	StoreValue(TEXT("Bitte"), ErrandFrom);
-	StoreValue(TEXT("BittenA"), ErrandDoneLow);
-	StoreValue(TEXT("BittenB"), ErrandDoneHigh);
-	StoreValue(TEXT("Jahreszeitgewinn"), SeasonProfit);
-	StoreValue(TEXT("Steuertag"), TaxDay);
+	StoreValue(SlotSection(), TEXT("Delikte"), Offences);
+	StoreValue(SlotSection(), TEXT("DeliktTag"), OffenceDay);
+	StoreValue(SlotSection(), TEXT("Bitte"), ErrandFrom);
+	StoreValue(SlotSection(), TEXT("BittenA"), ErrandDoneLow);
+	StoreValue(SlotSection(), TEXT("BittenB"), ErrandDoneHigh);
+	StoreValue(SlotSection(), TEXT("Jahreszeitgewinn"), SeasonProfit);
+	StoreValue(SlotSection(), TEXT("Steuertag"), TaxDay);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void ASTBGameMode::LoadWorld()
 {
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Delikte"), Offences, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("DeliktTag"), OffenceDay, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Bitte"), ErrandFrom, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("BittenA"), ErrandDoneLow, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("BittenB"), ErrandDoneHigh, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Jahreszeitgewinn"), SeasonProfit, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Steuertag"), TaxDay, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Delikte"), Offences, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("DeliktTag"), OffenceDay, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Bitte"), ErrandFrom, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("BittenA"), ErrandDoneLow, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("BittenB"), ErrandDoneHigh, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Jahreszeitgewinn"), SeasonProfit, GGameUserSettingsIni);
+	GConfig->GetInt(*SlotSection(), TEXT("Steuertag"), TaxDay, GGameUserSettingsIni);
 }
 
 void ASTBGameMode::ResetWorld()
