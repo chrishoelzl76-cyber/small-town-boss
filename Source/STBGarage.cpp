@@ -4,6 +4,7 @@
 #include "STBAudio.h"
 #include "STBLines.h"
 #include "STBShapes.h"
+#include "STBHud.h"
 #include "STBWalker.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
@@ -382,6 +383,40 @@ void ASTBGameMode::StartGarageShift()
 
 // ------------------------------------------------------------------ Am Steuer
 
+bool ASTBGameMode::IsGarageTruck() const
+{
+	const ASTBWalker* W = HomeWalker.Get();
+	return W && W->bTruck;
+}
+
+void ASTBGameMode::GetGarageHudInfo(FString& OutSummary, FString& OutLifts, float& OutWorkPct, FString& OutWorkName, int32& OutTowSeconds) const
+{
+	OutSummary = FString::Printf(TEXT("Werkstatt  |  Autos: %d/%d (fertig %d, verloren %d)  |  Kassa: %d €  |  In der Hand: %s"),
+		JobsCome, JobsTotal, JobsDone, JobsLost, Money, Hand >= 0 ? Faults[Hand].Part : TEXT("nichts"));
+
+	OutLifts.Reset();
+	OutWorkPct = -1.f;
+	OutWorkName.Reset();
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FSTBLift& Lift = Lifts[i];
+		const FString What = Lift.State == 0 ? FString(TEXT("frei"))
+			: Lift.State == -1 ? FString(TEXT("freigehalten (Abschleppwagen)"))
+			: Lift.State == 2 ? FString(TEXT("fertig, will zahlen"))
+			: Lift.bOwn ? FString(TEXT("dein eigener Bus"))
+			: FString::Printf(TEXT("%s (%d s)"), Lift.bFound ? Faults[Lift.Fault].Found : TEXT("Fehler suchen"), FMath::Max(0, FMath::CeilToInt(Lift.Left)));
+		OutLifts += FString::Printf(TEXT("Bühne %d: %s"), i + 1, *What);
+		if (i == 0) { OutLifts += TEXT("   |   "); }
+
+		if (Lift.State == 1 && Hand >= 0 && Hand == Lift.Fault && Faults[Lift.Fault].Grips == 0 && Lift.Level > 0.f)
+		{
+			OutWorkPct = FMath::Clamp(Lift.Level / 100.f, 0.f, 1.f);
+			OutWorkName = Faults[Lift.Fault].Work;
+		}
+	}
+	OutTowSeconds = (Tow == 1) ? FMath::Max(0, FMath::CeilToInt((Craft(2, 3) ? 150.f : 90.f) - TowTime)) : 0;
+}
+
 void ASTBGameMode::UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker)
 {
 	const FVector Here = Walker->GetActorLocation();
@@ -410,7 +445,7 @@ void ASTBGameMode::UpdateDriving(float DeltaSeconds, APlayerController* PC, ASTB
 	GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("ABSCHLEPPWAGEN   %s: %d m %s (grüner Turm)   W Gas, S Bremse/zurück, A/D lenken   %d km/h"),
 		Tow == 2 ? *FString::Printf(TEXT("Zum Liegengebliebenen %s"), Spot.Name) : TEXT("Zurück zur Werkstatt"), FMath::RoundToInt(Distance / 100.f), Way, FMath::RoundToInt(FMath::Abs(Walker->TruckSpeed) * 0.036f)));
 	const bool bThere = Distance < 650.f && FMath::Abs(Walker->TruckSpeed) < 150.f;
-	GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, !bThere ? TEXT("") : Tow == 2 ? TEXT("E: Auto aufladen") : TEXT("E: in der Werkstatt abladen"));
+	SetPrompt(!bThere ? TEXT("W Gas  |  S Bremse/Rückwärts  |  A/D Lenken") : Tow == 2 ? TEXT("E: Auto aufladen") : TEXT("E: in der Werkstatt abladen"));
 	if (!bThere || !PC->WasInputKeyJustPressed(EKeys::E))
 	{
 		return;
@@ -478,8 +513,14 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		const bool bOwnUp = Lifts[0].bOwn;
 		if (ChatWith < 0 && !bOwnUp)
 		{
-			GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, TEXT("WERKSTATT\n\nAuto kommt, Kundschaft klagt. Du suchst den Fehler (E vorne, seitlich, hinten),\nholst das Teil aus dem Lager, reparierst und kassierst.\nWenn das Telefon läutet, holst du den Schlüssel beim Tor und schleppst ab.\n\nENTER: aufsperren        B: deinen eigenen Bus warten        Zum Tor und E: wieder gehen"), true, FVector2D(1.3f, 1.3f));
-			if (PC->WasInputKeyJustPressed(EKeys::B))
+			SetCursor(PC, true);
+			Walker->bNoLook = true;
+			float MouseX = 0.f;
+			float MouseY = 0.f;
+			const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+			const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+			if (PC->WasInputKeyJustPressed(EKeys::B) || Code == ASTBHud::PCButton)
 			{
 				if (BusHealth >= 100)
 				{
@@ -487,17 +528,28 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 				}
 				else
 				{
+					SetCursor(PC, false);
+					Walker->bNoLook = false;
 					OwnBusArrives(0);
-					GEngine->ClearOnScreenDebugMessages();
 					return;
 				}
 			}
+			if (PC->WasInputKeyJustPressed(EKeys::Enter) || Code == ASTBHud::ContinueButton)
+			{
+				SetCursor(PC, false);
+				Walker->bNoLook = false;
+				StartGarageShift();
+				return;
+			}
+			if (Code == ASTBHud::BackButton)
+			{
+				SetCursor(PC, false);
+				Walker->bNoLook = false;
+				LeaveGarage(PC, Walker);
+				return;
+			}
 		}
-		if (bOwnUp)
-		{
-			GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Dein Bus: %s   In der Hand: %s      ENTER: Werkstatt aufsperren"), Lifts[0].bFound ? Faults[Lifts[0].Fault].Found : TEXT("Fehler suchen (E vorne, seitlich, hinten)"), Hand >= 0 ? Faults[Hand].Part : TEXT("nichts")));
-		}
-		if (ChatWith < 0 && PC->WasInputKeyJustPressed(EKeys::Enter))
+		if (bOwnUp && PC->WasInputKeyJustPressed(EKeys::Enter))
 		{
 			StartGarageShift();
 			return;
@@ -651,7 +703,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		const TCHAR* Where = Side == 0 ? TEXT("Motorhaube") : Side == 1 ? TEXT("Rad und Bremse") : TEXT("Auspuff");
 		if (Lift.State == 2)
 		{
-			GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT("E: kassieren (dann mit der Maus)"));
+			SetPrompt(TEXT("E: kassieren (dann mit der Maus)"));
 			if (PayLift != Index && PC->WasInputKeyJustPressed(EKeys::E))
 			{
 				const int32 Price = Faults[Lift.Fault].Price * (Lift.bBus ? 200 : 100);
@@ -677,7 +729,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			bool bFinished = false;
 			if (Grips > 0)
 			{
-				GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E: %s  (%d von %d)"), Fault.Work, Lift.Done, Grips));
+				SetPrompt(FString::Printf(TEXT("E: %s  (%d von %d)"), Fault.Work, Lift.Done, Grips));
 				if (PC->WasInputKeyJustPressed(EKeys::E))
 				{
 					++Lift.Done;
@@ -710,7 +762,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 				{
 					Bar += i < static_cast<int32>(Lift.Level / 5.f) ? TEXT("#") : i >= 15 ? TEXT("=") : TEXT(".");
 				}
-				GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E halten: %s. Im Bereich === loslassen.   [%s]"), Fault.Work, *Bar));
+				SetPrompt(FString::Printf(TEXT("E halten: %s (im grünen Bereich loslassen)"), Fault.Work));
 			}
 			if (bFinished && Lift.bOwn)
 			{
@@ -733,7 +785,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 			}
 			return;
 		}
-		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, FString::Printf(TEXT("E: %s prüfen"), Where));
+		SetPrompt(FString::Printf(TEXT("E: %s prüfen"), Where));
 		if (PC->WasInputKeyJustPressed(EKeys::E))
 		{
 			if (Side == Fault.Spot)
@@ -752,7 +804,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 
 	if (Target == 6 && (bGarageOpen || Lifts[0].bOwn))
 	{
-		GEngine->AddOnScreenDebugMessage(3, 0.f, FColor::White, TEXT("LAGER:  1 Reifen (35)   2 Bremsbeläge (40)   3 Batterie (45)   4 Motoröl (12)   5 Auspuff (40)   E: zurücklegen"));
+		SetPrompt(TEXT("LAGER:  1 Reifen (35)  |  2 Bremsbeläge (40)  |  3 Batterie (45)  |  4 Motoröl (12)  |  5 Auspuff (40)  |  E: zurücklegen"));
 		const int32 Take = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : -1;
 		if (Take >= 0 && Take != Hand)
 		{

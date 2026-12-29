@@ -1,7 +1,8 @@
-// Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch.
+// Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch, Dorf-Register.
 #include "STBGameMode.h"
 #include "STBHud.h"
 #include "STBAudio.h"
+#include "STBDialog.h"
 #include "STBLines.h"
 #include "STBBus.h"
 #include "STBShapes.h"
@@ -112,6 +113,7 @@ namespace
 		{ TEXT("BAUMARKT"), 6800.f, -1.f, FLinearColor(0.7f, 0.3f, 0.0f) },
 		{ TEXT("TANKSTELLE"), 8400.f, 1.f, FLinearColor(0.02f, 0.18f, 0.5f) },
 		{ TEXT("WERKSTATT"), 10000.f, 1.f, FLinearColor(0.12f, 0.12f, 0.14f) },
+		{ TEXT("AUTOHAUS"), 8400.f, -1.f, FLinearColor(0.02f, 0.25f, 0.3f) },
 	};
 
 	struct FTownPerson
@@ -170,7 +172,66 @@ namespace
 	}
 }
 
-// ------------------------------------------------------------------ HUD-Helfer
+// ------------------------------------------------------------------ Speicherplätze (3 Slots)
+
+FString ASTBGameMode::SlotFile(int32 Slot) const
+{
+	return FPaths::Combine(FPaths::ProjectSavedDir(), FString::Printf(TEXT("Spielstand_%d.txt"), FMath::Clamp(Slot, 0, 2) + 1));
+}
+
+void ASTBGameMode::MigrateLegacySave()
+{
+	const FString LegacyPath = FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Spielstand.txt"));
+	const FString Slot1Path = SlotFile(0);
+	FString Data;
+	if (!FFileHelper::LoadFileToString(Data, *Slot1Path) && FFileHelper::LoadFileToString(Data, *LegacyPath))
+	{
+		FFileHelper::SaveStringToFile(Data, *Slot1Path);
+		const TCHAR* Keys[] = {
+			TEXT("Branche"), TEXT("Wochenmenue"), TEXT("MenueWoche"), TEXT("Anschaffungen"),
+			TEXT("BusZustand"), TEXT("Szenen"), TEXT("Antworten"), TEXT("Ereignis"),
+			TEXT("Gestern"), TEXT("Erfahrung"), TEXT("Faehigkeiten"), TEXT("NotizbuchBonus"),
+			TEXT("Haus"), TEXT("HausWand"), TEXT("HausDach"), TEXT("Partner"),
+			TEXT("Beziehung"), TEXT("LiebeTag"), TEXT("BabyTag"),
+			TEXT("Delikte"), TEXT("DeliktTag"), TEXT("Bitte"), TEXT("BittenA"),
+			TEXT("BittenB"), TEXT("Jahreszeitgewinn"), TEXT("Steuertag"), TEXT("Ausbau")
+		};
+		for (const TCHAR* Key : Keys)
+		{
+			int32 Val = 0;
+			if (GConfig->GetInt(TEXT("SmallTownBoss"), Key, Val, GGameUserSettingsIni))
+			{
+				GConfig->SetInt(TEXT("SmallTownBoss_Slot0"), Key, Val, GGameUserSettingsIni);
+			}
+		}
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void ASTBGameMode::GetSlotSummary(int32 Slot, bool& bOutExists, int32& OutDay, int32& OutStory, int32& OutAccount) const
+{
+	bOutExists = false;
+	OutDay = 1;
+	OutStory = 0;
+	OutAccount = 0;
+	FString Data;
+	if (!FFileHelper::LoadFileToString(Data, *SlotFile(Slot)))
+	{
+		return;
+	}
+	TArray<FString> Fields;
+	Data.ParseIntoArray(Fields, TEXT(";"), true);
+	if (Fields.Num() < 7 || FCString::Atoi(*Fields[0]) != 2)
+	{
+		return;
+	}
+	bOutExists = true;
+	OutDay = FMath::Max(1, FCString::Atoi(*Fields[1]));
+	OutAccount = FCString::Atoi(*Fields[2]);
+	OutStory = FMath::Clamp(FCString::Atoi(*Fields[6]), 0, 2);
+}
+
+// ------------------------------------------------------------------ HUD-Helfer & Status
 
 FString ASTBGameMode::GetSeasonName() const
 {
@@ -184,8 +245,9 @@ FString ASTBGameMode::GetStatusLine() const
 	{
 		const ASTBBus* Bus = BusRef.Get();
 		const int32 Kmh = Bus ? FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f) : 0;
-		return FString::Printf(TEXT("%s (%s)   |   Fahrgäste: %d/10   |   Kassa: %d €   |   %d km/h"),
-			Routes[Route].Name, *ClockText(ShiftSeconds), Riders.Num(), Money, Kmh);
+		const int32 MaxS = Bus ? Bus->ActiveSeatCount() : 10;
+		return FString::Printf(TEXT("%s (%s)   |   Fahrgäste: %d/%d   |   Kassa: %d €   |   %d km/h"),
+			Routes[Route].Name, *ClockText(ShiftSeconds), Riders.Num(), MaxS, Money, Kmh);
 	}
 	if (bInn)
 	{
@@ -199,28 +261,206 @@ FString ASTBGameMode::GetStatusLine() const
 			? FString::Printf(TEXT("Werkstatt   |   Autos: %d/%d (fertig %d)   |   Kassa: %d €"), JobsCome, JobsTotal, JobsDone, Money)
 			: TEXT("Werkstatt (geschlossen)");
 	}
-	return FString::Printf(TEXT("Bad Radau   |   %s   |   Bus-Zustand: %d %%"),
-		Branch == 1 ? TEXT("Wirt") : Branch == 2 ? TEXT("Werkstatt-Chef") : TEXT("Bus-Unternehmer"), BusHealth);
+	const FString BusTag = bModernBus ? FString::Printf(TEXT("Reisebus (14 Sitze, %d %%)"), BusHealth) : FString::Printf(TEXT("Bus (%d %%)"), BusHealth);
+	const FString SavTag = SavingsAccount > 0 ? FString::Printf(TEXT("   |   Sparbuch: %d €"), SavingsAccount) : FString();
+	return FString::Printf(TEXT("Slot %d  |  %s  |  %s%s"),
+		SaveSlot + 1, Branch == 1 ? TEXT("Wirt") : Branch == 2 ? TEXT("Werkstatt-Chef") : TEXT("Bus & Taxi"), *BusTag, *SavTag);
 }
 
 bool ASTBGameMode::GetCompassInfo(FString& OutLabel, float& OutAngleDeg, int32& OutMeters) const
 {
-	if (!bHasGoal)
-	{
-		return false;
-	}
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	if (!Pawn)
 	{
 		return false;
 	}
-	const FVector Delta = ActiveGoal - Pawn->GetActorLocation();
+	FVector TargetLoc = ActiveGoal;
+	FString Label = ActiveGoalName;
+	bool bActive = bHasGoal;
+
+	// Während der Bus-Schicht: aktiver Taxi-Fahrgast (Abholung/Ziel) hat Vorrang, sobald Route fertig oder näher
+	if (Phase == 1 && (TaxiStage == 2 || TaxiStage == 3))
+	{
+		const int32 StopIdx = TaxiStage == 2 ? TaxiFromStop : TaxiToStop;
+		if (Stops.IsValidIndex(StopIdx))
+		{
+			if (!bActive || TaxiStage == 3)
+			{
+				TargetLoc = Stops[StopIdx].Location;
+				Label = TaxiStage == 2
+					? FString::Printf(TEXT("Taxi-Abholung: %s"), *Stops[StopIdx].Name)
+					: FString::Printf(TEXT("Taxi-Ziel: %s"), *Stops[StopIdx].Name);
+				bActive = true;
+			}
+		}
+	}
+	if (!bActive)
+	{
+		return false;
+	}
+	const FVector Delta = TargetLoc - Pawn->GetActorLocation();
 	OutMeters = FMath::RoundToInt(static_cast<float>(Delta.Size2D()) / 100.f);
 	const float TargetYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Delta.Y, Delta.X)));
 	OutAngleDeg = FMath::UnwindDegrees(TargetYaw - static_cast<float>(Pawn->GetActorRotation().Yaw));
-	OutLabel = ActiveGoalName;
+	OutLabel = Label;
 	return true;
+}
+
+bool ASTBGameMode::IsBusOnFoot() const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	return PC && Cast<ASTBWalker>(PC->GetPawn()) != nullptr;
+}
+
+FString ASTBGameMode::GetShiftHeader() const
+{
+	const FShiftRoute& Today = Routes[Route];
+	const int32 Minutes = Today.StartHour * 60 + static_cast<int32>(ShiftSeconds * MinutesPerSecond);
+	const int32 Hour = (Minutes / 60) % 24;
+	return FString::Printf(TEXT("%s  —  Tag %d, %02d:%02d Uhr  (%d / %d Halte)"),
+		Today.Name, Day, Hour, Minutes % 60, Progress, Today.Count);
+}
+
+FString ASTBGameMode::GetShiftNextStop(FLinearColor& OutColor) const
+{
+	const FShiftRoute& Today = Routes[Route];
+	if (Progress >= Today.Count)
+	{
+		OutColor = FLinearColor(0.35f, 1.f, 0.45f);
+		return TEXT("Alle Halte geschafft! Anhalten und ENTER für Feierabend drücken.");
+	}
+	const FSTBStop& Stop = Stops[Today.Stops[Progress]];
+	const ASTBBus* Bus = BusRef.Get();
+	const int32 Meters = Bus ? FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Bus->GetActorLocation(), Stop.Location)) / 100.f) : 0;
+	const float Left = Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused - ShiftSeconds : 0.f;
+	const FString Due = ClockText(Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused : 0.f);
+	const int32 Gap = FMath::RoundToInt(FMath::Abs(Left) * MinutesPerSecond);
+	OutColor = Left < 0.f ? FLinearColor(1.f, 0.35f, 0.3f) : Left < 8.f ? FLinearColor(1.f, 0.85f, 0.2f) : FLinearColor(0.35f, 1.f, 0.45f);
+	return FString::Printf(TEXT("Nächster Halt: %s (%d m)  |  Plan %s (%s %d min)"),
+		*Stop.Name, Meters, *Due, Left < 0.f ? TEXT("zu spät seit") : TEXT("noch"), Gap);
+}
+
+FString ASTBGameMode::GetShiftAlert() const
+{
+	if (const ASTBBus* Bus = BusRef.Get())
+	{
+		if (Bus->IsBroken())
+		{
+			return TEXT("PANNE! Nur Notlauf — zur Werkstatt (-X) oder anhalten + T (Abschleppen, 30 €)");
+		}
+	}
+	if (LateTime > 0.f)
+	{
+		return FString::Printf(TEXT("NACHZÜGLER läuft noch (%d s) — Tür offen lassen!"), FMath::CeilToInt(LateTime));
+	}
+	if (BellTime > 0.f)
+	{
+		const int32 Who = RiderById(BellId);
+		const TCHAR* Name = Who != INDEX_NONE ? Figures[Riders[Who].Figure].Name : TEXT("Fahrgast");
+		return FString::Printf(TEXT("HALTEWUNSCH: %s will raus! Anhalten & Tür öffnen (%d s)"), Name, FMath::CeilToInt(BellTime));
+	}
+	if (Piles.Num() > 0)
+	{
+		return FString::Printf(TEXT("GOASS-HAUFEN im Bus: %d! Anhalten, G (aufstehen), hingehen, 3x E putzen."), Piles.Num());
+	}
+	if (HenId >= 0)
+	{
+		return TEXT("DIE HENNE IST LOS! Anhalten, G (aufstehen) und fangen (E).");
+	}
+	if (TeethId >= 0)
+	{
+		return TEXT("GEBISS IM GANG! Anhalten, G (aufstehen) und aufheben (E).");
+	}
+	return FString();
+}
+
+int32 ASTBGameMode::GetBusChoiceMode() const
+{
+	if (DrunkTime > 0.f && RiderById(DrunkId) != INDEX_NONE)
+	{
+		return 1;
+	}
+	if (ControlTime > 0.f && RiderAt(ControlSeat) != INDEX_NONE && Riders[RiderAt(ControlSeat)].Ticket == 2)
+	{
+		return 2;
+	}
+	if ((DlgStep == 1 || DlgStep == 3) && RiderById(DlgId) != INDEX_NONE)
+	{
+		return 3;
+	}
+	if (ChoiceTime > 0.f && RiderAt(ChoiceSeat) != INDEX_NONE)
+	{
+		return 4;
+	}
+	return 0;
+}
+
+FString ASTBGameMode::GetBusChoiceTitle() const
+{
+	const int32 Mode = GetBusChoiceMode();
+	if (Mode == 1)
+	{
+		const int32 Who = RiderById(DrunkId);
+		return FString::Printf(TEXT("%s: \"Do wohn i! Lass mi raus!\""), Figures[Riders[Who].Figure].Name);
+	}
+	if (Mode == 2)
+	{
+		const int32 Caught = RiderAt(ControlSeat);
+		return FString::Printf(TEXT("%s fährt ohne Fahrschein!"), Figures[Riders[Caught].Figure].Name);
+	}
+	if (Mode == 3)
+	{
+		const int32 Who = RiderById(DlgId);
+		return FString::Printf(TEXT("%s wartet auf deine Antwort:"), Figures[Riders[Who].Figure].Name);
+	}
+	if (Mode == 4)
+	{
+		const int32 Partner = RiderAt(ChoiceSeat);
+		const int32 Fig = Riders[Partner].Figure;
+		return FString::Printf(TEXT("%s  (Freundschaft %d/5)"), Figures[Fig].Name, Hearts[Fig]);
+	}
+	return FString();
+}
+
+void ASTBGameMode::GetBusChoiceOptions(TArray<FString>& OutOptions) const
+{
+	const int32 Mode = GetBusChoiceMode();
+	if (Mode == 1)
+	{
+		OutOptions.Add(TEXT("1   Rauslassen (anhalten und Tür öffnen)"));
+		OutOptions.Add(TEXT("2   Gut zureden (weiterfahren)"));
+	}
+	else if (Mode == 2)
+	{
+		OutOptions.Add(TEXT("1   20 Euro Strafe kassieren"));
+		OutOptions.Add(TEXT("2   An der nächsten Haltestelle rauswerfen"));
+		OutOptions.Add(TEXT("3   Einmal durchgehen lassen"));
+	}
+	else if (Mode == 3)
+	{
+		const STBDialog::FTalk& Talk = STBDialog::Talks[DlgIndex];
+		if (DlgStep == 1)
+		{
+			OutOptions.Add(FString::Printf(TEXT("1   %s"), Talk.Mine[0]));
+			OutOptions.Add(FString::Printf(TEXT("2   %s"), Talk.Mine[1]));
+			OutOptions.Add(FString::Printf(TEXT("3   %s"), Talk.Mine[2]));
+		}
+		else
+		{
+			OutOptions.Add(FString::Printf(TEXT("1   %s"), Talk.Mine2[0]));
+			OutOptions.Add(FString::Printf(TEXT("2   %s"), Talk.Mine2[1]));
+		}
+	}
+	else if (Mode == 4)
+	{
+		const int32 Partner = RiderAt(ChoiceSeat);
+		const bool bChild = Figures[Riders[Partner].Figure].bChild;
+		OutOptions.Add(TEXT("1   Wie geht's?"));
+		OutOptions.Add(TEXT("2   Was gibt's Neues?"));
+		OutOptions.Add(TEXT("3   Erzähl mir was von dir"));
+		OutOptions.Add(bChild ? TEXT("4   Ab in die erste Reihe!") : TEXT("4   Frecher Spruch"));
+	}
 }
 
 void ASTBGameMode::GetPCRoutes(TArray<FString>& OutNames, TArray<FString>& OutInfos, TArray<int32>& OutPays) const
@@ -261,6 +501,55 @@ FString ASTBGameMode::GetNotebookText() const
 	return Out;
 }
 
+void ASTBGameMode::GetRegisterEntries(TArray<FString>& OutNames, TArray<int32>& OutHearts, TArray<FString>& OutStatus, TArray<FString>& OutErrandStatus) const
+{
+	const TCHAR* const StageNames[] = { TEXT(""), TEXT("Date"), TEXT("Paar"), TEXT("Wohnt bei dir"), TEXT("Verheiratet") };
+	for (int32 Fig = 0; Fig < FigureCount; ++Fig)
+	{
+		if (Fig == Guest || Fig == Thief)
+		{
+			continue;
+		}
+		OutNames.Add(Figures[Fig].Name);
+		OutHearts.Add(Hearts.IsValidIndex(Fig) ? Hearts[Fig] : 0);
+
+		FString Rel;
+		if (LovePartner == Fig && LoveStage >= 1 && LoveStage <= 4)
+		{
+			Rel = StageNames[LoveStage];
+			if (BabyDay > 0 && Day >= BabyDay)
+			{
+				Rel += TEXT(" + Baby");
+			}
+		}
+		else if (Fig == Monika) { Rel = TEXT("Mama"); }
+		else if (Fig == Josef) { Rel = TEXT("Papa"); }
+		else if (Fig == Resi) { Rel = TEXT("Oma"); }
+		else if (Figures[Fig].bChild) { Rel = TEXT("Kind"); }
+		else { Rel = TEXT("Dorfbewohner"); }
+		OutStatus.Add(Rel);
+
+		FString Err;
+		if (ErrandFrom == Fig)
+		{
+			Err = TEXT("Bitte aktiv!");
+		}
+		else
+		{
+			const bool bDone = Fig < 16 ? (ErrandDoneLow & (1 << Fig)) != 0 : (ErrandDoneHigh & (1 << (Fig - 16))) != 0;
+			if (bDone)
+			{
+				Err = TEXT("Erledigt");
+			}
+			else if (!ErrandOption(Fig).IsEmpty())
+			{
+				Err = Hearts[Fig] >= 3 ? TEXT("Bitte bereit") : TEXT("Ab 3 Herzen");
+			}
+		}
+		OutErrandStatus.Add(Err);
+	}
+}
+
 // ------------------------------------------------------------------ Speichern & Laden
 
 void ASTBGameMode::SaveGame() const
@@ -270,20 +559,33 @@ void ASTBGameMode::SaveGame() const
 	{
 		Data += FString::Printf(TEXT(";%d"), Hearts[i]);
 	}
-	FFileHelper::SaveStringToFile(Data, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Spielstand.txt")));
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("BusZustand"), BusHealth, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Szenen"), StoryDone, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
-	GConfig->SetBool(TEXT("SmallTownBoss"), TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
+	FFileHelper::SaveStringToFile(Data, *SlotFile(SaveSlot));
+	const FString Sec = SlotSection();
+	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("LetzterSlot"), SaveSlot, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("BusZustand"), BusHealth, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Szenen"), StoryDone, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("ModernBus"), bModernBus, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Sparbuch"), SavingsAccount, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
 void ASTBGameMode::LoadGame()
 {
+	bHaveSave = false;
+	for (int32 s = 0; s < 3; ++s)
+	{
+		bool bEx = false; int32 D = 0, St = 0, Ac = 0;
+		GetSlotSummary(s, bEx, D, St, Ac);
+		if (bEx) { bHaveSave = true; }
+	}
+
 	FString Data;
-	if (!FFileHelper::LoadFileToString(Data, *FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("Spielstand.txt"))))
+	if (!FFileHelper::LoadFileToString(Data, *SlotFile(SaveSlot)))
 	{
 		return;
 	}
@@ -291,23 +593,31 @@ void ASTBGameMode::LoadGame()
 	Data.ParseIntoArray(Fields, TEXT(";"), true);
 	if (Fields.Num() < 7 || FCString::Atoi(*Fields[0]) != 2)
 	{
-		return; // alter Teststand: neu beginnen
+		return;
 	}
-	bHaveSave = true;
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Branche"), Branch, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Wochenmenue"), WeekMenuId, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
+	const FString Sec = SlotSection();
+	GConfig->GetInt(*Sec, TEXT("Branche"), Branch, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Wochenmenue"), WeekMenuId, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
 	WeekMenuId = FMath::Clamp(WeekMenuId, 0, 2);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("BusZustand"), BusHealth, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Szenen"), StoryDone, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
-	GConfig->GetBool(TEXT("SmallTownBoss"), TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("BusZustand"), BusHealth, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Szenen"), StoryDone, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Antworten"), StoryChoice, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Ereignis"), DayEvent, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Erfahrung"), XP, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
+	bModernBus = false;
+	GConfig->GetBool(*Sec, TEXT("ModernBus"), bModernBus, GGameUserSettingsIni);
+	SavingsAccount = 0;
+	GConfig->GetInt(*Sec, TEXT("Sparbuch"), SavingsAccount, GGameUserSettingsIni);
+	LoanWeek = 0;
+	GConfig->GetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
+
 	int32 Packed = 0;
-	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
 	SkillLevel[0] = FMath::Clamp(Packed % 10, 0, 5);
 	SkillLevel[1] = FMath::Clamp(Packed / 10 % 10, 0, 5);
 	SkillLevel[2] = FMath::Clamp(Packed / 100 % 10, 0, 5);
@@ -321,6 +631,10 @@ void ASTBGameMode::LoadGame()
 	for (int32 i = 0; i < Hearts.Num() && i + 7 < Fields.Num(); ++i)
 	{
 		Hearts[i] = FCString::Atoi(*Fields[i + 7]);
+	}
+	if (ASTBBus* Bus = BusRef.Get())
+	{
+		Bus->SetModernBus(bModernBus);
 	}
 	LoadLife();
 	LoadWorld();
@@ -340,11 +654,16 @@ void ASTBGameMode::NewGame()
 	bSkillMenu = false;
 	SaveSkills();
 	XP = 0;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
+	const FString Sec = SlotSection();
+	GConfig->SetInt(*Sec, TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	Upgrades = 0;
 	Goods = 0;
 	bFit = false;
+	bModernBus = false;
+	SavingsAccount = 0;
+	LoanWeek = 0;
 	bNotebook = false;
+	bRegister = false;
 	bNotebookRewarded = false;
 	BoughtDay = 0;
 	BusHealth = 100;
@@ -352,12 +671,16 @@ void ASTBGameMode::NewGame()
 	StoryChoice = 0;
 	DayEvent = 0;
 	LastProfit = 0;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Anschaffungen"), Goods, GGameUserSettingsIni);
 	MenuWeek = 0;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("MenueWoche"), MenuWeek, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
-	// Startwerte je Geschichte (Tab "Zahlen")
+	if (ASTBBus* Bus = BusRef.Get())
+	{
+		Bus->SetModernBus(false);
+	}
+	// Startwerte je Geschichte
 	Day = 1;
 	Account = StoryId == 0 ? 500 : StoryId == 1 ? 200 : 500000;
 	Debt = StoryId == 0 ? 80000 : 0;
@@ -379,7 +702,6 @@ void ASTBGameMode::BuildStreetLife()
 	UWorld* World = GetWorld();
 	for (const FTownPlace& Place : Places)
 	{
-		// Tafel und Vordach am Haus, Schrift zur Straße
 		const float Y = Place.Side * 1040.f;
 		STBShapes::Box(World, FVector(Place.X, Y, 330.f), FVector(620, 20, 130), Place.Color, false);
 		STBShapes::Box(World, FVector(Place.X, Y - Place.Side * 40.f, 240.f), FVector(700, 90, 14), Place.Color, false);
@@ -402,7 +724,6 @@ void ASTBGameMode::BuildStreetLife()
 	for (const FTownPerson& Person : Townsfolk)
 	{
 		const float Facing = Person.Y > 0.f ? -1.f : 1.f;
-		// jeder Zweite geht ein Stück weiter vorne, damit sie aneinander vorbeikommen
 		FSTBStroll Stroll;
 		Stroll.Pos = FVector(Person.X, Person.Y + (TownStroll.Num() % 2) * Facing * 90.f, -5.f);
 		Stroll.Target = Person.X;
@@ -414,7 +735,6 @@ void ASTBGameMode::BuildStreetLife()
 	}
 }
 
-// Wer bei dir eingezogen ist, steht nicht mehr auf der Straße
 void ASTBGameMode::RefreshPeople()
 {
 	for (int32 i = 0; i < TownAway.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
@@ -441,7 +761,6 @@ void ASTBGameMode::RefreshPeople()
 	}
 }
 
-// Die Leute gehen auf ihrem Gehsteig auf und ab. Kommst du näher oder reden sie, bleiben sie stehen.
 void ASTBGameMode::MoveTown(float DeltaSeconds)
 {
 	if (GetWorld()->IsPaused())
@@ -471,7 +790,6 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		Stroll.Wave -= DeltaSeconds;
 		Stroll.Angry -= DeltaSeconds;
 		Stroll.Calm -= DeltaSeconds;
-		// wer dich kommen sieht, winkt (nicht dauernd)
 		if (Stroll.Calm <= 0.f && Stroll.Angry <= 0.f && FVector::Dist2D(Player, Pos) < 550.f)
 		{
 			Stroll.Wave = 2.5f;
@@ -485,14 +803,14 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		}
 		else if (bNear || ChatWith == Person.Figure || Speaking == Person.Figure)
 		{
-			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw); // schaut dich an
+			Yaw = static_cast<float>((Player - Pos).Rotation().Yaw);
 		}
 		else if (Stroll.Wait > 0.f)
 		{
 			Stroll.Wait -= DeltaSeconds;
-			Yaw = Person.Y > 0.f ? -90.f : 90.f; // zur Straße
+			Yaw = Person.Y > 0.f ? -90.f : 90.f;
 		}
-		else if (!Puppet->bModel || Puppet->Walk.IsValid()) // ein Modell ohne Gehbewegung würde nur rutschen
+		else if (!Puppet->bModel || Puppet->Walk.IsValid())
 		{
 			const float Left = Stroll.Target - static_cast<float>(Pos.X);
 			const float Step = 100.f * DeltaSeconds;
@@ -512,7 +830,6 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		PosePuppet(*Puppet, Pos, Yaw, Motion);
 		if (AActor* Arm = Puppet->Arm.Get())
 		{
-			// Klotzfiguren heben den Arm: winken seitlich, schimpfen mit der Faust nach vorne
 			const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
 			const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
 			const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
@@ -520,7 +837,6 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		}
 		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
 		{
-			// das Schild dreht sich zu dir
 			TownNames[i]->SetActorLocationAndRotation(FVector(Pos.X, Pos.Y, 215.f), FRotator(0.f, static_cast<float>((Player - Pos).Rotation().Yaw), 0.f));
 		}
 	}
@@ -534,7 +850,7 @@ void ASTBGameMode::UpsetPerson(int32 Figure)
 		{
 			TownStroll[i].Angry = 4.f;
 			TownStroll[i].Wave = 0.f;
-			TownStroll[i].Calm = 60.f; // Beleidigte winken eine Weile nicht
+			TownStroll[i].Calm = 60.f;
 		}
 	}
 }
@@ -564,8 +880,8 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	bAtPC = false;
 	bShop = false;
 	bNotebook = false;
+	bRegister = false;
 	ChatWith = -1;
-	GEngine->ClearOnScreenDebugMessages();
 	bBuildMenu = false;
 	SetTownWalls(Walker);
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
@@ -574,7 +890,6 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 
 void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
 {
-	// Neu aufstellen wie beim Aufwachen, die gewählte Route bleibt
 	const int32 Keep = PlannedRoute;
 	EnterRoom(PC, Bus);
 	PlannedRoute = Keep;
@@ -582,13 +897,11 @@ void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
 
 void ASTBGameMode::UpdateSetup(APlayerController* PC)
 {
-	// Während der Auswahl bleibt die Figur stehen, die Maus ist sichtbar
 	SetCursor(PC, true);
 	if (ASTBWalker* Walker = HomeWalker.Get())
 	{
 		Walker->bFrozen = true;
 	}
-	GEngine->ClearOnScreenDebugMessages();
 
 	int32 Choice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : -1;
 	float MouseX = 0.f;
@@ -603,7 +916,6 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 	{
 		return;
 	}
-	UE_LOG(LogTemp, Display, TEXT("STB: Auswahl Schritt %d, Antwort %d"), SetupStep, Choice);
 	if (SetupStep == 0 && Choice < 2)
 	{
 		bFahrerin = Choice == 0;
@@ -619,11 +931,9 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 	else if (SetupStep == 2)
 	{
 		Branch = Choice;
-		GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Branche"), Branch, GGameUserSettingsIni);
+		GConfig->SetInt(*SlotSection(), TEXT("Branche"), Branch, GGameUserSettingsIni);
 		NewGame();
-		// Gleich weiter zum Film; den ersten Punkt vergibt man später mit Umschalt+F
 		SetCursor(PC, false);
-		GEngine->ClearOnScreenDebugMessages();
 		StartFilm(PC);
 	}
 }
@@ -643,14 +953,13 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
 	}
 
-	// Was ist in Reichweite?
 	FString Prompt;
 	int32 Person = INDEX_NONE;
 	int32 Place = INDEX_NONE;
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 600.f;
 	if (bAtBus != Bus->IsDoorOpen())
 	{
-		Bus->ToggleDoor(); // die Tür schwingt auf, wenn du davorstehst
+		Bus->ToggleDoor();
 		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.6f); }
 	}
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
@@ -668,7 +977,6 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 			Place = i;
 		}
 	}
-	// näher an der Ladentür als an der Person? Dann gilt die Tür.
 	if (Person != INDEX_NONE && Place != INDEX_NONE && FVector::Dist2D(Here, FVector(Places[Place].X, Places[Place].Side * 960.f, 90.f)) < FVector::Dist2D(Here, TownStroll[Person].Pos))
 	{
 		Person = INDEX_NONE;
@@ -747,12 +1055,11 @@ void ASTBGameMode::BuildRoom()
 	const FLinearColor Wall(0.55f, 0.42f, 0.2f);
 	const FLinearColor Black(0.01f, 0.01f, 0.01f);
 
-	Box(-300, 0, 0, FVector(1200, 640, 6), Wood);                                    // Boden
-	Box(300, 0, 150, FVector(10, 640, 300), Wall);                                   // Wand vorne
-	Box(-300, -320, 150, FVector(1200, 10, 300), Wall);                              // Wand links
-	Box(-300, 320, 150, FVector(1200, 10, 300), Wall);                               // Wand rechts
-	Box(-900, 0, 150, FVector(10, 640, 300), Wall);                                  // Wand mit Haustür
-	// Wand zwischen Kinderzimmer und Küche, mit Durchgang
+	Box(-300, 0, 0, FVector(1200, 640, 6), Wood);
+	Box(300, 0, 150, FVector(10, 640, 300), Wall);
+	Box(-300, -320, 150, FVector(1200, 10, 300), Wall);
+	Box(-300, 320, 150, FVector(1200, 10, 300), Wall);
+	Box(-900, 0, 150, FVector(10, 640, 300), Wall);
 	Box(-300, -90, 150, FVector(10, 460, 300), Wall);
 	Box(-300, 290, 150, FVector(10, 60, 300), Wall);
 	Box(-300, 200, 265, FVector(10, 120, 70), Wall);
@@ -763,18 +1070,17 @@ void ASTBGameMode::BuildRoom()
 	Box(255, 65, 37, FVector(70, 8, 72), Wood);
 	Box(272, -20, 82, FVector(20, 30, 8), Black);
 	Box(275, -20, 112, FVector(6, 82, 54), Black);
-	Box(271, -20, 112, FVector(2, 74, 46), FLinearColor(0.05f, 0.35f, 0.8f));        // Bildschirm
-	Box(240, -20, 80, FVector(20, 55, 3), Black);                                    // Tastatur
-	Box(240, 30, 80, FVector(12, 8, 4), Black);                                      // Maus
-	Box(180, -20, 48, FVector(50, 50, 8), FLinearColor(0.3f, 0.02f, 0.02f));         // Sessel
+	Box(271, -20, 112, FVector(2, 74, 46), FLinearColor(0.05f, 0.35f, 0.8f));
+	Box(240, -20, 80, FVector(20, 55, 3), Black);
+	Box(240, 30, 80, FVector(12, 8, 4), Black);
+	Box(180, -20, 48, FVector(50, 50, 8), FLinearColor(0.3f, 0.02f, 0.02f));
 	Box(157, -20, 82, FVector(8, 50, 60), FLinearColor(0.3f, 0.02f, 0.02f));
 
-	// Bett, zu kurz
+	// Bett
 	Box(110, 240, 28, FVector(240, 130, 40), Wood);
 	Box(110, 240, 55, FVector(230, 120, 18), FLinearColor(0.75f, 0.75f, 0.7f));
 	Box(70, 238, 68, FVector(150, 126, 10), FLinearColor(0.02f, 0.12f, 0.4f));
 	Box(195, 240, 72, FVector(40, 80, 16), FLinearColor(0.8f, 0.8f, 0.8f));
-	// Teddy
 	Box(160, 215, 85, FVector(18, 22, 24), FLinearColor(0.35f, 0.17f, 0.05f));
 	Box(160, 215, 105, FVector(16, 18, 16), FLinearColor(0.35f, 0.17f, 0.05f));
 
@@ -787,36 +1093,33 @@ void ASTBGameMode::BuildRoom()
 	Box(150, -300, 170, FVector(150, 30, 6), Wood);
 	Box(110, -300, 190, FVector(14, 20, 34), FLinearColor(0.05f, 0.3f, 0.08f));
 	Box(130, -300, 188, FVector(12, 20, 30), FLinearColor(0.4f, 0.05f, 0.3f));
-	Box(185, -300, 185, FVector(40, 22, 24), FLinearColor(0.9f, 0.5f, 0.0f));       // Modellbus
+	Box(185, -300, 185, FVector(40, 22, 24), FLinearColor(0.9f, 0.5f, 0.0f));
 
 	// Küche und Wohnzimmer
 	const FLinearColor White(0.75f, 0.75f, 0.72f);
 	const FLinearColor Red(0.35f, 0.03f, 0.02f);
-	Box(-600, -60, 76, FVector(160, 110, 8), Wood);                                  // Esstisch
+	Box(-600, -60, 76, FVector(160, 110, 8), Wood);
 	for (const float LegX : { -670.f, -530.f })
 	{
 		Box(LegX, -105, 38, FVector(10, 10, 72), Wood);
 		Box(LegX, -15, 38, FVector(10, 10, 72), Wood);
 	}
-	Box(-600, -60, 84, FVector(34, 34, 8), White);                                   // Schüssel
-	Box(-625, -290, 45, FVector(350, 55, 90), White);                                // Küchenzeile
-	Box(-560, -290, 93, FVector(80, 45, 6), Black);                                  // Herd
-	Box(-560, -290, 108, FVector(34, 34, 24), Red);                                  // Topf
-	Box(-850, -270, 90, FVector(70, 70, 180), White);                                // Kühlschrank
-	Box(-790, 230, 30, FVector(110, 110, 50), Red);                                  // Papas Sessel
+	Box(-600, -60, 84, FVector(34, 34, 8), White);
+	Box(-625, -290, 45, FVector(350, 55, 90), White);
+	Box(-560, -290, 93, FVector(80, 45, 6), Black);
+	Box(-560, -290, 108, FVector(34, 34, 24), Red);
+	Box(-850, -270, 90, FVector(70, 70, 180), White);
+	Box(-790, 230, 30, FVector(110, 110, 50), Red);
 	Box(-840, 230, 80, FVector(20, 110, 70), Red);
-	Box(-893, 0, 108, FVector(6, 110, 210), FLinearColor(0.1f, 0.04f, 0.01f));       // Haustür
+	Box(-893, 0, 108, FVector(6, 110, 210), FLinearColor(0.1f, 0.04f, 0.01f));
 	Box(-888, 40, 105, FVector(6, 10, 10), FLinearColor(0.8f, 0.6f, 0.1f));
 
-	// Mama und Papa
 	SpawnPuppet(RoomAt + FVector(-520.f, -200.f, -3.f), 180.f, Monika, false);
 	SpawnPuppet(RoomAt + FVector(-730.f, 230.f, -3.f), 0.f, Josef, false);
 
-	// Zeiger über der nächsten Haltestelle
 	Marker = STBShapes::Box(World, FVector(0.f, 0.f, -500.f), FVector(70, 70, 900), FLinearColor(0.05f, 0.9f, 0.3f), false);
 }
 
-// Alles im Bus auf Anfang
 void ASTBGameMode::ResetBus(ASTBBus* Bus)
 {
 	Riders.Reset();
@@ -832,6 +1135,9 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	bSaleOpen = false;
 	TillCents = 0;
 	ResetFun(Bus);
+	TaxiStage = 0;
+	TaxiFigure = -1;
+	NextTaxiTime = 40.f;
 	ControlTime = 0.f;
 	FastTime = 0.f;
 	bSpeedWarned = false;
@@ -858,6 +1164,7 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	TArray<FSTBSeat> Empty;
 	Empty.SetNum(ASTBBus::SeatCount);
 	Bus->SetPassengers(Empty);
+	Bus->SetModernBus(bModernBus);
 	Bus->SetGoat(false, 0.f, 0.f, 0.f);
 	for (int32 i = 0; i < ASTBBus::PileCount; ++i)
 	{
@@ -906,6 +1213,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 {
 	bShop = false;
 	bNotebook = false;
+	bRegister = false;
 	bBuildMenu = false;
 	bJail = false;
 	SetCursor(PC, false);
@@ -931,16 +1239,14 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 		Audio->Stop(ASTBAudio::Chat1);
 		Audio->Stop(ASTBAudio::Chat2);
 		Audio->Stop(ASTBAudio::Goat);
-		Audio->Say(Monika, Figures[Monika].Talk[3]); // "Hast du was gegessen?"
+		Audio->Say(Monika, Figures[Monika].Talk[3]);
 	}
 	Station = 0;
 	if (Marker)
 	{
 		Marker->SetActorLocation(FVector(0.f, 0.f, -500.f));
 	}
-	GEngine->ClearOnScreenDebugMessages();
 
-	// Du stehst im Kinderzimmer und kannst herumgehen
 	bAtPC = false;
 	if (HomeWalker.IsValid())
 	{
@@ -963,13 +1269,13 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 	};
 	const TArray<FSTBRect> Floor = { Rect(-280, -295, 275, 295), Rect(-340, 160, -260, 240), Rect(-870, -295, -320, 295) };
 	const TArray<FSTBRect> Furniture = {
-		Rect(195, -130, 300, 90),    // Schreibtisch
-		Rect(-25, 160, 245, 300),    // Bett
-		Rect(-700, -135, -500, 15),  // Esstisch
-		Rect(-820, -300, -430, -240),// Küchenzeile
-		Rect(-900, -300, -790, -215),// Kühlschrank
-		Rect(-870, 150, -690, 300),  // Sessel mit Papa
-		Rect(-550, -235, -490, -165) // Mama
+		Rect(195, -130, 300, 90),
+		Rect(-25, 160, 245, 300),
+		Rect(-700, -135, -500, 15),
+		Rect(-820, -300, -430, -240),
+		Rect(-900, -300, -790, -215),
+		Rect(-870, 150, -690, 300),
+		Rect(-550, -235, -490, -165)
 	};
 	Walker->SetHome(Floor, Furniture);
 }
@@ -985,7 +1291,6 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	Phase = 1;
 	Excused = 0.f;
 	OnTime = 0;
-	// Fahrplan aus den Wegen entlang der Straßen berechnen (Bergstrecke hat strammeren Takt)
 	const float EffectiveSpeed = Route == 3 ? PlanSpeed * 1.12f : PlanSpeed;
 	Timetable.Reset();
 	FVector From = Bus->GetActorLocation();
@@ -997,10 +1302,8 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 		Timetable.Add(Time);
 		From = To;
 	}
-	// Am ersten Tag kommt die Panne früh, sonst zufällig oder gar nicht.
 	NextBreakdown = Bus->GetDrivenDistance() + (Day == 1 ? 20000.f : FMath::FRandRange(30000.f, 160000.f));
-	// Ein gepflegter Bus bleibt nicht liegen, ein vergammelter fast sicher.
-	if (Day != 1 && BusHealth > (Craft(0, 2) ? 30 : 60))
+	if (Day != 1 && (bModernBus || BusHealth > (Craft(0, 2) ? 30 : 60)))
 	{
 		NextBreakdown = Bus->GetDrivenDistance() + 1000000000.f;
 	}
@@ -1011,19 +1314,17 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 	Bus->bParked = false;
 	if (Bus->IsDoorOpen())
 	{
-		Bus->ToggleDoor(); // Tür zu, sonst fährt der Bus nicht
+		Bus->ToggleDoor();
 	}
 	PC->Possess(Bus);
-	Bus->SetDriverView(true); // wie im Bus-Simulator am Steuer, C wechselt die Sicht
+	Bus->SetDriverView(true);
 	if (HomeWalker.IsValid())
 	{
 		HomeWalker->Destroy();
 	}
 	HomeWalker = nullptr;
-	GEngine->ClearOnScreenDebugMessages();
 	SetNightTime(Routes[Route].StartHour >= 20, Bus);
 
-	// Besonderheiten der neuen Routen
 	if (Route == 3)
 	{
 		if (FindFigure(Walter) == INDEX_NONE && AddRider(Walter, -1, Bus))
@@ -1043,7 +1344,7 @@ void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bu
 		}
 	}
 
-	Tell(FString::Printf(TEXT("%s: Fahr die Halte der Reihe nach und halte den Fahrplan ein. Der grüne Turm zeigt den nächsten."), Routes[Route].Name), FColor::Green);
+	Tell(FString::Printf(TEXT("%s gestartet! Halt die Zeiten ein — zwischendurch kommen auch Taxi-Funksprüche."), Routes[Route].Name), FColor::Green);
 }
 
 FString ASTBGameMode::ClockText(float Seconds) const
@@ -1065,12 +1366,11 @@ void ASTBGameMode::CountStop(int32 StopIndex, ASTBBus* Bus)
 	}
 	const float Late = ShiftSeconds - Excused - Timetable[Progress];
 	++Progress;
-	AddXP(Route == 3 ? 15 : 10); // jeder Halt (Bergstrecke gibt mehr Erfahrung)
+	AddXP(Route == 3 ? 15 : 10);
 	if (Late <= 0.f)
 	{
-		// Pünktlich: jeder im Bus gibt 2 Euro (Zeltfest-Shuttle: +1 Euro Festzuschlag)
 		++OnTime;
-		AddXP(5); // pünktlich gibt extra
+		AddXP(5);
 		const int32 Each = (Craft(0, 3) ? 3 : 2) + (Route == 4 ? 1 : 0);
 		Money += Riders.Num() * Each;
 		AddRuf(1);
@@ -1109,7 +1409,6 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		Excused += DeltaSeconds;
 	}
 
-	// Z schaltet Tag und Nacht zum Ausprobieren um.
 	if (PC->WasInputKeyJustPressed(EKeys::Z))
 	{
 		bNightOverride = !bNightOverride;
@@ -1120,8 +1419,6 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		SetNightTime(bWantNight, Bus);
 	}
 
-	FString Next = TEXT("Alle Halte geschafft. Bleib stehen und drück ENTER für Feierabend.");
-	FColor Color = FColor::Green;
 	if (Progress < Today.Count)
 	{
 		const FSTBStop& Stop = Stops[Today.Stops[Progress]];
@@ -1132,21 +1429,20 @@ void ASTBGameMode::UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBu
 		{
 			Marker->SetActorLocation(Stop.Location + (Today.Stops[Progress] % 2 == 0 ? FVector(0.f, 750.f, 900.f) : FVector(750.f, 0.f, 900.f)));
 		}
-		const FVector Local = Bus->GetActorTransform().InverseTransformPosition(Stop.Location);
-		const TCHAR* Way = Local.X < -600.f ? TEXT("hinter dir") : Local.Y > FMath::Abs(Local.X) * 0.4f ? TEXT("rechts") : Local.Y < -FMath::Abs(Local.X) * 0.4f ? TEXT("links") : TEXT("geradeaus");
-		const float Left = Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused - ShiftSeconds : 0.f;
-		const FString Due = ClockText(Timetable.IsValidIndex(Progress) ? Timetable[Progress] + Excused : 0.f);
-		const int32 Gap = FMath::RoundToInt(FMath::Abs(Left) * MinutesPerSecond);
-		Color = Left < 0.f ? FColor::Red : Left < 8.f ? FColor::Yellow : FColor::Green;
-		Next = FString::Printf(TEXT("Nächster Halt: %s, %d m %s.  Plan %s, %s %d min  (%d von %d geschafft)"), *Stop.Name, FMath::RoundToInt(static_cast<float>(FVector::Dist2D(Bus->GetActorLocation(), Stop.Location)) / 100.f), Way, *Due, Left < 0.f ? TEXT("zu spät seit") : TEXT("noch"), Gap, Progress, Today.Count);
 	}
 	else if (Marker)
 	{
-		Marker->SetActorLocation(FVector(0.f, 0.f, -500.f));
+		if (TaxiStage == 2 || TaxiStage == 3)
+		{
+			const int32 TStop = TaxiStage == 2 ? TaxiFromStop : TaxiToStop;
+			Marker->SetActorLocation(Stops[TStop].Location + FVector(0.f, 0.f, 900.f));
+		}
+		else
+		{
+			Marker->SetActorLocation(FVector(0.f, 0.f, -500.f));
+		}
 	}
-	GEngine->AddOnScreenDebugMessage(8, 0.f, Color, FString::Printf(TEXT("Tag %d, %02d:%02d Uhr.  %s"), Day, Hour, Minutes % 60, *Next));
 
-	// ENTER: Feierabend. Vor dem letzten Halt nur nach zweimal Drücken.
 	EndArmed = FMath::Max(0.f, EndArmed - DeltaSeconds);
 	if (PC->GetPawn() == Bus && PC->WasInputKeyJustPressed(EKeys::Enter))
 	{
@@ -1167,26 +1463,31 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	const FShiftRoute& Today = Routes[Route];
 	const int32 BasePay = Today.Pay * FMath::Min(Progress, Today.Count) / Today.Count;
 	const int32 Contract = Branch == 0 && SkillLevel[2] >= 2 ? BasePay * 120 / 100 : BasePay;
-	const int32 Tickets = DayTrade(DayRides * 30); // jeder Fahrgast steht für viele über den ganzen Tag
-	BusHealth = FMath::Max(0, BusHealth - (DayEvent == 4 ? 25 : 15) / (Craft(0, 1) ? 2 : 1));
-	const int32 Cleaning = 20 * Piles.Num(); // nicht geputzt: Reinigung
-	const int32 Cash = Money - Cleaning;     // Kassa samt Trinkgeld, abzüglich Ersatzteile und Strafen
+	const int32 Tickets = DayTrade(DayRides * 30);
+	const int32 WearDiv = (Craft(0, 1) ? 2 : 1) * (bModernBus ? 2 : 1);
+	BusHealth = FMath::Max(0, BusHealth - FMath::Max(3, (DayEvent == 4 ? 25 : 15) / WearDiv));
+	const int32 Cleaning = 20 * Piles.Num();
+	const int32 Cash = Money - Cleaning;
 	const int32 Punctual = 200 * OnTime / Today.Count;
 	const int32 Income = Contract + Tickets + Cash + Punctual;
-	const int32 Diesel = Craft(0, 4) ? 75 : 150;
+	int32 Diesel = Craft(0, 4) ? 75 : 150;
+	if (bModernBus)
+	{
+		Diesel = Diesel * 70 / 100;
+	}
 	const int32 Fixed = SkillLevel[2] >= 4 ? 190 : 250;
 	const int32 Taxes = FMath::Max(0, Income) / (SkillLevel[3] >= 4 ? 20 : 10);
 	const int32 Profit = Income - Diesel - Fixed - Taxes + DayBonus();
 	Account += Profit;
-	AddXP(30); // Tag geschafft
+	AddXP(30);
 	if (Route == 3 && Progress >= Today.Count)
 	{
-		AddRuf(2); // Bergstrecke komplett gemeistert
+		AddRuf(2);
 	}
 	LastProfit = Profit;
 	const FString Dirt = Cleaning > 0 ? FString::Printf(TEXT("\n(Darin Reinigung wegen der Goaß: -%d Euro)"), Cleaning) : FString();
 
-	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (%s)\n\nGemeindeauftrag (%d von %d Halten):  %d Euro\nFahrkarten den Tag über:  %d Euro\nPünktlichkeit (%d von %d):  %d Euro\nKassa und Trinkgeld:  %d Euro\nDiesel:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
+	Report = FString::Printf(TEXT("FEIERABEND, Tag %d (%s)\n\nGemeindeauftrag (%d von %d Halten):  %d Euro\nFahrkarten den Tag über:  %d Euro\nPünktlichkeit (%d von %d):  %d Euro\nKassa, Taxi & Trinkgeld:  %d Euro\nDiesel:  -%d Euro\nAushilfe und Fixkosten:  -%d Euro\nAbgaben (vereinfacht):  -%d Euro\n\nHeute verdient:  %d Euro"),
 		Day, Today.Name, FMath::Min(Progress, Today.Count), Today.Count, Contract, Tickets, OnTime, Today.Count, Punctual, Cash, Diesel, Fixed, Taxes, Profit);
 
 	Report += Dirt;
@@ -1199,22 +1500,26 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 	FinishDay(PC, Bus);
 }
 
-// Samstag, Kontostand, speichern, heimgehen: für Bus und Wirtshaus gleich
 void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 {
-	SeasonProfit += FMath::Max(0, LastProfit); // fürs Finanzamt
+	SeasonProfit += FMath::Max(0, LastProfit);
 	SaveWorld();
 
-	// Samstag: Kostgeld und Bankrate
+	// Samstag: Kostgeld, Sparbuch-Zinsen und Bankrate
 	if (Day % 6 == 0)
 	{
 		const int32 Week = Day / 6;
+		if (SavingsAccount > 0)
+		{
+			const int32 Interest = FMath::Max(1, SavingsAccount * 3 / 100);
+			SavingsAccount += Interest;
+			Report += FString::Printf(TEXT("\n\nSPARBUCH-ZINSEN (+3 %%):  +%d Euro (Guthaben jetzt %d Euro)"), Interest, SavingsAccount);
+		}
 		const int32 Allowance = FMath::Min(50, FMath::Max(0, Account));
 		Account -= Allowance;
 		int32 Due = FMath::Min(Debt, Arrears + WeekDue(Week));
 		if (Week == 24 && Debt > 0)
 		{
-			// Zahltag: Die Stadt hilft, wenn der Ruf passt.
 			const int32 Help = FMath::Min(Debt, FMath::Min(10000, Ruf * 100));
 			Debt -= Help;
 			Due = Debt;
@@ -1230,7 +1535,6 @@ void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 			Ruf = FMath::Max(0, Ruf - 5);
 			Report += FString::Printf(TEXT("\nFrau Pichler: Da fehlen %d Euro. Nächste Woche, ja? (Ruf -5)"), Arrears);
 		}
-		// Herbstfrist: bis Ende Woche 4 müssen 5.000 Euro bei der Bank sein
 		if (Week == 4 && StoryId == 0)
 		{
 			if (80000 - Debt >= 5000)
@@ -1321,7 +1625,6 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		{
 			SetCursor(PC, false);
 			Walker->bNoLook = false;
-			GEngine->ClearOnScreenDebugMessages();
 			OpenMorning();
 		}
 		return;
@@ -1332,11 +1635,10 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		return;
 	}
 
-	// Was ist vor mir?
 	const FVector Here = Walker->GetActorLocation() - RoomAt;
 	const FVector Forward = Walker->GetActorForwardVector();
 	const FVector2D Spots[] = { FVector2D(240.f, -20.f), FVector2D(-520.f, -200.f), FVector2D(-730.f, 230.f), FVector2D(110.f, 200.f), FVector2D(-890.f, 0.f) };
-	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route & Notizbuch)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (nachdenken)"), TEXT("E: Haustür") };
+	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route, Notizbuch & Dorf-Register)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (nachdenken)"), TEXT("E: Haustür") };
 	int32 Target = INDEX_NONE;
 	float Best = 190.f;
 	for (int32 i = 0; i < 5; ++i)
@@ -1352,12 +1654,12 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	}
 	if (bAtPC && Target != 0)
 	{
-		bAtPC = false; // weggegangen
+		bAtPC = false;
 		bShop = false;
 		bNotebook = false;
+		bRegister = false;
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
-		GEngine->ClearOnScreenDebugMessages();
 	}
 
 	if (bAtPC)
@@ -1376,7 +1678,6 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		}
 		if (bNotebook)
 		{
-			// Prüfen, ob schon mindestens 5 Einträge entschlüsselt wurden -> einmaliger Bonus
 			if (!bNotebookRewarded)
 			{
 				const bool bAllKnown = (StoryDone & (1 << 4)) != 0;
@@ -1403,18 +1704,30 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			}
 			return;
 		}
+		if (bRegister)
+		{
+			if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::BackButton)
+			{
+				bRegister = false;
+			}
+			return;
+		}
 
 		if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::PCButton + 8)
 		{
 			bAtPC = false;
 			SetCursor(PC, false);
 			Walker->bNoLook = false;
-			GEngine->ClearOnScreenDebugMessages();
 			return;
 		}
 		if (PC->WasInputKeyJustPressed(EKeys::N) || Code == ASTBHud::PCButton + 7)
 		{
 			bNotebook = true;
+			return;
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::R) || Code == ASTBHud::PCButton + 9)
+		{
+			bRegister = true;
 			return;
 		}
 		if (Branch == 0 && (PC->WasInputKeyJustPressed(EKeys::Seven) || Code == ASTBHud::PCButton + 6))
@@ -1449,13 +1762,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			bAtPC = false;
 			SetCursor(PC, false);
 			Walker->bNoLook = false;
-			GEngine->ClearOnScreenDebugMessages();
 			Tell(FString::Printf(TEXT("%s gewählt. Geh durch die Haustür zum Bus."), Routes[Choice].Name), FColor::Green);
 		}
 		return;
 	}
 
-	// Besuch an der Haustür: zuerst aufmachen, dann entscheiden
 	if (bVisitOpen)
 	{
 		UpdateVisit(PC);
@@ -1483,9 +1794,9 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		bAtPC = true;
 		bShop = false;
 		bNotebook = false;
+		bRegister = false;
 		SetCursor(PC, true);
 		Walker->bNoLook = true;
-		GEngine->ClearOnScreenDebugMessages();
 	}
 	else if (Target == 1 || Target == 2)
 	{
