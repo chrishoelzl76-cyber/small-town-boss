@@ -1,4 +1,4 @@
-﻿// Startbildschirm und Pausenmenü: 3 Speicherplätze, Dorf-Register, Einstellungen, Beenden.
+// Startbildschirm und Pausenmenü: 3 Speicherplätze, Dorf-Register, Einstellungen, Beenden.
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBBus.h"
@@ -35,6 +35,10 @@ void ASTBGameMode::LoadSettings()
 
 void ASTBGameMode::OpenMenu(APlayerController* PC, bool bAtStart)
 {
+	if (Audio)
+	{
+		Audio->StopVoice();
+	}
 	MenuPage = 0;
 	bMenuAtStart = bAtStart;
 	bCursorBefore = bCursor;

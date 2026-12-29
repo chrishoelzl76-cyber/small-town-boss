@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "STBWalker.h"
@@ -364,8 +364,10 @@ private:
 
 	// KI-Gegenverkehr, Wetter & Straßenlaternen
 	TArray<FSTBTrafficCar> TrafficCars;
+	void ClearTraffic();
 	void SpawnTraffic();
 	void UpdateTraffic(float DeltaSeconds, ASTBBus* Bus);
+	bool IsFigureInTraffic(int32 Figure) const;
 	TArray<TWeakObjectPtr<AActor>> StreetLampBulbs;
 	TArray<TWeakObjectPtr<AActor>> WeatherDrops;
 	TArray<FVector> WeatherOffsets;
@@ -429,6 +431,7 @@ private:
 	ASTBAudio* Audio = nullptr;
 
 	TArray<TWeakObjectPtr<ADirectionalLight>> Lights;
+	TWeakObjectPtr<class ASkyLight> SkyLightRef;
 	bool bNight = false;
 	bool bFahrerin = false;
 	int32 Station = 0;             // 0 Radio aus
@@ -737,7 +740,7 @@ private:
 	AActor* Marker = nullptr;
 
 	void BuildRoom();
-	void EnterRoom(APlayerController* PC, ASTBBus* Bus);
+	void EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet = false);
 	void UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	void StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bus);
 	void UpdateShift(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);

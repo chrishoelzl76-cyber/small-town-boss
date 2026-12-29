@@ -1,4 +1,4 @@
-﻿// Die Läden, Bank & Autohaus Mario: hineingehen, im HUD einkaufen & reden.
+// Die Läden, Bank & Autohaus Mario: hineingehen, im HUD einkaufen & reden.
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBBus.h"

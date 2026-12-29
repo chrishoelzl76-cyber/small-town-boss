@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "STBAudio.generated.h"
@@ -21,6 +21,7 @@ public:
 
 	void Play(EChannel Channel, const FString& Name, float Volume, bool bLoop = false);
 	void Stop(EChannel Channel);
+	void StopVoice() { Queue.Reset(); Stop(Voice); }
 	void SetVolume(EChannel Channel, float Volume);
 	void SetPitch(EChannel Channel, float Pitch);
 	void SetMaster(float Volume); // Regler in den Einstellungen

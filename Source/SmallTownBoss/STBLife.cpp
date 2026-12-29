@@ -307,7 +307,7 @@ void ASTBGameMode::RefreshHouse()
 void ASTBGameMode::RefreshLife()
 {
 	RefreshHouse();
-	RefreshPeople();
+	SpawnTraffic();
 	RefreshWorld();
 	if (HomePartner >= 0)
 	{

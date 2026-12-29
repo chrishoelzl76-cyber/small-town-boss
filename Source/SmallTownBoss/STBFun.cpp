@@ -1,4 +1,4 @@
-﻿// Ereignisse während der Fahrt, Taxi-Funk, Haltewunsch, Bitten der Stammgäste und der Bus-Ausbau
+// Ereignisse während der Fahrt, Taxi-Funk, Haltewunsch, Bitten der Stammgäste und der Bus-Ausbau
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBHud.h"

@@ -1,4 +1,4 @@
-﻿#include "STBGameMode.h"
+#include "STBGameMode.h"
 #include "STBHud.h"
 #include "STBDialog.h"
 #include "STBAudio.h"
@@ -64,8 +64,8 @@ void ASTBGameMode::StartPlay()
 	DuoDone.Init(0, STBDialog::DuoCount);
 	BuildRoom();
 	BuildStreetLife();
-	SpawnTraffic();
 	LoadGame();
+	SpawnTraffic();
 	GConfig->GetInt(*SlotSection(), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	Super::StartPlay();
 }
@@ -99,7 +99,8 @@ void ASTBGameMode::SpawnLight()
 
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Sky->GetLightComponent()->bRealTimeCapture = true;
+	SkyLightRef = Sky;
+	Sky->GetLightComponent()->bRealTimeCapture = false;
 	Sky->GetLightComponent()->MarkRenderStateDirty();
 	Sky->GetLightComponent()->RecaptureSky();
 }
@@ -168,7 +169,38 @@ void ASTBGameMode::BuildTown()
 	}
 }
 
-// ------------------------------------------------------------------ KI-Gegenverkehr (26 Fahrzeuge auf 4 Rundkursen)
+// ------------------------------------------------------------------ KI-Gegenverkehr (24 Fahrzeuge mit sichtbaren Fahrern)
+
+void ASTBGameMode::ClearTraffic()
+{
+	for (FSTBTrafficCar& Car : TrafficCars)
+	{
+		for (const TWeakObjectPtr<AActor>& Part : Car.Parts)
+		{
+			if (Part.IsValid())
+			{
+				Part->Destroy();
+			}
+		}
+	}
+	TrafficCars.Reset();
+}
+
+bool ASTBGameMode::IsFigureInTraffic(int32 Figure) const
+{
+	if (Figure < 0 || Figure == Guest)
+	{
+		return false;
+	}
+	for (const FSTBTrafficCar& Car : TrafficCars)
+	{
+		if (Car.Figure == Figure)
+		{
+			return true;
+		}
+	}
+	return false;
+}
 
 void ASTBGameMode::SpawnTraffic()
 {
@@ -177,8 +209,77 @@ void ASTBGameMode::SpawnTraffic()
 	{
 		return;
 	}
+	ClearTraffic();
+
+	const int32 DoorVisitor = (Visit >= 0) ? -1 : -1;
+	// Hilfsfunktion: baut den Fahrer (Oberkörper, Arme am Lenkrad, Kopf, Haare/Hut, Brille, Bart) ins Fahrzeug
+	auto AddDriverToCar = [&](FSTBTrafficCar& Car, float SeatX, float SeatY, float SeatZ)
+	{
+		const int32 Fig = FMath::Clamp(Car.Figure, 0, FigureCount - 1);
+		const FFigure& Who = Figures[Fig];
+		const FLinearColor Skin(0.65f, 0.35f, 0.22f);
+		const FLinearColor Dark(0.01f, 0.01f, 0.01f);
+		const FLinearColor Straw(0.45f, 0.30f, 0.10f);
+		const FLinearColor Uniform(0.02f, 0.04f, 0.12f);
+		const FLinearColor Brass(0.35f, 0.22f, 0.05f);
+
+		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
+		{
+			Car.Parts.Add(STBShapes::Box(World, FVector(0.f, 0.f, -3000.f), Size, Col, false));
+			Car.Offsets.Add(Off);
+		};
+
+		// Lenkrad vor dem Fahrer
+		AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 12.f), FVector(6.f, 26.f, 26.f), Dark);
+		// Oberkörper & Schultern in der Jackenfarbe der Figur
+		AddPart(FVector(SeatX, SeatY, SeatZ + 12.f), FVector(22.f, 34.f, 28.f), Who.Coat);
+		// Arme nach vorne ans Lenkrad
+		AddPart(FVector(SeatX + 14.f, SeatY - 14.f, SeatZ + 14.f), FVector(22.f, 8.f, 8.f), Who.Coat);
+		AddPart(FVector(SeatX + 14.f, SeatY + 14.f, SeatZ + 14.f), FVector(22.f, 8.f, 8.f), Who.Coat);
+		// Kopf
+		AddPart(FVector(SeatX + 2.f, SeatY, SeatZ + 35.f), FVector(22.f, 22.f, 22.f), Skin);
+		// Augen
+		AddPart(FVector(SeatX + 13.f, SeatY - 5.f, SeatZ + 37.f), FVector(2.f, 4.f, 4.f), Dark);
+		AddPart(FVector(SeatX + 13.f, SeatY + 5.f, SeatZ + 37.f), FVector(2.f, 4.f, 4.f), Dark);
+
+		// Haare & Kopfbedeckung
+		if (Who.Hat == 1)
+		{
+			// Kopftuch (Oma Resi, Bäckerin Leni)
+			AddPart(FVector(SeatX, SeatY, SeatZ + 43.f), FVector(25.f, 25.f, 12.f), Who.Coat);
+		}
+		else if (Who.Hat == 2)
+		{
+			// Bauernhut (Sepp, Walter)
+			AddPart(FVector(SeatX + 2.f, SeatY, SeatZ + 46.f), FVector(34.f, 34.f, 3.f), Straw);
+			AddPart(FVector(SeatX + 2.f, SeatY, SeatZ + 51.f), FVector(22.f, 22.f, 9.f), Straw);
+		}
+		else if (Who.Hat == 3)
+		{
+			// Dienstkappe (Hubert, Karl, Toni, Ferdl)
+			AddPart(FVector(SeatX + 2.f, SeatY, SeatZ + 47.f), FVector(24.f, 24.f, 7.f), Uniform);
+			AddPart(FVector(SeatX + 14.f, SeatY, SeatZ + 45.f), FVector(9.f, 18.f, 2.f), Dark);
+		}
+		else if (Who.HairStyle != 4)
+		{
+			AddPart(FVector(SeatX + 1.f, SeatY, SeatZ + 47.f), FVector(24.f, 24.f, 7.f), Who.Hair);
+			if (Who.HairStyle == 1)
+			{
+				AddPart(FVector(SeatX - 8.f, SeatY, SeatZ + 34.f), FVector(8.f, 24.f, 22.f), Who.Hair);
+			}
+		}
+		if (Who.bGlasses)
+		{
+			AddPart(FVector(SeatX + 13.5f, SeatY, SeatZ + 37.f), FVector(2.f, 18.f, 5.f), Brass);
+		}
+		if (Who.bBeard)
+		{
+			AddPart(FVector(SeatX + 11.f, SeatY, SeatZ + 27.f), FVector(6.f, 16.f, 8.f), Who.Hair);
+		}
+	};
+
 	// Kind: 0 PKW, 1 Traktor, 2 Lieferwagen, 3 Polizei, 4 Arzt-Kombi, 5 Langholz-LKW, 6 Überlandbus
-	auto MakeTrafficVehicle = [World](FSTBTrafficCar& Car, int32 Kind)
+	auto MakeTrafficVehicle = [&](FSTBTrafficCar& Car, int32 Kind)
 	{
 		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
 		{
@@ -186,27 +287,37 @@ void ASTBGameMode::SpawnTraffic()
 			Car.Offsets.Add(Off);
 		};
 		const FLinearColor Black(0.01f, 0.01f, 0.01f);
-		const FLinearColor Glass(0.28f, 0.48f, 0.68f);
+		const FLinearColor SeatCol(0.12f, 0.08f, 0.05f);
 		if (Kind == 1)
 		{
-			// Traktor mit Kabine & großen Hinterrädern
-			AddPart(FVector(20, 0, 75), FVector(210, 125, 65), Car.Color);
-			AddPart(FVector(-35, 0, 155), FVector(110, 115, 95), Car.Color);
-			AddPart(FVector(-35, 0, 162), FVector(114, 95, 60), Glass);
-			AddPart(FVector(85, -35, 130), FVector(14, 14, 65), Black);
+			// Traktor mit offener Kabine (Säulen + Dach), damit Sepp/Bauer gut sichtbar sitzt
+			AddPart(FVector(25, 0, 72), FVector(200, 120, 62), Car.Color);
+			AddPart(FVector(-35, 0, 102), FVector(110, 110, 12), SeatCol);
+			for (const float PX : { -82.f, 12.f })
+			{
+				for (const float PY : { -50.f, 50.f })
+				{
+					AddPart(FVector(PX, PY, 152), FVector(8, 8, 92), Car.Color);
+				}
+			}
+			AddPart(FVector(-35, 0, 200), FVector(112, 114, 10), Car.Color);
+			AddPart(FVector(85, -35, 126), FVector(14, 14, 60), Black);
 			AddPart(FVector(-55, -75, 55), FVector(105, 32, 105), Black);
 			AddPart(FVector(-55, 75, 55), FVector(105, 32, 105), Black);
 			AddPart(FVector(80, -68, 36), FVector(68, 24, 68), Black);
 			AddPart(FVector(80, 68, 36), FVector(68, 24, 68), Black);
+			AddDriverToCar(Car, -38.f, 0.f, 112.f);
 		}
 		else if (Kind == 2)
 		{
-			// Lieferwagen / Kastenwagen
-			AddPart(FVector(0, 0, 60), FVector(370, 155, 55), Car.Color);
-			AddPart(FVector(-35, 0, 125), FVector(290, 150, 85), Car.Color);
-			AddPart(FVector(120, 0, 112), FVector(65, 142, 65), Car.Color);
-			AddPart(FVector(135, 0, 118), FVector(45, 130, 40), Glass);
-			AddPart(FVector(115, 0, 118), FVector(40, 154, 40), Glass);
+			// Lieferwagen mit offenem Fahrerhaus vorne (A-Säulen + Dach)
+			AddPart(FVector(0, 0, 56), FVector(370, 155, 50), Car.Color);
+			AddPart(FVector(-55, 0, 124), FVector(250, 152, 86), Car.Color); // Laderaum hinten
+			for (const float PY : { -70.f, 70.f })
+			{
+				AddPart(FVector(165, PY, 118), FVector(10, 10, 74), Car.Color);
+			}
+			AddPart(FVector(118, 0, 160), FVector(115, 152, 10), Car.Color);
 			for (const float X : { -120.f, 120.f })
 			{
 				for (const float Y : { -76.f, 76.f })
@@ -219,24 +330,30 @@ void ASTBGameMode::SpawnTraffic()
 				AddPart(FVector(186, Y, 62), FVector(4, 28, 16), FLinearColor(0.95f, 0.9f, 0.6f));
 				AddPart(FVector(-186, Y, 62), FVector(4, 28, 16), FLinearColor(0.6f, 0.02f, 0.02f));
 			}
+			AddDriverToCar(Car, 105.f, -34.f, 84.f);
 		}
 		else if (Kind == 5)
 		{
-			// Schwerer Langholz-LKW vom Sägewerk
-			AddPart(FVector(0, 0, 58), FVector(520, 175, 36), FLinearColor(0.14f, 0.14f, 0.16f));
-			AddPart(FVector(190, 0, 135), FVector(130, 170, 125), Car.Color);
-			AddPart(FVector(235, 0, 150), FVector(45, 152, 55), Glass);
+			// Schwerer Langholz-LKW vom Sägewerk mit offenem Führerhaus
+			AddPart(FVector(0, 0, 56), FVector(520, 175, 34), FLinearColor(0.14f, 0.14f, 0.16f));
+			AddPart(FVector(195, 0, 88), FVector(120, 168, 36), Car.Color);
+			AddPart(FVector(142, 0, 146), FVector(14, 168, 86), Car.Color);
+			for (const float PY : { -76.f, 76.f })
+			{
+				AddPart(FVector(246, PY, 146), FVector(10, 10, 86), Car.Color);
+			}
+			AddPart(FVector(195, 0, 192), FVector(122, 170, 10), Car.Color);
 			const FLinearColor Bark(0.32f, 0.17f, 0.05f);
 			const FLinearColor CutWood(0.75f, 0.55f, 0.25f);
 			for (const float LY : { -42.f, 0.f, 42.f })
 			{
-				AddPart(FVector(-75, LY, 95), FVector(370, 38, 38), Bark);
-				AddPart(FVector(-261, LY, 95), FVector(4, 34, 34), CutWood);
+				AddPart(FVector(-75, LY, 92), FVector(370, 38, 38), Bark);
+				AddPart(FVector(-261, LY, 92), FVector(4, 34, 34), CutWood);
 			}
 			for (const float LY : { -22.f, 22.f })
 			{
-				AddPart(FVector(-75, LY, 130), FVector(370, 38, 38), Bark);
-				AddPart(FVector(-261, LY, 130), FVector(4, 34, 34), CutWood);
+				AddPart(FVector(-75, LY, 127), FVector(370, 38, 38), Bark);
+				AddPart(FVector(-261, LY, 127), FVector(4, 34, 34), CutWood);
 			}
 			for (const float X : { -195.f, -110.f, 185.f })
 			{
@@ -245,13 +362,19 @@ void ASTBGameMode::SpawnTraffic()
 					AddPart(FVector(X, Y, 38), FVector(74, 28, 74), Black);
 				}
 			}
+			AddDriverToCar(Car, 182.f, -40.f, 108.f);
 		}
 		else if (Kind == 6)
 		{
-			// Regionaler Linienbus / Überlandbus
-			AddPart(FVector(0, 0, 75), FVector(640, 195, 95), Car.Color);
-			AddPart(FVector(0, 0, 155), FVector(630, 190, 68), Glass);
-			AddPart(FVector(0, 0, 200), FVector(642, 198, 24), FLinearColor(0.88f, 0.86f, 0.80f));
+			// Regionaler Linienbus mit offenen Fensterstreben & Dach
+			AddPart(FVector(0, 0, 65), FVector(640, 195, 75), Car.Color);
+			for (int32 p = 0; p < 5; ++p)
+			{
+				const float PX = -290.f + p * 145.f;
+				AddPart(FVector(PX, -90.f, 145), FVector(12, 10, 86), Car.Color);
+				AddPart(FVector(PX, 90.f, 145), FVector(12, 10, 86), Car.Color);
+			}
+			AddPart(FVector(0, 0, 194), FVector(642, 198, 16), FLinearColor(0.88f, 0.86f, 0.80f));
 			for (const float X : { -210.f, 215.f })
 			{
 				for (const float Y : { -96.f, 96.f })
@@ -264,16 +387,26 @@ void ASTBGameMode::SpawnTraffic()
 				AddPart(FVector(321, Y, 65), FVector(4, 32, 18), FLinearColor(0.95f, 0.9f, 0.6f));
 				AddPart(FVector(-321, Y, 65), FVector(4, 32, 18), FLinearColor(0.6f, 0.02f, 0.02f));
 			}
+			AddDriverToCar(Car, 235.f, -48.f, 105.f);
 		}
 		else
 		{
-			// PKW / Kombi / Polizei
-			const float CabinLen = (Kind == 4) ? 235.f : 165.f;
-			const float CabinOff = (Kind == 4) ? -15.f : 15.f;
-			AddPart(FVector(0, 0, 55), FVector(320, 145, 48), Car.Color);
-			AddPart(FVector(CabinOff, 0, 105), FVector(CabinLen, 132, 54), Car.Color);
-			AddPart(FVector(CabinOff, 0, 108), FVector(CabinLen + 5.f, 102, 36), Glass);
-			AddPart(FVector(CabinOff, 0, 108), FVector(CabinLen - 35.f, 136, 36), Glass);
+			// PKW / Kombi / Polizei mit dünnen Dachsäulen, damit der Fahrer im Innenraum sichtbar ist!
+			const float CabinStart = (Kind == 4) ? -125.f : -65.f;
+			const float CabinEnd = 85.f;
+			const float CabinMid = (CabinStart + CabinEnd) * 0.5f;
+			const float CabinLen = CabinEnd - CabinStart;
+
+			AddPart(FVector(0, 0, 54), FVector(320, 145, 46), Car.Color);
+			for (const float PX : { CabinStart + 6.f, CabinEnd - 6.f })
+			{
+				for (const float PY : { -62.f, 62.f })
+				{
+					AddPart(FVector(PX, PY, 104), FVector(9, 9, 54), Car.Color);
+				}
+			}
+			AddPart(FVector(CabinMid, 0, 134), FVector(CabinLen, 134, 8), Car.Color);
+
 			for (const float X : { -100.f, 100.f })
 			{
 				for (const float Y : { -72.f, 72.f })
@@ -288,86 +421,126 @@ void ASTBGameMode::SpawnTraffic()
 			}
 			if (Kind == 3)
 			{
-				AddPart(FVector(15, -26, 138), FVector(22, 36, 14), FLinearColor(0.05f, 0.25f, 0.95f));
-				AddPart(FVector(15, 26, 138), FVector(22, 36, 14), FLinearColor(0.9f, 0.1f, 0.1f));
+				AddPart(FVector(CabinMid, -26, 143), FVector(22, 36, 10), FLinearColor(0.05f, 0.25f, 0.95f));
+				AddPart(FVector(CabinMid, 26, 143), FVector(22, 36, 10), FLinearColor(0.9f, 0.1f, 0.1f));
 			}
 			else if (Kind == 4)
 			{
-				AddPart(FVector(-15, 0, 138), FVector(44, 14, 10), FLinearColor(0.85f, 0.05f, 0.05f));
-				AddPart(FVector(-15, 0, 138), FVector(14, 44, 10), FLinearColor(0.85f, 0.05f, 0.05f));
+				AddPart(FVector(-30, 0, 142), FVector(44, 14, 8), FLinearColor(0.85f, 0.05f, 0.05f));
+				AddPart(FVector(-30, 0, 142), FVector(14, 44, 8), FLinearColor(0.85f, 0.05f, 0.05f));
 			}
+			AddDriverToCar(Car, 12.f, -30.f, 78.f);
 		}
 	};
 
-	// 4 Rundkurse:
+	// 4 komplett getrennte Rundkurse ohne Doppelbelegung auf derselben Spur:
 	// Loop 0: Außenring im Uhrzeigersinn (innere Spur: 220..11780)
 	// Loop 1: Außenring gegen Uhrzeigersinn (äußere Spur: -220..12220)
-	// Loop 2: West-Innenring (X: 200..5800, Y: 200..5800)
-	// Loop 3: Ost-Süd-Ring (X: 6200..11800, Y: 200..11800)
+	// Loop 2: Südwest-Quartier gegen Uhrzeigersinn (X: 220..5800, Y: 220..5800 -> Südseite Y=220 fährt -X, also Gegenrichtung!)
+	// Loop 3: Nordost-Quartier im Uhrzeigersinn (X: 6200..11780, Y: 6200..11780)
 	struct FLoopBounds { float MinX, MaxX, MinY, MaxY; };
 	const FLoopBounds Loops[4] = {
 		{  220.f, 11780.f,  220.f, 11780.f },
 		{ -220.f, 12220.f, -220.f, 12220.f },
-		{  200.f,  5800.f,  200.f,  5800.f },
-		{ 6200.f, 11800.f,  200.f, 11800.f },
+		{  220.f,  5800.f,  220.f,  5800.f },
+		{ 6200.f, 11780.f, 6200.f, 11780.f },
 	};
 
-	struct FTrafficDef { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Loop; int32 Leg; bool bCW; FVector Start; float Yaw; int32 Kind; };
-	const FTrafficDef Defs[26] = {
-		// Außenring CW (8 Fahrzeuge)
-		{ Kranz,    TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 790.f, 0, 0, true,  FVector(2400.f,   220.f, 0.f),   0.f, 0 },
-		{ Leni,     TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 650.f, 0, 0, true,  FVector(6800.f,   220.f, 0.f),   0.f, 2 },
-		{ Guest,    TEXT("Holz-LKW Sägewerk"),    FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 0, 0, true,  FVector(10400.f,  220.f, 0.f),   0.f, 5 },
-		{ Franzi,   TEXT("Franzis Tour-Bus"),     FLinearColor(0.52f, 0.08f, 0.42f), 670.f, 0, 1, true,  FVector(11780.f, 3800.f, 0.f),  90.f, 2 },
-		{ Guest,    TEXT("Überlandbus Post"),     FLinearColor(0.92f, 0.74f, 0.05f), 630.f, 0, 1, true,  FVector(11780.f, 8900.f, 0.f),  90.f, 6 },
-		{ Hubert,   TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 710.f, 0, 2, true,  FVector(9200.f, 11780.f, 0.f), 180.f, 3 },
-		{ Guest,    TEXT("Kurgast-Limousine"),    FLinearColor(0.12f, 0.22f, 0.45f), 740.f, 0, 2, true,  FVector(4200.f, 11780.f, 0.f), 180.f, 0 },
-		{ Karl,     TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 620.f, 0, 3, true,  FVector(220.f,   7400.f, 0.f), -90.f, 2 },
-
-		// Außenring CCW (8 Fahrzeuge)
-		{ Amara,    TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 760.f, 1, 0, false, FVector(8800.f,  -220.f, 0.f), 180.f, 4 },
-		{ Dominik,  TEXT("Dominiks Coupé"),       FLinearColor(0.78f, 0.08f, 0.08f), 860.f, 1, 0, false, FVector(4100.f,  -220.f, 0.f), 180.f, 0 },
-		{ Sepp,     TEXT("Sepps Traktor"),        FLinearColor(0.06f, 0.34f, 0.06f), 430.f, 1, 3, false, FVector(-220.f,  2900.f, 0.f),  90.f, 1 },
-		{ Walter,   TEXT("Walters Oldtimer"),     FLinearColor(0.55f, 0.42f, 0.25f), 590.f, 1, 3, false, FVector(-220.f,  8400.f, 0.f),  90.f, 0 },
-		{ Moser,    TEXT("Dienstwagen Moser"),    FLinearColor(0.45f, 0.04f, 0.12f), 730.f, 1, 2, false, FVector(3200.f, 12220.f, 0.f),   0.f, 0 },
-		{ Guest,    TEXT("Therme-Shuttlebus"),    FLinearColor(0.08f, 0.48f, 0.55f), 640.f, 1, 2, false, FVector(8600.f, 12220.f, 0.f),   0.f, 6 },
-		{ Mario,    TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 840.f, 1, 1, false, FVector(12220.f, 9400.f, 0.f), -90.f, 0 },
-		{ Ferdl,    TEXT("Baumarkt-Transporter"), FLinearColor(0.78f, 0.32f, 0.04f), 610.f, 1, 1, false, FVector(12220.f, 3600.f, 0.f), -90.f, 2 },
-
-		// Innenring West & Zentrum-Kreuzung (5 Fahrzeuge)
-		{ Nicole,   TEXT("Nicoles Stadtflitzer"), FLinearColor(0.65f, 0.08f, 0.35f), 650.f, 2, 0, true,  FVector(1800.f,   200.f, 0.f),   0.f, 0 },
-		{ Mehmet,   TEXT("Mehmets Lieferwagen"),  FLinearColor(0.72f, 0.12f, 0.04f), 620.f, 2, 1, true,  FVector(5800.f,  2600.f, 0.f),  90.f, 2 },
-		{ Sabine,   TEXT("Sabines Kleinwagen"),   FLinearColor(0.12f, 0.38f, 0.22f), 640.f, 2, 2, true,  FVector(3600.f,  5800.f, 0.f), 180.f, 0 },
-		{ Guest,    TEXT("Bauern-Traktor Alois"), FLinearColor(0.65f, 0.12f, 0.05f), 410.f, 2, 3, true,  FVector(200.f,   3400.f, 0.f), -90.f, 1 },
-		{ Jessi,    TEXT("Jessis Tankstellen-VW"),FLinearColor(0.05f, 0.24f, 0.58f), 680.f, 2, 0, false, FVector(4400.f,   200.f, 0.f), 180.f, 0 },
-
-		// Innenring Ost & Sägewerk-Route (5 Fahrzeuge)
-		{ Ziegler,  TEXT("Zieglers Limousine"),   FLinearColor(0.14f, 0.10f, 0.08f), 670.f, 3, 0, false, FVector(9400.f,   200.f, 0.f), 180.f, 0 },
-		{ Guest,    TEXT("Sägewerk-Holztransp."), FLinearColor(0.45f, 0.22f, 0.05f), 550.f, 3, 3, false, FVector(6200.f,  4200.f, 0.f),  90.f, 5 },
-		{ Pichler,  TEXT("Frau Pichlers Kombi"),  FLinearColor(0.22f, 0.24f, 0.28f), 660.f, 3, 2, false, FVector(8400.f, 11800.f, 0.f),   0.f, 0 },
-		{ Toni,     TEXT("Tonis Abschlepp-PKW"),  FLinearColor(0.82f, 0.42f, 0.02f), 690.f, 3, 1, false, FVector(11800.f, 7200.f, 0.f), -90.f, 2 },
-		{ Guest,    TEXT("Landwirt-Traktor"),     FLinearColor(0.08f, 0.28f, 0.48f), 420.f, 3, 3, true,  FVector(6200.f,  8800.f, 0.f), -90.f, 1 },
+	// Pool von 16 bekannten Dorfbewohnern (davon fahren je nach Tag 12 aktiv herum, damit genug Leute auch zu Fuß unterwegs sind!)
+	struct FVillagerDriver { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Kind; };
+	const FVillagerDriver DriverPool[16] = {
+		{ Kranz,   TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 780.f, 0 },
+		{ Hubert,  TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 700.f, 3 },
+		{ Mario,   TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 830.f, 0 },
+		{ Sepp,    TEXT("Sepps Traktor"),        FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1 },
+		{ Leni,    TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 650.f, 2 },
+		{ Amara,   TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 750.f, 4 },
+		{ Karl,    TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 620.f, 2 },
+		{ Franzi,  TEXT("Franzis Tour-Bus"),     FLinearColor(0.52f, 0.08f, 0.42f), 670.f, 2 },
+		{ Moser,   TEXT("Dienstwagen Moser"),    FLinearColor(0.45f, 0.04f, 0.12f), 720.f, 0 },
+		{ Walter,  TEXT("Walters Oldtimer"),     FLinearColor(0.55f, 0.42f, 0.25f), 590.f, 0 },
+		{ Dominik, TEXT("Dominiks Coupé"),       FLinearColor(0.78f, 0.08f, 0.08f), 850.f, 0 },
+		{ Ferdl,   TEXT("Baumarkt-Transporter"), FLinearColor(0.78f, 0.32f, 0.04f), 610.f, 2 },
+		{ Nicole,  TEXT("Nicoles Stadtflitzer"), FLinearColor(0.65f, 0.08f, 0.35f), 650.f, 0 },
+		{ Mehmet,  TEXT("Mehmets Lieferwagen"),  FLinearColor(0.72f, 0.12f, 0.04f), 620.f, 2 },
+		{ Pichler, TEXT("Frau Pichlers Kombi"),  FLinearColor(0.22f, 0.24f, 0.28f), 660.f, 0 },
+		{ Toni,    TEXT("Tonis Werkstatt-Bus"),  FLinearColor(0.82f, 0.42f, 0.02f), 680.f, 2 },
 	};
 
-	for (const FTrafficDef& D : Defs)
+	struct FSlotDef { int32 Loop; int32 Leg; bool bCW; FVector Start; float Yaw; bool bVillagerSlot; FLinearColor FallbackCol; float FallbackSpd; int32 FallbackKind; const TCHAR* FallbackName; };
+	const FSlotDef Slots[24] = {
+		// Loop 0: Außenring CW (8 Fahrzeuge, 6000 cm Abstand)
+		{ 0, 0, true,  FVector(2400.f,   220.f, 0.f),   0.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 0, 0, true,  FVector(8400.f,   220.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 5, TEXT("Holz-LKW Sägewerk") },
+		{ 0, 1, true,  FVector(11780.f, 2600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 0, 1, true,  FVector(11780.f, 8600.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 630.f, 6, TEXT("Überlandbus Post") },
+		{ 0, 2, true,  FVector(9200.f, 11780.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 0, 2, true,  FVector(3200.f, 11780.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 720.f, 0, TEXT("Kurgast-Limousine") },
+		{ 0, 3, true,  FVector(220.f,   9200.f, 0.f), -90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 0, 3, true,  FVector(220.f,   3200.f, 0.f), -90.f, false, FLinearColor(0.65f, 0.12f, 0.05f), 430.f, 1, TEXT("Bauern-Traktor") },
+
+		// Loop 1: Außenring CCW (8 Fahrzeuge, 6000 cm Abstand)
+		{ 1, 0, false, FVector(9600.f,  -220.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 0, false, FVector(3600.f,  -220.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 3, false, FVector(-220.f,  2600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 3, false, FVector(-220.f,  8600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 2, false, FVector(2800.f, 12220.f, 0.f),   0.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 2, false, FVector(8800.f, 12220.f, 0.f),   0.f, false, FLinearColor(0.08f, 0.48f, 0.55f), 640.f, 6, TEXT("Therme-Shuttlebus") },
+		{ 1, 1, false, FVector(12220.f, 9400.f, 0.f), -90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		{ 1, 1, false, FVector(12220.f, 3400.f, 0.f), -90.f, false, FLinearColor(0.45f, 0.22f, 0.05f), 550.f, 5, TEXT("Sägewerk-Holztransp.") },
+
+		// Loop 2: Südwest-Quartier CCW (4 Fahrzeuge)
+		{ 2, 0, false, FVector(4600.f,   220.f, 0.f), 180.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
+		{ 2, 3, false, FVector(220.f,   1800.f, 0.f),  90.f, false, FLinearColor(0.08f, 0.28f, 0.48f), 420.f, 1, TEXT("Landwirt-Traktor") },
+		{ 2, 2, false, FVector(1800.f,  5800.f, 0.f),   0.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
+		{ 2, 1, false, FVector(5800.f,  4200.f, 0.f), -90.f, false, FLinearColor(0.25f, 0.45f, 0.65f), 640.f, 2, TEXT("Lieferdienst") },
+
+		// Loop 3: Nordost-Quartier CW (4 Fahrzeuge)
+		{ 3, 0, true,  FVector(7400.f,  6200.f, 0.f),   0.f, true,  FLinearColor::Black, 660.f, 0, TEXT("PKW") },
+		{ 3, 1, true,  FVector(11780.f, 7600.f, 0.f),  90.f, false, FLinearColor(0.35f, 0.35f, 0.38f), 660.f, 0, TEXT("Kurgast-Kombi") },
+		{ 3, 2, true,  FVector(10200.f,11780.f, 0.f), 180.f, true,  FLinearColor::Black, 660.f, 0, TEXT("PKW") },
+		{ 3, 3, true,  FVector(6200.f, 10200.f, 0.f), -90.f, false, FLinearColor(0.16f, 0.32f, 0.14f), 430.f, 1, TEXT("Forst-Traktor") },
+	};
+
+	int32 PoolCursor = (Day * 3) % 16;
+	for (int32 s = 0; s < 24; ++s)
 	{
+		const FSlotDef& S = Slots[s];
 		FSTBTrafficCar Car;
-		Car.Figure = D.Fig;
-		Car.Name = D.Name;
-		Car.Color = D.Col;
-		Car.BaseSpeed = D.Spd;
-		Car.Speed = D.Spd;
-		Car.Leg = D.Leg;
-		Car.bClockwise = D.bCW;
-		Car.MinX = Loops[D.Loop].MinX;
-		Car.MaxX = Loops[D.Loop].MaxX;
-		Car.MinY = Loops[D.Loop].MinY;
-		Car.MaxY = Loops[D.Loop].MaxY;
-		Car.Pos = D.Start;
-		Car.Yaw = D.Yaw;
-		MakeTrafficVehicle(Car, D.Kind);
+		Car.Leg = S.Leg;
+		Car.bClockwise = S.bCW;
+		Car.MinX = Loops[S.Loop].MinX;
+		Car.MaxX = Loops[S.Loop].MaxX;
+		Car.MinY = Loops[S.Loop].MinY;
+		Car.MaxY = Loops[S.Loop].MaxY;
+		Car.Pos = S.Start;
+		Car.Yaw = S.Yaw;
+
+		int32 Kind = S.FallbackKind;
+		if (S.bVillagerSlot)
+		{
+			const FVillagerDriver& V = DriverPool[PoolCursor % 16];
+			++PoolCursor;
+			Car.Figure = V.Fig;
+			Car.Name = V.Name;
+			Car.Color = V.Col;
+			Car.BaseSpeed = V.Spd;
+			Kind = V.Kind;
+		}
+		else
+		{
+			Car.Figure = Guest;
+			Car.Name = S.FallbackName;
+			Car.Color = S.FallbackCol;
+			Car.BaseSpeed = S.FallbackSpd;
+		}
+		Car.Speed = Car.BaseSpeed;
+		MakeTrafficVehicle(Car, Kind);
 		TrafficCars.Add(Car);
 	}
+
+	// Alle Personen, die jetzt im Auto sitzen, auf dem Gehsteig ausblenden!
+	RefreshPeople();
 }
 
 void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
@@ -376,6 +549,7 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 	{
 		return;
 	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
 	const FVector PlayerLoc = PlayerPawn ? PlayerPawn->GetActorLocation() : FVector(0.f, 0.f, -50000.f);
@@ -384,24 +558,24 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 	for (int32 i = 0; i < TrafficCars.Num(); ++i)
 	{
 		FSTBTrafficCar& Car = TrafficCars[i];
-		Car.HonkCooldown = FMath::Max(0.f, Car.HonkCooldown - DeltaSeconds);
-		Car.HitCooldown = FMath::Max(0.f, Car.HitCooldown - DeltaSeconds);
+		Car.HonkCooldown = FMath::Max(0.f, Car.HonkCooldown - Dt);
+		Car.HitCooldown = FMath::Max(0.f, Car.HitCooldown - Dt);
 
 		const FRotator Facing(0.f, Car.Yaw, 0.f);
 		const FVector Fwd = Facing.Vector();
 		const FVector Right = FRotationMatrix(Facing).GetUnitAxis(EAxis::Y);
 
-		// Prüfen, ob der Spielerbus direkt voraus ist
 		float TargetSpeed = Car.BaseSpeed;
 		const FVector ToPlayer = PlayerLoc - Car.Pos;
 		const float DistPlayer = static_cast<float>(ToPlayer.Size2D());
 		const float AheadPlayer = static_cast<float>(FVector::DotProduct(ToPlayer, Fwd));
 		const float SidePlayer = FMath::Abs(static_cast<float>(FVector::DotProduct(ToPlayer, Right)));
 
-		if (AheadPlayer > 0.f && AheadPlayer < 1050.f && SidePlayer < 290.f)
+		// Nur abbremsen, wenn der Spieler wirklich auf derselben Fahrspur direkt voraus ist
+		if (AheadPlayer > 0.f && AheadPlayer < 950.f && SidePlayer < 210.f)
 		{
-			TargetSpeed = AheadPlayer < 520.f ? 0.f : Car.BaseSpeed * 0.35f;
-			if (AheadPlayer < 600.f && Car.HonkCooldown <= 0.f && Phase == 1)
+			TargetSpeed = AheadPlayer < 500.f ? 0.f : Car.BaseSpeed * 0.4f;
+			if (AheadPlayer < 560.f && Car.HonkCooldown <= 0.f && Phase == 1)
 			{
 				Car.HonkCooldown = 7.f;
 				if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.35f); }
@@ -413,29 +587,33 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.30f); }
 		}
 
-		// Abstand zu anderen KI-Fahrzeugen (Folgeabstand + Kreuzungs-Vorfahrt)
+		// Folgeabstand nur zu Fahrzeugen in DERSSELBEN Fahrtrichtung halten (kein Blockieren bei Gegenverkehr!)
 		for (int32 j = 0; j < TrafficCars.Num(); ++j)
 		{
 			if (i == j)
 			{
 				continue;
 			}
+			const FVector OtherFwd = FRotator(0.f, TrafficCars[j].Yaw, 0.f).Vector();
+			const float DirDot = static_cast<float>(FVector::DotProduct(Fwd, OtherFwd));
 			const FVector ToOther = TrafficCars[j].Pos - Car.Pos;
 			const float AheadOther = static_cast<float>(FVector::DotProduct(ToOther, Fwd));
 			const float SideOther = FMath::Abs(static_cast<float>(FVector::DotProduct(ToOther, Right)));
-			if (AheadOther > 0.f && AheadOther < 900.f && SideOther < 210.f)
+
+			if (DirDot > 0.7f && AheadOther > 0.f && AheadOther < 850.f && SideOther < 160.f)
 			{
-				const float FollowSpeed = AheadOther < 500.f ? 0.f : FMath::Min(Car.BaseSpeed, TrafficCars[j].Speed * 0.9f);
+				const float FollowSpeed = AheadOther < 480.f ? 0.f : FMath::Min(Car.BaseSpeed, TrafficCars[j].Speed * 0.92f);
 				TargetSpeed = FMath::Min(TargetSpeed, FollowSpeed);
 			}
-			else if (AheadOther > 120.f && AheadOther < 680.f && SideOther < 460.f && i > j)
+			else if (FMath::Abs(DirDot) < 0.3f && AheadOther > 180.f && AheadOther < 580.f && SideOther < 260.f && TrafficCars[j].Speed > 120.f && i > j)
 			{
+				// Vorfahrt an Kreuzung nur gewähren, wenn Querverkehr aktiv fährt (kein Deadlock möglich)
 				TargetSpeed = FMath::Min(TargetSpeed, 0.f);
 			}
 		}
 
 		// Zusammenstoß während der Busfahrt
-		if (Phase == 1 && DistPlayer < 360.f && Car.HitCooldown <= 0.f && Bus && FMath::Abs(Bus->GetSpeed()) > 160.f)
+		if (Phase == 1 && DistPlayer < 350.f && Car.HitCooldown <= 0.f && Bus && FMath::Abs(Bus->GetSpeed()) > 160.f)
 		{
 			Car.HitCooldown = 6.f;
 			Bus->Jolt();
@@ -455,8 +633,8 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			}
 		}
 
-		Car.Speed = FMath::FInterpConstantTo(Car.Speed, TargetSpeed, DeltaSeconds, 680.f);
-		Car.Pos += Fwd * Car.Speed * DeltaSeconds;
+		Car.Speed = FMath::FInterpConstantTo(Car.Speed, TargetSpeed, Dt, 750.f);
+		Car.Pos += Fwd * Car.Speed * Dt;
 
 		// Wegpunkte entlang des jeweiligen Rundkurses (MinX..MaxX, MinY..MaxY)
 		if (Car.bClockwise)
@@ -474,6 +652,7 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			else if (Car.Leg == 1 && Car.Pos.Y <= Car.MinY) { Car.Pos.Y = Car.MinY; Car.Leg = 0; Car.Yaw = 180.f; }
 		}
 
+		// Alle Fahrzeuge jederzeit sichtbar bewegen!
 		const FRotator NowRot(0.f, Car.Yaw, 0.f);
 		for (int32 p = 0; p < Car.Parts.Num(); ++p)
 		{
@@ -483,26 +662,7 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			}
 		}
 	}
-}
-
-void ASTBGameMode::GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const
-{
-	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
-	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
-	if (Pawn)
-	{
-		const FVector Loc = Pawn->GetActorLocation();
-		OutPlayerPos = FVector2D(static_cast<float>(Loc.X), static_cast<float>(Loc.Y));
-		OutPlayerYaw = static_cast<float>(Pawn->GetActorRotation().Yaw);
-	}
-	for (const FSTBTrafficCar& Car : TrafficCars)
-	{
-		OutTrafficPos.Add(FVector2D(static_cast<float>(Car.Pos.X), static_cast<float>(Car.Pos.Y)));
-		OutTrafficColors.Add(Car.Figure == Hubert ? FLinearColor(0.25f, 0.6f, 1.f) : Car.Figure == Sepp ? FLinearColor(0.3f, 0.9f, 0.3f) : FLinearColor(1.f, 0.55f, 0.2f));
-	}
-}
-
-// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
+}// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
 
 void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 {
@@ -527,9 +687,9 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 			const bool bSnow = (ActiveWeatherKind == 2);
 			const FVector Size = bSnow ? FVector(9.f, 9.f, 9.f) : FVector(3.f, 3.f, 38.f);
 			const FLinearColor Col = bSnow ? FLinearColor(0.92f, 0.95f, 1.0f) : FLinearColor(0.45f, 0.65f, 0.95f);
-			for (int32 i = 0; i < 65; ++i)
+			for (int32 i = 0; i < 40; ++i)
 			{
-				WeatherOffsets.Add(FVector(FMath::FRandRange(-1600.f, 1600.f), FMath::FRandRange(-1600.f, 1600.f), FMath::FRandRange(40.f, 950.f)));
+				WeatherOffsets.Add(FVector(FMath::FRandRange(-1000.f, 1000.f), FMath::FRandRange(-1000.f, 1000.f), FMath::FRandRange(40.f, 850.f)));
 				WeatherDrops.Add(STBShapes::Box(World, FVector(0.f, 0.f, -4000.f), Size, Col, false));
 			}
 		}
@@ -555,9 +715,9 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 		}
 		if (Off.Z < -40.f)
 		{
-			Off.Z = 950.f;
-			Off.X = FMath::FRandRange(-1600.f, 1600.f);
-			Off.Y = FMath::FRandRange(-1600.f, 1600.f);
+			Off.Z = 850.f;
+			Off.X = FMath::FRandRange(-1000.f, 1000.f);
+			Off.Y = FMath::FRandRange(-1000.f, 1000.f);
 		}
 		if (WeatherDrops[i].IsValid())
 		{

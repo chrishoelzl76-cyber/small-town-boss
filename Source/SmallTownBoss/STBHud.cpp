@@ -1,4 +1,4 @@
-﻿#include "STBHud.h"
+#include "STBHud.h"
 #include "STBGameMode.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"

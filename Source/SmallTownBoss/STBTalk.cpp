@@ -1,4 +1,4 @@
-﻿// Reden zu Fuß und daheim: klickbares HUD-Dialogfenster & Untertitel.
+// Reden zu Fuß und daheim: klickbares HUD-Dialogfenster & Untertitel.
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBDialog.h"

@@ -1,4 +1,4 @@
-﻿// Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch, Dorf-Register.
+// Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch, Dorf-Register.
 #include "STBGameMode.h"
 #include "STBHud.h"
 #include "STBAudio.h"
@@ -841,7 +841,7 @@ void ASTBGameMode::RefreshPeople()
 
 void ASTBGameMode::MoveTown(float DeltaSeconds)
 {
-	if (GetWorld()->IsPaused())
+	if (GetWorld()->IsPaused() || (Phase == 0 && !bOutside))
 	{
 		return;
 	}
@@ -857,13 +857,12 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		}
 		const FTownPerson& Person = Townsfolk[i];
 		FSTBStroll& Stroll = TownStroll[i];
+		if (FVector::Dist2D(Player, Stroll.Pos) > 4200.f)
+		{
+			continue; // weit weg: nicht jeden Frame berechnen
+		}
 		FSTBPuppet* Puppet = Puppets.FindByPredicate([&Person, &Stroll](const FSTBPuppet& P) { return P.Figure == Person.Figure && FVector::Dist2D(P.Base, Stroll.Pos) < 5.f; });
 		if (!Puppet)
-		{
-			continue;
-		}
-		// Wer weit weg ist, wird gar nicht bewegt: das spart Rechenzeit
-		if (FVector::Dist2D(Player, Stroll.Pos) > 3000.f)
 		{
 			continue;
 		}
@@ -922,18 +921,13 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 			}
 		}
 		Stroll.Pos = Pos;
-		// nur anfassen, wenn sich wirklich etwas ändert
-		if (Motion >= 2 || Motion != Puppet->Motion || FVector::Dist2D(Pos, Puppet->Base) >= 0.1f || FMath::Abs(Yaw - Puppet->Yaw) >= 2.f)
+		PosePuppet(*Puppet, Pos, Yaw, Motion);
+		if (AActor* Arm = Puppet->Arm.Get())
 		{
-			PosePuppet(*Puppet, Pos, Yaw, Motion);
-			if (AActor* Arm = Puppet->Arm.Get())
-			{
-				// Klotzfiguren heben den Arm: winken seitlich, schimpfen mit der Faust nach vorne
-				const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
-				const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
-				const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
-				Arm->SetActorLocationAndRotation(Pos + FRotator(0.f, Yaw, 0.f).RotateVector(ArmAt), Lean);
-			}
+			const float Swing = FMath::Sin(Stroll.Calm * (Motion == 3 ? 18.f : 9.f));
+			const FVector ArmAt = Motion == 2 ? FVector(0.f, 40.f + 8.f * Swing, 160.f) : Motion == 3 ? FVector(28.f + 10.f * Swing, 30.f, 140.f) : FVector(0.f, 35.f, 116.f);
+			const FRotator Lean(Motion == 3 ? 65.f : 0.f, Yaw, Motion == 2 ? 20.f * Swing : 0.f);
+			Arm->SetActorLocationAndRotation(Pos + FRotator(0.f, Yaw, 0.f).RotateVector(ArmAt), Lean);
 		}
 		if (TownNames.IsValidIndex(i) && TownNames[i].IsValid())
 		{
@@ -994,7 +988,7 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 void ASTBGameMode::GoInside(APlayerController* PC, ASTBBus* Bus)
 {
 	const int32 Keep = PlannedRoute;
-	EnterRoom(PC, Bus);
+	EnterRoom(PC, Bus, true);
 	PlannedRoute = Keep;
 }
 
@@ -1317,16 +1311,18 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 		}
 	}
 	Bus->SetNight(bNight);
+	if (SkyLightRef.IsValid())
+	{
+		SkyLightRef->GetLightComponent()->RecaptureSky();
+	}
 }
 
-void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
+void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 {
 	bShop = false;
 	bNotebook = false;
 	bRegister = false;
 	bEmpire = false;
-	OwnedBranches = (1 << Branch);
-	HiredStaff = 0;
 	bBuildMenu = false;
 	bJail = false;
 	SetCursor(PC, false);
@@ -1352,7 +1348,11 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus)
 		Audio->Stop(ASTBAudio::Chat1);
 		Audio->Stop(ASTBAudio::Chat2);
 		Audio->Stop(ASTBAudio::Goat);
-		Audio->Say(Monika, Figures[Monika].Talk[3]);
+		Audio->StopVoice();
+		if (bGreet && Visit < 0 && MenuPage < 0)
+		{
+			Audio->Say(Monika, Figures[Monika].Talk[3]);
+		}
 	}
 	Station = 0;
 	if (Marker)

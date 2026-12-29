@@ -1,4 +1,4 @@
-﻿// Der Spielkreislauf: jeden Morgen Post mit Frist, Tagesereignis und Szenen aus der gewählten Geschichte.
+// Der Spielkreislauf: jeden Morgen Post mit Frist, Tagesereignis und Szenen aus der gewählten Geschichte.
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBHud.h"
@@ -189,6 +189,7 @@ void ASTBGameMode::OpenMorning()
 	{
 		Mail += TEXT("\n\nKLOPF KLOPF! Jemand steht vor der Haustür.");
 	}
+	RefreshLife();
 }
 
 void ASTBGameMode::OpenDoor()
