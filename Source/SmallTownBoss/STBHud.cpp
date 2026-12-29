@@ -103,6 +103,12 @@ void ASTBHud::DrawHUD()
 		Fade(FString::Printf(TEXT("film %s"), *Game->FilmPicture()));
 		return;
 	}
+	if (Game->IsWake())
+	{
+		DrawWake(*Game);
+		Fade(FString());
+		return;
+	}
 	if (Game->IsSkillScreen())
 	{
 		DrawTree(*Game);
@@ -1068,6 +1074,7 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 {
 	const float W = Canvas->SizeX;
 	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
 	DrawRect(FLinearColor::Black, 0.f, 0.f, W, H);
 
 	const FString Name = Game.FilmPicture();
@@ -1076,16 +1083,21 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		FilmLoaded = Name;
 		FilmImage = FImageUtils::ImportFileAsTexture2D(FPaths::Combine(FPaths::ProjectDir(), TEXT("Intro"), Name + TEXT(".jpg")));
 	}
-	const float Progress = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
+	const int32 ShotIdx = FMath::Clamp(Game.FilmShotIndex(), 0, 3);
+	const float ShotProg = FMath::Clamp(Game.FilmProgress(), 0.f, 1.f);
 	if (FilmImage)
 	{
-		const float Zoom = 1.f + 0.12f * Progress;
+		const float Zoom = 1.04f + 0.12f * ShotProg;
 		const float Screen = W / H;
 		const float Picture = 16.f / 9.f;
 		const float Wide = FMath::Min(1.f, Screen / Picture) / Zoom;
 		const float High = FMath::Min(1.f, Picture / Screen) / Zoom;
-		const float Fade = FMath::Clamp(FMath::Min(Progress, 1.f - Progress) * 12.f, 0.f, 1.f);
-		DrawTexture(FilmImage, 0.f, 0.f, W, H, (1.f - Wide) * 0.5f, (1.f - High) * 0.5f, Wide, High, FLinearColor(Fade, Fade, Fade, 1.f), BLEND_Opaque);
+		const float MaxPanX = FMath::Max(0.f, 1.f - Wide);
+		const float PanT = (ShotIdx % 2 == 0) ? ShotProg : (1.f - ShotProg);
+		const float U = MaxPanX * (0.25f + 0.5f * PanT);
+		const float V = (1.f - High) * 0.5f;
+		const float ShotAlpha = FMath::Clamp(FMath::Min(ShotProg, 1.f - ShotProg) * 10.f, 0.f, 1.f);
+		DrawTexture(FilmImage, 0.f, 0.f, W, H, U, V, Wide, High, FLinearColor(ShotAlpha, ShotAlpha, ShotAlpha, 1.f), BLEND_Opaque);
 	}
 
 	if (!FilmImage)
@@ -1094,7 +1106,37 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 	}
 
 	UFont* Font = GEngine->GetMediumFont();
-	const float Size = FMath::Max(1.f, H / 520.f);
+	const FLinearColor Gold(0.95f, 0.65f, 0.05f);
+
+	// Kino-Balken oben mit Kapitelname und Szenen-Fortschritt
+	const float TopBarH = 62.f * S;
+	DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.88f), 0.f, 0.f, W, TopBarH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.8f), 0.f, TopBarH - 2.f * S, W, 2.f * S);
+	DrawText(FString::Printf(TEXT("SMALL TOWN BOSS   —   %s"), *Game.FilmTitle()), Gold, 28.f * S, 18.f * S, Font, 1.45f * S);
+
+	const float SegW = 54.f * S;
+	const float SegH = 7.f * S;
+	const float SegGap = 8.f * S;
+	const float BarStartX = W - 28.f * S - (4 * SegW + 3 * SegGap);
+	const float BarY = 27.f * S;
+	const FString ShotLabel = FString::Printf(TEXT("Szene %d / 4"), ShotIdx + 1);
+	float ShotLabelW = 0.f;
+	float ShotLabelH = 0.f;
+	GetTextSize(ShotLabel, ShotLabelW, ShotLabelH, Font, 1.05f * S);
+	DrawText(ShotLabel, FLinearColor(0.8f, 0.8f, 0.8f), BarStartX - ShotLabelW - 18.f * S, 20.f * S, Font, 1.05f * S);
+	for (int32 i = 0; i < 4; ++i)
+	{
+		const float SX = BarStartX + i * (SegW + SegGap);
+		DrawRect(FLinearColor(0.22f, 0.22f, 0.24f, 0.9f), SX, BarY, SegW, SegH);
+		const float Fill = i < ShotIdx ? 1.f : i == ShotIdx ? ShotProg : 0.f;
+		if (Fill > 0.f)
+		{
+			DrawRect(Gold, SX, BarY, SegW * Fill, SegH);
+		}
+	}
+
+	// Untertitel-Bereich unten im Kino-Stil
+	const float Size = FMath::Max(1.05f, H / 520.f);
 	TArray<FString> Words;
 	Game.FilmText().ParseIntoArray(Words, TEXT(" "), true);
 	TArray<FString> Lines;
@@ -1105,7 +1147,7 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		float TextW = 0.f;
 		float TextH = 0.f;
 		GetTextSize(Longer, TextW, TextH, Font, Size);
-		if (TextW > W * 0.8f && !Line.IsEmpty())
+		if (TextW > W * 0.76f && !Line.IsEmpty())
 		{
 			Lines.Add(Line);
 			Line = Word;
@@ -1116,17 +1158,98 @@ void ASTBHud::DrawFilm(const ASTBGameMode& Game)
 		}
 	}
 	Lines.Add(Line);
-	const float Row = 22.f * Size;
-	const float Top = H - Row * (Lines.Num() + 2);
-	DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.7f), 0.f, Top - Row * 0.5f, W, H - Top + Row * 0.5f);
+	const float Row = 24.f * Size;
+	const float BoxTop = H - Row * (Lines.Num() + 2.3f);
+	DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.82f), 0.f, BoxTop, W, H - BoxTop);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.75f), 0.f, BoxTop, W, 2.f * S);
 	for (int32 i = 0; i < Lines.Num(); ++i)
 	{
 		float TextW = 0.f;
 		float TextH = 0.f;
 		GetTextSize(Lines[i], TextW, TextH, Font, Size);
-		DrawText(Lines[i], FLinearColor::White, (W - TextW) * 0.5f, Top + Row * i, Font, Size);
+		const float TX = (W - TextW) * 0.5f;
+		const float TY = BoxTop + Row * 0.55f + Row * i;
+		DrawText(Lines[i], FLinearColor(0.f, 0.f, 0.f, 0.85f), TX + 2.f, TY + 2.f, Font, Size);
+		DrawText(Lines[i], FLinearColor::White, TX, TY, Font, Size);
 	}
-	DrawText(TEXT("LEERTASTE: weiter     ENTER: überspringen"), FLinearColor(0.6f, 0.6f, 0.6f), W * 0.02f, H - Row, Font, Size * 0.75f);
+	const FString Hint = TEXT("LEERTASTE: weiter     |     ENTER: überspringen");
+	float HintW = 0.f;
+	float HintH = 0.f;
+	GetTextSize(Hint, HintW, HintH, Font, Size * 0.72f);
+	DrawText(Hint, FLinearColor(0.68f, 0.68f, 0.72f), (W - HintW) * 0.5f, H - Row * 0.95f, Font, Size * 0.72f);
+}
+
+void ASTBHud::DrawWake(const ASTBGameMode& Game)
+{
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	UFont* Font = GEngine->GetMediumFont();
+	const FLinearColor Gold(0.95f, 0.65f, 0.05f);
+
+	// Sanfte Kino-Balken oben und unten statt normalem Spiel-HUD
+	const float TopBarH = 54.f * S;
+	const float BotBarH = 44.f * S;
+	DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.86f), 0.f, 0.f, W, TopBarH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.75f), 0.f, TopBarH - 2.f * S, W, 2.f * S);
+	DrawText(TEXT("TAG 1   —   DEIN KINDERZIMMER"), Gold, 28.f * S, 15.f * S, Font, 1.3f * S);
+
+	DrawRect(FLinearColor(0.01f, 0.01f, 0.015f, 0.86f), 0.f, H - BotBarH, W, BotBarH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.55f), 0.f, H - BotBarH, W, 2.f * S);
+
+	const FString WakeText = Game.WakeLineText();
+	if (Game.IsWakeReadyToStand())
+	{
+		const float BoxW = 540.f * S;
+		const float BoxH = 68.f * S;
+		const float BX = (W - BoxW) * 0.5f;
+		const float BY = H - BotBarH - BoxH - 28.f * S;
+		DrawRect(FLinearColor(0.02f, 0.03f, 0.02f, 0.92f), BX, BY, BoxW, BoxH);
+		DrawRect(Gold, BX, BY, BoxW, 4.f * S);
+		const FString Prompt = TEXT("E  —  Aufstehen und in den Tag starten");
+		float PW = 0.f;
+		float PH = 0.f;
+		GetTextSize(Prompt, PW, PH, Font, 1.35f * S);
+		DrawText(Prompt, FLinearColor::White, BX + (BoxW - PW) * 0.5f, BY + (BoxH - PH) * 0.5f, Font, 1.35f * S);
+	}
+	else if (!WakeText.IsEmpty())
+	{
+		const float BoxW = FMath::Min(W - 120.f * S, 920.f * S);
+		const float BoxH = 136.f * S;
+		const float BX = (W - BoxW) * 0.5f;
+		const float BY = H - BotBarH - BoxH - 24.f * S;
+		DrawRect(FLinearColor(0.015f, 0.015f, 0.025f, 0.92f), BX, BY, BoxW, BoxH);
+		DrawRect(Gold, BX, BY, 6.f * S, BoxH);
+		DrawText(TEXT("Mama Monika"), Gold, BX + 24.f * S, BY + 16.f * S, Font, 1.3f * S);
+		Wrapped(FString::Printf(TEXT("\"%s\""), *WakeText), FLinearColor::White, BX + 24.f * S, BY + 48.f * S, BoxW - 48.f * S, 1.35f * S);
+	}
+	else
+	{
+		const FString WaitText = TEXT("Mama kommt ins Zimmer ...");
+		float WW = 0.f;
+		float WH = 0.f;
+		GetTextSize(WaitText, WW, WH, Font, 1.25f * S);
+		const float BoxW = WW + 56.f * S;
+		const float BoxH = 48.f * S;
+		const float BX = (W - BoxW) * 0.5f;
+		const float BY = H - BotBarH - BoxH - 24.f * S;
+		DrawRect(FLinearColor(0.015f, 0.015f, 0.025f, 0.84f), BX, BY, BoxW, BoxH);
+		DrawText(WaitText, FLinearColor(0.88f, 0.88f, 0.92f), BX + 28.f * S, BY + 12.f * S, Font, 1.25f * S);
+	}
+
+	const FString Hint = Game.IsWakeReadyToStand()
+		? TEXT("E: Aufstehen")
+		: TEXT("LEERTASTE: weiter     |     ENTER: überspringen");
+	float HintW = 0.f;
+	float HintH = 0.f;
+	GetTextSize(Hint, HintW, HintH, Font, 1.05f * S);
+	DrawText(Hint, FLinearColor(0.72f, 0.72f, 0.76f), (W - HintW) * 0.5f, H - BotBarH + 11.f * S, Font, 1.05f * S);
+
+	const float EyeDark = Game.WakeFadeAlpha();
+	if (EyeDark > 0.01f)
+	{
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, EyeDark), 0.f, 0.f, W, H);
+	}
 }
 
 float ASTBHud::Wrapped(const FString& Text, const FLinearColor& Color, float X, float Y, float MaxWidth, float Size)
