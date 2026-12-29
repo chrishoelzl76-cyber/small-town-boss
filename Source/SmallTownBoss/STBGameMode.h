@@ -183,11 +183,17 @@ public:
 	FString BuildLabel(int32 Part) const;
 	int32 GetAccount() const { return Account; }
 
-	// Für das Bild am Schirm während des Films
+	// Für das Bild am Schirm während des Films und beim Aufwachen
 	bool IsFilm() const { return Phase == 6; }
 	FString FilmPicture() const;
 	FString FilmText() const;
+	FString FilmTitle() const;
+	int32 FilmShotIndex() const { return FilmShot; }
 	float FilmProgress() const { return SceneLength > 0.f ? SceneTime / SceneLength : 0.f; }
+	bool IsWake() const { return Phase == 7; }
+	FString WakeLineText() const;
+	bool IsWakeReadyToStand() const;
+	float WakeFadeAlpha() const;
 
 	// HUD-Fenster, Statusleiste, Kompass, Notizbuch, Dorf-Register, Taxi & Schicht-Widgets
 	bool IsMorning() const { return Phase == 4 || Phase == 5; }
@@ -523,6 +529,7 @@ private:
 	float SceneTime = 0.f;
 	float SceneLength = 0.f;
 	int32 WakeLine = -1;
+	float WakeElapsed = 0.f;
 	FSTBPuppet WakeMum;
 	TWeakObjectPtr<AActor> WakeCamera;
 	void StartFilm(APlayerController* PC);

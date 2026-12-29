@@ -1319,6 +1319,11 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 
 void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 {
+	if (WakeCamera.IsValid())
+	{
+		WakeCamera->Destroy();
+		WakeCamera = nullptr;
+	}
 	bShop = false;
 	bNotebook = false;
 	bRegister = false;
