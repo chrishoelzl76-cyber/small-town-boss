@@ -25,6 +25,8 @@ Für Claude-Threads, die am Spiel arbeiten:
 2. Änderung als Commit mit kurzer deutscher Beschreibung hochladen und als Pull Request nach `main` anbieten.
 3. Zip-Paket für den Laptop wie bisher liefern, mit demselben Stand wie im Commit.
 
+Programmcode gehört nach `Source/SmallTownBoss/`. Dateien direkt in `Source/` baut Unreal nicht mit.
+
 Nie ins Repo: API-Schlüssel oder Passwörter, `Binaries/`, `Intermediate/`, `Saved/`, `DerivedDataCache/`.
 Der ElevenLabs-Schlüssel wird nur beim Start des Programms eingetippt und nirgends gespeichert.
 Wurden die Stimmen am Laptop neu gesprochen, liegen die neuen Dateien zunächst nur dort.

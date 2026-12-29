@@ -431,6 +431,8 @@ private:
 	ASTBAudio* Audio = nullptr;
 
 	TArray<TWeakObjectPtr<ADirectionalLight>> Lights;
+	UPROPERTY()
+	TArray<UObject*> LookAssets; // gefundene Figurenmodelle, damit Unreal sie nicht wegräumt
 	TWeakObjectPtr<class ASkyLight> SkyLightRef;
 	bool bNight = false;
 	bool bFahrerin = false;

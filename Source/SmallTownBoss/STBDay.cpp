@@ -9,6 +9,8 @@
 #include "STBWalker.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Engine/SkyLight.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/TextRenderComponent.h"
@@ -818,7 +820,7 @@ void ASTBGameMode::RefreshPeople()
 	for (int32 i = 0; i < TownAway.Num() && i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
 		const FTownPerson& Person = Townsfolk[i];
-		const bool bAway = LoveStage >= 3 && LovePartner == Person.Figure;
+		const bool bAway = (LoveStage >= 3 && LovePartner == Person.Figure) || IsFigureInTraffic(Person.Figure);
 		if (bAway == TownAway[i])
 		{
 			continue;
@@ -976,8 +978,6 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	bNotebook = false;
 	bRegister = false;
 	bEmpire = false;
-	OwnedBranches = (1 << Branch);
-	HiredStaff = 0;
 	ChatWith = -1;
 	bBuildMenu = false;
 	SetTownWalls(Walker);

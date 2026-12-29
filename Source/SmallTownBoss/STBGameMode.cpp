@@ -211,7 +211,6 @@ void ASTBGameMode::SpawnTraffic()
 	}
 	ClearTraffic();
 
-	const int32 DoorVisitor = (Visit >= 0) ? -1 : -1;
 	// Hilfsfunktion: baut den Fahrer (Oberkörper, Arme am Lenkrad, Kopf, Haare/Hut, Brille, Bart) ins Fahrzeug
 	auto AddDriverToCar = [&](FSTBTrafficCar& Car, float SeatX, float SeatY, float SeatZ)
 	{
@@ -662,7 +661,26 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			}
 		}
 	}
-}// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
+}
+
+void ASTBGameMode::GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const
+{
+	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
+	if (Pawn)
+	{
+		const FVector Loc = Pawn->GetActorLocation();
+		OutPlayerPos = FVector2D(static_cast<float>(Loc.X), static_cast<float>(Loc.Y));
+		OutPlayerYaw = static_cast<float>(Pawn->GetActorRotation().Yaw);
+	}
+	for (const FSTBTrafficCar& Car : TrafficCars)
+	{
+		OutTrafficPos.Add(FVector2D(static_cast<float>(Car.Pos.X), static_cast<float>(Car.Pos.Y)));
+		OutTrafficColors.Add(Car.Figure == Hubert ? FLinearColor(0.25f, 0.6f, 1.f) : Car.Figure == Sepp ? FLinearColor(0.3f, 0.9f, 0.3f) : FLinearColor(1.f, 0.55f, 0.2f));
+	}
+}
+
+// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
 
 void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 {
