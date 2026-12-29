@@ -121,9 +121,14 @@ namespace
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
 bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
 {
-	TArray<FSTBLook> Looks;
-	FindLooks(Looks);
-	const FSTBLook* Look = PickLook(Looks, Figure);
+	static TArray<FSTBLook> CachedLooks;
+	static bool bLooksScanned = false;
+	if (!bLooksScanned)
+	{
+		bLooksScanned = true;
+		FindLooks(CachedLooks);
+	}
+	const FSTBLook* Look = PickLook(CachedLooks, Figure);
 	if (!Look)
 	{
 		return false;

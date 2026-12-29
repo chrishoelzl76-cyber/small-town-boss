@@ -164,7 +164,7 @@ int32 ASTBGameMode::NextPointAt() const
 
 int32 ASTBGameMode::DayBonus() const
 {
-	return (Craft(2, 5) ? 150 : 0) + (SkillLevel[0] >= 2 ? 60 : 0) + (SkillLevel[3] >= 3 ? 100 : 0) + LifeBonus();
+	return (Craft(2, 5) ? 150 : 0) + (SkillLevel[0] >= 2 ? 60 : 0) + (SkillLevel[3] >= 3 ? 100 : 0) + LifeBonus() + StaffBonus();
 }
 
 void ASTBGameMode::AddXP(int32 Amount)
@@ -172,7 +172,7 @@ void ASTBGameMode::AddXP(int32 Amount)
 	const int32 Before = SkillPoints();
 	Amount = Amount * (SkillLevel[3] >= 5 ? 150 : SkillLevel[3] >= 1 ? 125 : 100) / 100;
 	XP += Amount;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
+	GConfig->SetInt(*SlotSection(), TEXT("Erfahrung"), XP, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 	const bool bNewPoint = SkillPoints() > Before && SkillSum() + SkillPoints() <= SkillBranches * SkillSteps;
 	GEngine->AddOnScreenDebugMessage(33, bNewPoint ? 8.f : 3.f, FColor::Yellow, bNewPoint
@@ -184,7 +184,7 @@ void ASTBGameMode::SaveSkills()
 {
 	// eine Ziffer je Ast
 	const int32 Packed = SkillLevel[0] + SkillLevel[1] * 10 + SkillLevel[2] * 100 + SkillLevel[3] * 1000;
-	GConfig->SetInt(TEXT("SmallTownBoss"), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
+	GConfig->SetInt(*SlotSection(), TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
 	GConfig->Flush(false, GGameUserSettingsIni);
 }
 
