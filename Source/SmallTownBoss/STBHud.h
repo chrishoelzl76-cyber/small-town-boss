@@ -40,6 +40,7 @@ private:
 	class UTexture2D* FilmImage = nullptr;
 	FString FilmLoaded;
 	void DrawFilm(const class ASTBGameMode& Game);
+	void DrawWake(const class ASTBGameMode& Game);
 	void DrawTree(const class ASTBGameMode& Game);
 	void DrawMenu(const class ASTBGameMode& Game);
 	void DrawSetup(const class ASTBGameMode& Game);

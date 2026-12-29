@@ -274,6 +274,12 @@ FString ASTBGameMode::FilmText() const
 	return Films[FMath::Clamp(StoryId, 0, 2)][FMath::Clamp(FilmShot, 0, 3)].Text;
 }
 
+FString ASTBGameMode::FilmTitle() const
+{
+	const TCHAR* const Titles[3] = { TEXT("DAS ERBE"), TEXT("DER HEIMKEHRER"), TEXT("DER LOTTOGEWINN") };
+	return Titles[FMath::Clamp(StoryId, 0, 2)];
+}
+
 void ASTBGameMode::StartFilm(APlayerController* PC)
 {
 	Phase = 6;
@@ -282,6 +288,11 @@ void ASTBGameMode::StartFilm(APlayerController* PC)
 	if (ASTBWalker* Walker = HomeWalker.Get())
 	{
 		Walker->bFrozen = true;
+	}
+	if (Audio)
+	{
+		Audio->StopVoice();
+		Audio->Play(ASTBAudio::Radio, TEXT("welle_berg"), 0.06f, true);
 	}
 	ShowShot();
 }
@@ -293,7 +304,7 @@ void ASTBGameMode::ShowShot()
 	float Voice = 0.f;
 	if (Audio)
 	{
-		Audio->Stop(ASTBAudio::Voice);
+		Audio->StopVoice();
 		Voice = Audio->Say(RadioVoice, FilmText());
 	}
 	SceneLength = FMath::Max(7.f, Voice + 1.5f);
@@ -323,7 +334,8 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 	}
 	if (Audio)
 	{
-		Audio->Stop(ASTBAudio::Voice);
+		Audio->StopVoice();
+		Audio->Stop(ASTBAudio::Radio);
 	}
 	if (FilmReturn >= 0)
 	{
@@ -341,17 +353,46 @@ void ASTBGameMode::UpdateFilm(float DeltaSeconds, APlayerController* PC)
 
 // ------------------------------------------------------------------ Aufwachen
 
+FString ASTBGameMode::WakeLineText() const
+{
+	return WakeLine >= 0 && WakeLine < WakeCount ? FString(WakeText(WakeLine, FMath::Clamp(StoryId, 0, 2))) : FString();
+}
+
+bool ASTBGameMode::IsWakeReadyToStand() const
+{
+	return WakeLine >= WakeCount;
+}
+
+float ASTBGameMode::WakeFadeAlpha() const
+{
+	return FMath::Clamp(1.f - WakeElapsed / 1.4f, 0.f, 1.f);
+}
+
 void ASTBGameMode::StartWake(APlayerController* PC)
 {
 	Phase = 7;
 	UE_LOG(LogTemp, Display, TEXT("STB: Aufwachen"));
+	if (Audio)
+	{
+		Audio->StopVoice();
+		Audio->Stop(ASTBAudio::Radio);
+	}
+	if (WakeCamera.IsValid())
+	{
+		WakeCamera->Destroy();
+		WakeCamera = nullptr;
+	}
 	// Mama ist heute nicht in der Küche, sie kommt zur Tür herein
 	RemovePuppet(Monika, BedRoom + FVector(-520.f, -200.f, 130.f));
-	WakeMum = SpawnPuppet(BedRoom + FVector(-330.f, 200.f, -3.f), 15.f, Monika, false);
+	if (WakeMum.Mouth.IsValid())
+	{
+		RemovePuppet(Monika, WakeMum.Mouth->GetActorLocation());
+	}
+	WakeMum = SpawnPuppet(BedRoom + FVector(-330.f, 200.f, -3.f), -10.f, Monika, false);
 
 	// Du liegst im Bett und schaust zur Tür
 	const FVector Pillow = BedRoom + FVector(195.f, 240.f, 105.f);
-	const FRotator ToDoor = (BedRoom + FVector(-150.f, 170.f, 120.f) - Pillow).Rotation();
+	const FRotator ToDoor = (BedRoom + FVector(-240.f, 195.f, 140.f) - Pillow).Rotation();
 	ACameraActor* Camera = GetWorld()->SpawnActor<ACameraActor>(Pillow, ToDoor);
 	if (Camera)
 	{
@@ -360,8 +401,9 @@ void ASTBGameMode::StartWake(APlayerController* PC)
 		PC->SetViewTargetWithBlend(Camera);
 	}
 	WakeLine = -1;
+	WakeElapsed = 0.f;
 	SceneTime = 0.f;
-	SceneLength = 1.5f; // erst einen Moment Ruhe
+	SceneLength = 1.6f; // erst einen Moment Ruhe beim Augenöffnen
 }
 
 void ASTBGameMode::SayWakeLine()
@@ -370,35 +412,49 @@ void ASTBGameMode::SayWakeLine()
 	float Voice = 0.f;
 	if (Audio)
 	{
+		Audio->StopVoice();
 		Voice = Audio->Say(Monika, WakeText(WakeLine, FMath::Clamp(StoryId, 0, 2)));
 	}
-	SceneLength = FMath::Max(4.f, Voice + 0.8f);
+	SceneLength = FMath::Max(4.5f, Voice + 0.9f);
 }
 
 void ASTBGameMode::UpdateWake(float DeltaSeconds, APlayerController* PC)
 {
+	WakeElapsed += DeltaSeconds;
 	SceneTime += DeltaSeconds;
 
-	// Mama geht von der Tür ans Bett
+	const FVector Pillow = BedRoom + FVector(195.f, 240.f, 105.f);
+	// Mama geht von der Tür ans Bett und schaut dich dort direkt an
 	if (WakeMum.Mouth.IsValid())
 	{
-		const FVector Mouth = WakeMum.Mouth->GetActorLocation();
-		const FVector Goal = BedRoom + FVector(60.f, 135.f, Mouth.Z);
-		const FVector Way(Goal.X - Mouth.X, Goal.Y - Mouth.Y, 0.f);
-		if (Way.Size2D() > 8.f)
+		const FVector Goal = BedRoom + FVector(60.f, 135.f, -3.f);
+		const FVector Way(Goal.X - WakeMum.Base.X, Goal.Y - WakeMum.Base.Y, 0.f);
+		const float Dist = static_cast<float>(Way.Size2D());
+		if (Dist > 8.f)
 		{
-			const FVector Move = Way * FMath::Min(1.f, 130.f * DeltaSeconds / static_cast<float>(Way.Size2D()));
-			for (const TWeakObjectPtr<AActor>& Part : WakeMum.Parts)
-			{
-				if (Part.IsValid())
-				{
-					Part->SetActorLocation(Part->GetActorLocation() + Move);
-				}
-			}
+			const float Step = FMath::Min(Dist, 135.f * DeltaSeconds);
+			const FVector NextBase = WakeMum.Base + Way.GetSafeNormal2D() * Step;
+			const float WalkYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Way.Y, Way.X)));
+			const float SmoothYaw = static_cast<float>(FMath::RInterpTo(FRotator(0.f, WakeMum.Yaw, 0.f), FRotator(0.f, WalkYaw, 0.f), DeltaSeconds, 6.f).Yaw);
+			PosePuppet(WakeMum, NextBase, SmoothYaw, 1);
+		}
+		else
+		{
+			const float LookYaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(Pillow.Y - WakeMum.Base.Y, Pillow.X - WakeMum.Base.X)));
+			const float SmoothYaw = static_cast<float>(FMath::RInterpTo(FRotator(0.f, WakeMum.Yaw, 0.f), FRotator(0.f, LookYaw, 0.f), DeltaSeconds, 5.f).Yaw);
+			PosePuppet(WakeMum, WakeMum.Base, SmoothYaw, 0);
 		}
 	}
 
-	const bool bNext = PC->WasInputKeyJustPressed(EKeys::SpaceBar);
+	// Kamera folgt Mama sanft vom Türrahmen ans Bett
+	if (AActor* Cam = WakeCamera.Get())
+	{
+		const FVector LookTarget = WakeMum.Base + FVector(0.f, 0.f, 148.f);
+		const FRotator Want = (LookTarget - Cam->GetActorLocation()).Rotation();
+		Cam->SetActorRotation(FMath::RInterpTo(Cam->GetActorRotation(), Want, DeltaSeconds, 3.f));
+	}
+
+	const bool bNext = SceneTime > 0.35f && PC->WasInputKeyJustPressed(EKeys::SpaceBar);
 	if (WakeLine < WakeCount)
 	{
 		if (SceneTime >= SceneLength || bNext)
@@ -411,12 +467,7 @@ void ASTBGameMode::UpdateWake(float DeltaSeconds, APlayerController* PC)
 		}
 	}
 
-	FString Text = WakeLine >= 0 && WakeLine < WakeCount
-		? FString::Printf(TEXT("Mama: \"%s\"\n\nLEERTASTE: weiter"), WakeText(WakeLine, FMath::Clamp(StoryId, 0, 2)))
-		: WakeLine >= WakeCount ? FString(TEXT("E: aufstehen")) : FString(TEXT("..."));
-	GEngine->AddOnScreenDebugMessage(30, 0.f, FColor::White, Text, true, FVector2D(1.5f, 1.5f));
-
-	if (PC->WasInputKeyJustPressed(EKeys::Enter) || (WakeLine >= WakeCount && PC->WasInputKeyJustPressed(EKeys::E)))
+	if ((WakeElapsed > 0.6f && PC->WasInputKeyJustPressed(EKeys::Enter)) || (WakeLine >= WakeCount && PC->WasInputKeyJustPressed(EKeys::E)))
 	{
 		EndWake(PC);
 	}
@@ -424,6 +475,10 @@ void ASTBGameMode::UpdateWake(float DeltaSeconds, APlayerController* PC)
 
 void ASTBGameMode::EndWake(APlayerController* PC)
 {
+	if (Audio)
+	{
+		Audio->StopVoice();
+	}
 	// vom Bett zurück in die Küche
 	RemovePuppet(Monika, WakeMum.Mouth.IsValid() ? WakeMum.Mouth->GetActorLocation() : BedRoom);
 	WakeMum = FSTBPuppet();
@@ -437,6 +492,7 @@ void ASTBGameMode::EndWake(APlayerController* PC)
 	if (WakeCamera.IsValid())
 	{
 		WakeCamera->Destroy();
+		WakeCamera = nullptr;
 	}
 	Phase = 0;
 	GEngine->ClearOnScreenDebugMessages();
