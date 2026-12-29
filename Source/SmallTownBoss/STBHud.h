@@ -30,6 +30,7 @@ public:
 	static constexpr int32 ChoiceButton = 800000;
 	static constexpr int32 TaxiButton = 900000;
 	static constexpr int32 EmpireButton = 1100000;
+	static constexpr int32 RenameButton = 1200000;
 	static constexpr int32 SkillButton = 100000; // + Ast * 10 + Stufe
 
 	virtual void DrawHUD() override;

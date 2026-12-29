@@ -35,13 +35,16 @@ ASTBGameMode::ASTBGameMode()
 	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // nach der Kamera, damit die Hand ruhig bleibt
 	DefaultPawnClass = ASTBBus::StaticClass();
 	HUDClass = ASTBHud::StaticClass();
+	CompanyNames[0] = TEXT("BUSDEPOT");
+	CompanyNames[1] = TEXT("WIRTSHAUS");
+	CompanyNames[2] = TEXT("WERKSTATT");
 }
 
 APawn* ASTBGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot)
 {
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	return GetWorld()->SpawnActor<APawn>(ASTBBus::StaticClass(), FVector(0.f, 200.f, 155.f), FRotator::ZeroRotator, Params);
+	return GetWorld()->SpawnActor<APawn>(ASTBBus::StaticClass(), BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f), Params);
 }
 
 void ASTBGameMode::StartPlay()
@@ -211,8 +214,8 @@ void ASTBGameMode::SpawnTraffic()
 	}
 	ClearTraffic();
 
-	// Hilfsfunktion: baut den Fahrer (Oberkörper, Arme am Lenkrad, Kopf, Haare/Hut, Brille, Bart) ins Fahrzeug
-	auto AddDriverToCar = [&](FSTBTrafficCar& Car, float SeatX, float SeatY, float SeatZ)
+	// Hilfsfunktion: baut den Fahrer (3D-Modell wenn vorhanden, sonst Klotz-Fahrer) ins Fahrzeug
+	auto AddDriverToCar = [&](FSTBTrafficCar& Car, float SeatX, float SeatY, float SeatZ, float ModelHeight = 100.f)
 	{
 		const int32 Fig = FMath::Clamp(Car.Figure, 0, FigureCount - 1);
 		const FFigure& Who = Figures[Fig];
@@ -226,10 +229,26 @@ void ASTBGameMode::SpawnTraffic()
 		{
 			Car.Parts.Add(STBShapes::Box(World, FVector(0.f, 0.f, -3000.f), Size, Col, false));
 			Car.Offsets.Add(Off);
+			Car.YawOffsets.Add(0.f);
 		};
 
-		// Lenkrad vor dem Fahrer
-		AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 12.f), FVector(6.f, 26.f, 26.f), Dark);
+		// Lenkrad vor dem Fahrer (bei 3D-Sitzmodell etwas höher auf Brust-/Handhöhe)
+		const bool bHas3DDriver = (Car.Figure != Guest);
+		if (!bHas3DDriver)
+		{
+			AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 12.f), FVector(6.f, 26.f, 26.f), Dark);
+		}
+		else if (SpawnDriverModel(Car.Figure, Car.Parts, Car.Offsets, Car.YawOffsets, FVector(SeatX - 4.f, SeatY, SeatZ - 10.f), ModelHeight))
+		{
+			// Lenkrad & Lenksäule vor dem sitzenden 3D-Fahrer
+			AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 80.f), FVector(8.f, 28.f, 28.f), Dark);
+			AddPart(FVector(SeatX + 32.f, SeatY, SeatZ + 62.f), FVector(10.f, 10.f, 34.f), Dark);
+			return;
+		}
+		else
+		{
+			AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 12.f), FVector(6.f, 26.f, 26.f), Dark);
+		}
 		// Oberkörper & Schultern in der Jackenfarbe der Figur
 		AddPart(FVector(SeatX, SeatY, SeatZ + 12.f), FVector(22.f, 34.f, 28.f), Who.Coat);
 		// Arme nach vorne ans Lenkrad
@@ -284,28 +303,40 @@ void ASTBGameMode::SpawnTraffic()
 		{
 			Car.Parts.Add(STBShapes::Box(World, FVector(0.f, 0.f, -3000.f), Size, Col, false));
 			Car.Offsets.Add(Off);
+			Car.YawOffsets.Add(0.f);
 		};
 		const FLinearColor Black(0.01f, 0.01f, 0.01f);
 		const FLinearColor SeatCol(0.12f, 0.08f, 0.05f);
 		if (Kind == 1)
 		{
-			// Traktor mit offener Kabine (Säulen + Dach), damit Sepp/Bauer gut sichtbar sitzt
+			// Traktor mit offener Kabine, Sitzlehne und Armaturenbrett, damit Sepp wirklich darin sitzt
 			AddPart(FVector(25, 0, 72), FVector(200, 120, 62), Car.Color);
-			AddPart(FVector(-35, 0, 102), FVector(110, 110, 12), SeatCol);
+			AddPart(FVector(-35, 0, 72), FVector(110, 110, 62), Car.Color);
+			AddPart(FVector(-35, 0, 105), FVector(110, 110, 10), SeatCol);
+			AddPart(FVector(-4, 0, 122), FVector(32, 98, 34), Black);        // Armaturenbrett vor den Knien
+			AddPart(FVector(-68, 0, 128), FVector(14, 52, 44), SeatCol);    // Rückenlehne
 			for (const float PX : { -82.f, 12.f })
 			{
 				for (const float PY : { -50.f, 50.f })
 				{
-					AddPart(FVector(PX, PY, 152), FVector(8, 8, 92), Car.Color);
+					AddPart(FVector(PX, PY, 158), FVector(8, 8, 98), Car.Color);
 				}
 			}
-			AddPart(FVector(-35, 0, 200), FVector(112, 114, 10), Car.Color);
+			AddPart(FVector(-35, 0, 210), FVector(112, 114, 10), Car.Color);
 			AddPart(FVector(85, -35, 126), FVector(14, 14, 60), Black);
 			AddPart(FVector(-55, -75, 55), FVector(105, 32, 105), Black);
 			AddPart(FVector(-55, 75, 55), FVector(105, 32, 105), Black);
 			AddPart(FVector(80, -68, 36), FVector(68, 24, 68), Black);
 			AddPart(FVector(80, 68, 36), FVector(68, 24, 68), Black);
-			AddDriverToCar(Car, -38.f, 0.f, 112.f);
+			if (Car.Figure != Guest)
+			{
+				// Tief eingesetzt: Beine im Traktor-Rumpf, Oberkörper & Hut auf Sitzhöhe hinter dem Lenkrad
+				AddDriverToCar(Car, -38.f, 0.f, 64.f, 144.f);
+			}
+			else
+			{
+				AddDriverToCar(Car, -38.f, 0.f, 112.f, 100.f);
+			}
 		}
 		else if (Kind == 2)
 		{
@@ -445,13 +476,13 @@ void ASTBGameMode::SpawnTraffic()
 		{ 6200.f, 11780.f, 6200.f, 11780.f },
 	};
 
-	// Pool von 16 bekannten Dorfbewohnern (davon fahren je nach Tag 12 aktiv herum, damit genug Leute auch zu Fuß unterwegs sind!)
+	// Sepp fährt immer fest auf Slot 0 mit seinem grünen Traktor die Hauptstraße entlang;
+	// die übrigen 15 bekannten Dorfbewohner wechseln sich auf den weiteren 13 Dorf-Slots ab.
 	struct FVillagerDriver { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Kind; };
-	const FVillagerDriver DriverPool[16] = {
+	const FVillagerDriver DriverPool[15] = {
 		{ Kranz,   TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 780.f, 0 },
 		{ Hubert,  TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 700.f, 3 },
 		{ Mario,   TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 830.f, 0 },
-		{ Sepp,    TEXT("Sepps Traktor"),        FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1 },
 		{ Leni,    TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 650.f, 2 },
 		{ Amara,   TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 750.f, 4 },
 		{ Karl,    TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 620.f, 2 },
@@ -468,8 +499,8 @@ void ASTBGameMode::SpawnTraffic()
 
 	struct FSlotDef { int32 Loop; int32 Leg; bool bCW; FVector Start; float Yaw; bool bVillagerSlot; FLinearColor FallbackCol; float FallbackSpd; int32 FallbackKind; const TCHAR* FallbackName; };
 	const FSlotDef Slots[24] = {
-		// Loop 0: Außenring CW (8 Fahrzeuge, 6000 cm Abstand)
-		{ 0, 0, true,  FVector(2400.f,   220.f, 0.f),   0.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
+		// Loop 0: Außenring CW (Slot 0 = immer Bauer Sepp mit seinem grünen Traktor auf der Hauptstraße!)
+		{ 0, 0, true,  FVector(1600.f,   220.f, 0.f),   0.f, true,  FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1, TEXT("Sepps Traktor") },
 		{ 0, 0, true,  FVector(8400.f,   220.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 5, TEXT("Holz-LKW Sägewerk") },
 		{ 0, 1, true,  FVector(11780.f, 2600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
 		{ 0, 1, true,  FVector(11780.f, 8600.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 630.f, 6, TEXT("Überlandbus Post") },
@@ -501,7 +532,7 @@ void ASTBGameMode::SpawnTraffic()
 		{ 3, 3, true,  FVector(6200.f, 10200.f, 0.f), -90.f, false, FLinearColor(0.16f, 0.32f, 0.14f), 430.f, 1, TEXT("Forst-Traktor") },
 	};
 
-	int32 PoolCursor = (Day * 3) % 16;
+	int32 PoolCursor = (Day * 3) % 15;
 	for (int32 s = 0; s < 24; ++s)
 	{
 		const FSlotDef& S = Slots[s];
@@ -516,9 +547,17 @@ void ASTBGameMode::SpawnTraffic()
 		Car.Yaw = S.Yaw;
 
 		int32 Kind = S.FallbackKind;
-		if (S.bVillagerSlot)
+		if (s == 0)
 		{
-			const FVillagerDriver& V = DriverPool[PoolCursor % 16];
+			Car.Figure = Sepp;
+			Car.Name = TEXT("Sepps Traktor");
+			Car.Color = FLinearColor(0.06f, 0.34f, 0.06f);
+			Car.BaseSpeed = 440.f;
+			Kind = 1;
+		}
+		else if (S.bVillagerSlot)
+		{
+			const FVillagerDriver& V = DriverPool[PoolCursor % 15];
 			++PoolCursor;
 			Car.Figure = V.Fig;
 			Car.Name = V.Name;
@@ -657,7 +696,8 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 		{
 			if (Car.Parts[p].IsValid())
 			{
-				Car.Parts[p]->SetActorLocationAndRotation(Car.Pos + NowRot.RotateVector(Car.Offsets[p]), NowRot);
+				const float PartYaw = Car.Yaw + (Car.YawOffsets.IsValidIndex(p) ? Car.YawOffsets[p] : 0.f);
+				Car.Parts[p]->SetActorLocationAndRotation(Car.Pos + NowRot.RotateVector(Car.Offsets[p]), FRotator(0.f, PartYaw, 0.f));
 			}
 		}
 	}

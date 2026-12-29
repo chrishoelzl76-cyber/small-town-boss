@@ -135,6 +135,7 @@ struct FSTBTrafficCar
 	FLinearColor Color = FLinearColor::Black;
 	TArray<TWeakObjectPtr<AActor>> Parts;
 	TArray<FVector> Offsets;
+	TArray<float> YawOffsets;
 	FVector Pos = FVector::ZeroVector;
 	float Yaw = 0.f;
 	float Speed = 0.f;
@@ -211,6 +212,11 @@ public:
 	bool IsPCEmpire() const { return bEmpire; }
 	int32 GetOwnedBranches() const { return OwnedBranches; }
 	int32 GetHiredStaff() const { return HiredStaff; }
+	FString GetCompanyName(int32 Index) const;
+	bool IsRenamingCompany() const { return RenamingCompany >= 0; }
+	int32 GetRenamingCompany() const { return RenamingCompany; }
+	FString GetRenameBuffer() const { return RenameBuffer; }
+	void OnRenameChar(TCHAR Ch);
 	bool IsIcyWeather() const { return DayEvent == 4 || Season() == 2; }
 	void GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, TArray<FVector2D>& OutTrafficPos, TArray<FLinearColor>& OutTrafficColors) const;
 	int32 GetDay() const { return Day; }
@@ -276,6 +282,7 @@ public:
 	ASTBGameMode();
 	const FSTBTill& GetTill() const { return Till; }
 	virtual void StartPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
@@ -368,6 +375,17 @@ private:
 	bool bRegister = false;
 	bool bEmpire = false;
 	bool bNotebookRewarded = false;
+	FString CompanyNames[3];
+	TWeakObjectPtr<AActor> CompanySigns[3];
+	int32 RenamingCompany = -1;
+	FString RenameBuffer;
+	TSharedPtr<class IInputProcessor> RenameInput;
+	void SetCompanyName(int32 Index, const FString& NewName);
+	void RefreshCompanySigns();
+	void StartCompanyRename(int32 Index);
+	void UpdateCompanyRename(APlayerController* PC, int32 Code);
+	FVector BusParkingLocation() const;
+	float BusParkingYaw() const;
 	int32 StaffBonus() const;
 	void HandleEmpireAction(int32 ActionIndex);
 
@@ -562,6 +580,7 @@ private:
 	TArray<FSTBPuppet> Puppets;
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
 	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
+	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
 	void RemovePuppet(int32 Figure, const FVector& Near);
 	void AnimateMouths(float DeltaSeconds);
 	float MouthClock = 0.f;

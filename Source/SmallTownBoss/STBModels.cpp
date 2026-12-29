@@ -127,14 +127,15 @@ namespace
 		}
 		return Fitting.Num() > 0 ? Fitting[Figure % Fitting.Num()] : nullptr;
 	}
+
+	TArray<FSTBLook> CachedLooks;
+	TWeakObjectPtr<ASTBGameMode> ScannedFor;
 }
 
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
 bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
 {
 	// Pro Spielstart neu suchen; LookAssets hält die gefundenen Modelle im Speicher
-	static TArray<FSTBLook> CachedLooks;
-	static TWeakObjectPtr<ASTBGameMode> ScannedFor;
 	if (ScannedFor.Get() != this)
 	{
 		ScannedFor = this;
@@ -151,6 +152,10 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 			LookAssets.Add(Found.Walk);
 			LookAssets.Add(Found.Wave);
 			LookAssets.Add(Found.Angry);
+			for (int32 g = 0; g < 5; ++g)
+			{
+				LookAssets.Add(Found.Gestures[g]);
+			}
 		}
 	}
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
@@ -208,6 +213,73 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	Puppet.Parts.Add(Spot);
 	Puppet.Mouth = Spot;
 	UE_LOG(LogTemp, Display, TEXT("STB: Modell %s für %s (%d Teile, Bewegung: %s)"), *Look->Folder, Figures[Figure].Name, Look->Meshes.Num(), Look->Idle ? *Look->IdleName : TEXT("keine"));
+	return true;
+}
+
+// Setzt ein vorhandenes 3D-Figurenmodell (z. B. Bauer Sepp) in ein Verkehrsfahrzeug.
+bool ASTBGameMode::SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight)
+{
+	if (ScannedFor.Get() != this)
+	{
+		ScannedFor = this;
+		CachedLooks.Reset();
+		FindLooks(CachedLooks);
+		LookAssets.Reset();
+		for (const FSTBLook& Found : CachedLooks)
+		{
+			for (USkeletalMesh* Mesh : Found.Meshes)
+			{
+				LookAssets.Add(Mesh);
+			}
+			LookAssets.Add(Found.Idle);
+			LookAssets.Add(Found.Walk);
+			LookAssets.Add(Found.Wave);
+			LookAssets.Add(Found.Angry);
+			for (int32 g = 0; g < 5; ++g)
+			{
+				LookAssets.Add(Found.Gestures[g]);
+			}
+		}
+	}
+	const FSTBLook* Look = PickLook(CachedLooks, Figure);
+	if (!Look)
+	{
+		return false;
+	}
+	float Low = 1000000.f;
+	float High = -1000000.f;
+	for (USkeletalMesh* Mesh : Look->Meshes)
+	{
+		const FBoxSphereBounds Bounds = Mesh->GetBounds();
+		Low = FMath::Min(Low, static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z));
+		High = FMath::Max(High, static_cast<float>(Bounds.Origin.Z + Bounds.BoxExtent.Z));
+	}
+	if (High - Low < 0.01f)
+	{
+		return false;
+	}
+	const float Scale = WantedHeight / (High - Low);
+	const FVector DriverOffset = SeatOffset + FVector(0.f, 0.f, -Low * Scale);
+	for (USkeletalMesh* Mesh : Look->Meshes)
+	{
+		ASkeletalMeshActor* Actor = GetWorld()->SpawnActor<ASkeletalMeshActor>(FVector(0.f, 0.f, -3000.f), FRotator(0.f, -90.f, 0.f));
+		if (!Actor)
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Body = Actor->GetSkeletalMeshComponent();
+		Body->SetMobility(EComponentMobility::Movable);
+		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Body->SetSkeletalMeshAsset(Mesh);
+		Actor->SetActorScale3D(FVector(Scale));
+		if (Look->Idle)
+		{
+			Body->PlayAnimation(Look->Idle, true);
+		}
+		OutParts.Add(Actor);
+		OutOffsets.Add(DriverOffset);
+		OutYawOffsets.Add(-90.f);
+	}
 	return true;
 }
 

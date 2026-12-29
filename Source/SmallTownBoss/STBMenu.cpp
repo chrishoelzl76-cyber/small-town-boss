@@ -39,6 +39,7 @@ void ASTBGameMode::OpenMenu(APlayerController* PC, bool bAtStart)
 	{
 		Audio->StopVoice();
 	}
+	RenamingCompany = -1;
 	MenuPage = 0;
 	bMenuAtStart = bAtStart;
 	bCursorBefore = bCursor;
@@ -146,7 +147,7 @@ bool ASTBGameMode::UpdateMenu(APlayerController* PC, ASTBBus* Bus)
 {
 	if (MenuPage < 0)
 	{
-		if (!PC->WasInputKeyJustPressed(EKeys::Tab) || bSkillMenu || Phase == 6 || Phase == 7)
+		if (!PC->WasInputKeyJustPressed(EKeys::Tab) || bSkillMenu || Phase == 6 || Phase == 7 || IsRenamingCompany())
 		{
 			return false;
 		}

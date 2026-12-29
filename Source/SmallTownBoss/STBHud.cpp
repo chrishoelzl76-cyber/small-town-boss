@@ -480,7 +480,7 @@ void ASTBHud::DrawInn(const ASTBGameMode& Game)
 		DrawRect(FLinearColor(0.8f, 0.45f, 0.05f), X, Y, BoxW, 6.f * S);
 
 		const int32 Week = (Game.GetDay() - 1) / 6 + 1;
-		Label(FString::Printf(TEXT("WIRTSHAUS  —  Woche %d"), Week), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
+		Label(FString::Printf(TEXT("%s  —  Woche %d"), *Game.GetCompanyName(1), Week), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
 
 		float MouseX = 0.f;
 		float MouseY = 0.f;
@@ -570,7 +570,7 @@ void ASTBHud::DrawGarage(const ASTBGameMode& Game)
 		DrawRect(FLinearColor(0.025f, 0.03f, 0.035f, 0.95f), X, Y, BoxW, BoxH);
 		DrawRect(FLinearColor(0.15f, 0.55f, 0.9f), X, Y, BoxW, 6.f * S);
 
-		Label(TEXT("WERKSTATT & ABSCHLEPPDIENST"), FLinearColor(0.45f, 0.85f, 1.f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
+		Label(FString::Printf(TEXT("%s  —  ABSCHLEPPDIENST"), *Game.GetCompanyName(2)), FLinearColor(0.45f, 0.85f, 1.f), X + 28.f * S, Y + 22.f * S, 1.8f * S);
 		WrappedLines(TEXT("Auto kommt auf die Bühne -> Fehler suchen (E vorne, seitlich, hinten) -> Ersatzteil aus dem Lager holen (1-5) -> reparieren und per Maus kassieren.\n\nWenn das Telefon läutet: Schlüssel beim Tor nehmen und mit dem Abschleppwagen ausrücken!"),
 			FLinearColor::White, X + 28.f * S, Y + 76.f * S, BoxW - 56.f * S, 1.25f * S);
 
@@ -884,9 +884,9 @@ void ASTBHud::DrawPC(const ASTBGameMode& Game)
 	if (!bOwnsBus)
 	{
 		const int32 Branch = Game.GetBranch();
-		const FString Info = FString::Printf(TEXT("%s wartet auf dich!\n\nGeh durch die Haustür auf die Straße und folge dem grünen Turm zum Schild %s.\n\nTipp: Unter 'I  Imperium & Personal' kannst du später auch den Busbetrieb und weitere Geschäfte dazukaufen!"),
-			Branch == 1 ? TEXT("Dein Wirtshaus") : TEXT("Deine Werkstatt"),
-			Branch == 1 ? TEXT("WIRTSHAUS") : TEXT("WERKSTATT"));
+		const FString Firm = Game.GetCompanyName(Branch);
+		const FString Info = FString::Printf(TEXT("Dein Betrieb \"%s\" wartet auf dich!\n\nGeh durch die Haustür auf die Straße und folge dem grünen Wegweiser zum Schild %s.\n\nTipp: Unter 'I  Imperium & Namen' kannst du alle Firmengebäude individuell benennen und später weitere Betriebe dazukaufen!"),
+			*Firm, *Firm);
 		WrappedLines(Info, FLinearColor::White, X + 28.f * S, Y + 120.f * S, BoxW - 56.f * S, 1.35f * S);
 	}
 	else
@@ -923,7 +923,7 @@ void ASTBHud::DrawPC(const ASTBGameMode& Game)
 	const FString BookLabel = Game.GetStoryId() == 0 ? TEXT("N   Notizbuch") : TEXT("N   Kontakte");
 	Key(X + 28.f * S, FootY, 200.f * S, 48.f * S, PCButton + 7, BookLabel, FLinearColor(0.42f, 0.26f, 0.05f), S * 0.95f);
 	Key(X + 240.f * S, FootY, 220.f * S, 48.f * S, PCButton + 9, TEXT("R   Dorf-Register"), FLinearColor(0.12f, 0.32f, 0.24f), S * 0.95f);
-	Key(X + 472.f * S, FootY, 240.f * S, 48.f * S, PCButton + 10, TEXT("I   Imperium"), FLinearColor(0.45f, 0.14f, 0.35f), S * 0.95f);
+	Key(X + 472.f * S, FootY, 240.f * S, 48.f * S, PCButton + 10, TEXT("I   Imperium & Namen"), FLinearColor(0.45f, 0.14f, 0.35f), S * 0.95f);
 	Key(X + BoxW - 210.f * S, FootY, 182.f * S, 48.f * S, PCButton + 8, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S * 0.95f);
 }
 
@@ -941,8 +941,8 @@ void ASTBHud::DrawEmpire(const ASTBGameMode& Game)
 	DrawRect(FLinearColor(0.025f, 0.02f, 0.035f, 0.96f), X, Y, BoxW, BoxH);
 	DrawRect(FLinearColor(0.75f, 0.22f, 0.55f), X, Y, BoxW, 6.f * S);
 
-	Label(TEXT("SMALL TOWN BOSS  —  IMPERIUM & PERSONAL"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 18.f * S, 1.75f * S);
-	Label(FString::Printf(TEXT("Konto: %d €   |   Überimm alle Betriebe in Bad Radau und stelle Personal für tägliche Einnahmen ein!"), Game.GetAccount()),
+	Label(TEXT("SMALL TOWN BOSS  —  IMPERIUM, FIRMENNAMEN & PERSONAL"), FLinearColor(0.95f, 0.65f, 0.05f), X + 28.f * S, Y + 18.f * S, 1.65f * S);
+	Label(FString::Printf(TEXT("Konto: %d €   |   Benenne jedes Firmengebäude um oder übernimm weitere Betriebe & Personal!"), Game.GetAccount()),
 		FLinearColor(0.45f, 1.f, 0.65f), X + 28.f * S, Y + 60.f * S, 1.15f * S);
 
 	float MouseX = 0.f;
@@ -951,22 +951,28 @@ void ASTBHud::DrawEmpire(const ASTBGameMode& Game)
 	const int32 Owned = Game.GetOwnedBranches();
 	const int32 Staff = Game.GetHiredStaff();
 
-	Label(TEXT("BETRIEBE IN BAD RADAU (volle Tagesgewinne bei eigener Schicht):"), FLinearColor(0.5f, 0.85f, 1.f), X + 28.f * S, Y + 100.f * S, 1.2f * S);
-	const TCHAR* BNames[3] = {
-		TEXT("1   Bus- & Taxiunternehmen (Linienfahrten & Taxi-Funk)"),
-		TEXT("2   Wirtshaus Bad Radau (Gaststube, Küche & Stammtisch)"),
-		TEXT("3   Kfz-Werkstatt & Abschleppdienst (Hebebühnen & Abschleppwagen)")
-	};
+	Label(TEXT("FIRMENGEBÄUDE IN BAD RADAU (klicken zum Kaufen  |  rechts: Namen für das Gebäudeschild ändern):"), FLinearColor(0.5f, 0.85f, 1.f), X + 28.f * S, Y + 100.f * S, 1.15f * S);
+	const TCHAR* BTypes[3] = { TEXT("Bus & Taxi"), TEXT("Wirtshaus"), TEXT("Werkstatt") };
 	const int32 BPrices[3] = { 12000, 18000, 22000 };
+	const TCHAR* RenKeys[3] = { TEXT("8"), TEXT("9"), TEXT("0") };
 	float RY = Y + 134.f * S;
 	const float BW = BoxW - 56.f * S;
+	const float RenameW = 210.f * S;
+	const float MainW = BW - RenameW - 12.f * S;
 	const float BH = 46.f * S;
 	for (int32 i = 0; i < 3; ++i)
 	{
 		const bool bHas = (Owned & (1 << i)) != 0;
-		const FString Txt = bHas ? FString::Printf(TEXT("%s  —  IN DEINEM BESITZ"), BNames[i]) : FString::Printf(TEXT("%s  —  Kaufen: %d Euro"), BNames[i], BPrices[i]);
-		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
-		Key(X + 28.f * S, RY, BW, BH, EmpireButton + i, Txt, bHas ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S * 0.95f);
+		const FString FirmName = Game.GetCompanyName(i);
+		const FString Txt = bHas
+			? FString::Printf(TEXT("%d   %s (%s)  —  IN DEINEM BESITZ"), i + 1, *FirmName, BTypes[i])
+			: FString::Printf(TEXT("%d   %s (%s)  —  Kaufen: %d €"), i + 1, *FirmName, BTypes[i], BPrices[i]);
+		const bool bOver = !Game.IsRenamingCompany() && bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + MainW && MouseY >= RY && MouseY <= RY + BH;
+		Key(X + 28.f * S, RY, MainW, BH, EmpireButton + i, Txt, bHas ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S * 0.92f);
+
+		const float RenBtnX = X + 28.f * S + MainW + 12.f * S;
+		const bool bOverRen = !Game.IsRenamingCompany() && bMouse && MouseX >= RenBtnX && MouseX <= RenBtnX + RenameW && MouseY >= RY && MouseY <= RY + BH;
+		Key(RenBtnX, RY, RenameW, BH, EmpireButton + 10 + i, FString::Printf(TEXT("%s  Umbenennen"), RenKeys[i]), bOverRen ? FLinearColor(0.65f, 0.42f, 0.04f) : FLinearColor(0.16f, 0.24f, 0.36f), S * 0.92f);
 		RY += 54.f * S;
 	}
 
@@ -984,12 +990,49 @@ void ASTBHud::DrawEmpire(const ASTBGameMode& Game)
 	{
 		const bool bHired = (Staff & (1 << i)) != 0;
 		const FString Txt = bHired ? FString::Printf(TEXT("%s  —  EINGESTELLT"), SNames[i]) : FString::Printf(TEXT("%s  —  Anwerben: %d Euro"), SNames[i], SFees[i]);
-		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		const bool bOver = !Game.IsRenamingCompany() && bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
 		Key(X + 28.f * S, RY, BW, BH, EmpireButton + 3 + i, Txt, bHired ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.15f, 0.18f), S * 0.95f);
 		RY += 54.f * S;
 	}
 
 	Key(X + BoxW - 240.f * S, Y + BoxH - 64.f * S, 212.f * S, 46.f * S, BackButton, TEXT("Zurück (E)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+
+	// Eingabefenster zum Umbenennen eines Firmengebäudes
+	if (Game.IsRenamingCompany())
+	{
+		Buttons.Reset();
+		DrawRect(FLinearColor(0.f, 0.f, 0.f, 0.72f), 0.f, 0.f, W, H);
+		const float PopW = 680.f * S;
+		const float PopH = 310.f * S;
+		const float PX = (W - PopW) * 0.5f;
+		const float PY = (H - PopH) * 0.5f;
+		DrawRect(FLinearColor(0.03f, 0.035f, 0.05f, 0.98f), PX, PY, PopW, PopH);
+		DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), PX, PY, PopW, 6.f * S);
+
+		const int32 TargetIdx = FMath::Clamp(Game.GetRenamingCompany(), 0, 2);
+		Label(FString::Printf(TEXT("FIRMENNAME ÄNDERN: %s"), BTypes[TargetIdx]), FLinearColor(0.95f, 0.65f, 0.05f), PX + 26.f * S, PY + 22.f * S, 1.55f * S);
+		Label(TEXT("Tippe den neuen Namen einfach auf der Tastatur ein (inkl. Ä, Ö, Ü, ß):"), FLinearColor(0.85f, 0.85f, 0.9f), PX + 26.f * S, PY + 60.f * S, 1.1f * S);
+
+		// Eingabefeld mit blinkendem Cursor
+		const bool bBlink = FMath::Fmod(static_cast<float>(GetWorld()->GetRealTimeSeconds()), 1.f) < 0.55f;
+		const FString DisplayBuf = Game.GetRenameBuffer() + (bBlink ? TEXT("_") : TEXT(" "));
+		DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), PX + 26.f * S, PY + 94.f * S, PopW - 52.f * S, 54.f * S);
+		DrawRect(FLinearColor(0.08f, 0.09f, 0.12f), PX + 29.f * S, PY + 97.f * S, PopW - 58.f * S, 48.f * S);
+		Label(DisplayBuf, FLinearColor::White, PX + 44.f * S, PY + 109.f * S, 1.55f * S);
+
+		// Sonderzeichen-Buttons (für Umlaute & Löschen per Mausklick)
+		const TCHAR* SpecLabels[6] = { TEXT("Ä"), TEXT("Ö"), TEXT("Ü"), TEXT("ß"), TEXT("&"), TEXT("Leeren") };
+		float SpecX = PX + 26.f * S;
+		for (int32 s = 0; s < 6; ++s)
+		{
+			const float SW = (s == 5 ? 120.f : 62.f) * S;
+			Key(SpecX, PY + 164.f * S, SW, 40.f * S, RenameButton + s, SpecLabels[s], s == 5 ? FLinearColor(0.35f, 0.12f, 0.12f) : FLinearColor(0.16f, 0.2f, 0.28f), S * 0.95f);
+			SpecX += SW + 10.f * S;
+		}
+
+		Key(PX + 26.f * S, PY + PopH - 68.f * S, 270.f * S, 48.f * S, RenameButton + 6, TEXT("Speichern (ENTER)"), FLinearColor(0.04f, 0.42f, 0.16f), S);
+		Key(PX + PopW - 256.f * S, PY + PopH - 68.f * S, 230.f * S, 48.f * S, RenameButton + 7, TEXT("Abbrechen (ESC)"), FLinearColor(0.28f, 0.28f, 0.32f), S);
+	}
 }
 
 void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
@@ -1046,9 +1089,11 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 		DrawRect(FLinearColor(0.95f, 0.78f, 0.1f), SP.X - 3.f * S, SP.Y - 3.f * S, 6.f * S, 6.f * S);
 	}
 
-	// Daheim / Bus (grün), Wirtshaus (orange), Werkstatt (blau)
-	const FVector2D HomeP = ToMap(400.f, 600.f);
+	// Daheim (grün), Busdepot (cyan), Wirtshaus (orange), Werkstatt (blau)
+	const FVector2D HomeP = ToMap(800.f, 1200.f);
 	DrawRect(FLinearColor(0.15f, 0.9f, 0.35f), HomeP.X - 3.5f * S, HomeP.Y - 3.5f * S, 7.f * S, 7.f * S);
+	const FVector2D DepotP = ToMap(-3600.f, 0.f);
+	DrawRect(FLinearColor(0.2f, 0.85f, 1.f), DepotP.X - 3.5f * S, DepotP.Y - 3.5f * S, 7.f * S, 7.f * S);
 	const FVector2D InnP = ToMap(3600.f, 1000.f);
 	DrawRect(FLinearColor(0.95f, 0.45f, 0.1f), InnP.X - 3.f * S, InnP.Y - 3.f * S, 6.f * S, 6.f * S);
 	const FVector2D GarP = ToMap(10000.f, 1000.f);
