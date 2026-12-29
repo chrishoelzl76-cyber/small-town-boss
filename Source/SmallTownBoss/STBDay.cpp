@@ -22,6 +22,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -29,6 +31,45 @@ using namespace STBLines;
 
 namespace
 {
+	// Empfängt echte Tastaturzeichen inkl. Umlaute (Ä, Ö, Ü, ß) direkt von Windows/Slate beim Umbenennen
+	class FSTBCharCatcher : public IInputProcessor
+	{
+	public:
+		explicit FSTBCharCatcher(ASTBGameMode* InOwner) : Owner(InOwner) {}
+		virtual void Tick(const float DeltaTime, FSlateApplication& SlateApp, TSharedRef<ICursor> Cursor) override {}
+		virtual const TCHAR* GetDebugName() const override { return TEXT("STBCharCatcher"); }
+		virtual bool HandleKeyDownEvent(FSlateApplication& SlateApp, const FKeyEvent& InKeyEvent) override
+		{
+			ASTBGameMode* Game = Owner.Get();
+			if (!Game || !Game->IsRenamingCompany())
+			{
+				return false;
+			}
+			const FKey Key = InKeyEvent.GetKey();
+			if (Key == EKeys::Enter || Key == EKeys::Escape || Key == EKeys::BackSpace)
+			{
+				return false;
+			}
+			const uint32 Raw = InKeyEvent.GetCharacter();
+			if (Raw < 32 || Raw == 127)
+			{
+				return false;
+			}
+			const bool bShift = InKeyEvent.IsShiftDown();
+			TCHAR Ch = static_cast<TCHAR>(Raw);
+			if (bShift && Ch == TEXT('6')) { Ch = TEXT('&'); }
+			else if (bShift && Ch == TEXT('1')) { Ch = TEXT('!'); }
+			else if (Ch >= TEXT('A') && Ch <= TEXT('Z')) { Ch = bShift ? Ch : static_cast<TCHAR>(Ch - TEXT('A') + TEXT('a')); }
+			else if (Ch >= TEXT('a') && Ch <= TEXT('z')) { Ch = bShift ? static_cast<TCHAR>(Ch - TEXT('a') + TEXT('A')) : Ch; }
+			else if (Ch == 0x00C4 || Ch == 0x00E4) { Ch = bShift ? static_cast<TCHAR>(0x00C4) : static_cast<TCHAR>(0x00E4); }
+			else if (Ch == 0x00D6 || Ch == 0x00F6) { Ch = bShift ? static_cast<TCHAR>(0x00D6) : static_cast<TCHAR>(0x00F6); }
+			else if (Ch == 0x00DC || Ch == 0x00FC) { Ch = bShift ? static_cast<TCHAR>(0x00DC) : static_cast<TCHAR>(0x00FC); }
+			Game->OnRenameChar(Ch);
+			return true;
+		}
+	private:
+		TWeakObjectPtr<ASTBGameMode> Owner;
+	};
 	struct FShiftRoute
 	{
 		const TCHAR* Name;
@@ -95,7 +136,7 @@ namespace
 
 	// Stadt zu Fuß
 	const FVector HomeDoor(800.f, 1000.f, 90.f);
-	const FVector BusSpot(0.f, 200.f, 90.f);
+	const FVector BusSpot(-2600.f, 0.f, 90.f); // Vorplatz der blauen Busdepot-Halle abseits der Hauptstraße
 
 	struct FTownPlace
 	{
@@ -577,7 +618,143 @@ void ASTBGameMode::SaveGame() const
 	GConfig->SetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Imperium"), OwnedBranches, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Personal"), HiredStaff, GGameUserSettingsIni);
+	for (int32 i = 0; i < 3; ++i)
+	{
+		GConfig->SetString(*Sec, *FString::Printf(TEXT("FirmaName%d"), i), *CompanyNames[i], GGameUserSettingsIni);
+	}
 	GConfig->Flush(false, GGameUserSettingsIni);
+}
+
+FVector ASTBGameMode::BusParkingLocation() const
+{
+	return FVector(-2600.f, 0.f, 155.f);
+}
+
+float ASTBGameMode::BusParkingYaw() const
+{
+	return 0.f;
+}
+
+void ASTBGameMode::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (RenameInput.IsValid() && FSlateApplication::IsInitialized())
+	{
+		FSlateApplication::Get().UnregisterInputPreProcessor(RenameInput);
+	}
+	RenameInput.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
+void ASTBGameMode::OnRenameChar(TCHAR Ch)
+{
+	if (RenamingCompany < 0 || Ch < 32 || Ch == 127 || RenameBuffer.Len() >= 22)
+	{
+		return;
+	}
+	RenameBuffer.AppendChar(Ch);
+}
+
+void ASTBGameMode::StartCompanyRename(int32 Index)
+{
+	RenamingCompany = FMath::Clamp(Index, 0, 2);
+	RenameBuffer = GetCompanyName(RenamingCompany);
+	if (!RenameInput.IsValid() && FSlateApplication::IsInitialized())
+	{
+		RenameInput = MakeShared<FSTBCharCatcher>(this);
+		FSlateApplication::Get().RegisterInputPreProcessor(RenameInput, 0);
+	}
+}
+
+FString ASTBGameMode::GetCompanyName(int32 Index) const
+{
+	const TCHAR* const Defaults[3] = { TEXT("BUSDEPOT"), TEXT("WIRTSHAUS"), TEXT("WERKSTATT") };
+	const int32 SafeIdx = FMath::Clamp(Index, 0, 2);
+	return CompanyNames[SafeIdx].IsEmpty() ? FString(Defaults[SafeIdx]) : CompanyNames[SafeIdx];
+}
+
+void ASTBGameMode::SetCompanyName(int32 Index, const FString& NewName)
+{
+	if (Index < 0 || Index > 2)
+	{
+		return;
+	}
+	const TCHAR* const Defaults[3] = { TEXT("BUSDEPOT"), TEXT("WIRTSHAUS"), TEXT("WERKSTATT") };
+	FString Trimmed = NewName.TrimStartAndEnd();
+	if (Trimmed.Len() > 22)
+	{
+		Trimmed = Trimmed.Left(22);
+	}
+	CompanyNames[Index] = Trimmed.IsEmpty() ? FString(Defaults[Index]) : Trimmed;
+	GConfig->SetString(*SlotSection(), *FString::Printf(TEXT("FirmaName%d"), Index), *CompanyNames[Index], GGameUserSettingsIni);
+	GConfig->Flush(false, GGameUserSettingsIni);
+	RefreshCompanySigns();
+}
+
+void ASTBGameMode::RefreshCompanySigns()
+{
+	for (int32 i = 0; i < 3; ++i)
+	{
+		if (ATextRenderActor* LabelActor = Cast<ATextRenderActor>(CompanySigns[i].Get()))
+		{
+			UTextRenderComponent* Render = LabelActor->GetTextRender();
+			const FString Text = GetCompanyName(i);
+			Render->SetText(FText::FromString(Text));
+			const int32 Len = Text.Len();
+			if (i == 0)
+			{
+				// Großes gelbes Schild an der blauen Busdepot-Halle: dunkle Schrift für klaren Kontrast
+				const float SignSize = Len > 16 ? 70.f : Len > 12 ? 84.f : 98.f;
+				Render->SetWorldSize(SignSize);
+				Render->SetTextRenderColor(FColor(12, 24, 48));
+			}
+			else
+			{
+				const float SignSize = Len > 15 ? 52.f : Len > 11 ? 66.f : Len > 8 ? 78.f : 88.f;
+				Render->SetWorldSize(SignSize);
+			}
+		}
+	}
+}
+
+void ASTBGameMode::UpdateCompanyRename(APlayerController* PC, int32 Code)
+{
+	if (RenamingCompany < 0)
+	{
+		return;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::Escape) || Code == ASTBHud::RenameButton + 7 || Code == ASTBHud::BackButton)
+	{
+		RenamingCompany = -1;
+		return;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::Enter) || Code == ASTBHud::RenameButton + 6)
+	{
+		const int32 TargetCompany = RenamingCompany;
+		SetCompanyName(TargetCompany, RenameBuffer);
+		RenamingCompany = -1;
+		Tell(FString::Printf(TEXT("Neuer Firmenname gespeichert: %s"), *GetCompanyName(TargetCompany)), FColor::Green);
+		return;
+	}
+	const bool bShift = PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+	if (Code == ASTBHud::RenameButton + 5)
+	{
+		RenameBuffer.Reset();
+		return;
+	}
+	if (Code >= ASTBHud::RenameButton && Code < ASTBHud::RenameButton + 5)
+	{
+		const TCHAR* const UpperSpec[5] = { TEXT("Ä"), TEXT("Ö"), TEXT("Ü"), TEXT("ß"), TEXT("&") };
+		const TCHAR* const LowerSpec[5] = { TEXT("ä"), TEXT("ö"), TEXT("ü"), TEXT("ß"), TEXT("&") };
+		if (RenameBuffer.Len() < 22)
+		{
+			RenameBuffer += bShift ? UpperSpec[Code - ASTBHud::RenameButton] : LowerSpec[Code - ASTBHud::RenameButton];
+		}
+		return;
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::BackSpace) && RenameBuffer.Len() > 0)
+	{
+		RenameBuffer.LeftChopInline(1);
+	}
 }
 
 void ASTBGameMode::LoadGame()
@@ -625,6 +802,13 @@ void ASTBGameMode::LoadGame()
 	GConfig->GetInt(*Sec, TEXT("Imperium"), OwnedBranches, GGameUserSettingsIni);
 	HiredStaff = 0;
 	GConfig->GetInt(*Sec, TEXT("Personal"), HiredStaff, GGameUserSettingsIni);
+	const TCHAR* const DefaultCompanyNames[3] = { TEXT("BUSDEPOT"), TEXT("WIRTSHAUS"), TEXT("WERKSTATT") };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		CompanyNames[i] = DefaultCompanyNames[i];
+		GConfig->GetString(*Sec, *FString::Printf(TEXT("FirmaName%d"), i), CompanyNames[i], GGameUserSettingsIni);
+	}
+	RefreshCompanySigns();
 
 	int32 Packed = 0;
 	GConfig->GetInt(*Sec, TEXT("Faehigkeiten"), Packed, GGameUserSettingsIni);
@@ -743,8 +927,14 @@ void ASTBGameMode::NewGame()
 	bNotebook = false;
 	bRegister = false;
 	bEmpire = false;
+	RenamingCompany = -1;
 	OwnedBranches = (1 << Branch);
 	HiredStaff = 0;
+	RenamingCompany = -1;
+	CompanyNames[0] = TEXT("BUSDEPOT");
+	CompanyNames[1] = TEXT("WIRTSHAUS");
+	CompanyNames[2] = TEXT("WERKSTATT");
+	RefreshCompanySigns();
 	bNotebookRewarded = false;
 	BoughtDay = 0;
 	BusHealth = 100;
@@ -760,6 +950,7 @@ void ASTBGameMode::NewGame()
 	if (ASTBBus* Bus = BusRef.Get())
 	{
 		Bus->SetModernBus(false);
+		ResetBus(Bus);
 	}
 	// Startwerte je Geschichte
 	Day = 1;
@@ -781,14 +972,27 @@ void ASTBGameMode::NewGame()
 void ASTBGameMode::BuildStreetLife()
 {
 	UWorld* World = GetWorld();
-	for (const FTownPlace& Place : Places)
+	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Places)); ++i)
 	{
+		const FTownPlace& Place = Places[i];
 		const float Y = Place.Side * 1040.f;
 		STBShapes::Box(World, FVector(Place.X, Y, 330.f), FVector(620, 20, 130), Place.Color, false);
 		STBShapes::Box(World, FVector(Place.X, Y - Place.Side * 40.f, 240.f), FVector(700, 90, 14), Place.Color, false);
 		STBShapes::Box(World, FVector(Place.X, Y, 110.f), FVector(130, 12, 220), FLinearColor(0.08f, 0.04f, 0.01f), false);
-		SpawnLabel(World, FVector(Place.X, Y - Place.Side * 14.f, 300.f), Place.Side > 0.f ? -90.f : 90.f, Place.Sign, 90.f);
+		AActor* SignActor = SpawnLabel(World, FVector(Place.X, Y - Place.Side * 14.f, 300.f), Place.Side > 0.f ? -90.f : 90.f, Place.Sign, 90.f);
+		if (i == 1)
+		{
+			CompanySigns[1] = SignActor;
+		}
+		else if (i == 9)
+		{
+			CompanySigns[2] = SignActor;
+		}
 	}
+
+	// Schild am großen gelben Balken der blauen Busdepot-Halle (-4100, 0)
+	CompanySigns[0] = SpawnLabel(World, FVector(-3614.f, 0.f, 442.f), 0.f, *GetCompanyName(0), 96.f);
+	RefreshCompanySigns();
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
@@ -799,8 +1003,6 @@ void ASTBGameMode::BuildStreetLife()
 	SpawnLabel(World, FVector(800, 1055, 280), -90.f, TEXT("DAHEIM"), 70.f);
 	Solids.Add(FSTBRect{ 450.f, 1030.f, 1150.f, 1800.f });
 	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Werkstatt
-	// Der geparkte Bus
-	Solids.Add(FSTBRect{ -500.f, 40.f, 500.f, 360.f });
 
 	for (const FTownPerson& Person : Townsfolk)
 	{
@@ -1010,6 +1212,7 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 	bNotebook = false;
 	bRegister = false;
 	bEmpire = false;
+	RenamingCompany = -1;
 	ChatWith = -1;
 	bBuildMenu = false;
 	SetTownWalls(Walker);
@@ -1076,7 +1279,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const FVector Goal = Branch == 1 ? InnDoor : Branch == 2 ? GarageDoor : bToWork ? BusSpot : HomeDoor;
 	bHasGoal = true;
 	ActiveGoal = Goal;
-	ActiveGoalName = Branch == 1 ? TEXT("Wirtshaus") : Branch == 2 ? TEXT("Werkstatt") : bToWork ? TEXT("Bus") : TEXT("Daheim");
+	ActiveGoalName = Branch == 1 ? GetCompanyName(1) : Branch == 2 ? GetCompanyName(2) : bToWork ? GetCompanyName(0) : FString(TEXT("Daheim"));
 	if (Marker)
 	{
 		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 900.f));
@@ -1085,7 +1288,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	FString Prompt;
 	int32 Person = INDEX_NONE;
 	int32 Place = INDEX_NONE;
-	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 600.f;
+	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 620.f;
 	if (bAtBus != Bus->IsDoorOpen())
 	{
 		Bus->ToggleDoor();
@@ -1112,7 +1315,11 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	if (bAtBus)
 	{
-		Prompt = bToWork ? TEXT("E: einsteigen und die Schicht beginnen") : Branch != 0 ? TEXT("Opas alter Bus. Du hast jetzt ein anderes Geschäft.") : TEXT("Dein Bus. Wähle zuerst daheim am PC eine Route.");
+		Prompt = bToWork
+			? FString::Printf(TEXT("E: einsteigen und Schicht starten (%s)"), *GetCompanyName(0))
+			: (OwnedBranches & 1) == 0
+				? FString::Printf(TEXT("%s: Der Bus parkt hier im Depot (andere Branche gewählt)."), *GetCompanyName(0))
+				: FString::Printf(TEXT("%s: Wähle zuerst daheim am PC eine Route."), *GetCompanyName(0));
 	}
 	else if (bAtDoor)
 	{
@@ -1124,8 +1331,8 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (Place != INDEX_NONE)
 	{
-		Prompt = Place == 1 ? FString((OwnedBranches & 2) != 0 ? TEXT("E: in dein Wirtshaus") : TEXT("E: ins Wirtshaus (bei Hanni aushelfen)"))
-			: Place == 9 ? FString((OwnedBranches & 4) != 0 ? TEXT("E: in deine Werkstatt") : TEXT("E: in die Werkstatt (beim Toni aushelfen)"))
+		Prompt = Place == 1 ? ((OwnedBranches & 2) != 0 ? FString::Printf(TEXT("E: in dein %s"), *GetCompanyName(1)) : FString::Printf(TEXT("E: ins %s (bei Hanni aushelfen)"), *GetCompanyName(1)))
+			: Place == 9 ? ((OwnedBranches & 4) != 0 ? FString::Printf(TEXT("E: in deine %s"), *GetCompanyName(2)) : FString::Printf(TEXT("E: in die %s (beim Toni aushelfen)"), *GetCompanyName(2)))
 			: FString::Printf(TEXT("E: %s betreten"), Places[Place].Sign);
 	}
 
@@ -1307,7 +1514,7 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 	{
 		Bus->ToggleDoor();
 	}
-	Bus->TowTo(FVector(0.f, 200.f, 155.f), 0.f);
+	Bus->TowTo(BusParkingLocation(), BusParkingYaw());
 	PrevSpeed = 0.f;
 
 	for (int32 i = 0; i < Stops.Num(); ++i)
@@ -1360,6 +1567,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 	bNotebook = false;
 	bRegister = false;
 	bEmpire = false;
+	RenamingCompany = -1;
 	bBuildMenu = false;
 	bJail = false;
 	SetCursor(PC, false);
@@ -1866,9 +2074,24 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		}
 		if (bEmpire)
 		{
+			if (RenamingCompany >= 0)
+			{
+				UpdateCompanyRename(PC, Code);
+				return;
+			}
 			if (PC->WasInputKeyJustPressed(EKeys::E) || Code == ASTBHud::BackButton)
 			{
 				bEmpire = false;
+				return;
+			}
+			if (Code >= ASTBHud::EmpireButton + 10 && Code < ASTBHud::EmpireButton + 13)
+			{
+				StartCompanyRename(Code - (ASTBHud::EmpireButton + 10));
+				return;
+			}
+			if (PC->WasInputKeyJustPressed(EKeys::Eight) || PC->WasInputKeyJustPressed(EKeys::Nine) || PC->WasInputKeyJustPressed(EKeys::Zero))
+			{
+				StartCompanyRename(PC->WasInputKeyJustPressed(EKeys::Eight) ? 0 : PC->WasInputKeyJustPressed(EKeys::Nine) ? 1 : 2);
 				return;
 			}
 			int32 EmpChoice = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : PC->WasInputKeyJustPressed(EKeys::Six) ? 5 : PC->WasInputKeyJustPressed(EKeys::Seven) ? 6 : -1;

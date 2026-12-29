@@ -229,7 +229,7 @@ bool ASTBGameMode::UpdateTree(APlayerController* PC)
 	const bool bKeys = bShift && PC->WasInputKeyJustPressed(EKeys::F);
 	if (!bSkillMenu)
 	{
-		if (!bKeys || Phase == 3 || Phase == 6 || Phase == 7)
+		if (!bKeys || Phase == 3 || Phase == 6 || Phase == 7 || IsRenamingCompany())
 		{
 			return false;
 		}
@@ -496,4 +496,16 @@ void ASTBGameMode::EndWake(APlayerController* PC)
 	}
 	Phase = 0;
 	GEngine->ClearOnScreenDebugMessages();
+	if (Branch == 0)
+	{
+		Tell(FString::Printf(TEXT("Tag 1 startet! Geh an deinen PC (E) für deine erste Route — dein Bus wartet im %s."), *GetCompanyName(0)), FColor::Green);
+	}
+	else if (Branch == 1)
+	{
+		Tell(FString::Printf(TEXT("Tag 1 startet! Geh durch die Haustür ins %s (grüner Wegweiser) oder ändere am PC unter 'I' Firmennamen."), *GetCompanyName(1)), FColor::Green);
+	}
+	else
+	{
+		Tell(FString::Printf(TEXT("Tag 1 startet! Geh durch die Haustür in deine %s (grüner Wegweiser) oder ändere am PC unter 'I' Firmennamen."), *GetCompanyName(2)), FColor::Green);
+	}
 }
