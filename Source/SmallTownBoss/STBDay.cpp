@@ -85,7 +85,7 @@ namespace
 		{ TEXT("Dorfrunde"), TEXT("kurz und gemütlich"), 6, 1000, 5, { 0, 1, 2, 3, 0 } },
 		{ TEXT("Schulfahrt"), TEXT("länger, Kinder bei der Schule"), 7, 1200, 7, { 0, 1, 2, 3, 0, 1, 2 } },
 		{ TEXT("Nachtlinie"), TEXT("Nacht, Diebe und Franzi"), 20, 1400, 6, { 0, 1, 2, 3, 0, 1 } },
-		{ TEXT("Bergstrecke"), TEXT("Walters alte Linie, strammer Takt"), 9, 1650, 8, { 0, 3, 2, 1, 3, 0, 2, 0 } },
+		{ TEXT("Bergstrecke"), TEXT("Walters legendäre Serpentine hoch zum Aussicht Bergpass"), 9, 1950, 6, { 0, 1, 4, 1, 2, 0 } },
 		{ TEXT("Zeltfest-Shuttle"), TEXT("Abendkurs für Ferdl, voller Bus"), 18, 1550, 7, { 0, 1, 0, 2, 1, 3, 1 } },
 	};
 	constexpr int32 RouteCount = static_cast<int32>(UE_ARRAY_COUNT(Routes));
@@ -135,30 +135,37 @@ namespace
 	}
 
 	// Stadt zu Fuß
-	const FVector HomeDoor(800.f, 1000.f, 90.f);
+	const FVector HomeDoor(1100.f, 950.f, 90.f);
 	const FVector BusSpot(-2600.f, 0.f, 90.f); // Vorplatz der blauen Busdepot-Halle abseits der Hauptstraße
 
 	struct FTownPlace
 	{
 		const TCHAR* Sign;
-		float X;
-		float Side; // +1 Nordseite, -1 Südseite
+		float CX;       // Gebäude-Mittelpunkt X
+		float CY;       // Gebäude-Mittelpunkt Y
+		float DoorX;    // Eingang / Interaktionspunkt X
+		float DoorY;    // Eingang / Interaktionspunkt Y
+		float FaceYaw;  // Richtung der Fassade (0 = +X, 90 = +Y, 180 = -X, -90 = -Y)
+		float Depth;    // Tiefe senkrecht zur Fassade
+		float Width;    // Breite entlang der Fassade
 		FLinearColor Color;
+		FLinearColor WallColor;
 	};
 
+	// Exakt nach dem Dorfplatz-Foto + sinnvoll aufgeteilt über die große 320 x 320 m Karte!
 	const FTownPlace Places[] =
 	{
-		{ TEXT("BÄCKEREI"), 2000.f, 1.f, FLinearColor(0.8f, 0.45f, 0.1f) },
-		{ TEXT("WIRTSHAUS"), 3600.f, 1.f, FLinearColor(0.3f, 0.05f, 0.02f) },
-		{ TEXT("BANK"), 5200.f, 1.f, FLinearColor(0.02f, 0.1f, 0.4f) },
-		{ TEXT("TRAFIK"), 6800.f, 1.f, FLinearColor(0.05f, 0.3f, 0.08f) },
-		{ TEXT("FRISEUR"), 2000.f, -1.f, FLinearColor(0.6f, 0.05f, 0.3f) },
-		{ TEXT("IMBISS"), 3600.f, -1.f, FLinearColor(0.7f, 0.1f, 0.02f) },
-		{ TEXT("LEBENSMITTEL"), 5200.f, -1.f, FLinearColor(0.02f, 0.25f, 0.2f) },
-		{ TEXT("BAUMARKT"), 6800.f, -1.f, FLinearColor(0.7f, 0.3f, 0.0f) },
-		{ TEXT("TANKSTELLE"), 8400.f, 1.f, FLinearColor(0.02f, 0.18f, 0.5f) },
-		{ TEXT("WERKSTATT"), 10000.f, 1.f, FLinearColor(0.12f, 0.12f, 0.14f) },
-		{ TEXT("AUTOHAUS"), 8400.f, -1.f, FLinearColor(0.02f, 0.25f, 0.3f) },
+		{ TEXT("BÄCKEREI"),     4850.f,  5650.f,  5420.f,  5650.f,   0.f, 840.f, 1120.f, FLinearColor(0.76f, 0.16f, 0.12f), FLinearColor(0.90f, 0.84f, 0.68f) },
+		{ TEXT("WIRTSHAUS"),    4850.f,  3250.f,  5420.f,  3250.f,   0.f, 860.f, 1340.f, FLinearColor(0.44f, 0.24f, 0.10f), FLinearColor(0.92f, 0.90f, 0.84f) },
+		{ TEXT("BANK"),        12250.f,  6200.f, 11680.f,  6200.f, 180.f, 820.f, 1220.f, FLinearColor(0.04f, 0.16f, 0.48f), FLinearColor(0.90f, 0.88f, 0.82f) },
+		{ TEXT("TRAFIK"),       6200.f,  7950.f,  6200.f,  7380.f, -90.f, 820.f, 1160.f, FLinearColor(0.07f, 0.34f, 0.12f), FLinearColor(0.74f, 0.78f, 0.64f) },
+		{ TEXT("FRISEUR"),      3600.f, -1450.f,  3600.f,  -920.f,  90.f, 760.f,  960.f, FLinearColor(0.64f, 0.08f, 0.34f), FLinearColor(0.91f, 0.84f, 0.85f) },
+		{ TEXT("IMBISS"),       7350.f,  1750.f,  7350.f,  2320.f,  90.f, 840.f, 1320.f, FLinearColor(0.74f, 0.14f, 0.06f), FLinearColor(0.91f, 0.87f, 0.78f) },
+		{ TEXT("LEBENSMITTEL"),12550.f,  4100.f, 11980.f,  4100.f, 180.f, 820.f, 1160.f, FLinearColor(0.04f, 0.32f, 0.24f), FLinearColor(0.84f, 0.68f, 0.38f) },
+		{ TEXT("BAUMARKT"),    24200.f, 17500.f, 24200.f, 16920.f, -90.f, 860.f, 1300.f, FLinearColor(0.78f, 0.34f, 0.02f), FLinearColor(0.84f, 0.80f, 0.74f) },
+		{ TEXT("TANKSTELLE"),  19600.f,  1500.f, 19600.f,   940.f, -90.f, 780.f, 1120.f, FLinearColor(0.04f, 0.22f, 0.62f), FLinearColor(0.92f, 0.93f, 0.95f) },
+		{ TEXT("WERKSTATT"),   23200.f,  1500.f, 23200.f,   920.f, -90.f, 840.f, 1240.f, FLinearColor(0.14f, 0.16f, 0.20f), FLinearColor(0.80f, 0.81f, 0.83f) },
+		{ TEXT("AUTOHAUS"),    23200.f, -1450.f, 23200.f,  -900.f,  90.f, 800.f, 1200.f, FLinearColor(0.03f, 0.28f, 0.38f), FLinearColor(0.86f, 0.89f, 0.92f) },
 	};
 
 	struct FTownPerson
@@ -168,18 +175,19 @@ namespace
 		float Y;
 	};
 
+	// Dorfbewohner beleben den großen Dorfplatz, Gastgärten, Hauptstraße, Therme & Geschäfte
 	const FTownPerson Townsfolk[] =
 	{
-		{ Resi, 2250.f, 780.f }, { Franzi, 3850.f, 780.f }, { Gruber, 5000.f, 780.f },
-		{ Nicole, 2250.f, -780.f }, { Karl, 3100.f, -780.f }, { Sepp, 4600.f, -780.f },
-		{ Leni, 1750.f, 780.f }, { Hanni, 3350.f, 780.f }, { Moser, 5600.f, 780.f },
-		{ Toni, 1500.f, -780.f }, { Benedikt, 4000.f, -780.f }, { Kranz, 5500.f, -780.f },
-		{ Walter, 2800.f, 780.f }, { Gerti, 4400.f, 780.f }, { Alex, 1300.f, 780.f },
-		{ Mehmet, 2650.f, -780.f }, { Jessi, 3550.f, -780.f }, { Hubert, 5050.f, -780.f },
-		{ Kevin, 6100.f, 780.f }, { Mia, 6600.f, 780.f }, { Tobi, 7100.f, 780.f },
-		{ Pichler, 7600.f, 780.f }, { Ziegler, 8100.f, 780.f }, { Mario, 8600.f, 780.f },
-		{ Amara, 6000.f, -780.f }, { Sabine, 6500.f, -780.f }, { Ferdl, 7000.f, -780.f },
-		{ Lisa, 7500.f, -780.f }, { Dominik, 8000.f, -780.f }, { Guest, 8500.f, -780.f },
+		{ Resi, 7550.f, 4950.f }, { Franzi, 7100.f, 3850.f }, { Gruber, 9650.f, 4950.f },
+		{ Nicole, 3600.f, -720.f }, { Karl, 4900.f, -720.f }, { Sepp, 2400.f, 720.f },
+		{ Leni, 5750.f, 5650.f }, { Hanni, 5750.f, 3250.f }, { Moser, 8600.f, 6450.f },
+		{ Toni, 22600.f, 720.f }, { Benedikt, 8975.f, 7650.f }, { Kranz, 11100.f, 6200.f },
+		{ Walter, 3600.f, 720.f }, { Gerti, 6400.f, 7050.f }, { Alex, 11400.f, 4100.f },
+		{ Mehmet, 7350.f, 2650.f }, { Jessi, 19600.f, 720.f }, { Hubert, 10850.f, 1520.f },
+		{ Kevin, 6900.f, 4500.f }, { Mia, 8150.f, 3500.f }, { Tobi, 9050.f, 3500.f },
+		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -700.f },
+		{ Amara, 18200.f, 6200.f }, { Sabine, 19600.f, 28300.f }, { Ferdl, 24200.f, 16720.f },
+		{ Lisa, 8100.f, 5750.f }, { Dominik, 21400.f, -720.f }, { Guest, 19800.f, 6000.f },
 	};
 
 	struct FNotebookNote
@@ -1188,14 +1196,193 @@ void ASTBGameMode::NewGame()
 void ASTBGameMode::BuildStreetLife()
 {
 	UWorld* World = GetWorld();
+	const FLinearColor PlinthCol(0.34f, 0.33f, 0.31f);
+	const FLinearColor RoofRed(0.46f, 0.13f, 0.06f);
+	const FLinearColor RoofSlate(0.18f, 0.19f, 0.23f);
+	const FLinearColor WindowGlass(0.10f, 0.24f, 0.38f);
+	const FLinearColor TrimWhite(0.93f, 0.91f, 0.87f);
+	const FLinearColor TimberWood(0.34f, 0.18f, 0.06f);
+	const FLinearColor DoorWood(0.14f, 0.06f, 0.02f);
+
+	// Jedes Geschäft als individuelles 3D-Gebäude mit echtem Satteldach, Markise, Schild & Spezialdetails!
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Places)); ++i)
 	{
 		const FTownPlace& Place = Places[i];
-		const float Y = Place.Side * 1040.f;
-		STBShapes::Box(World, FVector(Place.X, Y, 330.f), FVector(620, 20, 130), Place.Color, false);
-		STBShapes::Box(World, FVector(Place.X, Y - Place.Side * 40.f, 240.f), FVector(700, 90, 14), Place.Color, false);
-		STBShapes::Box(World, FVector(Place.X, Y, 110.f), FVector(130, 12, 220), FLinearColor(0.08f, 0.04f, 0.01f), false);
-		AActor* SignActor = SpawnLabel(World, FVector(Place.X, Y - Place.Side * 14.f, 300.f), Place.Side > 0.f ? -90.f : 90.f, Place.Sign, 90.f);
+		const FVector Base(Place.CX, Place.CY, 0.f);
+		const FRotator Rot(0.f, Place.FaceYaw, 0.f);
+		const float H = (i == 3) ? 640.f : (i == 1 || i == 2 || i == 5) ? 540.f : (i == 7 || i == 9) ? 450.f : 490.f;
+		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
+		{
+			const FQuat WQ = Rot.Quaternion() * LocalRot.Quaternion();
+			STBShapes::BoxRot(World, Base + Rot.RotateVector(Off), Sz, WQ.Rotator(), C, bSol);
+		};
+
+		// Grundkörper & Sockel
+		Put(FVector(0.f, 0.f, 32.f), FVector(Place.Depth + 20.f, Place.Width + 20.f, 64.f), PlinthCol);
+		Put(FVector(0.f, 0.f, H * 0.5f), FVector(Place.Depth, Place.Width, H), Place.WallColor, true);
+
+		// Echtes Satteldach (braun wie am Foto für Wirtshaus/Bäckerei/Bank/Imbiss, Schiefer für Trafik/Werkstatt, Ziegel für Lebensmittel)
+		if (i == 8 || i == 10 || i == 7)
+		{
+			Put(FVector(0.f, 0.f, H + 26.f), FVector(Place.Depth + 60.f, Place.Width + 60.f, 52.f), Place.Color);
+			Put(FVector(0.f, 0.f, H + 56.f), FVector(Place.Depth + 80.f, Place.Width + 80.f, 16.f), TrimWhite);
+		}
+		else
+		{
+			const float Angle = 30.f;
+			const float Rad = FMath::DegreesToRadians(Angle);
+			const float HalfSpan = Place.Depth * 0.5f + 78.f;
+			const float SlopeLen = HalfSpan / FMath::Cos(Rad);
+			const float Rise = (Place.Depth * 0.5f) * FMath::Tan(Rad);
+			const FLinearColor RoofCol = (i == 3 || i == 9) ? RoofSlate : (i == 6) ? RoofRed : FLinearColor(0.32f, 0.16f, 0.07f);
+			Put(FVector(HalfSpan * 0.5f, 0.f, H + Rise * 0.5f - 8.f), FVector(SlopeLen, Place.Width + 165.f, 28.f), RoofCol, false, FRotator(-Angle, 0.f, 0.f));
+			Put(FVector(-HalfSpan * 0.5f, 0.f, H + Rise * 0.5f - 8.f), FVector(SlopeLen, Place.Width + 165.f, 28.f), RoofCol, false, FRotator(Angle, 0.f, 0.f));
+			Put(FVector(0.f, 0.f, H + Rise + 8.f), FVector(34.f, Place.Width + 175.f, 30.f), RoofCol * 0.85f);
+			for (int32 g = 0; g < 3; ++g)
+			{
+				const float T = (g + 0.5f) / 3.f;
+				Put(FVector(0.f, 0.f, H + Rise * T), FVector(Place.Depth * (1.f - T) * 0.94f, Place.Width - 10.f, Rise / 2.5f), Place.WallColor);
+			}
+			// Foto-Detail: 3 Dachgauben am Wirtshaus (i == 1) & zentraler Zwerchgiebel am Gasthof/Imbiss (i == 5)!
+			if (i == 1)
+			{
+				for (const float DY : { -340.f, 0.f, 340.f })
+				{
+					Put(FVector(Place.Depth * 0.30f, DY, H + Rise * 0.42f), FVector(165.f, 150.f, 120.f), Place.WallColor);
+					Put(FVector(Place.Depth * 0.30f, DY, H + Rise * 0.42f + 68.f), FVector(190.f, 180.f, 26.f), RoofCol);
+					Put(FVector(Place.Depth * 0.39f, DY, H + Rise * 0.42f), FVector(10.f, 86.f, 78.f), WindowGlass);
+				}
+			}
+			else if (i == 5)
+			{
+				Put(FVector(Place.Depth * 0.34f, 0.f, H + Rise * 0.46f), FVector(210.f, 310.f, 165.f), Place.WallColor);
+				Put(FVector(Place.Depth * 0.34f, -95.f, H + Rise * 0.46f + 98.f), FVector(240.f, 220.f, 24.f), RoofCol, false, FRotator(0.f, 0.f, 28.f));
+				Put(FVector(Place.Depth * 0.34f,  95.f, H + Rise * 0.46f + 98.f), FVector(240.f, 220.f, 24.f), RoofCol, false, FRotator(0.f, 0.f, -28.f));
+				Put(FVector(Place.Depth * 0.45f, 0.f, H + Rise * 0.46f), FVector(10.f, 110.f, 95.f), WindowGlass);
+			}
+		}
+
+		// Eingangstür, Schaufenster, schräge Markise & farbiges Firmenschild an der Vorderseite (+X lokal)
+		const float FrontX = Place.Depth * 0.5f;
+		Put(FVector(FrontX + 8.f, 0.f, 110.f), FVector(16.f, 140.f, 220.f), DoorWood);
+		for (const float SY : { -Place.Width * 0.30f, Place.Width * 0.30f })
+		{
+			Put(FVector(FrontX + 6.f, SY, 130.f), FVector(12.f, 215.f, 165.f), TrimWhite);
+			Put(FVector(FrontX + 10.f, SY, 130.f), FVector(10.f, 190.f, 142.f), WindowGlass);
+		}
+		for (const float SY : { -Place.Width * 0.30f, 0.f, Place.Width * 0.30f })
+		{
+			if (H >= 480.f)
+			{
+				Put(FVector(FrontX + 6.f, SY, H - 105.f), FVector(10.f, 114.f, 118.f), TrimWhite);
+				Put(FVector(FrontX + 10.f, SY, H - 105.f), FVector(8.f, 92.f, 96.f), WindowGlass);
+				// Grüne Fensterläden an den Dorfplatz-Häusern wie im Foto!
+				if (i <= 3 || i == 5 || i == 6)
+				{
+					Put(FVector(FrontX + 8.f, SY - 72.f, H - 105.f), FVector(8.f, 32.f, 112.f), FLinearColor(0.08f, 0.25f, 0.11f));
+					Put(FVector(FrontX + 8.f, SY + 72.f, H - 105.f), FVector(8.f, 32.f, 112.f), FLinearColor(0.08f, 0.25f, 0.11f));
+				}
+			}
+			// 3. Stockwerk-Fenster beim hohen grünen Altstadthaus (Trafik, i == 3)
+			if (i == 3)
+			{
+				Put(FVector(FrontX + 6.f, SY, 355.f), FVector(10.f, 112.f, 114.f), TrimWhite);
+				Put(FVector(FrontX + 10.f, SY, 355.f), FVector(8.f, 90.f, 94.f), WindowGlass);
+			}
+		}
+		// Farbiges Schildbrett + schräge Markise
+		Put(FVector(FrontX + 12.f, 0.f, 330.f), FVector(22.f, 680.f, 116.f), Place.Color);
+		Put(FVector(FrontX + 58.f, 0.f, 245.f), FVector(122.f, 760.f, 14.f), Place.Color, false, FRotator(-18.f, 0.f, 0.f));
+
+		// Spezielle 3D-Architektur-Details je Betrieb (1:1 wie am Foto!)
+		if (i == 0 || i == 6)
+		{
+			// Bäckerei & Lebensmittel (Ockerhaus rechts): 2 alpenländische Holzbalkone mit Blumenkästen!
+			Put(FVector(FrontX + 58.f, 0.f, 385.f), FVector(115.f, Place.Width * 0.72f, 16.f), TimberWood);
+			Put(FVector(FrontX + 112.f, 0.f, 426.f), FVector(12.f, Place.Width * 0.72f, 72.f), TimberWood);
+			Put(FVector(FrontX + 118.f, 0.f, 464.f), FVector(22.f, Place.Width * 0.62f, 20.f), FLinearColor(0.84f, 0.12f, 0.14f));
+		}
+		else if (i == 1)
+		{
+			// Wirtshaus: großer Holzbalkon + eingezäunter Holz-Gastgarten direkt vor der Fassade (links im Foto!)
+			Put(FVector(FrontX + 62.f, 0.f, 395.f), FVector(120.f, 820.f, 16.f), TimberWood);
+			Put(FVector(FrontX + 116.f, 0.f, 438.f), FVector(14.f, 820.f, 74.f), TimberWood);
+			Put(FVector(FrontX + 124.f, 0.f, 476.f), FVector(24.f, 720.f, 22.f), FLinearColor(0.84f, 0.12f, 0.14f));
+			// Holzterrasse mit niedrigem Geländer rechts & links vom Eingang
+			Put(FVector(FrontX + 170.f, -380.f, 10.f), FVector(320.f, 420.f, 20.f), TimberWood);
+			Put(FVector(FrontX + 324.f, -380.f, 54.f), FVector(12.f, 420.f, 72.f), TimberWood);
+			Put(FVector(FrontX + 170.f,  380.f, 10.f), FVector(320.f, 420.f, 20.f), TimberWood);
+			Put(FVector(FrontX + 324.f,  380.f, 54.f), FVector(12.f, 420.f, 72.f), TimberWood);
+		}
+		else if (i == 2)
+		{
+			// Raiffeisen-Bank (Alpenhaus rechts oben am Foto): langer Blumen-Holzbalkon + 4 Säulen
+			Put(FVector(FrontX + 58.f, 0.f, 395.f), FVector(115.f, 920.f, 16.f), TimberWood);
+			Put(FVector(FrontX + 112.f, 0.f, 436.f), FVector(12.f, 920.f, 72.f), TimberWood);
+			Put(FVector(FrontX + 118.f, 0.f, 474.f), FVector(24.f, 820.f, 22.f), FLinearColor(0.84f, 0.12f, 0.14f));
+			for (const float CY : { -380.f, -160.f, 160.f, 380.f })
+			{
+				STBShapes::Cylinder(World, Base + Rot.RotateVector(FVector(FrontX + 52.f, CY, 195.f)), FVector(44.f, 44.f, 390.f), TrimWhite, false);
+			}
+		}
+		else if (i == 5)
+		{
+			// Vorderer Gasthof / Imbiss (Mitte unten am Foto): Holzbalkon + zusätzliche Süd-Fenster zur Hauptstraße!
+			Put(FVector(FrontX + 58.f, 0.f, 395.f), FVector(115.f, 760.f, 16.f), TimberWood);
+			Put(FVector(FrontX + 112.f, 0.f, 436.f), FVector(12.f, 760.f, 72.f), TimberWood);
+			for (const float SY : { -360.f, 0.f, 360.f })
+			{
+				Put(FVector(-FrontX - 8.f, SY, 360.f), FVector(10.f, 114.f, 118.f), TrimWhite);
+				Put(FVector(-FrontX - 12.f, SY, 360.f), FVector(8.f, 92.f, 96.f), WindowGlass);
+				Put(FVector(-FrontX - 8.f, SY, 140.f), FVector(10.f, 180.f, 150.f), WindowGlass);
+			}
+		}
+		else if (i == 8)
+		{
+			// Tankstelle: großes blau-weißes Tankdach auf 4 Säulen + 2 Zapfsäulen!
+			const FVector CanopyC = Base + Rot.RotateVector(FVector(FrontX + 260.f, 0.f, 340.f));
+			STBShapes::BoxRot(World, CanopyC, FVector(420.f, 960.f, 54.f), Rot, Place.Color, false);
+			STBShapes::BoxRot(World, CanopyC + FVector(0.f, 0.f, 24.f), FVector(440.f, 980.f, 18.f), Rot, TrimWhite, false);
+			for (const float PX : { FrontX + 130.f, FrontX + 380.f })
+			{
+				for (const float PY : { -360.f, 360.f })
+				{
+					STBShapes::Cylinder(World, Base + Rot.RotateVector(FVector(PX, PY, 165.f)), FVector(34.f, 34.f, 330.f), TrimWhite, false);
+				}
+			}
+			for (const float PY : { -210.f, 210.f })
+			{
+				Put(FVector(FrontX + 255.f, PY, 75.f), FVector(65.f, 82.f, 150.f), Place.Color);
+				Put(FVector(FrontX + 255.f, PY, 118.f), FVector(70.f, 62.f, 46.f), TrimWhite);
+			}
+		}
+		else if (i == 9)
+		{
+			// Werkstatt: zwei große dunkle Rolltore für die Hebebühnen
+			Put(FVector(FrontX + 12.f, -300.f, 145.f), FVector(18.f, 340.f, 290.f), FLinearColor(0.08f, 0.09f, 0.11f));
+			Put(FVector(FrontX + 12.f,  300.f, 145.f), FVector(18.f, 340.f, 290.f), FLinearColor(0.08f, 0.09f, 0.11f));
+		}
+		else if (i == 10)
+		{
+			// Autohaus Mario: große Glasfront + zwei glänzende Ausstellungs-PKW davor!
+			Put(FVector(FrontX + 12.f, 0.f, 175.f), FVector(14.f, 960.f, 260.f), FLinearColor(0.18f, 0.44f, 0.60f));
+			for (const float CarY : { -290.f, 290.f })
+			{
+				const FLinearColor ShowCol = CarY < 0.f ? FLinearColor(0.84f, 0.10f, 0.10f) : FLinearColor(0.08f, 0.48f, 0.85f);
+				Put(FVector(FrontX + 220.f, CarY, 44.f), FVector(135.f, 280.f, 44.f), ShowCol);
+				Put(FVector(FrontX + 220.f, CarY, 82.f), FVector(116.f, 155.f, 38.f), ShowCol);
+			}
+		}
+
+		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt 100+ cm frei!)
+		const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Place.FaceYaw))) > 0.5f;
+		const float HalfX = (bSwap ? Place.Width : Place.Depth) * 0.5f + 30.f;
+		const float HalfY = (bSwap ? Place.Depth : Place.Width) * 0.5f + 30.f;
+		Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+
+		// Firmenschild-Text außen auf der Tafel
+		const FVector SignPos = Base + Rot.RotateVector(FVector(FrontX + 26.f, 0.f, 305.f));
+		AActor* SignActor = SpawnLabel(World, SignPos, Place.FaceYaw, Place.Sign, 84.f);
 		if (i == 1)
 		{
 			CompanySigns[1] = SignActor;
@@ -1211,26 +1398,33 @@ void ASTBGameMode::BuildStreetLife()
 	RefreshCompanySigns();
 
 	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau
-	SpawnSignpost(World, FVector(460.f, 620.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("WIRTSHAUS & DORF >>>"));
-	SpawnSignpost(World, FVector(-540.f, 540.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("HAUPTPLATZ >>>"));
-	SpawnSignpost(World, FVector(4800.f, 620.f, 0.f), TEXT("<<< DAHEIM & DEPOT"), TEXT("WERKSTATT >>>"));
-	SpawnSignpost(World, FVector(9150.f, 620.f, 0.f), TEXT("<<< WIRTSHAUS"), TEXT("WERKSTATT >>>"));
+	SpawnSignpost(World, FVector(560.f, 620.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DORFPLATZ & WIRTSHAUS >>>"));
+	SpawnSignpost(World, FVector(-540.f, 540.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DAHEIM & DORFPLATZ >>>"));
+	SpawnSignpost(World, FVector(5450.f, 620.f, 0.f), TEXT("<<< DAHEIM & DEPOT"), TEXT("DORFPLATZ & KIRCHE >>>"));
+	SpawnSignpost(World, FVector(17200.f, 620.f, 0.f), TEXT("<<< DORFPLATZ"), TEXT("TANKSTELLE & WERKSTATT >>>"));
+	SpawnSignpost(World, FVector(31450.f, 17300.f, 0.f), TEXT("<<< SEE & SCHULE"), TEXT("BERGPASS-SERPENTINE >>>"));
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
-	// Das Elternhaus
-	STBShapes::Box(World, FVector(800, 1420, 220), FVector(620, 700, 440), FLinearColor(0.75f, 0.6f, 0.3f));
-	STBShapes::Box(World, FVector(800, 1420, 470), FVector(680, 760, 60), FLinearColor(0.35f, 0.05f, 0.02f), false);
-	STBShapes::Box(World, FVector(800, 1066, 110), FVector(130, 12, 220), FLinearColor(0.1f, 0.04f, 0.01f), false);
-	SpawnLabel(World, FVector(800, 1055, 280), -90.f, TEXT("DAHEIM"), 70.f);
-	Solids.Add(FSTBRect{ 450.f, 1030.f, 1150.f, 1800.f });
-	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Werkstatt
+	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit echtem Satteldach & Holzbalkon
+	const FVector HomeBase(1100.f, 1450.f, 0.f);
+	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 34.f), FVector(740.f, 760.f, 68.f), PlinthCol, false);
+	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 230.f), FVector(700.f, 720.f, 460.f), FLinearColor(0.86f, 0.78f, 0.56f));
+	STBShapes::BoxRot(World, HomeBase + FVector(0.f, -210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, 30.f), RoofRed, false);
+	STBShapes::BoxRot(World, HomeBase + FVector(0.f,  210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, -30.f), RoofRed, false);
+	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 670.f), FVector(860.f, 36.f, 30.f), RoofRed, false);
+	STBShapes::Box(World, HomeBase + FVector(0.f, -366.f, 110.f), FVector(135.f, 16.f, 220.f), DoorWood, false);
+	STBShapes::Box(World, HomeBase + FVector(0.f, -412.f, 330.f), FVector(460.f, 95.f, 16.f), TimberWood, false);
+	STBShapes::Box(World, HomeBase + FVector(0.f, -456.f, 370.f), FVector(460.f, 14.f, 72.f), TimberWood, false);
+	SpawnLabel(World, HomeBase + FVector(0.f, -378.f, 265.f), -90.f, TEXT("DAHEIM"), 72.f);
+	Solids.Add(FSTBRect{ 720.f, 1060.f, 1480.f, 1840.f });
+	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Busdepot-Halle
 
 	for (const FTownPerson& Person : Townsfolk)
 	{
 		const float Facing = Person.Y > 0.f ? -1.f : 1.f;
 		FSTBStroll Stroll;
-		Stroll.Pos = FVector(Person.X, Person.Y + (TownStroll.Num() % 2) * Facing * 90.f, -5.f);
+		Stroll.Pos = FVector(Person.X, Person.Y + (TownStroll.Num() % 2) * Facing * 45.f, -5.f);
 		Stroll.Target = Person.X;
 		Stroll.Wait = FMath::FRandRange(0.f, 6.f);
 		TownStroll.Add(Stroll);
@@ -1422,7 +1616,7 @@ int32 ASTBGameMode::TownPersonNear(const FVector& Here, float Radius, int32 Figu
 
 void ASTBGameMode::SetTownWalls(ASTBWalker* Walker)
 {
-	const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+	const TArray<FSTBRect> Ground = { FSTBRect{ -4800.f, -2600.f, 44500.f, 43200.f } };
 	Walker->SetHome(Ground, Solids);
 }
 
@@ -1496,8 +1690,8 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 {
 	const FVector Here = Walker->GetActorLocation();
 	const bool bToWork = PlannedRoute >= 0;
-	const FVector InnDoor(3600.f, 960.f, 90.f);
-	const FVector GarageDoor(10000.f, 960.f, 90.f);
+	const FVector InnDoor(Places[1].DoorX, Places[1].DoorY, 90.f);
+	const FVector GarageDoor(Places[9].DoorX, Places[9].DoorY, 90.f);
 	const FVector Goal = Branch == 1 ? InnDoor : Branch == 2 ? GarageDoor : bToWork ? BusSpot : HomeDoor;
 	bHasGoal = true;
 	ActiveGoal = Goal;
@@ -1526,12 +1720,12 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Places)); ++i)
 	{
-		if (FVector::Dist2D(Here, FVector(Places[i].X, Places[i].Side * 960.f, 90.f)) < 220.f)
+		if (FVector::Dist2D(Here, FVector(Places[i].DoorX, Places[i].DoorY, 90.f)) < 240.f)
 		{
 			Place = i;
 		}
 	}
-	if (Person != INDEX_NONE && Place != INDEX_NONE && FVector::Dist2D(Here, FVector(Places[Place].X, Places[Place].Side * 960.f, 90.f)) < FVector::Dist2D(Here, TownStroll[Person].Pos))
+	if (Person != INDEX_NONE && Place != INDEX_NONE && FVector::Dist2D(Here, FVector(Places[Place].DoorX, Places[Place].DoorY, 90.f)) < FVector::Dist2D(Here, TownStroll[Person].Pos))
 	{
 		Person = INDEX_NONE;
 	}

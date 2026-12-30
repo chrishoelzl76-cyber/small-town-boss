@@ -141,14 +141,16 @@ struct FSTBTrafficCar
 	TArray<float> YawOffsets;
 	FVector Pos = FVector::ZeroVector;
 	float Yaw = 0.f;
+	float VisualYaw = 0.f;
+	float HalfLen = 175.f;
 	float Speed = 0.f;
 	float BaseSpeed = 650.f;
 	int32 Leg = 0;         // 0 Süd, 1 Ost, 2 Nord, 3 West
-	bool bClockwise = true;
-	float MinX = -220.f;
-	float MaxX = 12220.f;
-	float MinY = -220.f;
-	float MaxY = 12220.f;
+	bool bClockwise = false;
+	float MinX = 210.f;
+	float MaxX = 19790.f;
+	float MinY = 210.f;
+	float MaxY = 19790.f;
 	float HonkCooldown = 0.f;
 	float HitCooldown = 0.f;
 };

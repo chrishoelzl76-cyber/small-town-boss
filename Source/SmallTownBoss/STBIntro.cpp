@@ -323,36 +323,36 @@ void ASTBGameMode::UpdateFilmCamera()
 	FVector StartPos(0.f), EndPos(0.f), StartLook(0.f), EndLook(0.f);
 	if (FilmShot == 0)
 	{
-		// Schwenk über die lebendige Hauptstraße von Bad Radau (mit Verkehr, Sepp & Holz-Wegweisern)
-		StartPos = FVector(-200.f, -1450.f, 880.f);
-		EndPos = FVector(4600.f, -1080.f, 520.f);
-		StartLook = FVector(2800.f, 250.f, 130.f);
-		EndLook = FVector(5600.f, 350.f, 110.f);
+		// Exakt der Blickwinkel aus dem Foto: über den großen gepflasterten Dorfplatz, 3-stufigen Brunnen, Polizei & Zwiebelturm-Kirche
+		StartPos = FVector(4600.f, -2600.f, 2600.f);
+		EndPos = FVector(10400.f, -1800.f, 2200.f);
+		StartLook = FVector(8600.f, 5200.f, 520.f);
+		EndLook = FVector(9200.f, 7600.f, 640.f);
 	}
 	else if (FilmShot == 1)
 	{
-		// Tiefer Kamerafahrt-Blick vorbei am Elternhaus, der Bäckerei und dem Dorfleben
-		StartPos = FVector(380.f, -320.f, 280.f);
-		EndPos = FVector(3300.f, -220.f, 250.f);
-		StartLook = FVector(1450.f, 820.f, 190.f);
-		EndLook = FVector(4250.f, 680.f, 160.f);
+		// Tiefer Spazierflug mitten über den großen gepflasterten Dorfplatz vorbei an Brunnen, Gastgärten & Kirchhof-Treppe
+		StartPos = FVector(8600.f, 2400.f, 440.f);
+		EndPos = FVector(8600.f, 5600.f, 420.f);
+		StartLook = FVector(8600.f, 5200.f, 300.f);
+		EndLook = FVector(8900.f, 9600.f, 920.f);
 	}
 	else if (FilmShot == 2)
 	{
-		// Hero-Kamerafahrt direkt zu deinem gewählten Betrieb (Busdepot, Wirtshaus oder Werkstatt)
+		// Hero-Kamerafahrt direkt zu deinem gewählten Betrieb (Busdepot, Wirtshaus am Dorfplatz oder Werkstatt)
 		if (Branch == 1)
 		{
-			StartPos = FVector(2450.f, -460.f, 330.f);
-			EndPos = FVector(4050.f, 80.f, 240.f);
-			StartLook = FVector(3600.f, 1040.f, 220.f);
-			EndLook = FVector(3600.f, 1040.f, 250.f);
+			StartPos = FVector(7400.f, 2800.f, 420.f);
+			EndPos = FVector(6500.f, 3600.f, 300.f);
+			StartLook = FVector(4850.f, 3250.f, 260.f);
+			EndLook = FVector(4850.f, 3250.f, 280.f);
 		}
 		else if (Branch == 2)
 		{
-			StartPos = FVector(8850.f, -460.f, 330.f);
-			EndPos = FVector(10450.f, 80.f, 240.f);
-			StartLook = FVector(10000.f, 1040.f, 220.f);
-			EndLook = FVector(10000.f, 1040.f, 250.f);
+			StartPos = FVector(21200.f, -650.f, 420.f);
+			EndPos = FVector(23700.f, -120.f, 290.f);
+			StartLook = FVector(23200.f, 1500.f, 250.f);
+			EndLook = FVector(23200.f, 1500.f, 270.f);
 		}
 		else
 		{
@@ -364,11 +364,11 @@ void ASTBGameMode::UpdateFilmCamera()
 	}
 	else
 	{
-		// Großer aufsteigender Finale-Blick über ganz Bad Radau
-		StartPos = FVector(2600.f, -900.f, 420.f);
-		EndPos = FVector(6200.f, -2450.f, 1480.f);
-		StartLook = FVector(5200.f, 2400.f, 140.f);
-		EndLook = FVector(5800.f, 4200.f, 120.f);
+		// Großer aufsteigender Finale-Blick exakt wie das Stadtbild: Dorfplatz, 2 Steinbrücken, See, 48m-Serpentine & riesige Schneegipfel!
+		StartPos = FVector(9200.f, -2600.f, 2400.f);
+		EndPos = FVector(4600.f, -7200.f, 8200.f);
+		StartLook = FVector(17200.f, 12500.f, 850.f);
+		EndLook = FVector(25500.f, 23500.f, 2400.f);
 	}
 	const FVector Pos = FMath::Lerp(StartPos, EndPos, T);
 	const FVector Look = FMath::Lerp(StartLook, EndLook, T);

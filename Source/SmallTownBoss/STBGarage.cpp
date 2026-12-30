@@ -24,7 +24,7 @@ namespace
 	const FVector2D MasterAt(400.f, -200.f);   // der Toni
 	const FVector2D KeyAt(-560.f, 280.f);      // Schlüssel vom Abschleppwagen
 	const FVector2D GateAt(-590.f, 0.f);
-	const FVector Yard(10000.f, 250.f, 230.f); // vor der Werkstatt an der Straße
+	const FVector Yard(23200.f, 210.f, 230.f); // vor der Werkstatt an der Hauptstraße
 	const int32 CarOwners[] = { Resi, Gruber, Karl, Nicole, Leni, Kranz, Moser, Benedikt, Pichler, Hubert, Ziegler, Mario, Jessi, Amara, Walter, Gerti, Mehmet, Sabine, Ferdl, Lisa, Dominik, Alex, Hanni, Monika };
 
 	struct FFault
@@ -56,10 +56,10 @@ namespace
 	};
 	const FTowSpot TowSpots[] =
 	{
-		{ TEXT("beim Hauptplatz"), 5000.f, -250.f, 0.f },
-		{ TEXT("auf der Wirtshausstraße"), 12000.f, 6500.f, 90.f },
-		{ TEXT("vor der Schule"), 6500.f, 12000.f, 180.f },
-		{ TEXT("draußen im Gewerbegebiet"), 0.f, 7000.f, 270.f },
+		{ TEXT("beim Hauptplatz"), 8850.f, -210.f, 180.f },
+		{ TEXT("auf der Oststraße beim Sägewerk"), 31790.f, 16000.f, 90.f },
+		{ TEXT("vor der Volksschule"), 16000.f, 31790.f, 180.f },
+		{ TEXT("draußen am Westring"), 210.f, 16000.f, -90.f },
 	};
 
 	FVector GarageSpot(float X, float Y, float Z)
@@ -276,7 +276,7 @@ void ASTBGameMode::LeaveGarage(APlayerController* PC, ASTBWalker* Walker)
 	ClearGarage();
 	SetCursor(PC, false);
 	GoOutside(Walker);
-	Walker->SetActorLocationAndRotation(FVector(10000.f, 900.f, 90.f), FRotator(0.f, -90.f, 0.f));
+	Walker->SetActorLocationAndRotation(FVector(23200.f, 880.f, 90.f), FRotator(0.f, -90.f, 0.f));
 }
 
 void ASTBGameMode::ClearGarage()
@@ -870,7 +870,7 @@ void ASTBGameMode::UpdateGarage(float DeltaSeconds, APlayerController* PC, ASTBW
 		MakeCar(World, Towed, Figures[TowFigure].Coat);
 		PutModel(Towed, FVector(Spot.X, Spot.Y, 0.f), Spot.Yaw);
 
-		const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+		const TArray<FSTBRect> Ground = { FSTBRect{ -4800.f, -2600.f, 44500.f, 43200.f } };
 		Walker->SetHome(Ground, Solids);
 		Walker->SetActorLocationAndRotation(Yard, FRotator(0.f, 180.f, 0.f));
 		Walker->bTruck = true;

@@ -1,5 +1,6 @@
 #include "STBHud.h"
 #include "STBGameMode.h"
+#include "STBShapes.h"
 #include "Engine/Canvas.h"
 #include "Engine/Engine.h"
 #include "Engine/Texture2D.h"
@@ -1110,42 +1111,67 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 	DrawRect(FLinearColor(0.02f, 0.035f, 0.02f, 0.85f), MapX, MapY, MapSize, MapSize);
 	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.8f), MapX, MapY, MapSize, 2.f * S);
 
-	// Weltbereich [-4200..13200] x [-2200..13800] -> [0..1]
+	// Weltbereich [-4600..44200] x [-2600..43200] -> [0..1] (inkl. hoher 48m Alpen-Serpentine & Gipfel!)
 	auto ToMap = [&](float WX, float WY) -> FVector2D
 	{
-		const float U = FMath::Clamp((WX + 4200.f) / 17400.f, 0.04f, 0.96f);
-		const float V = FMath::Clamp((WY + 2200.f) / 16000.f, 0.04f, 0.96f);
+		const float U = FMath::Clamp((WX + 4600.f) / 48800.f, 0.04f, 0.96f);
+		const float V = FMath::Clamp((WY + 2600.f) / 45800.f, 0.04f, 0.96f);
 		return FVector2D(MapX + U * MapSize, MapY + V * MapSize);
 	};
 
-	// Hauptstraßen-Quadrat (0..12000)
+	// Großer Bad-Radau-See + Alpenfluss (blau), riesiger gepflasterter Dorfplatz (Sandgrau), Therme (türkis) & Sägewerk (braun)
+	const FVector2D LakeMin = ToMap(2300.f, 19500.f);
+	const FVector2D LakeMax = ToMap(12900.f, 28500.f);
+	DrawRect(FLinearColor(0.08f, 0.48f, 0.78f, 0.85f), LakeMin.X, LakeMin.Y, LakeMax.X - LakeMin.X, LakeMax.Y - LakeMin.Y);
+	const FVector2D RivMin = ToMap(12500.f, 13400.f);
+	const FVector2D RivMax = ToMap(36000.f, 15000.f);
+	DrawRect(FLinearColor(0.08f, 0.50f, 0.80f, 0.85f), RivMin.X, RivMin.Y, RivMax.X - RivMin.X, RivMax.Y - RivMin.Y);
+	const FVector2D PlazaMin = ToMap(4700.f, 1500.f);
+	const FVector2D PlazaMax = ToMap(12500.f, 8400.f);
+	DrawRect(FLinearColor(0.68f, 0.65f, 0.58f, 0.80f), PlazaMin.X, PlazaMin.Y, PlazaMax.X - PlazaMin.X, PlazaMax.Y - PlazaMin.Y);
+	const FVector2D ThermeP = ToMap(19800.f, 7600.f);
+	DrawRect(FLinearColor(0.25f, 0.82f, 0.92f, 0.88f), ThermeP.X - 4.5f * S, ThermeP.Y - 4.5f * S, 9.f * S, 9.f * S);
+	const FVector2D MillP = ToMap(27200.f, 7800.f);
+	DrawRect(FLinearColor(0.55f, 0.34f, 0.14f, 0.85f), MillP.X - 4.f * S, MillP.Y - 4.5f * S, 8.f * S, 9.f * S);
+
+	// Hauptstraßen-Quadrat (0..32000) + Mittelkreuz (16000)
 	const FVector2D P00 = ToMap(0.f, 0.f);
-	const FVector2D P11 = ToMap(12000.f, 12000.f);
-	const float RoadT = 4.f * S;
+	const FVector2D P11 = ToMap(32000.f, 32000.f);
+	const float RoadT = 3.2f * S;
 	const FLinearColor RoadCol(0.28f, 0.30f, 0.33f, 0.95f);
 	DrawRect(RoadCol, P00.X, P00.Y - RoadT * 0.5f, P11.X - P00.X, RoadT);
 	DrawRect(RoadCol, P00.X, P11.Y - RoadT * 0.5f, P11.X - P00.X, RoadT);
 	DrawRect(RoadCol, P00.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
 	DrawRect(RoadCol, P11.X - RoadT * 0.5f, P00.Y, RoadT, P11.Y - P00.Y);
-	const FVector2D PMid = ToMap(6000.f, 6000.f);
+	const FVector2D PMid = ToMap(16000.f, 16000.f);
 	DrawRect(RoadCol, P00.X, PMid.Y - RoadT * 0.4f, P11.X - P00.X, RoadT * 0.8f);
 	DrawRect(RoadCol, PMid.X - RoadT * 0.4f, P00.Y, RoadT * 0.8f, P11.Y - P00.Y);
 
-	// Haltestellen (gelbe Punkte)
-	const FVector2D StopPts[4] = { ToMap(5000.f, 0.f), ToMap(12000.f, 6000.f), ToMap(6000.f, 12000.f), ToMap(0.f, 6000.f) };
+	// Alpen-Serpentine im Nordosten auf der Minimap zeichnen!
+	const TArray<FVector>& SerpPts = STBShapes::GetMountainRoadPoints();
+	for (int32 i = 0; i < SerpPts.Num(); i += 2)
+	{
+		const FVector2D SP = ToMap(static_cast<float>(SerpPts[i].X), static_cast<float>(SerpPts[i].Y));
+		DrawRect(FLinearColor(0.46f, 0.48f, 0.52f, 0.95f), SP.X - 1.8f * S, SP.Y - 1.8f * S, 3.6f * S, 3.6f * S);
+	}
+
+	// Alle 5 Haltestellen (gelbe Punkte, inkl. Aussicht Bergpass oben am 48m Gipfel!)
+	const FVector2D StopPts[5] = {
+		ToMap(8850.f, 0.f), ToMap(32000.f, 16000.f), ToMap(16000.f, 32000.f), ToMap(0.f, 16000.f), ToMap(38200.f, 39200.f)
+	};
 	for (const FVector2D& SP : StopPts)
 	{
 		DrawRect(FLinearColor(0.95f, 0.78f, 0.1f), SP.X - 3.f * S, SP.Y - 3.f * S, 6.f * S, 6.f * S);
 	}
 
-	// Daheim (grün), Busdepot (cyan), Wirtshaus (orange), Werkstatt (blau)
-	const FVector2D HomeP = ToMap(800.f, 1200.f);
+	// Daheim (grün), Busdepot (cyan), Wirtshaus am Dorfplatz (orange), Werkstatt (blau)
+	const FVector2D HomeP = ToMap(1100.f, 1450.f);
 	DrawRect(FLinearColor(0.15f, 0.9f, 0.35f), HomeP.X - 3.5f * S, HomeP.Y - 3.5f * S, 7.f * S, 7.f * S);
 	const FVector2D DepotP = ToMap(-3600.f, 0.f);
 	DrawRect(FLinearColor(0.2f, 0.85f, 1.f), DepotP.X - 3.5f * S, DepotP.Y - 3.5f * S, 7.f * S, 7.f * S);
-	const FVector2D InnP = ToMap(3600.f, 1000.f);
+	const FVector2D InnP = ToMap(4850.f, 3250.f);
 	DrawRect(FLinearColor(0.95f, 0.45f, 0.1f), InnP.X - 3.f * S, InnP.Y - 3.f * S, 6.f * S, 6.f * S);
-	const FVector2D GarP = ToMap(10000.f, 1000.f);
+	const FVector2D GarP = ToMap(23200.f, 1500.f);
 	DrawRect(FLinearColor(0.25f, 0.65f, 1.f), GarP.X - 3.f * S, GarP.Y - 3.f * S, 6.f * S, 6.f * S);
 
 	// KI-Gegenverkehr

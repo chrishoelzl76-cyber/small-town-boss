@@ -68,10 +68,11 @@ namespace
 	const TCHAR* const FestNames[] = { TEXT("KIRTAG"), TEXT("ERNTEDANKFEST"), TEXT("WEIHNACHTSMARKT"), TEXT("FRÜHLINGSFEST") };
 	const FLinearColor GroundColors[] = { FLinearColor(0.05f, 0.18f, 0.03f), FLinearColor(0.2f, 0.13f, 0.02f), FLinearColor(0.75f, 0.77f, 0.8f), FLinearColor(0.08f, 0.26f, 0.05f) };
 
-	const FVector FestAt(4400.f, 2700.f, 0.f);
-	const FVector CanStall(4100.f, 2600.f, 90.f);
-	const FVector BeerStall(4700.f, 2600.f, 90.f);
-	const FVector HeartStall(4400.f, 3000.f, 90.f);
+	// Stadtfest (Kirtag, Erntedankfest, Weihnachtsmarkt, Frühlingsfest) direkt am großen gepflasterten Dorfplatz!
+	const FVector FestAt(8600.f, 4950.f, 0.f);
+	const FVector CanStall(7250.f, 3850.f, 90.f);
+	const FVector BeerStall(9950.f, 3850.f, 90.f);
+	const FVector HeartStall(8600.f, 6550.f, 90.f);
 
 	const FVector JailAt(-6500.f, 6500.f, 0.f);
 
@@ -150,21 +151,27 @@ void ASTBGameMode::RefreshWorld()
 	const FLinearColor Trunk(0.12f, 0.06f, 0.02f);
 	const FLinearColor Snow(0.8f, 0.82f, 0.85f);
 	const FLinearColor Orange(0.7f, 0.25f, 0.0f);
+	const FVector SeasonSpots[8] = {
+		FVector(2400.f,  600.f, 0.f), FVector(4200.f, -620.f, 0.f),
+		FVector(6700.f, -620.f, 0.f), FVector(12200.f, -620.f, 0.f),
+		FVector(14200.f, 600.f, 0.f), FVector(18400.f, -620.f, 0.f),
+		FVector(21400.f, 600.f, 0.f), FVector(25600.f, -620.f, 0.f)
+	};
 	for (int32 i = 0; i < 8; ++i)
 	{
-		const float X = 1500.f + i * 1100.f;
-		const float Y = i % 2 == 0 ? 560.f : -560.f;
+		const float X = static_cast<float>(SeasonSpots[i].X);
+		const float Y = static_cast<float>(SeasonSpots[i].Y);
 		if (Now == 2)
 		{
-			Box(FVector(X, Y, 35), FVector(70, 70, 70), Snow);
-			Box(FVector(X, Y, 95), FVector(50, 50, 50), Snow);
-			Box(FVector(X, Y, 138), FVector(34, 34, 34), Snow);
-			Box(FVector(X, Y, 165), FVector(40, 40, 18), FLinearColor(0.01f, 0.01f, 0.01f));
+			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 38), FVector(76, 76, 76), Snow, false));
+			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 96), FVector(54, 54, 54), Snow, false));
+			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 140), FVector(38, 38, 38), Snow, false));
+			SeasonPieces.Add(STBShapes::Cylinder(World, FVector(X, Y, 168), FVector(42, 42, 20), FLinearColor(0.01f, 0.01f, 0.01f), false));
 		}
 		else
 		{
-			Box(FVector(X, Y, 90), FVector(30, 30, 180), Trunk);
-			Box(FVector(X, Y, 240), FVector(150, 150, 130), Now == 1 ? Orange : Now == 3 ? FLinearColor(0.8f, 0.4f, 0.55f) : FLinearColor(0.04f, 0.22f, 0.04f));
+			SeasonPieces.Add(STBShapes::Cylinder(World, FVector(X, Y, 90), FVector(28, 28, 180), Trunk, false));
+			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 235), FVector(165, 165, 145), Now == 1 ? Orange : Now == 3 ? FLinearColor(0.85f, 0.45f, 0.62f) : FLinearColor(0.05f, 0.24f, 0.05f), false));
 		}
 	}
 	if (!IsFestDay())
@@ -181,9 +188,10 @@ void ASTBGameMode::RefreshWorld()
 		Box(At + FVector(125, 0, 160), FVector(10, 10, 220), Trunk);
 		Box(At + FVector(0, 0, 280), FVector(320, 160, 30), Roofs[i]);
 	}
-	for (int32 i = 0; i < 9; ++i)
+	for (int32 i = 0; i < 15; ++i)
 	{
-		Box(FestAt + FVector(-400.f + i * 100.f, -450.f, 260.f), FVector(40, 8, 30), Roofs[i % 3]); // Girlande
+		Box(FestAt + FVector(-1400.f + i * 200.f, -850.f, 310.f), FVector(46, 10, 34), Roofs[i % 3]); // Fest-Girlande quer über den Dorfplatz
+		Box(FestAt + FVector(-1400.f + i * 200.f,  850.f, 310.f), FVector(46, 10, 34), Roofs[(i + 1) % 3]);
 	}
 }
 
@@ -207,7 +215,7 @@ void ASTBGameMode::WorldMorning()
 	if (IsFestDay())
 	{
 		DayEvent = 3;
-		Mail += FString::Printf(TEXT("\n\nHEUTE IST %s! Die Festwiese liegt hinter der Lücke zwischen Wirtshaus und Bank."), FestNames[Season()]);
+		Mail += FString::Printf(TEXT("\n\nHEUTE IST %s! Die Festbuden und Girlanden stehen mitten am großen gepflasterten Dorfplatz rund um den Brunnen!"), FestNames[Season()]);
 	}
 	RefreshWorld();
 }

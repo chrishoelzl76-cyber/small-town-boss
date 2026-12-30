@@ -288,7 +288,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 			{
 				return;
 			}
-			const TArray<FSTBRect> Ground = { FSTBRect{ -4500.f, -2200.f, 13800.f, 14200.f } };
+			const TArray<FSTBRect> Ground = { FSTBRect{ -4800.f, -2600.f, 44500.f, 43200.f } };
 			SetHome(Ground, Houses);
 			SetShared(true);
 			WalkSpeed = 450.f;
@@ -321,7 +321,21 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		TruckSpeed = FMath::Clamp(TruckSpeed, -400.f, 1400.f);
 		AddActorWorldRotation(FRotator(0.f, Wheel * 65.f * FMath::Clamp(TruckSpeed / 500.f, -1.f, 1.f) * DeltaSeconds, 0.f));
 		const FVector Ahead = GetActorForwardVector();
-		const FVector Next = GetActorLocation() + Ahead * TruckSpeed * DeltaSeconds;
+		FVector Next = GetActorLocation() + Ahead * TruckSpeed * DeltaSeconds;
+		float TruckRoadZ = 0.f;
+		if (STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(Next.X), static_cast<float>(Next.Y)), TruckRoadZ, 60.f))
+		{
+			Next.Z = TruckRoadZ + 230.f;
+		}
+		else if (Next.Z > 260.f)
+		{
+			TruckSpeed = 0.f;
+			return;
+		}
+		else
+		{
+			Next.Z = 230.f;
+		}
 		if (CanStand(Next + Ahead * (TruckSpeed >= 0.f ? 260.f : -420.f)) && CanStand(Next))
 		{
 			SetActorLocation(Next);
@@ -350,7 +364,23 @@ void ASTBWalker::Tick(float DeltaSeconds)
 
 	if (Walk != 0.f || Side != 0.f)
 	{
-		const FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * WalkSpeed * DeltaSeconds;
+		FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * WalkSpeed * DeltaSeconds;
+		if (bHome && !bInside)
+		{
+			float WalkRoadZ = 0.f;
+			if (STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(Next.X), static_cast<float>(Next.Y)), WalkRoadZ, 80.f))
+			{
+				Next.Z = WalkRoadZ + 90.f;
+			}
+			else if (GetActorLocation().Z > 150.f)
+			{
+				Next = GetActorLocation(); // Am Berg-Geländer sicher auf der Straße bleiben
+			}
+			else if (GetActorLocation().X > -5000.f)
+			{
+				Next.Z = 90.f;
+			}
+		}
 		bool bBlocked = false;
 		if (bInside && Obstacle.IsValid())
 		{
