@@ -10,6 +10,7 @@ class ASTBHud;
 class ASTBWalker;
 class ASTBAudio;
 class ADirectionalLight;
+class AExponentialHeightFog;
 class UMediaPlayer;
 class UMediaTexture;
 class UMediaSoundComponent;
@@ -478,6 +479,7 @@ private:
 	UPROPERTY()
 	TArray<UObject*> LookAssets; // gefundene Figurenmodelle, damit Unreal sie nicht wegräumt
 	TWeakObjectPtr<class ASkyLight> SkyLightRef;
+	TWeakObjectPtr<AExponentialHeightFog> FogRef;
 	bool bNight = false;
 	bool bFahrerin = false;
 	int32 Station = 0;             // 0 Radio aus
@@ -609,6 +611,9 @@ private:
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
 	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
 	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
+	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true); // STBModels.cpp
+	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	void RemovePuppet(int32 Figure, const FVector& Near);
 	void AnimateMouths(float DeltaSeconds);
 	float MouthClock = 0.f;

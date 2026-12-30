@@ -7,11 +7,14 @@
 #include "STBWalker.h"
 #include "STBShapes.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/TextRenderActor.h"
 #include "Camera/PlayerCameraManager.h"
@@ -79,32 +82,68 @@ void ASTBGameMode::SpawnLight()
 {
 	UWorld* World = GetWorld();
 
+	// Warmes Animationsfilm-Nachmittagslicht (goldene Sonne + weiche Schatten)
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>();
 	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Sun->SetActorRotation(FRotator(-40.f, 30.f, 0.f));
+	Sun->SetActorRotation(FRotator(-34.f, 38.f, 0.f));
 	if (UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 	{
+		SunLight->SetIntensity(6.8f);
+		SunLight->SetLightColor(FLinearColor(1.0f, 0.91f, 0.76f));
+		SunLight->LightSourceAngle = 2.5f;
 		SunLight->ForwardShadingPriority = 1;
 		SunLight->MarkRenderStateDirty();
 	}
 
 	Lights.Add(Sun);
 
-	for (const float Yaw : { 150.f, 270.f })
+	// Sanftes kühles Himmels-Gegenlicht für lebendige Schatten (wie im 3D-Animationsfilm)
+	for (const float Yaw : { 155.f, 275.f })
 	{
 		ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>();
 		Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-		Fill->SetActorRotation(FRotator(-20.f, Yaw, 0.f));
+		Fill->SetActorRotation(FRotator(-22.f, Yaw, 0.f));
 		Fill->GetLightComponent()->SetCastShadows(false);
-		Fill->GetLightComponent()->SetIntensity(2.f);
+		Fill->GetLightComponent()->SetIntensity(1.1f);
+		Fill->GetLightComponent()->SetLightColor(FLinearColor(0.74f, 0.86f, 1.0f));
 		Lights.Add(Fill);
 	}
 
 	World->SpawnActor<ASkyAtmosphere>();
 
+	// Leichter Alpen-Taldunst für Tiefenwirkung bei Bergen & Dorfplatz
+	if (AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator))
+	{
+		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		{
+			FogComp->SetFogDensity(0.0022f);
+			FogComp->SetFogHeightFalloff(0.18f);
+			FogComp->SetFogInscatteringColor(FLinearColor(0.56f, 0.72f, 0.92f));
+			FogComp->SetStartDistance(6500.f);
+			FogComp->SetFogMaxOpacity(0.55f);
+		}
+		FogRef = Fog;
+	}
+
+	// Sanftes Kinofilm-Post-Processing (warme Farben, dezenter Glanz, ruhige Belichtung)
+	if (APostProcessVolume* PPV = World->SpawnActor<APostProcessVolume>())
+	{
+		PPV->bUnbound = true;
+		FPostProcessSettings& PP = PPV->Settings;
+		PP.bOverride_ColorSaturation = true;
+		PP.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.0f);
+		PP.bOverride_ColorGain = true;
+		PP.ColorGain = FVector4(1.03f, 1.01f, 0.97f, 1.0f);
+		PP.bOverride_BloomIntensity = true;
+		PP.BloomIntensity = 0.35f;
+		PP.bOverride_VignetteIntensity = true;
+		PP.VignetteIntensity = 0.16f;
+	}
+
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	SkyLightRef = Sky;
+	Sky->GetLightComponent()->SetIntensity(1.15f);
 	Sky->GetLightComponent()->bRealTimeCapture = false;
 	Sky->GetLightComponent()->MarkRenderStateDirty();
 	Sky->GetLightComponent()->RecaptureSky();
@@ -181,9 +220,16 @@ void ASTBGameMode::BuildTown()
 		}
 	};
 
-	// Echte 3D-Bäume: runder Stamm + Kegel-Tannen & organische Kugel-Herbstkronen
-	auto SpawnTree = [World](const FVector& Base, float Scale, int32 ColorKind)
+	// Echte 3D-Bäume: zuerst optionales 3D-Modell aus /Game/Deko/ (Tanne / Baum), sonst Kegel-Tannen & Kugel-Herbstkronen
+	int32 TreeVariantIdx = 0;
+	auto SpawnTree = [&](const FVector& Base, float Scale, int32 ColorKind)
 	{
+		const int32 VarIdx = TreeVariantIdx++;
+		const TCHAR* TreeKey = (ColorKind == 0) ? TEXT("Tanne") : TEXT("Baum");
+		if (SpawnPropMesh(TreeKey, Base, static_cast<float>((VarIdx * 53) % 360), 460.f * Scale, VarIdx))
+		{
+			return;
+		}
 		const FLinearColor Bark(0.22f, 0.12f, 0.04f);
 		const FLinearColor Leaves[4] = {
 			FLinearColor(0.05f, 0.24f, 0.06f), // Alpintanne
@@ -207,8 +253,12 @@ void ASTBGameMode::BuildTown()
 		}
 	};
 
-	auto SpawnBench = [World](const FVector& Base, float Yaw)
+	auto SpawnBench = [&](const FVector& Base, float Yaw)
 	{
+		if (SpawnPropMesh(TEXT("Sitzbank"), Base, Yaw, 95.f, 0))
+		{
+			return;
+		}
 		const FLinearColor WoodCol(0.32f, 0.16f, 0.05f);
 		const FLinearColor IronCol(0.08f, 0.08f, 0.10f);
 		const FRotator Rot(0.f, Yaw, 0.f);
@@ -222,8 +272,12 @@ void ASTBGameMode::BuildTown()
 		Put(FVector(68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
 	};
 
-	auto SpawnParasol = [World](const FVector& Base, const FLinearColor& CanopyCol, bool bWithTable)
+	auto SpawnParasol = [&](const FVector& Base, const FLinearColor& CanopyCol, bool bWithTable)
 	{
+		if (SpawnPropMesh(TEXT("Sonnenschirm"), Base, 0.f, 255.f, 0))
+		{
+			return;
+		}
 		const FLinearColor WoodCol(0.36f, 0.20f, 0.07f);
 		const FLinearColor MetalCol(0.72f, 0.72f, 0.70f);
 		STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 115.f), FVector(10.f, 10.f, 230.f), MetalCol, false);
@@ -256,10 +310,23 @@ void ASTBGameMode::BuildTown()
 	const FLinearColor TimberCol(0.34f, 0.18f, 0.06f);
 	const FLinearColor FlowerRed(0.82f, 0.10f, 0.12f);
 
+	int32 HouseVariantIdx = 0;
 	auto BuildAlpineHouse = [&](float CX, float CY, float Depth, float Width, float H, float FaceYaw,
-		const FLinearColor& WallC, const FLinearColor& RoofC, bool bBalcony, bool bAddSolid = true)
+		const FLinearColor& WallC, const FLinearColor& RoofC, bool bBalcony, bool bAddSolid = true, const TCHAR* MeshKey = TEXT("Wohnhaus"))
 	{
 		const FVector Base(CX, CY, 0.f);
+		const int32 VarIdx = HouseVariantIdx++;
+		if (MeshKey && SpawnTownMesh(MeshKey, Base, FaceYaw, Depth, Width, H + 260.f, VarIdx, bAddSolid))
+		{
+			if (bAddSolid)
+			{
+				const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(FaceYaw))) > 0.5f;
+				const float HalfX = (bSwap ? Width : Depth) * 0.5f + 35.f;
+				const float HalfY = (bSwap ? Depth : Width) * 0.5f + 35.f;
+				AddSolid(Base, -HalfX, -HalfY, HalfX, HalfY);
+			}
+			return;
+		}
 		const FRotator Rot(0.f, FaceYaw, 0.f);
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
 		{
@@ -352,18 +419,21 @@ void ASTBGameMode::BuildTown()
 	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, -0.2f), FVector(1650.f, 1650.f, 4.f), PlazaBase, false);
 	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 0.4f), FVector(1220.f, 1220.f, 4.f), PlazaLight, false);
 
-	// Großer 3-stufiger Barock-Dorfbrunnen in der Mitte (2 breite Sitzstufen + Becken + 2 Schalen + Spitze wie am Foto!)
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 14.f), FVector(920.f, 920.f, 28.f), CurbCol, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 38.f), FVector(780.f, 780.f, 28.f), PlazaLight, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 78.f), FVector(620.f, 620.f, 76.f), PlinthCol, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 96.f), FVector(540.f, 540.f, 46.f), WaterBlue, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 190.f), FVector(105.f, 105.f, 210.f), CurbCol, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 265.f), FVector(280.f, 280.f, 32.f), PlazaLight, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 278.f), FVector(235.f, 235.f, 16.f), WaterBright, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 345.f), FVector(68.f, 68.f, 130.f), CurbCol, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 398.f), FVector(175.f, 175.f, 26.f), PlazaLight, false);
-	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 458.f), FVector(34.f, 34.f, 115.f), WaterBright, false);
-	STBShapes::Sphere(World, PlazaCenter + FVector(0.f, 0.f, 515.f), FVector(78.f, 78.f, 56.f), FLinearColor(0.76f, 0.95f, 1.0f), false);
+	// Großer 3-stufiger Barock-Dorfbrunnen in der Mitte (zuerst 3D-Modell /Game/Gebaeude/Brunnen, sonst prozedural!)
+	if (!SpawnTownMesh(TEXT("Brunnen"), PlazaCenter, 0.f, 920.f, 920.f, 540.f, 0, true))
+	{
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 14.f), FVector(920.f, 920.f, 28.f), CurbCol, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 38.f), FVector(780.f, 780.f, 28.f), PlazaLight, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 78.f), FVector(620.f, 620.f, 76.f), PlinthCol, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 96.f), FVector(540.f, 540.f, 46.f), WaterBlue, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 190.f), FVector(105.f, 105.f, 210.f), CurbCol, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 265.f), FVector(280.f, 280.f, 32.f), PlazaLight, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 278.f), FVector(235.f, 235.f, 16.f), WaterBright, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 345.f), FVector(68.f, 68.f, 130.f), CurbCol, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 398.f), FVector(175.f, 175.f, 26.f), PlazaLight, false);
+		STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 458.f), FVector(34.f, 34.f, 115.f), WaterBright, false);
+		STBShapes::Sphere(World, PlazaCenter + FVector(0.f, 0.f, 515.f), FVector(78.f, 78.f, 56.f), FLinearColor(0.76f, 0.95f, 1.0f), false);
+	}
 	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
 
 	// 4 Holzbänke rund um den großen Brunnen
@@ -394,35 +464,49 @@ void ASTBGameMode::BuildTown()
 	const FLinearColor PolWhite(0.88f, 0.89f, 0.90f);
 	const FLinearColor PolBlue(0.05f, 0.22f, 0.56f);
 	const FLinearColor PolRoof(0.24f, 0.26f, 0.30f);
-	// Zweistöckiges Hauptgebäude der Polizei (rechts) mit blauem Band, Schild & Schieferdach
-	STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 250.f), FVector(980.f, 760.f, 500.f), PolWhite);
-	STBShapes::Box(World, PolBase + FVector(0.f, -384.f, 240.f), FVector(990.f, 12.f, 70.f), PolBlue, false);
-	STBShapes::BoxRot(World, PolBase + FVector(0.f, -215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, 29.f), PolRoof, false);
-	STBShapes::BoxRot(World, PolBase + FVector(0.f,  215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, -29.f), PolRoof, false);
-	STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 700.f), FVector(1090.f, 36.f, 30.f), PolRoof, false);
-	for (const float WX : { -280.f, 0.f, 280.f })
+	if (!SpawnTownMesh(TEXT("Polizei"), PolBase + FVector(-440.f, 0.f, 0.f), -90.f, 820.f, 1920.f, 740.f, 0, true))
 	{
-		STBShapes::Box(World, PolBase + FVector(WX, -386.f, 365.f), FVector(110.f, 10.f, 118.f), WindowCol, false);
-		STBShapes::Box(World, PolBase + FVector(WX, -386.f, 118.f), FVector(110.f, 10.f, 120.f), WindowCol, false);
+		// Zweistöckiges Hauptgebäude der Polizei (rechts) mit blauem Band, Schild & Schieferdach
+		STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 250.f), FVector(980.f, 760.f, 500.f), PolWhite);
+		STBShapes::Box(World, PolBase + FVector(0.f, -384.f, 240.f), FVector(990.f, 12.f, 70.f), PolBlue, false);
+		STBShapes::BoxRot(World, PolBase + FVector(0.f, -215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, 29.f), PolRoof, false);
+		STBShapes::BoxRot(World, PolBase + FVector(0.f,  215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, -29.f), PolRoof, false);
+		STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 700.f), FVector(1090.f, 36.f, 30.f), PolRoof, false);
+		for (const float WX : { -280.f, 0.f, 280.f })
+		{
+			STBShapes::Box(World, PolBase + FVector(WX, -386.f, 365.f), FVector(110.f, 10.f, 118.f), WindowCol, false);
+			STBShapes::Box(World, PolBase + FVector(WX, -386.f, 118.f), FVector(110.f, 10.f, 120.f), WindowCol, false);
+		}
+		SpawnTownSign(PolBase + FVector(0.f, -396.f, 215.f), -90.f, TEXT("POLIZEI"), 64.f, FColor::White);
+		// Angebaute weiße Doppelgarage links mit 2 dunklen Rolltoren & Satteldach (wie im Foto!)
+		const FVector PolGar = PolBase + FVector(-940.f, -40.f, 0.f);
+		STBShapes::Box(World, PolGar + FVector(0.f, 0.f, 165.f), FVector(900.f, 680.f, 330.f), PolWhite);
+		STBShapes::BoxRot(World, PolGar + FVector(0.f, -195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, 26.f), PolRoof, false);
+		STBShapes::BoxRot(World, PolGar + FVector(0.f,  195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, -26.f), PolRoof, false);
+		STBShapes::Box(World, PolGar + FVector(-200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
+		STBShapes::Box(World, PolGar + FVector( 200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
 	}
-	SpawnTownSign(PolBase + FVector(0.f, -396.f, 215.f), -90.f, TEXT("POLIZEI"), 64.f, FColor::White);
-	// Angebaute weiße Doppelgarage links mit 2 dunklen Rolltoren & Satteldach (wie im Foto!)
-	const FVector PolGar = PolBase + FVector(-940.f, -40.f, 0.f);
-	STBShapes::Box(World, PolGar + FVector(0.f, 0.f, 165.f), FVector(900.f, 680.f, 330.f), PolWhite);
-	STBShapes::BoxRot(World, PolGar + FVector(0.f, -195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, 26.f), PolRoof, false);
-	STBShapes::BoxRot(World, PolGar + FVector(0.f,  195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, -26.f), PolRoof, false);
-	STBShapes::Box(World, PolGar + FVector(-200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
-	STBShapes::Box(World, PolGar + FVector( 200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
 	AddSolid(PolBase, -1420.f, -410.f, 520.f, 410.f);
 	// Asphalt-Parkplatz & 3 geparkte silber-blaue Polizeiautos vor der Wache (exakt wie im Foto!)
 	STBShapes::Box(World, FVector(10700.f, 1180.f, -1.5f), FVector(1650.f, 920.f, 4.f), FLinearColor(0.24f, 0.25f, 0.27f), false);
 	for (const float CX : { 10180.f, 10680.f, 11180.f })
 	{
 		const FVector CarAt(CX, 1180.f, 0.f);
-		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 48.f), FVector(142.f, 300.f, 46.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
-		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 92.f), FVector(126.f, 165.f, 44.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
-		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 54.f), FVector(146.f, 260.f, 14.f), PolBlue, false);
-		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 120.f), FVector(56.f, 22.f, 14.f), FLinearColor(0.06f, 0.35f, 0.98f), false);
+		TArray<TWeakObjectPtr<AActor>> ParkParts;
+		TArray<FVector> ParkOffs;
+		TArray<float> ParkYaws;
+		if (SpawnVehicleMesh(TEXT("Polizei"), ParkParts, ParkOffs, ParkYaws, 320.f, 145.f, 148.f, 0) && ParkParts.Num() > 0 && ParkParts[0].IsValid())
+		{
+			const FRotator ParkRot(0.f, -90.f, 0.f);
+			ParkParts[0]->SetActorLocationAndRotation(CarAt + ParkRot.RotateVector(ParkOffs[0]), FRotator(0.f, -90.f + ParkYaws[0], 0.f));
+		}
+		else
+		{
+			STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 48.f), FVector(142.f, 300.f, 46.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
+			STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 92.f), FVector(126.f, 165.f, 44.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
+			STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 54.f), FVector(146.f, 260.f, 14.f), PolBlue, false);
+			STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 120.f), FVector(56.f, 22.f, 14.f), FLinearColor(0.06f, 0.35f, 0.98f), false);
+		}
 		AddSolid(CarAt, -85.f, -165.f, 85.f, 165.f);
 	}
 
@@ -440,41 +524,44 @@ void ASTBGameMode::BuildTown()
 	{
 		STBShapes::Box(World, FVector(8975.f, 8040.f + st * 95.f, 12.f + st * 14.f), FVector(720.f, 110.f, 24.f), PlazaLight, false);
 	}
-	// Kirchenschiff (West-Ost ausgerichtet wie am Foto, mit steilem dunklem Schieferdach & Sakristei rechts!)
-	STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 370.f), FVector(1680.f, 960.f, 740.f), ChurchWhite);
-	STBShapes::BoxRot(World, ChurchBase + FVector(280.f, -275.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, 38.f), Roofs[2], false);
-	STBShapes::BoxRot(World, ChurchBase + FVector(280.f,  595.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, -38.f), Roofs[2], false);
-	STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 1105.f), FVector(1800.f, 48.f, 36.f), Roofs[2], false);
-	for (int32 g = 0; g < 3; ++g)
+	if (!SpawnTownMesh(TEXT("Kirche"), ChurchBase + FVector(220.f, 120.f, 0.f), -90.f, 1150.f, 2350.f, 2600.f, 0, true))
 	{
-		const float T = (g + 0.5f) / 3.f;
-		STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 740.f + 350.f * T), FVector(1640.f, 920.f * (1.f - T), 130.f), ChurchWhite, false);
+		// Kirchenschiff (West-Ost ausgerichtet wie am Foto, mit steilem dunklem Schieferdach & Sakristei rechts!)
+		STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 370.f), FVector(1680.f, 960.f, 740.f), ChurchWhite);
+		STBShapes::BoxRot(World, ChurchBase + FVector(280.f, -275.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, 38.f), Roofs[2], false);
+		STBShapes::BoxRot(World, ChurchBase + FVector(280.f,  595.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, -38.f), Roofs[2], false);
+		STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 1105.f), FVector(1800.f, 48.f, 36.f), Roofs[2], false);
+		for (int32 g = 0; g < 3; ++g)
+		{
+			const float T = (g + 0.5f) / 3.f;
+			STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 740.f + 350.f * T), FVector(1640.f, 920.f * (1.f - T), 130.f), ChurchWhite, false);
+		}
+		// Kleine Sakristei rechts an der Ostseite der Kirche
+		STBShapes::Box(World, ChurchBase + FVector(1220.f, 60.f, 185.f), FVector(460.f, 420.f, 370.f), ChurchWhite);
+		STBShapes::BoxRot(World, ChurchBase + FVector(1220.f, -65.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, 30.f), Roofs[2], false);
+		STBShapes::BoxRot(World, ChurchBase + FVector(1220.f,  185.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, -30.f), Roofs[2], false);
+		// Hohe Kirchenfenster & Holzportal
+		for (const float WX : { -220.f, 140.f, 500.f, 840.f })
+		{
+			STBShapes::Box(World, ChurchBase + FVector(WX, -326.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
+			STBShapes::Box(World, ChurchBase + FVector(WX,  646.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
+		}
+		// Hoher weißer Kirchturm links + 4 runde goldene Turmuhren + barocker Zwiebelturm (Kugel + Kegel!)
+		const FVector TowerBase = ChurchBase + FVector(-680.f, -120.f, 0.f);
+		STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 860.f), FVector(460.f, 460.f, 1720.f), ChurchWhite);
+		STBShapes::Box(World, TowerBase + FVector(0.f, -236.f, 175.f), FVector(190.f, 22.f, 350.f), TimberCol, false);
+		STBShapes::Cylinder(World, TowerBase + FVector(0.f, -234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
+		STBShapes::Cylinder(World, TowerBase + FVector(0.f,  234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
+		STBShapes::Cylinder(World, TowerBase + FVector(-234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
+		STBShapes::Cylinder(World, TowerBase + FVector( 234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
+		STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 1740.f), FVector(505.f, 505.f, 56.f), OnionGreen, false);
+		STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 1920.f), FVector(560.f, 560.f, 385.f), OnionGreen, false);
+		STBShapes::Cylinder(World, TowerBase + FVector(0.f, 0.f, 2140.f), FVector(235.f, 235.f, 150.f), OnionGreen, false);
+		STBShapes::Cone(World, TowerBase + FVector(0.f, 0.f, 2390.f), FVector(255.f, 255.f, 420.f), OnionGreen, false);
+		STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 2600.f), FVector(78.f, 78.f, 78.f), GoldMetal, false);
+		STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2725.f), FVector(28.f, 28.f, 210.f), GoldMetal, false);
+		STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2770.f), FVector(135.f, 26.f, 26.f), GoldMetal, false);
 	}
-	// Kleine Sakristei rechts an der Ostseite der Kirche
-	STBShapes::Box(World, ChurchBase + FVector(1220.f, 60.f, 185.f), FVector(460.f, 420.f, 370.f), ChurchWhite);
-	STBShapes::BoxRot(World, ChurchBase + FVector(1220.f, -65.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, 30.f), Roofs[2], false);
-	STBShapes::BoxRot(World, ChurchBase + FVector(1220.f,  185.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, -30.f), Roofs[2], false);
-	// Hohe Kirchenfenster & Holzportal
-	for (const float WX : { -220.f, 140.f, 500.f, 840.f })
-	{
-		STBShapes::Box(World, ChurchBase + FVector(WX, -326.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
-		STBShapes::Box(World, ChurchBase + FVector(WX,  646.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
-	}
-	// Hoher weißer Kirchturm links + 4 runde goldene Turmuhren + barocker Zwiebelturm (Kugel + Kegel!)
-	const FVector TowerBase = ChurchBase + FVector(-680.f, -120.f, 0.f);
-	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 860.f), FVector(460.f, 460.f, 1720.f), ChurchWhite);
-	STBShapes::Box(World, TowerBase + FVector(0.f, -236.f, 175.f), FVector(190.f, 22.f, 350.f), TimberCol, false);
-	STBShapes::Cylinder(World, TowerBase + FVector(0.f, -234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
-	STBShapes::Cylinder(World, TowerBase + FVector(0.f,  234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
-	STBShapes::Cylinder(World, TowerBase + FVector(-234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
-	STBShapes::Cylinder(World, TowerBase + FVector( 234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
-	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 1740.f), FVector(505.f, 505.f, 56.f), OnionGreen, false);
-	STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 1920.f), FVector(560.f, 560.f, 385.f), OnionGreen, false);
-	STBShapes::Cylinder(World, TowerBase + FVector(0.f, 0.f, 2140.f), FVector(235.f, 235.f, 150.f), OnionGreen, false);
-	STBShapes::Cone(World, TowerBase + FVector(0.f, 0.f, 2390.f), FVector(255.f, 255.f, 420.f), OnionGreen, false);
-	STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 2600.f), FVector(78.f, 78.f, 78.f), GoldMetal, false);
-	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2725.f), FVector(28.f, 28.f, 210.f), GoldMetal, false);
-	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2770.f), FVector(135.f, 26.f, 26.f), GoldMetal, false);
 	// Kleiner Dorffriedhof mit Grabsteinen neben der Kirche (rechts im Kirchhof wie am Foto!)
 	for (int32 gx = 0; gx < 3; ++gx)
 	{
@@ -491,10 +578,13 @@ void ASTBGameMode::BuildTown()
 	// ------------------------------------------------------------------ 4. THERME BAD RADAU (Südost-Quadrant, östlich der Kirchstraße)
 	const FVector ThermeAt(19800.f, 7600.f, 0.f);
 	STBShapes::Box(World, ThermeAt + FVector(0.f, 0.f, -2.f), FVector(3400.f, 3200.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false);
-	STBShapes::Box(World, ThermeAt + FVector(0.f, 920.f, 250.f), FVector(2400.f, 920.f, 500.f), FLinearColor(0.89f, 0.86f, 0.80f));
-	STBShapes::Box(World, ThermeAt + FVector(0.f, 455.f, 220.f), FVector(2050.f, 20.f, 330.f), FLinearColor(0.16f, 0.56f, 0.74f), false);
-	STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 920.f, 540.f), FVector(2550.f, 1080.f, 44.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
-	SpawnTownSign(ThermeAt + FVector(0.f, 440.f, 430.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
+	if (!SpawnTownMesh(TEXT("Therme"), ThermeAt + FVector(0.f, 920.f, 0.f), -90.f, 960.f, 2450.f, 620.f, 0, true))
+	{
+		STBShapes::Box(World, ThermeAt + FVector(0.f, 920.f, 250.f), FVector(2400.f, 920.f, 500.f), FLinearColor(0.89f, 0.86f, 0.80f));
+		STBShapes::Box(World, ThermeAt + FVector(0.f, 455.f, 220.f), FVector(2050.f, 20.f, 330.f), FLinearColor(0.16f, 0.56f, 0.74f), false);
+		STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 920.f, 540.f), FVector(2550.f, 1080.f, 44.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
+		SpawnTownSign(ThermeAt + FVector(0.f, 440.f, 430.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
+	}
 	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 6.f), FVector(1280.f, 960.f, 18.f), CurbCol, false);
 	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 14.f), FVector(1180.f, 860.f, 16.f), WaterBright, false);
 	STBShapes::Cylinder(World, ThermeAt + FVector(740.f, -460.f, 6.f), FVector(880.f, 880.f, 18.f), CurbCol, false);
@@ -510,10 +600,13 @@ void ASTBGameMode::BuildTown()
 	const FLinearColor LogBark(0.32f, 0.17f, 0.05f);
 	const FLinearColor CutWood(0.78f, 0.58f, 0.26f);
 	STBShapes::Box(World, MillAt + FVector(0.f, 0.f, -2.f), FVector(4200.f, 5200.f, 5.f), FLinearColor(0.30f, 0.26f, 0.20f), false);
-	STBShapes::Box(World, MillAt + FVector(-680.f, 650.f, 240.f), FVector(1520.f, 1120.f, 480.f), FLinearColor(0.38f, 0.22f, 0.08f));
-	STBShapes::BoxRot(World, MillAt + FVector(-680.f, 320.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, 24.f), Roofs[1], false);
-	STBShapes::BoxRot(World, MillAt + FVector(-680.f, 980.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, -24.f), Roofs[1], false);
-	SpawnTownSign(MillAt + FVector(-680.f, 75.f, 380.f), -90.f, TEXT("SÄGEWERK RADAU"), 84.f, FColor::White);
+	if (!SpawnTownMesh(TEXT("Saegewerk"), MillAt + FVector(-680.f, 650.f, 0.f), -90.f, 1150.f, 1550.f, 650.f, 0, true))
+	{
+		STBShapes::Box(World, MillAt + FVector(-680.f, 650.f, 240.f), FVector(1520.f, 1120.f, 480.f), FLinearColor(0.38f, 0.22f, 0.08f));
+		STBShapes::BoxRot(World, MillAt + FVector(-680.f, 320.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, 24.f), Roofs[1], false);
+		STBShapes::BoxRot(World, MillAt + FVector(-680.f, 980.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, -24.f), Roofs[1], false);
+		SpawnTownSign(MillAt + FVector(-680.f, 75.f, 380.f), -90.f, TEXT("SÄGEWERK RADAU"), 84.f, FColor::White);
+	}
 	for (int32 Pile = 0; Pile < 4; ++Pile)
 	{
 		const float PY = -1650.f + Pile * 490.f;
@@ -560,15 +653,15 @@ void ASTBGameMode::BuildTown()
 		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 18.f), FVector(245.f, 102.f, 34.f), FLinearColor(0.42f, 0.22f, 0.07f), false);
 		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 30.f), FVector(190.f, 70.f, 18.f), CutWood, false);
 	}
-	BuildAlpineHouse(13450.f, 24000.f, 560.f, 760.f, 350.f, 180.f, FLinearColor(0.42f, 0.24f, 0.09f), Roofs[1], false);
+	BuildAlpineHouse(13450.f, 24000.f, 560.f, 760.f, 350.f, 180.f, FLinearColor(0.42f, 0.24f, 0.09f), Roofs[1], false, true, TEXT("Bootshaus"));
 	AddSolid(LakeAt, -5100.f, -4300.f, 5100.f, 4300.f);
 
 	// ------------------------------------------------------------------ 7. VOLKSSCHULE (Nordost) & BAUER SEPPS HOF (Südwest)
-	BuildAlpineHouse(19600.f, 29400.f, 960.f, 1680.f, 580.f, 90.f, FLinearColor(0.90f, 0.84f, 0.60f), Roofs[0], false);
+	BuildAlpineHouse(19600.f, 29400.f, 960.f, 1680.f, 580.f, 90.f, FLinearColor(0.90f, 0.84f, 0.60f), Roofs[0], false, true, TEXT("Schule"));
 	SpawnTownSign(FVector(19600.f, 29895.f, 440.f), 90.f, TEXT("VOLKSSCHULE BAD RADAU"), 72.f, FColor::White);
 
 	// Bauer Sepps Hof im Südwesten (mit Holzstadl, Koppelzaun & runden Heuballen wie links unten am Foto!)
-	BuildAlpineHouse(-2500.f, -2500.f, 860.f, 1280.f, 480.f, 90.f, FLinearColor(0.44f, 0.24f, 0.09f), Roofs[0], false);
+	BuildAlpineHouse(-2500.f, -2500.f, 860.f, 1280.f, 480.f, 90.f, FLinearColor(0.44f, 0.24f, 0.09f), Roofs[0], false, true, TEXT("Bauernhof"));
 	const FLinearColor HayGold(0.84f, 0.68f, 0.24f);
 	for (const FVector& HayPos : { FVector(-1200.f, -2100.f, 55.f), FVector(-1020.f, -2280.f, 55.f), FVector(-1110.f, -2190.f, 152.f), FVector(-1380.f, -2380.f, 55.f) })
 	{
@@ -785,10 +878,13 @@ void ASTBGameMode::BuildTown()
 
 		// Gemütlicher Berggasthof oben am Bergpass (Nordost-Seite des Gipfelplateaus, freie Wendeschleife davor!)
 		const FVector HutAt = Summit + FVector(1450.f, 1450.f, 0.f);
-		STBShapes::BoxRot(World, HutAt + FVector(0.f, 0.f, 220.f), FVector(960.f, 1380.f, 440.f), FRotator(0.f, -135.f, 0.f), FLinearColor(0.46f, 0.25f, 0.09f), false);
-		STBShapes::BoxRot(World, HutAt + FVector(-220.f, 220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(-28.f, -135.f, 0.f), Roofs[0], false);
-		STBShapes::BoxRot(World, HutAt + FVector( 220.f, -220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(28.f, -135.f, 0.f), Roofs[0], false);
-		SpawnTownSign(HutAt + FVector(-360.f, -360.f, 360.f), -135.f, TEXT("BERGGASTHOF RADAU"), 76.f, FColor::White);
+		if (!SpawnTownMesh(TEXT("Berggasthof"), HutAt, -135.f, 980.f, 1420.f, 620.f, 0, true))
+		{
+			STBShapes::BoxRot(World, HutAt + FVector(0.f, 0.f, 220.f), FVector(960.f, 1380.f, 440.f), FRotator(0.f, -135.f, 0.f), FLinearColor(0.46f, 0.25f, 0.09f), false);
+			STBShapes::BoxRot(World, HutAt + FVector(-220.f, 220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(-28.f, -135.f, 0.f), Roofs[0], false);
+			STBShapes::BoxRot(World, HutAt + FVector( 220.f, -220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(28.f, -135.f, 0.f), Roofs[0], false);
+			SpawnTownSign(HutAt + FVector(-360.f, -360.f, 360.f), -135.f, TEXT("BERGGASTHOF RADAU"), 76.f, FColor::White);
+		}
 		SpawnParasol(HutAt + FVector(-680.f, -450.f, 0.f), FLinearColor(0.86f, 0.20f, 0.10f), true);
 		SpawnParasol(HutAt + FVector(-450.f, -680.f, 0.f), FLinearColor(0.94f, 0.88f, 0.72f), true);
 
@@ -1021,8 +1117,34 @@ void ASTBGameMode::SpawnTraffic()
 	};
 
 	// Kind: 0 PKW, 1 Traktor, 2 Lieferwagen, 3 Polizei, 4 Arzt-Kombi, 5 Langholz-LKW, 6 Überlandbus
+	int32 VehicleVarIdx = 0;
 	auto MakeTrafficVehicle = [&](FSTBTrafficCar& Car, int32 Kind)
 	{
+		const int32 VarIdx = VehicleVarIdx++;
+		// Zuerst echtes 3D-Fahrzeug aus /Game/Fahrzeuge/ suchen; falls vorhanden, ersetzt es den Klotz automatisch!
+		const TCHAR* VehKey = Kind == 1 ? TEXT("Traktor")
+			: Kind == 2 ? TEXT("Lieferwagen")
+			: Kind == 3 ? TEXT("Polizei")
+			: Kind == 4 ? TEXT("Arztauto")
+			: Kind == 5 ? TEXT("LKW")
+			: Kind == 6 ? TEXT("Bus")
+			: TEXT("Auto");
+		const float VLen = Kind == 1 ? 260.f : Kind == 2 ? 390.f : Kind == 5 ? 540.f : Kind == 6 ? 660.f : 335.f;
+		const float VWid = Kind == 1 ? 155.f : Kind == 2 ? 165.f : Kind == 5 ? 185.f : Kind == 6 ? 205.f : 155.f;
+		const float VHgt = Kind == 1 ? 215.f : Kind == 2 ? 195.f : Kind == 5 ? 220.f : Kind == 6 ? 235.f : 148.f;
+		bool bLoaded3D = SpawnVehicleMesh(VehKey, Car.Parts, Car.Offsets, Car.YawOffsets, VLen, VWid, VHgt, VarIdx);
+		if (!bLoaded3D && Kind == 4)
+		{
+			bLoaded3D = SpawnVehicleMesh(TEXT("Auto"), Car.Parts, Car.Offsets, Car.YawOffsets, VLen, VWid, VHgt, VarIdx);
+		}
+		if (bLoaded3D)
+		{
+			if (Kind == 1 && Car.Figure != Guest)
+			{
+				AddDriverToCar(Car, -28.f, 0.f, 68.f, 140.f);
+			}
+			return;
+		}
 		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
 		{
 			Car.Parts.Add(STBShapes::Box(World, FVector(0.f, 0.f, -3000.f), Size, Col, false));
@@ -1605,12 +1727,15 @@ void ASTBGameMode::BuildWorkshop()
 
 	STBShapes::Box(World, FVector(-600, 0, -2), FVector(1400, 900, 2), Road, false);
 	STBShapes::Box(World, WorkshopYard + FVector(0, 0, -1), FVector(2400, 2400, 2), FLinearColor(0.09f, 0.09f, 0.10f), false);
-	STBShapes::Box(World, FVector(-4100, 0, 300), FVector(900, 2000, 600), Blue);
-	// Echtes Satteldach auf der Busdepot-Halle + gelbes Firmenbanner + großes Rolltor
-	STBShapes::BoxRot(World, FVector(-4340, 0, 685), FVector(560, 2120, 28), FRotator(22.f, 0.f, 0.f), RoofGrey, false);
-	STBShapes::BoxRot(World, FVector(-3860, 0, 685), FVector(560, 2120, 28), FRotator(-22.f, 0.f, 0.f), RoofGrey, false);
-	STBShapes::Box(World, FVector(-3640, 0, 190), FVector(20, 700, 380), FLinearColor(0.02f, 0.02f, 0.03f), false);
-	STBShapes::Box(World, FVector(-3630, 0, 480), FVector(20, 1260, 124), Yellow, false);
+	if (!SpawnTownMesh(TEXT("Busdepot"), FVector(-4100.f, 0.f, 0.f), 0.f, 920.f, 2020.f, 760.f, 0, true))
+	{
+		STBShapes::Box(World, FVector(-4100, 0, 300), FVector(900, 2000, 600), Blue);
+		// Echtes Satteldach auf der Busdepot-Halle + gelbes Firmenbanner + großes Rolltor
+		STBShapes::BoxRot(World, FVector(-4340, 0, 685), FVector(560, 2120, 28), FRotator(22.f, 0.f, 0.f), RoofGrey, false);
+		STBShapes::BoxRot(World, FVector(-3860, 0, 685), FVector(560, 2120, 28), FRotator(-22.f, 0.f, 0.f), RoofGrey, false);
+		STBShapes::Box(World, FVector(-3640, 0, 190), FVector(20, 700, 380), FLinearColor(0.02f, 0.02f, 0.03f), false);
+		STBShapes::Box(World, FVector(-3630, 0, 480), FVector(20, 1260, 124), Yellow, false);
+	}
 }
 
 void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)

@@ -1,6 +1,7 @@
 ﻿#include "STBBus.h"
 #include "STBWalker.h"
 #include "STBShapes.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -11,6 +12,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
+#include "Modules/ModuleManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 // Fahrwerte eines Linienbusses (cm und Sekunden). Zum Abstimmen nur hier ändern.
@@ -61,14 +63,20 @@ ASTBBus::ASTBBus()
 	HingeFront = CreateDefaultSubobject<USceneComponent>(TEXT("HingeFront"));
 	HingeFront->SetupAttachment(Chassis);
 	HingeFront->SetRelativeLocation(FVector(375.f, 134.f, -10.f));
-	AddPart(TEXT("LeafRear"), HingeRear, FVector(27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object);
-	AddPart(TEXT("LeafFront"), HingeFront, FVector(-27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object);
-	AddPart(TEXT("PaneRear"), HingeRear, FVector(27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object);
-	AddPart(TEXT("PaneFront"), HingeFront, FVector(-27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object);
-	AddPart(TEXT("WheelFL"), Body, FVector(290, -125, -110), FVector(100, 40, 80), Black, Cube.Object);
-	AddPart(TEXT("WheelFR"), Body, FVector(290, 125, -110), FVector(100, 40, 80), Black, Cube.Object);
-	AddPart(TEXT("WheelRL"), Body, FVector(-290, -125, -110), FVector(100, 40, 80), Black, Cube.Object);
-	AddPart(TEXT("WheelRR"), Body, FVector(-290, 125, -110), FVector(100, 40, 80), Black, Cube.Object);
+	BlockExteriorExtras.Add(AddPart(TEXT("LeafRear"), HingeRear, FVector(27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("LeafFront"), HingeFront, FVector(-27, 0, 0), FVector(53, 6, 210), Cream, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("PaneRear"), HingeRear, FVector(27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("PaneFront"), HingeFront, FVector(-27, 3.5f, 45), FVector(38, 2, 90), Glass, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("WheelFL"), Body, FVector(290, -125, -110), FVector(100, 40, 80), Black, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("WheelFR"), Body, FVector(290, 125, -110), FVector(100, 40, 80), Black, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("WheelRL"), Body, FVector(-290, -125, -110), FVector(100, 40, 80), Black, Cube.Object));
+	BlockExteriorExtras.Add(AddPart(TEXT("WheelRR"), Body, FVector(-290, 125, -110), FVector(100, 40, 80), Black, Cube.Object));
+
+	// Optionales echtes 3D-Busmodell aus /Game/Fahrzeuge/Bus (oder Reisebus)
+	CustomBodyMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CustomBodyMesh"));
+	CustomBodyMesh->SetupAttachment(Chassis);
+	CustomBodyMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CustomBodyMesh->SetVisibility(false);
 
 	// Fahrerplatz (links vorne)
 	CockpitParts.Add(AddPart(TEXT("Dash"), Chassis, FVector(430, 0, 5), FVector(40, 250, 30), Grey, Cube.Object));
@@ -405,9 +413,73 @@ void ASTBBus::BeginPlay()
 	}
 	SetSuitcase(false, 0.f, 0.f);
 	SetStroller(false, 0.f, 0.f);
+	// Suche nach echtem 3D-Bus in /Game/Fahrzeuge (z. B. Bus oder Reisebus)
+	{
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPath(FName(TEXT("/Game/Fahrzeuge")), Assets, true);
+		for (const FAssetData& Data : Assets)
+		{
+			if (Data.AssetClassPath.GetAssetName() != FName(TEXT("StaticMesh")))
+			{
+				continue;
+			}
+			const FString Key = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
+			if (Key.Contains(TEXT("reisebus")) || Key.Contains(TEXT("modernbus")))
+			{
+				if (!ModernBusMesh)
+				{
+					ModernBusMesh = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+			else if (Key.Contains(TEXT("bus")) && !Key.Contains(TEXT("postbus")) && !Key.Contains(TEXT("baecker")))
+			{
+				if (!StandardBusMesh)
+				{
+					StandardBusMesh = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+		}
+		RefreshCustomBodyMesh();
+	}
 	SetNight(false);
 	SetBall(false, FVector::ZeroVector);
 	ApplyView();
+}
+
+void ASTBBus::RefreshCustomBodyMesh()
+{
+	if (!CustomBodyMesh)
+	{
+		return;
+	}
+	UStaticMesh* Chosen = (bModernBus && ModernBusMesh) ? ModernBusMesh : StandardBusMesh;
+	CustomBodyMesh->SetStaticMesh(Chosen);
+	if (!Chosen)
+	{
+		CustomBodyMesh->SetVisibility(false);
+		return;
+	}
+	const FBoxSphereBounds Bounds = Chosen->GetBounds();
+	const float SizeX = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.X * 2.0));
+	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
+	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+
+	const bool bLongIsY = SizeY > SizeX * 1.05f;
+	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float LongAxis = bLongIsY ? SizeY : SizeX;
+	const float ShortAxis = bLongIsY ? SizeX : SizeY;
+
+	const float UniformScale = FMath::Min(900.f / LongAxis, FMath::Min((275.f / ShortAxis) * 1.15f, (300.f / SizeZ) * 1.15f));
+	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+	const FRotator LocalRot(0.f, YawOffset, 0.f);
+	const FVector LocalOff = LocalRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale)
+		+ FVector(0.f, 0.f, -150.f - MinZ * UniformScale);
+
+	CustomBodyMesh->SetRelativeLocation(LocalOff);
+	CustomBodyMesh->SetRelativeRotation(LocalRot);
+	CustomBodyMesh->SetRelativeScale3D(FVector(UniformScale));
+	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Spielerbus geladen -> %s (Scale %.2f)"), *Chosen->GetName(), UniformScale);
 }
 
 void ASTBBus::SetEngineOpen(bool bOpen)
@@ -506,6 +578,8 @@ void ASTBBus::SetModernBus(bool bModern)
 			STBShapes::Paint(CockpitParts[i], BodyColor);
 		}
 	}
+	RefreshCustomBodyMesh();
+	ApplyView();
 	UpdateSeatLayout();
 }
 
@@ -826,9 +900,19 @@ void ASTBBus::ApplyView()
 {
 	ChaseCamera->SetActive(!bDriverView);
 	DriverCamera->SetActive(bDriverView);
+	const bool bHasCustomBus = CustomBodyMesh && CustomBodyMesh->GetStaticMesh() != nullptr;
+	const bool bShowExterior = !bDriverView && !bInterior;
+	if (CustomBodyMesh)
+	{
+		CustomBodyMesh->SetVisibility(bHasCustomBus && bShowExterior);
+	}
 	for (UStaticMeshComponent* Part : OutsideParts)
 	{
-		Part->SetVisibility(!bDriverView && !bInterior);
+		Part->SetVisibility(!bHasCustomBus && bShowExterior);
+	}
+	for (UStaticMeshComponent* Part : BlockExteriorExtras)
+	{
+		Part->SetVisibility(!bHasCustomBus);
 	}
 	for (UStaticMeshComponent* Part : CockpitParts)
 	{
