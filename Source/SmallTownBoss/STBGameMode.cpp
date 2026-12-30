@@ -11,6 +11,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/TextRenderComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -82,41 +83,43 @@ void ASTBGameMode::SpawnLight()
 {
 	UWorld* World = GetWorld();
 
-	// Warmes Animationsfilm-Nachmittagslicht (goldene Sonne + weiche Schatten)
+	// Ausgewogene, warme Nachmittagssonne (ohne ausgebrannte weiße Wände + feine Kontaktschatten)
 	ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>();
 	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	Sun->SetActorRotation(FRotator(-34.f, 38.f, 0.f));
 	if (UDirectionalLightComponent* SunLight = Cast<UDirectionalLightComponent>(Sun->GetLightComponent()))
 	{
-		SunLight->SetIntensity(6.8f);
-		SunLight->SetLightColor(FLinearColor(1.0f, 0.91f, 0.76f));
-		SunLight->LightSourceAngle = 2.5f;
+		SunLight->SetIntensity(3.6f);
+		SunLight->SetLightColor(FLinearColor(1.0f, 0.92f, 0.80f));
+		SunLight->LightSourceAngle = 3.2f;
+		SunLight->DynamicShadowDistanceMovableLight = 18000.f;
+		SunLight->DynamicShadowCascades = 4;
+		SunLight->ShadowBias = 0.35f;
+		SunLight->ContactShadowLength = 0.08f;
 		SunLight->ForwardShadingPriority = 1;
 		SunLight->MarkRenderStateDirty();
 	}
 
 	Lights.Add(Sun);
 
-	// Sanftes kühles Himmels-Gegenlicht für lebendige Schatten (wie im 3D-Animationsfilm)
-	for (const float Yaw : { 155.f, 275.f })
-	{
-		ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>();
-		Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-		Fill->SetActorRotation(FRotator(-22.f, Yaw, 0.f));
-		Fill->GetLightComponent()->SetCastShadows(false);
-		Fill->GetLightComponent()->SetIntensity(1.1f);
-		Fill->GetLightComponent()->SetLightColor(FLinearColor(0.74f, 0.86f, 1.0f));
-		Lights.Add(Fill);
-	}
+	// Sanftes, dezentes Himmels-Gegenlicht für natürliche blaue Schatten-Tiefe (überstrahlt weiße Fassaden nicht!)
+	ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>();
+	Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	Fill->SetActorRotation(FRotator(-24.f, 218.f, 0.f));
+	Fill->GetLightComponent()->SetCastShadows(false);
+	Fill->GetLightComponent()->SetIntensity(0.35f);
+	Fill->GetLightComponent()->SetLightColor(FLinearColor(0.68f, 0.82f, 1.0f));
+	Lights.Add(Fill);
 
 	World->SpawnActor<ASkyAtmosphere>();
+	World->SpawnActor<AVolumetricCloud>(); // Echte weiche 3D-Alpenwolken am Himmel!
 
 	// Leichter Alpen-Taldunst für Tiefenwirkung bei Bergen & Dorfplatz
 	if (AExponentialHeightFog* Fog = World->SpawnActor<AExponentialHeightFog>(FVector(0.f, 0.f, 120.f), FRotator::ZeroRotator))
 	{
 		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
 		{
-			FogComp->SetFogDensity(0.0022f);
+			FogComp->SetFogDensity(0.0020f);
 			FogComp->SetFogHeightFalloff(0.18f);
 			FogComp->SetFogInscatteringColor(FLinearColor(0.56f, 0.72f, 0.92f));
 			FogComp->SetStartDistance(6500.f);
@@ -125,25 +128,43 @@ void ASTBGameMode::SpawnLight()
 		FogRef = Fog;
 	}
 
-	// Sanftes Kinofilm-Post-Processing (warme Farben, dezenter Glanz, ruhige Belichtung)
+	// Kinofilm-Post-Processing: perfekte Belichtung (kein weißes Überstrahlen!), tiefe SSAO-Kontaktschatten & warme Filmfarben
 	if (APostProcessVolume* PPV = World->SpawnActor<APostProcessVolume>())
 	{
 		PPV->bUnbound = true;
 		FPostProcessSettings& PP = PPV->Settings;
+		PP.bOverride_AutoExposureBias = true;
+		PP.AutoExposureBias = -0.35f;
+		PP.bOverride_AmbientOcclusionIntensity = true;
+		PP.AmbientOcclusionIntensity = 0.65f;
+		PP.bOverride_AmbientOcclusionRadius = true;
+		PP.AmbientOcclusionRadius = 110.f;
+		PP.bOverride_AmbientOcclusionQuality = true;
+		PP.AmbientOcclusionQuality = 75.f;
+		PP.bOverride_FilmSlope = true;
+		PP.FilmSlope = 0.88f;
+		PP.bOverride_FilmToe = true;
+		PP.FilmToe = 0.55f;
+		PP.bOverride_FilmShoulder = true;
+		PP.FilmShoulder = 0.26f;
 		PP.bOverride_ColorSaturation = true;
-		PP.ColorSaturation = FVector4(1.12f, 1.12f, 1.12f, 1.0f);
+		PP.ColorSaturation = FVector4(1.08f, 1.08f, 1.08f, 1.0f);
+		PP.bOverride_ColorContrast = true;
+		PP.ColorContrast = FVector4(1.04f, 1.04f, 1.04f, 1.0f);
 		PP.bOverride_ColorGain = true;
-		PP.ColorGain = FVector4(1.03f, 1.01f, 0.97f, 1.0f);
+		PP.ColorGain = FVector4(1.02f, 1.00f, 0.97f, 1.0f);
 		PP.bOverride_BloomIntensity = true;
-		PP.BloomIntensity = 0.35f;
+		PP.BloomIntensity = 0.22f;
 		PP.bOverride_VignetteIntensity = true;
-		PP.VignetteIntensity = 0.16f;
+		PP.VignetteIntensity = 0.14f;
 	}
 
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	SkyLightRef = Sky;
-	Sky->GetLightComponent()->SetIntensity(1.15f);
+	Sky->GetLightComponent()->SetIntensity(0.95f);
+	Sky->GetLightComponent()->bLowerHemisphereIsBlack = false;
+	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.28f, 0.26f, 0.22f);
 	Sky->GetLightComponent()->bRealTimeCapture = false;
 	Sky->GetLightComponent()->MarkRenderStateDirty();
 	Sky->GetLightComponent()->RecaptureSky();

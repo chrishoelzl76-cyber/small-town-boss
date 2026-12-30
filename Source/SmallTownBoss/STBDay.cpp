@@ -1963,8 +1963,8 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 	{
 		if (ADirectionalLight* Light = Lights[i].Get())
 		{
-			Light->GetLightComponent()->SetIntensity(i == 0 ? (bNight ? 0.65f : 6.8f) : (bNight ? 0.22f : 1.1f));
-			const FLinearColor DayCol = i == 0 ? FLinearColor(1.0f, 0.91f, 0.76f) : FLinearColor(0.74f, 0.86f, 1.0f);
+			Light->GetLightComponent()->SetIntensity(i == 0 ? (bNight ? 0.55f : 3.6f) : (bNight ? 0.14f : 0.35f));
+			const FLinearColor DayCol = i == 0 ? FLinearColor(1.0f, 0.92f, 0.80f) : FLinearColor(0.68f, 0.82f, 1.0f);
 			Light->GetLightComponent()->SetLightColor(bNight ? FLinearColor(0.35f, 0.48f, 1.0f) : DayCol);
 		}
 	}
