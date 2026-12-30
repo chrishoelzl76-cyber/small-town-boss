@@ -3,9 +3,19 @@
 
 class UStaticMeshComponent;
 
-// Platzhalter-Formen aus der Engine, bis echte Modelle da sind.
+// 3D-Grundformen aus der Engine (Quader, gedrehte Quader, Zylinder, Kugeln, Kegel) + Bergstraßen-Höhenprofil.
 namespace STBShapes
 {
 	void Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color);
 	AActor* Box(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true);
+	AActor* BoxRot(UWorld* World, const FVector& Center, const FVector& Size, const FRotator& Rot, const FLinearColor& Color, bool bSolid = true);
+	AActor* Cylinder(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true, const FRotator& Rot = FRotator::ZeroRotator);
+	AActor* Sphere(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true);
+	AActor* Cone(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true, const FRotator& Rot = FRotator::ZeroRotator);
+
+	// Befahrbare Alpen-Serpentine & Gipfel-Wendeschleife (für Straßenbau, Bus- & Fußgänger-Höhenführung)
+	const TArray<FVector>& GetMountainRoadPoints();
+	FVector GetMountainSummit();
+	float GetMountainSummitRadius();
+	bool SampleRoadElevation(const FVector2D& Pos, float& OutZ, float ExtraHalfWidth = 0.f);
 }

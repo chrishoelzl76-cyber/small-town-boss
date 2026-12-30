@@ -9,9 +9,11 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/SkyLight.h"
+#include "Engine/TextRenderActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Engine/World.h"
@@ -111,64 +113,786 @@ void ASTBGameMode::SpawnLight()
 void ASTBGameMode::BuildTown()
 {
 	UWorld* World = GetWorld();
-	const FLinearColor Grass(0.05f, 0.18f, 0.03f);
-	const FLinearColor Road(0.03f, 0.03f, 0.035f);
+	const FLinearColor Grass(0.06f, 0.21f, 0.04f);
+	const FLinearColor Road(0.038f, 0.040f, 0.046f);
+	const FLinearColor Sidewalk(0.44f, 0.42f, 0.39f);
+	const FLinearColor StripeCol(0.90f, 0.90f, 0.86f);
+	const FLinearColor CurbCol(0.58f, 0.56f, 0.52f);
 
-	GroundActor = STBShapes::Box(World, FVector(6000, 6000, -55), FVector(30000, 30000, 100), Grass);
-	const float Side = 12000.f;
-	STBShapes::Box(World, FVector(Side / 2, 0, -3), FVector(Side + 900, 900, 2), Road, false);
-	STBShapes::Box(World, FVector(Side / 2, Side, -3), FVector(Side + 900, 900, 2), Road, false);
-	STBShapes::Box(World, FVector(0, Side / 2, -2), FVector(900, Side + 900, 2), Road, false);
-	STBShapes::Box(World, FVector(Side, Side / 2, -2), FVector(900, Side + 900, 2), Road, false);
-	// Zentrum-Querstraßen (Nord-Süd- und Ost-West-Achse für dichten Stadtverkehr)
-	STBShapes::Box(World, FVector(Side / 2, Side / 2, -3), FVector(820, Side + 820, 2), Road, false);
-	STBShapes::Box(World, FVector(Side / 2, Side / 2, -2), FVector(Side + 820, 820, 2), Road, false);
+	// Riesige 320 x 320 m Karte (32.000 x 32.000 cm) + weitläufiges Alpen-Umland
+	const float Side = 32000.f;
+	const float Mid = Side * 0.5f;
+	GroundActor = STBShapes::Box(World, FVector(Mid, Mid, -55.f), FVector(104000.f, 104000.f, 100.f), Grass);
 
-	FRandomStream Random(1961);
-	const FLinearColor Walls[] = { FLinearColor(0.7f, 0.55f, 0.25f), FLinearColor(0.6f, 0.6f, 0.55f), FLinearColor(0.45f, 0.15f, 0.1f), FLinearColor(0.2f, 0.3f, 0.45f) };
-	for (float P = 2000.f; P <= Side - 2000.f; P += 1600.f)
+	// 6 saubere Asphaltstraßen (Außenring + Mittelkreuz: Kirchstraße X=16000 & Seestraße Y=16000)
+	STBShapes::Box(World, FVector(Mid, 0.f, -3.f), FVector(Side + 900.f, 900.f, 2.f), Road, false);
+	STBShapes::Box(World, FVector(Mid, Side, -3.f), FVector(Side + 900.f, 900.f, 2.f), Road, false);
+	STBShapes::Box(World, FVector(0.f, Mid, -2.f), FVector(900.f, Side + 900.f, 2.f), Road, false);
+	STBShapes::Box(World, FVector(Side, Mid, -2.f), FVector(900.f, Side + 900.f, 2.f), Road, false);
+	STBShapes::Box(World, FVector(Mid, Mid, -3.f), FVector(820.f, Side + 820.f, 2.f), Road, false);
+	STBShapes::Box(World, FVector(Mid, Mid, -2.f), FVector(Side + 820.f, 820.f, 2.f), Road, false);
+
+	// Gehsteige entlang der Hauptstraße (an der Mittelkreuzung X=16000 sauber unterbrochen)
+	for (const float SY : { -540.f, 540.f })
 	{
-		for (const float Edge : { -1400.f, 1400.f, Side - 1400.f, Side + 1400.f })
+		STBShapes::Box(World, FVector(7950.f, SY, -2.f), FVector(15100.f, 180.f, 5.f), Sidewalk, false);
+		STBShapes::Box(World, FVector(24050.f, SY, -2.f), FVector(15100.f, 180.f, 5.f), Sidewalk, false);
+	}
+	// Weiße Leitlinien (Kreuzungen bei 0, 16000, 32000 frei lassen)
+	for (float M = 900.f; M <= Side - 900.f; M += 820.f)
+	{
+		if (FMath::Abs(M - Mid) < 720.f)
 		{
-			const float H = Random.FRandRange(400.f, 800.f);
-			STBShapes::Box(World, FVector(P, Edge, H / 2), FVector(900, 700, H), Walls[Random.RandRange(0, 3)]);
-			Solids.Add(FSTBRect{ P - 480.f, Edge - 380.f, P + 480.f, Edge + 380.f });
-			const float H2 = Random.FRandRange(400.f, 800.f);
-			STBShapes::Box(World, FVector(Edge, P, H2 / 2), FVector(700, 900, H2), Walls[Random.RandRange(0, 3)]);
-			Solids.Add(FSTBRect{ Edge - 380.f, P - 480.f, Edge + 380.f, P + 480.f });
+			continue;
+		}
+		STBShapes::Box(World, FVector(M, 0.f, -1.f), FVector(340.f, 18.f, 2.f), StripeCol, false);
+		STBShapes::Box(World, FVector(M, Side, -1.f), FVector(340.f, 18.f, 2.f), StripeCol, false);
+		STBShapes::Box(World, FVector(M, Mid, -1.f), FVector(320.f, 16.f, 2.f), StripeCol, false);
+		STBShapes::Box(World, FVector(0.f, M, -1.f), FVector(18.f, 340.f, 2.f), StripeCol, false);
+		STBShapes::Box(World, FVector(Side, M, -1.f), FVector(18.f, 340.f, 2.f), StripeCol, false);
+		STBShapes::Box(World, FVector(Mid, M, -1.f), FVector(16.f, 320.f, 2.f), StripeCol, false);
+	}
+	// Zwei Zebrastreifen direkt am Dorfplatz (Südwest-Durchgang X=5900 & Haupt-Zugang X=8850 wie im Foto!)
+	for (const float ZX : { 5900.f, 8850.f })
+	{
+		for (int32 z = -3; z <= 3; ++z)
+		{
+			STBShapes::Box(World, FVector(ZX, z * 110.f, -0.5f), FVector(290.f, 52.f, 2.f), StripeCol, false);
 		}
 	}
 
+	auto AddSolid = [&](const FVector& C, float MinDx, float MinDy, float MaxDx, float MaxDy)
+	{
+		Solids.Add(FSTBRect{
+			static_cast<float>(C.X) + MinDx, static_cast<float>(C.Y) + MinDy,
+			static_cast<float>(C.X) + MaxDx, static_cast<float>(C.Y) + MaxDy
+		});
+	};
+
+	auto SpawnTownSign = [World](const FVector& Pos, float Yaw, const TCHAR* Text, float Size, const FColor& Col)
+	{
+		if (ATextRenderActor* Lbl = World->SpawnActor<ATextRenderActor>(Pos, FRotator(0.f, Yaw, 0.f)))
+		{
+			UTextRenderComponent* Comp = Lbl->GetTextRender();
+			Comp->SetText(FText::FromString(Text));
+			Comp->SetWorldSize(Size);
+			Comp->SetHorizontalAlignment(EHTA_Center);
+			Comp->SetTextRenderColor(Col);
+		}
+	};
+
+	// Echte 3D-Bäume: runder Stamm + Kegel-Tannen & organische Kugel-Herbstkronen
+	auto SpawnTree = [World](const FVector& Base, float Scale, int32 ColorKind)
+	{
+		const FLinearColor Bark(0.22f, 0.12f, 0.04f);
+		const FLinearColor Leaves[4] = {
+			FLinearColor(0.05f, 0.24f, 0.06f), // Alpintanne
+			FLinearColor(0.80f, 0.44f, 0.04f), // Herbstorange (wie am Foto!)
+			FLinearColor(0.88f, 0.66f, 0.06f), // Herbstgold
+			FLinearColor(0.56f, 0.15f, 0.04f)  // Herbstrot
+		};
+		const FLinearColor Col = Leaves[FMath::Clamp(ColorKind, 0, 3)];
+		STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 95.f * Scale), FVector(34.f * Scale, 34.f * Scale, 190.f * Scale), Bark, false);
+		if (ColorKind == 0)
+		{
+			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 215.f * Scale), FVector(215.f * Scale, 215.f * Scale, 195.f * Scale), Col, false);
+			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 330.f * Scale), FVector(168.f * Scale, 168.f * Scale, 175.f * Scale), Col, false);
+			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 430.f * Scale), FVector(112.f * Scale, 112.f * Scale, 145.f * Scale), Col, false);
+		}
+		else
+		{
+			STBShapes::Sphere(World, Base + FVector(0.f, 0.f, 260.f * Scale), FVector(220.f * Scale, 220.f * Scale, 195.f * Scale), Col, false);
+			STBShapes::Sphere(World, Base + FVector(54.f * Scale, 34.f * Scale, 295.f * Scale), FVector(148.f * Scale, 148.f * Scale, 138.f * Scale), Col * 1.08f, false);
+			STBShapes::Sphere(World, Base + FVector(-48.f * Scale, -26.f * Scale, 282.f * Scale), FVector(142.f * Scale, 142.f * Scale, 132.f * Scale), Col * 0.92f, false);
+		}
+	};
+
+	auto SpawnBench = [World](const FVector& Base, float Yaw)
+	{
+		const FLinearColor WoodCol(0.32f, 0.16f, 0.05f);
+		const FLinearColor IronCol(0.08f, 0.08f, 0.10f);
+		const FRotator Rot(0.f, Yaw, 0.f);
+		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C)
+		{
+			STBShapes::BoxRot(World, Base + Rot.RotateVector(Off), Sz, Rot, C, false);
+		};
+		Put(FVector(0.f, 0.f, 42.f), FVector(175.f, 48.f, 10.f), WoodCol);
+		Put(FVector(0.f, -21.f, 76.f), FVector(175.f, 10.f, 42.f), WoodCol);
+		Put(FVector(-68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
+		Put(FVector(68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
+	};
+
+	auto SpawnParasol = [World](const FVector& Base, const FLinearColor& CanopyCol, bool bWithTable)
+	{
+		const FLinearColor WoodCol(0.36f, 0.20f, 0.07f);
+		const FLinearColor MetalCol(0.72f, 0.72f, 0.70f);
+		STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 115.f), FVector(10.f, 10.f, 230.f), MetalCol, false);
+		STBShapes::Cone(World, Base + FVector(0.f, 0.f, 235.f), FVector(225.f, 225.f, 54.f), CanopyCol, false);
+		if (bWithTable)
+		{
+			STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 38.f), FVector(18.f, 18.f, 76.f), WoodCol, false);
+			STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 78.f), FVector(118.f, 118.f, 10.f), WoodCol, false);
+		}
+	};
+
+	// 3D-Österreichische Dorfhäuser mit echtem schrägem Satteldach, Fensterläden, Holzbalkon & Kamin
+	FRandomStream Random(1961);
+	const FLinearColor Walls[] = {
+		FLinearColor(0.88f, 0.83f, 0.70f), // Warmes Creme
+		FLinearColor(0.84f, 0.66f, 0.36f), // Schönbrunner Ocker
+		FLinearColor(0.76f, 0.45f, 0.31f), // Sanftes Terrakotta
+		FLinearColor(0.72f, 0.77f, 0.68f), // Salbeigrün
+		FLinearColor(0.90f, 0.88f, 0.84f)  // Alpin-Weiß
+	};
+	const FLinearColor Roofs[] = {
+		FLinearColor(0.46f, 0.14f, 0.06f), // Ziegelrot
+		FLinearColor(0.28f, 0.13f, 0.06f), // Alpinbraun
+		FLinearColor(0.18f, 0.19f, 0.23f)  // Schiefergrau
+	};
+	const FLinearColor PlinthCol(0.35f, 0.34f, 0.32f);
+	const FLinearColor WindowCol(0.08f, 0.17f, 0.28f);
+	const FLinearColor ShutterCol(0.09f, 0.25f, 0.11f);
+	const FLinearColor TrimCol(0.93f, 0.91f, 0.87f);
+	const FLinearColor TimberCol(0.34f, 0.18f, 0.06f);
+	const FLinearColor FlowerRed(0.82f, 0.10f, 0.12f);
+
+	auto BuildAlpineHouse = [&](float CX, float CY, float Depth, float Width, float H, float FaceYaw,
+		const FLinearColor& WallC, const FLinearColor& RoofC, bool bBalcony, bool bAddSolid = true)
+	{
+		const FVector Base(CX, CY, 0.f);
+		const FRotator Rot(0.f, FaceYaw, 0.f);
+		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
+		{
+			const FQuat WorldQ = Rot.Quaternion() * LocalRot.Quaternion();
+			STBShapes::BoxRot(World, Base + Rot.RotateVector(Off), Sz, WorldQ.Rotator(), C, bSol);
+		};
+
+		Put(FVector(0.f, 0.f, 34.f), FVector(Depth + 20.f, Width + 20.f, 68.f), PlinthCol);
+		Put(FVector(0.f, 0.f, H * 0.5f), FVector(Depth, Width, H), WallC, bAddSolid);
+
+		const float RoofAngle = 31.f;
+		const float Rad = FMath::DegreesToRadians(RoofAngle);
+		const float HalfSpanX = Depth * 0.5f + 78.f;
+		const float SlopeLen = HalfSpanX / FMath::Cos(Rad);
+		const float Rise = (Depth * 0.5f) * FMath::Tan(Rad);
+		const float CenterZ = H + (Rise * 0.5f) - 8.f;
+		Put(FVector(HalfSpanX * 0.5f, 0.f, CenterZ), FVector(SlopeLen, Width + 170.f, 28.f), RoofC, false, FRotator(-RoofAngle, 0.f, 0.f));
+		Put(FVector(-HalfSpanX * 0.5f, 0.f, CenterZ), FVector(SlopeLen, Width + 170.f, 28.f), RoofC, false, FRotator(RoofAngle, 0.f, 0.f));
+		Put(FVector(0.f, 0.f, H + Rise + 8.f), FVector(34.f, Width + 182.f, 30.f), RoofC * 0.85f);
+		for (int32 g = 0; g < 3; ++g)
+		{
+			const float T = (g + 0.5f) / 3.f;
+			Put(FVector(0.f, 0.f, H + Rise * T), FVector(Depth * (1.f - T) * 0.94f, Width - 8.f, Rise / 2.6f), WallC);
+		}
+		Put(FVector(-Depth * 0.18f, Width * 0.28f, H + Rise * 0.72f + 75.f), FVector(62.f, 62.f, 155.f), PlinthCol);
+		Put(FVector(-Depth * 0.18f, Width * 0.28f, H + Rise * 0.72f + 158.f), FVector(78.f, 78.f, 18.f), RoofC);
+
+		const float WinZ = FMath::Clamp(H - 130.f, 260.f, 430.f);
+		const int32 WinCount = Width >= 800.f ? 3 : 2;
+		const float WinStep = Width / static_cast<float>(WinCount + 1);
+		for (int32 w = 0; w < WinCount; ++w)
+		{
+			const float WY = -Width * 0.5f + WinStep * (w + 1);
+			const float FX = Depth * 0.5f + 4.f;
+			Put(FVector(FX, WY, WinZ), FVector(10.f, 114.f, 122.f), TrimCol);
+			Put(FVector(FX + 4.f, WY, WinZ), FVector(8.f, 92.f, 100.f), WindowCol);
+			Put(FVector(FX + 2.f, WY - 72.f, WinZ), FVector(8.f, 34.f, 114.f), ShutterCol);
+			Put(FVector(FX + 2.f, WY + 72.f, WinZ), FVector(8.f, 34.f, 114.f), ShutterCol);
+			Put(FVector(FX + 14.f, WY, WinZ - 66.f), FVector(22.f, 108.f, 20.f), TimberCol);
+			Put(FVector(FX + 15.f, WY, WinZ - 50.f), FVector(24.f, 96.f, 18.f), FlowerRed);
+		}
+		if (bBalcony && H >= 460.f)
+		{
+			const float BZ = WinZ - 95.f;
+			const float BW = Width * 0.58f;
+			Put(FVector(Depth * 0.5f + 56.f, 0.f, BZ), FVector(115.f, BW, 16.f), TimberCol);
+			Put(FVector(Depth * 0.5f + 108.f, 0.f, BZ + 42.f), FVector(12.f, BW, 74.f), TimberCol);
+			Put(FVector(Depth * 0.5f + 114.f, 0.f, BZ + 82.f), FVector(24.f, BW * 0.85f, 22.f), FlowerRed);
+		}
+
+		if (bAddSolid)
+		{
+			const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(FaceYaw))) > 0.5f;
+			const float HalfX = (bSwap ? Width : Depth) * 0.5f + 35.f;
+			const float HalfY = (bSwap ? Depth : Width) * 0.5f + 35.f;
+			AddSolid(Base, -HalfX, -HalfY, HalfX, HalfY);
+		}
+	};
+
+	// ------------------------------------------------------------------ 1. GROSSER GEPFLASTERTER DORFPLATZ (1:1 NACH DEM FOTO — PLATZ FÜR STADTFESTE!)
+	const FLinearColor PlazaBase(0.56f, 0.54f, 0.49f);
+	const FLinearColor PlazaLight(0.66f, 0.64f, 0.58f);
+	const FLinearColor PlazaBand(0.45f, 0.43f, 0.39f);
+	const FLinearColor ChurchWhite(0.94f, 0.92f, 0.87f);
+	const FLinearColor OnionGreen(0.07f, 0.19f, 0.13f);
+	const FLinearColor GoldMetal(0.96f, 0.76f, 0.12f);
+	const FLinearColor WaterBlue(0.07f, 0.48f, 0.76f);
+	const FLinearColor WaterBright(0.30f, 0.82f, 0.95f);
+	const FLinearColor HedgeGreen(0.07f, 0.28f, 0.07f);
+	const FLinearColor StoneWallCol(0.66f, 0.63f, 0.57f);
+
+	// Riesiges Kopfsteinpflaster (76 x 68 m!) + zwei gepflasterte Gassen zur Hauptstraße (links & Mitte wie im Foto!)
+	const FVector PlazaCenter(8600.f, 4950.f, 0.f);
+	STBShapes::Box(World, FVector(8600.f, 4950.f, -2.5f), FVector(7800.f, 6900.f, 5.f), PlazaBase, false);
+	// Südwest-Durchgang (zwischen Wirtshaus und vorderem Gasthof zum linken Zebrastreifen)
+	STBShapes::Box(World, FVector(5900.f, 1050.f, -2.5f), FVector(1550.f, 1250.f, 5.f), PlazaBase, false);
+	// Süd-Durchgang (zwischen vorderem Gasthof und Polizeiposten zum rechten Zebrastreifen)
+	STBShapes::Box(World, FVector(8900.f, 1050.f, -2.5f), FVector(1750.f, 1250.f, 5.f), PlazaBase, false);
+
+	// Gepflasterte Linien & konzentrische Kreise um den großen Dorfbrunnen (genau wie am Foto!)
+	for (float PX = 5400.f; PX <= 11800.f; PX += 1060.f)
+	{
+		STBShapes::Box(World, FVector(PX, 4950.f, -1.5f), FVector(85.f, 6500.f, 4.f), PlazaBand, false);
+	}
+	for (float PY = 2100.f; PY <= 7800.f; PY += 950.f)
+	{
+		STBShapes::Box(World, FVector(8600.f, PY, -1.5f), FVector(7400.f, 85.f, 4.f), PlazaBand, false);
+	}
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, -0.8f), FVector(2100.f, 2100.f, 4.f), PlazaLight, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, -0.2f), FVector(1650.f, 1650.f, 4.f), PlazaBase, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 0.4f), FVector(1220.f, 1220.f, 4.f), PlazaLight, false);
+
+	// Großer 3-stufiger Barock-Dorfbrunnen in der Mitte (2 breite Sitzstufen + Becken + 2 Schalen + Spitze wie am Foto!)
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 14.f), FVector(920.f, 920.f, 28.f), CurbCol, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 38.f), FVector(780.f, 780.f, 28.f), PlazaLight, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 78.f), FVector(620.f, 620.f, 76.f), PlinthCol, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 96.f), FVector(540.f, 540.f, 46.f), WaterBlue, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 190.f), FVector(105.f, 105.f, 210.f), CurbCol, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 265.f), FVector(280.f, 280.f, 32.f), PlazaLight, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 278.f), FVector(235.f, 235.f, 16.f), WaterBright, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 345.f), FVector(68.f, 68.f, 130.f), CurbCol, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 398.f), FVector(175.f, 175.f, 26.f), PlazaLight, false);
+	STBShapes::Cylinder(World, PlazaCenter + FVector(0.f, 0.f, 458.f), FVector(34.f, 34.f, 115.f), WaterBright, false);
+	STBShapes::Sphere(World, PlazaCenter + FVector(0.f, 0.f, 515.f), FVector(78.f, 78.f, 56.f), FLinearColor(0.76f, 0.95f, 1.0f), false);
+	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
+
+	// 4 Holzbänke rund um den großen Brunnen
+	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), 90.f);
+	SpawnBench(PlazaCenter + FVector(820.f, 0.f, 0.f), -90.f);
+	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f), 0.f);
+	SpawnBench(PlazaCenter + FVector(0.f, 820.f, 0.f), 180.f);
+
+	// Kleiner runder Eck-Brunnen & grüne Buchsbaum-Hecken am Süd-Zugang (exakt unten Mitte im Foto!)
+	const FVector MiniFountain(8850.f, 920.f, 0.f);
+	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 26.f), FVector(210.f, 210.f, 52.f), PlinthCol, false);
+	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 44.f), FVector(165.f, 165.f, 22.f), WaterBlue, false);
+	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 102.f), FVector(42.f, 42.f, 118.f), CurbCol, false);
+	STBShapes::Box(World, FVector(8350.f, 670.f, 44.f), FVector(460.f, 95.f, 88.f), HedgeGreen, false);
+	STBShapes::Box(World, FVector(9350.f, 670.f, 44.f), FVector(460.f, 95.f, 88.f), HedgeGreen, false);
+
+	// Weiße Café-Sonnenschirme vor Wirtshaus & Bäckerei (links am Platz) + 2 orange Schirme bei der Polizei (rechts wie im Foto!)
+	SpawnParasol(FVector(5850.f, 3850.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
+	SpawnParasol(FVector(6200.f, 4150.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
+	SpawnParasol(FVector(6450.f, 3800.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
+	SpawnParasol(FVector(5800.f, 5350.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
+	SpawnParasol(FVector(5800.f, 5950.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
+	SpawnParasol(FVector(10250.f, 3450.f, 0.f), FLinearColor(0.86f, 0.36f, 0.06f), true);
+	SpawnParasol(FVector(10620.f, 3550.f, 0.f), FLinearColor(0.86f, 0.36f, 0.06f), true);
+
+	// ------------------------------------------------------------------ 2. POLIZEIPOSTEN BAD RADAU + DOPPELGARAGE + 3 STREIFENWAGEN (unten rechts am Foto!)
+	const FVector PolBase(10850.f, 2100.f, 0.f);
+	const FLinearColor PolWhite(0.88f, 0.89f, 0.90f);
+	const FLinearColor PolBlue(0.05f, 0.22f, 0.56f);
+	const FLinearColor PolRoof(0.24f, 0.26f, 0.30f);
+	// Zweistöckiges Hauptgebäude der Polizei (rechts) mit blauem Band, Schild & Schieferdach
+	STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 250.f), FVector(980.f, 760.f, 500.f), PolWhite);
+	STBShapes::Box(World, PolBase + FVector(0.f, -384.f, 240.f), FVector(990.f, 12.f, 70.f), PolBlue, false);
+	STBShapes::BoxRot(World, PolBase + FVector(0.f, -215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, 29.f), PolRoof, false);
+	STBShapes::BoxRot(World, PolBase + FVector(0.f,  215.f, 590.f), FVector(1080.f, 520.f, 28.f), FRotator(0.f, 0.f, -29.f), PolRoof, false);
+	STBShapes::Box(World, PolBase + FVector(0.f, 0.f, 700.f), FVector(1090.f, 36.f, 30.f), PolRoof, false);
+	for (const float WX : { -280.f, 0.f, 280.f })
+	{
+		STBShapes::Box(World, PolBase + FVector(WX, -386.f, 365.f), FVector(110.f, 10.f, 118.f), WindowCol, false);
+		STBShapes::Box(World, PolBase + FVector(WX, -386.f, 118.f), FVector(110.f, 10.f, 120.f), WindowCol, false);
+	}
+	SpawnTownSign(PolBase + FVector(0.f, -396.f, 215.f), -90.f, TEXT("POLIZEI"), 64.f, FColor::White);
+	// Angebaute weiße Doppelgarage links mit 2 dunklen Rolltoren & Satteldach (wie im Foto!)
+	const FVector PolGar = PolBase + FVector(-940.f, -40.f, 0.f);
+	STBShapes::Box(World, PolGar + FVector(0.f, 0.f, 165.f), FVector(900.f, 680.f, 330.f), PolWhite);
+	STBShapes::BoxRot(World, PolGar + FVector(0.f, -195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, 26.f), PolRoof, false);
+	STBShapes::BoxRot(World, PolGar + FVector(0.f,  195.f, 415.f), FVector(960.f, 470.f, 26.f), FRotator(0.f, 0.f, -26.f), PolRoof, false);
+	STBShapes::Box(World, PolGar + FVector(-200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
+	STBShapes::Box(World, PolGar + FVector( 200.f, -346.f, 125.f), FVector(280.f, 14.f, 240.f), FLinearColor(0.08f, 0.14f, 0.22f), false);
+	AddSolid(PolBase, -1420.f, -410.f, 520.f, 410.f);
+	// Asphalt-Parkplatz & 3 geparkte silber-blaue Polizeiautos vor der Wache (exakt wie im Foto!)
+	STBShapes::Box(World, FVector(10700.f, 1180.f, -1.5f), FVector(1650.f, 920.f, 4.f), FLinearColor(0.24f, 0.25f, 0.27f), false);
+	for (const float CX : { 10180.f, 10680.f, 11180.f })
+	{
+		const FVector CarAt(CX, 1180.f, 0.f);
+		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 48.f), FVector(142.f, 300.f, 46.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
+		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 92.f), FVector(126.f, 165.f, 44.f), FLinearColor(0.84f, 0.86f, 0.89f), false);
+		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 54.f), FVector(146.f, 260.f, 14.f), PolBlue, false);
+		STBShapes::Box(World, CarAt + FVector(0.f, 0.f, 120.f), FVector(56.f, 22.f, 14.f), FLinearColor(0.06f, 0.35f, 0.98f), false);
+		AddSolid(CarAt, -85.f, -165.f, 85.f, 165.f);
+	}
+
+	// ------------------------------------------------------------------ 3. WEISSE BAROCK-DORFKIRCHE MIT KIRCHHOFMAUER, TREPPE & FRIEDHOF (oben am Foto!)
+	const FVector ChurchBase(9400.f, 9850.f, 0.f);
+	// Umfassende niedrige Kirchhof-Steinmauer mit breiter Steintreppe & 2 Torpfeilern direkt vom Dorfplatz!
+	STBShapes::Box(World, FVector(7820.f, 8250.f, 68.f), FVector(1560.f, 54.f, 136.f), StoneWallCol, false);
+	STBShapes::Box(World, FVector(10480.f, 8250.f, 68.f), FVector(2260.f, 54.f, 136.f), StoneWallCol, false);
+	STBShapes::Box(World, FVector(7060.f, 9900.f, 68.f), FVector(54.f, 3350.f, 136.f), StoneWallCol, false);
+	STBShapes::Box(World, FVector(11600.f, 9900.f, 68.f), FVector(54.f, 3350.f, 136.f), StoneWallCol, false);
+	// Zwei gemauerte Torpfeiler + 3 breite Steinstufen am Kirchhof-Eingang (X = 8600..9350)
+	STBShapes::Box(World, FVector(8600.f, 8250.f, 118.f), FVector(110.f, 110.f, 236.f), CurbCol, false);
+	STBShapes::Box(World, FVector(9350.f, 8250.f, 118.f), FVector(110.f, 110.f, 236.f), CurbCol, false);
+	for (int32 st = 0; st < 3; ++st)
+	{
+		STBShapes::Box(World, FVector(8975.f, 8040.f + st * 95.f, 12.f + st * 14.f), FVector(720.f, 110.f, 24.f), PlazaLight, false);
+	}
+	// Kirchenschiff (West-Ost ausgerichtet wie am Foto, mit steilem dunklem Schieferdach & Sakristei rechts!)
+	STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 370.f), FVector(1680.f, 960.f, 740.f), ChurchWhite);
+	STBShapes::BoxRot(World, ChurchBase + FVector(280.f, -275.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, 38.f), Roofs[2], false);
+	STBShapes::BoxRot(World, ChurchBase + FVector(280.f,  595.f, 905.f), FVector(1780.f, 680.f, 34.f), FRotator(0.f, 0.f, -38.f), Roofs[2], false);
+	STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 1105.f), FVector(1800.f, 48.f, 36.f), Roofs[2], false);
+	for (int32 g = 0; g < 3; ++g)
+	{
+		const float T = (g + 0.5f) / 3.f;
+		STBShapes::Box(World, ChurchBase + FVector(280.f, 160.f, 740.f + 350.f * T), FVector(1640.f, 920.f * (1.f - T), 130.f), ChurchWhite, false);
+	}
+	// Kleine Sakristei rechts an der Ostseite der Kirche
+	STBShapes::Box(World, ChurchBase + FVector(1220.f, 60.f, 185.f), FVector(460.f, 420.f, 370.f), ChurchWhite);
+	STBShapes::BoxRot(World, ChurchBase + FVector(1220.f, -65.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, 30.f), Roofs[2], false);
+	STBShapes::BoxRot(World, ChurchBase + FVector(1220.f,  185.f, 430.f), FVector(520.f, 290.f, 24.f), FRotator(0.f, 0.f, -30.f), Roofs[2], false);
+	// Hohe Kirchenfenster & Holzportal
+	for (const float WX : { -220.f, 140.f, 500.f, 840.f })
+	{
+		STBShapes::Box(World, ChurchBase + FVector(WX, -326.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
+		STBShapes::Box(World, ChurchBase + FVector(WX,  646.f, 390.f), FVector(104.f, 16.f, 290.f), WindowCol, false);
+	}
+	// Hoher weißer Kirchturm links + 4 runde goldene Turmuhren + barocker Zwiebelturm (Kugel + Kegel!)
+	const FVector TowerBase = ChurchBase + FVector(-680.f, -120.f, 0.f);
+	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 860.f), FVector(460.f, 460.f, 1720.f), ChurchWhite);
+	STBShapes::Box(World, TowerBase + FVector(0.f, -236.f, 175.f), FVector(190.f, 22.f, 350.f), TimberCol, false);
+	STBShapes::Cylinder(World, TowerBase + FVector(0.f, -234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
+	STBShapes::Cylinder(World, TowerBase + FVector(0.f,  234.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(0.f, 0.f, 90.f));
+	STBShapes::Cylinder(World, TowerBase + FVector(-234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
+	STBShapes::Cylinder(World, TowerBase + FVector( 234.f, 0.f, 1380.f), FVector(175.f, 175.f, 16.f), GoldMetal, false, FRotator(90.f, 0.f, 0.f));
+	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 1740.f), FVector(505.f, 505.f, 56.f), OnionGreen, false);
+	STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 1920.f), FVector(560.f, 560.f, 385.f), OnionGreen, false);
+	STBShapes::Cylinder(World, TowerBase + FVector(0.f, 0.f, 2140.f), FVector(235.f, 235.f, 150.f), OnionGreen, false);
+	STBShapes::Cone(World, TowerBase + FVector(0.f, 0.f, 2390.f), FVector(255.f, 255.f, 420.f), OnionGreen, false);
+	STBShapes::Sphere(World, TowerBase + FVector(0.f, 0.f, 2600.f), FVector(78.f, 78.f, 78.f), GoldMetal, false);
+	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2725.f), FVector(28.f, 28.f, 210.f), GoldMetal, false);
+	STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2770.f), FVector(135.f, 26.f, 26.f), GoldMetal, false);
+	// Kleiner Dorffriedhof mit Grabsteinen neben der Kirche (rechts im Kirchhof wie am Foto!)
+	for (int32 gx = 0; gx < 3; ++gx)
+	{
+		for (int32 gy = 0; gy < 3; ++gy)
+		{
+			const FVector GPos(10050.f + gx * 420.f, 8650.f + gy * 440.f, 0.f);
+			if (GPos.X < 10750.f && GPos.Y > 9300.f) { continue; }
+			STBShapes::Box(World, GPos + FVector(0.f, 0.f, 52.f), FVector(66.f, 24.f, 104.f), StoneWallCol, false);
+			STBShapes::Box(World, GPos + FVector(0.f, -55.f, 12.f), FVector(84.f, 110.f, 24.f), HedgeGreen, false);
+		}
+	}
+	AddSolid(ChurchBase, -940.f, -380.f, 1480.f, 700.f);
+
+	// ------------------------------------------------------------------ 4. THERME BAD RADAU (Südost-Quadrant, östlich der Kirchstraße)
+	const FVector ThermeAt(19800.f, 7600.f, 0.f);
+	STBShapes::Box(World, ThermeAt + FVector(0.f, 0.f, -2.f), FVector(3400.f, 3200.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false);
+	STBShapes::Box(World, ThermeAt + FVector(0.f, 920.f, 250.f), FVector(2400.f, 920.f, 500.f), FLinearColor(0.89f, 0.86f, 0.80f));
+	STBShapes::Box(World, ThermeAt + FVector(0.f, 455.f, 220.f), FVector(2050.f, 20.f, 330.f), FLinearColor(0.16f, 0.56f, 0.74f), false);
+	STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 920.f, 540.f), FVector(2550.f, 1080.f, 44.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
+	SpawnTownSign(ThermeAt + FVector(0.f, 440.f, 430.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
+	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 6.f), FVector(1280.f, 960.f, 18.f), CurbCol, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 14.f), FVector(1180.f, 860.f, 16.f), WaterBright, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(740.f, -460.f, 6.f), FVector(880.f, 880.f, 18.f), CurbCol, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(740.f, -460.f, 14.f), FVector(780.f, 780.f, 16.f), WaterBright, false);
+	for (const FVector& Umb : { FVector(-1080.f, -1180.f, 0.f), FVector(-420.f, -1180.f, 0.f), FVector(280.f, -1180.f, 0.f), FVector(960.f, -1180.f, 0.f) })
+	{
+		SpawnParasol(ThermeAt + Umb, FLinearColor(0.90f, 0.28f, 0.12f), false);
+	}
+	AddSolid(ThermeAt, -1240.f, 420.f, 1240.f, 1420.f);
+
+	// ------------------------------------------------------------------ 5. SÄGEWERK RADAU + LANGES EISENBAHNGLEIS (ganz rechts im Südost-Quadranten!)
+	const FVector MillAt(27200.f, 7800.f, 0.f);
+	const FLinearColor LogBark(0.32f, 0.17f, 0.05f);
+	const FLinearColor CutWood(0.78f, 0.58f, 0.26f);
+	STBShapes::Box(World, MillAt + FVector(0.f, 0.f, -2.f), FVector(4200.f, 5200.f, 5.f), FLinearColor(0.30f, 0.26f, 0.20f), false);
+	STBShapes::Box(World, MillAt + FVector(-680.f, 650.f, 240.f), FVector(1520.f, 1120.f, 480.f), FLinearColor(0.38f, 0.22f, 0.08f));
+	STBShapes::BoxRot(World, MillAt + FVector(-680.f, 320.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, 24.f), Roofs[1], false);
+	STBShapes::BoxRot(World, MillAt + FVector(-680.f, 980.f, 575.f), FVector(1650.f, 740.f, 30.f), FRotator(0.f, 0.f, -24.f), Roofs[1], false);
+	SpawnTownSign(MillAt + FVector(-680.f, 75.f, 380.f), -90.f, TEXT("SÄGEWERK RADAU"), 84.f, FColor::White);
+	for (int32 Pile = 0; Pile < 4; ++Pile)
+	{
+		const float PY = -1650.f + Pile * 490.f;
+		for (int32 Row = 0; Row < 3; ++Row)
+		{
+			const int32 Count = 3 - Row;
+			for (int32 c = 0; c < Count; ++c)
+			{
+				const float OffsetY = (c - (Count - 1) * 0.5f) * 78.f;
+				STBShapes::Cylinder(World, MillAt + FVector(-480.f, PY + OffsetY, 40.f + Row * 68.f), FVector(72.f, 72.f, 780.f), LogBark, false, FRotator(90.f, 0.f, 0.f));
+			}
+		}
+	}
+	const float RailX = 29400.f;
+	for (float RY = 1800.f; RY <= 12800.f; RY += 130.f)
+	{
+		STBShapes::Box(World, FVector(RailX, RY, 4.f), FVector(220.f, 28.f, 10.f), TimberCol, false);
+	}
+	STBShapes::Box(World, FVector(RailX - 70.f, 7300.f, 12.f), FVector(12.f, 11100.f, 12.f), FLinearColor(0.42f, 0.44f, 0.48f), false);
+	STBShapes::Box(World, FVector(RailX + 70.f, 7300.f, 12.f), FVector(12.f, 11100.f, 12.f), FLinearColor(0.42f, 0.44f, 0.48f), false);
+	for (const float WY : { 5600.f, 6750.f, 7900.f })
+	{
+		STBShapes::Box(World, FVector(RailX, WY, 72.f), FVector(190.f, 840.f, 56.f), FLinearColor(0.32f, 0.12f, 0.05f), false);
+		STBShapes::Cylinder(World, FVector(RailX - 44.f, WY, 134.f), FVector(64.f, 64.f, 760.f), LogBark, false, FRotator(0.f, 0.f, 90.f));
+		STBShapes::Cylinder(World, FVector(RailX + 44.f, WY, 134.f), FVector(64.f, 64.f, 760.f), CutWood, false, FRotator(0.f, 0.f, 90.f));
+	}
+	AddSolid(MillAt, -1480.f, 60.f, 120.f, 1240.f);
+
+	// ------------------------------------------------------------------ 6. RIESIGER BAD-RADAU-SEE (Nordwest-Quadrant: 110 x 95 m!)
+	const FVector LakeAt(7600.f, 24000.f, 0.f);
+	STBShapes::Cylinder(World, LakeAt + FVector(0.f, 0.f, -5.f), FVector(11400.f, 9800.f, 5.f), FLinearColor(0.70f, 0.63f, 0.45f), false);
+	STBShapes::Cylinder(World, LakeAt + FVector(0.f, 0.f, -2.f), FVector(10600.f, 9000.f, 5.f), WaterBlue, false);
+	STBShapes::Cylinder(World, LakeAt + FVector(-500.f, 300.f, 0.5f), FVector(7800.f, 6600.f, 4.f), FLinearColor(0.05f, 0.34f, 0.60f), false);
+	// Zwei lange Holz-Bootsstege auf runden Pfählen + Bootshaus + 3 Ruderboote
+	for (const float PierY : { 22600.f, 25400.f })
+	{
+		const FVector PierAt(12500.f, PierY, 0.f);
+		STBShapes::Box(World, PierAt + FVector(0.f, 0.f, 28.f), FVector(960.f, 195.f, 14.f), TimberCol, false);
+		for (const float PX : { -400.f, -130.f, 140.f, 400.f })
+		{
+			STBShapes::Cylinder(World, PierAt + FVector(PX, -84.f, 18.f), FVector(22.f, 22.f, 58.f), LogBark, false);
+			STBShapes::Cylinder(World, PierAt + FVector(PX,  84.f, 18.f), FVector(22.f, 22.f, 58.f), LogBark, false);
+		}
+		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 18.f), FVector(245.f, 102.f, 34.f), FLinearColor(0.42f, 0.22f, 0.07f), false);
+		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 30.f), FVector(190.f, 70.f, 18.f), CutWood, false);
+	}
+	BuildAlpineHouse(13450.f, 24000.f, 560.f, 760.f, 350.f, 180.f, FLinearColor(0.42f, 0.24f, 0.09f), Roofs[1], false);
+	AddSolid(LakeAt, -5100.f, -4300.f, 5100.f, 4300.f);
+
+	// ------------------------------------------------------------------ 7. VOLKSSCHULE (Nordost) & BAUER SEPPS HOF (Südwest)
+	BuildAlpineHouse(19600.f, 29400.f, 960.f, 1680.f, 580.f, 90.f, FLinearColor(0.90f, 0.84f, 0.60f), Roofs[0], false);
+	SpawnTownSign(FVector(19600.f, 29895.f, 440.f), 90.f, TEXT("VOLKSSCHULE BAD RADAU"), 72.f, FColor::White);
+
+	// Bauer Sepps Hof im Südwesten (mit Holzstadl, Koppelzaun & runden Heuballen wie links unten am Foto!)
+	BuildAlpineHouse(-2500.f, -2500.f, 860.f, 1280.f, 480.f, 90.f, FLinearColor(0.44f, 0.24f, 0.09f), Roofs[0], false);
+	const FLinearColor HayGold(0.84f, 0.68f, 0.24f);
+	for (const FVector& HayPos : { FVector(-1200.f, -2100.f, 55.f), FVector(-1020.f, -2280.f, 55.f), FVector(-1110.f, -2190.f, 152.f), FVector(-1380.f, -2380.f, 55.f) })
+	{
+		STBShapes::Cylinder(World, HayPos, FVector(114.f, 114.f, 130.f), HayGold, false, FRotator(90.f, 25.f, 0.f));
+	}
+
+	// ------------------------------------------------------------------ 8. WOHN- & DORFHÄUSER (100 % straßenfrei auf der großen 320x320m Karte!)
+	struct FHouseLot { float X; float Y; float Yaw; bool bBalcony; };
+	const FHouseLot ResidentialLots[] = {
+		// Südseite Hauptstraße (dazwischen Friseur 3600 & Autohaus 23200; weitab von 0, 16000, 32000!)
+		{  1600.f, -1450.f,  90.f, true },
+		{  5800.f, -1450.f,  90.f, true },
+		{  8800.f, -1450.f,  90.f, false },
+		{ 11800.f, -1450.f,  90.f, true },
+		{ 14000.f, -1450.f,  90.f, true },
+		{ 18200.f, -1450.f,  90.f, true },
+		{ 20600.f, -1450.f,  90.f, false },
+		{ 26200.f, -1450.f,  90.f, true },
+		{ 29200.f, -1450.f,  90.f, true },
+
+		// Nordseite Nordstraße (Y = 33450)
+		{  2800.f, 33450.f, -90.f, true },
+		{  6200.f, 33450.f, -90.f, false },
+		{  9800.f, 33450.f, -90.f, true },
+		{ 13400.f, 33450.f, -90.f, true },
+		{ 18600.f, 33450.f, -90.f, true },
+		{ 22400.f, 33450.f, -90.f, false },
+		{ 26000.f, 33450.f, -90.f, true },
+		{ 29400.f, 33450.f, -90.f, true },
+
+		// Westseite Weststraße (X = -1450)
+		{ -1450.f,  2800.f,   0.f, true },
+		{ -1450.f,  6400.f,   0.f, false },
+		{ -1450.f, 10200.f,   0.f, true },
+		{ -1450.f, 13600.f,   0.f, true },
+		{ -1450.f, 18800.f,   0.f, true },
+		{ -1450.f, 22600.f,   0.f, false },
+		{ -1450.f, 26400.f,   0.f, true },
+		{ -1450.f, 29600.f,   0.f, true },
+
+		// Ostseite Oststraße (südlich von Fluss & Berg-Serpentine; nördlich ab Y=16000 steigt der Alpenhang!)
+		{ 33450.f,  2800.f, 180.f, true },
+		{ 33450.f,  6400.f, 180.f, false },
+		{ 33450.f, 10400.f, 180.f, true },
+
+		// Ruhige Dorfhäuser im Inneren (weitab von Straßen, See, Dorfplatz & Kirche!)
+		{  1800.f,  6400.f,   0.f, true },
+		{  1800.f, 10400.f,   0.f, false },
+		{  4600.f, 12800.f, -90.f, true },
+		{ 14000.f, 12800.f, 180.f, true },
+		{ 18800.f, 19600.f, -90.f, true },
+		{ 21600.f, 19600.f, -90.f, false },
+		{ 27600.f, 19600.f, -90.f, true },
+		{ 19200.f, 24200.f,   0.f, true },
+		{ 23200.f, 24200.f, 180.f, true },
+		{ 27400.f, 24200.f, 180.f, false },
+		{ 24200.f, 29200.f,  90.f, true },
+		{ 27800.f, 29200.f,  90.f, true },
+	};
+	for (const FHouseLot& Lot : ResidentialLots)
+	{
+		const float H = Random.FRandRange(450.f, 640.f);
+		const FLinearColor WCol = Walls[Random.RandRange(0, 4)];
+		const FLinearColor RCol = Roofs[Random.RandRange(0, 2)];
+		BuildAlpineHouse(Lot.X, Lot.Y, 740.f, 940.f, H, Lot.Yaw, WCol, RCol, Lot.bBalcony);
+	}
+
+	// ------------------------------------------------------------------ 9. HERBSTBÄUME AM DORFPLATZ (EXAKT WIE AM FOTO!) & RUND UMS DORF
+	// Die ikonischen orangen Herbstbäume genau an den Ecken des Dorfplatzes & der Kirche!
+	SpawnTree(FVector(9350.f, 3450.f, 0.f), 1.05f, 1);  // Orange Baum rechts unterhalb des Brunnens
+	SpawnTree(FVector(9450.f, 1450.f, 0.f), 1.15f, 1);  // Orange Baum neben dem kleinen Eck-Brunnen & Polizei
+	SpawnTree(FVector(10850.f, 7650.f, 0.f), 1.25f, 1); // Großer oranger Herbstbaum vor der Kirchhof-Mauer rechts
+	SpawnTree(FVector(7450.f, 9200.f, 0.f), 1.35f, 2);  // Goldener Herbstbaum links neben dem Kirchturm
+	SpawnTree(FVector(11450.f, 10850.f, 0.f), 1.30f, 1);// Herbstbaum hinter dem Friedhof
+	SpawnTree(FVector(4650.f, 7350.f, 0.f), 1.15f, 2);  // Baum hinter der Bäckerei
+
+	for (float TX = 2000.f; TX <= 30000.f; TX += 2800.f)
+	{
+		if (FMath::Abs(TX - Mid) < 1100.f || (TX >= 5200.f && TX <= 11800.f))
+		{
+			continue;
+		}
+		SpawnTree(FVector(TX, 740.f, 0.f), 0.98f, static_cast<int32>(TX / 2800.f) % 4);
+		SpawnTree(FVector(TX + 700.f, -760.f, 0.f), 1.02f, (static_cast<int32>(TX / 2800.f) + 2) % 4);
+	}
+	const FVector ParkTrees[] = {
+		// Uferkranz um den riesigen Bad-Radau-See
+		FVector(1400.f, 19400.f, 0.f), FVector(1250.f, 24000.f, 0.f), FVector(1650.f, 28800.f, 0.f),
+		FVector(4600.f, 29800.f, 0.f), FVector(8600.f, 29900.f, 0.f), FVector(12400.f, 28800.f, 0.f),
+		FVector(14000.f, 20600.f, 0.f), FVector(9400.f, 18200.f, 0.f), FVector(4400.f, 18400.f, 0.f),
+		// Rund um Therme, Sägewerk, Schule & Wiesen
+		FVector(17200.f, 5200.f, 0.f), FVector(17400.f, 10200.f, 0.f), FVector(22600.f, 10400.f, 0.f),
+		FVector(25200.f, 12800.f, 0.f), FVector(17400.f, 26800.f, 0.f), FVector(21600.f, 26800.f, 0.f),
+		FVector(29800.f, 18400.f, 0.f), FVector(29600.f, 26200.f, 0.f),
+		FVector(-1200.f, -1200.f, 0.f), FVector(-3500.f, -2600.f, 0.f), FVector(-3200.f, 2400.f, 0.f),
+	};
+	for (int32 t = 0; t < static_cast<int32>(UE_ARRAY_COUNT(ParkTrees)); ++t)
+	{
+		SpawnTree(ParkTrees[t], 1.25f + (t % 3) * 0.22f, t % 4);
+	}
+
+	// ------------------------------------------------------------------ 9B. ALPENFLUSS, 3 STEIN-BOGENBRÜCKEN & BEFAHRBARE BERG-SERPENTINE (EXAKT WIE AM INTRO-BILD!)
+	{
+		const FLinearColor RiverBank(0.58f, 0.54f, 0.42f);
+		const FLinearColor BridgeStone(0.68f, 0.65f, 0.58f);
+		const FLinearColor BridgeDark(0.42f, 0.40f, 0.36f);
+		const FLinearColor GuardWhite(0.92f, 0.92f, 0.90f);
+		const FLinearColor GuardRed(0.84f, 0.12f, 0.08f);
+		const FLinearColor HillGreenLoc(0.08f, 0.23f, 0.06f);
+		const FLinearColor RockGreyLoc(0.36f, 0.35f, 0.34f);
+
+		// Funkelnder Fluss-Abfluss vom Bad-Radau-See (NW) unter den Steinbrücken hindurch Richtung Bergtal (Ost)
+		// 1) Zulauf vom See-Südostufer (12400, 19800) südwärts unter Seebrücke (Y=16000) zum Flusslauf (Y=14200)
+		STBShapes::Box(World, FVector(13200.f, 17000.f, -9.f), FVector(2150.f, 5800.f, 6.f), RiverBank, false);
+		STBShapes::Box(World, FVector(13200.f, 17000.f, -6.f), FVector(1750.f, 5800.f, 6.f), WaterBlue, false);
+		// 2) Hauptfluss ostwärts entlang Y=14200 (hinter Kirche & Therme, unter Kirchbrücke X=16000 & Bergbrücke X=32000!)
+		STBShapes::Box(World, FVector(25400.f, 14200.f, -9.f), FVector(26200.f, 2150.f, 6.f), RiverBank, false);
+		STBShapes::Box(World, FVector(25400.f, 14200.f, -6.f), FVector(26200.f, 1750.f, 6.f), WaterBlue, false);
+		STBShapes::Box(World, FVector(25400.f, 14200.f, -5.f), FVector(25800.f, 1020.f, 4.f), FLinearColor(0.05f, 0.36f, 0.64f), false);
+
+		// Hilfsfunktion: echte 3D-Stein-Bogenbrücke über den Fluss (wie im Intro-Foto!)
+		auto SpawnStoneBridge = [&](const FVector& Center, float Length, float Width, float Yaw)
+		{
+			const FRotator Rot(0.f, Yaw, 0.f);
+			auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C)
+			{
+				STBShapes::BoxRot(World, Center + Rot.RotateVector(Off), Sz, Rot, C, false);
+			};
+			// Brücken-Fahrbahn + seitliche Steinbrüstungen + Pfeiler
+			Put(FVector(0.f, 0.f, 2.f), FVector(Length, Width + 90.f, 12.f), Road);
+			for (const float SideY : { -(Width * 0.5f + 38.f), (Width * 0.5f + 38.f) })
+			{
+				Put(FVector(0.f, SideY, 58.f), FVector(Length + 120.f, 52.f, 112.f), BridgeStone);
+				Put(FVector(0.f, SideY, 118.f), FVector(Length + 140.f, 68.f, 18.f), CurbCol);
+				// Brücken-Steinpfosten & Laternen + Bogenpfeiler im Wasser
+				for (const float PX : { -Length * 0.45f, -Length * 0.16f, Length * 0.16f, Length * 0.45f })
+				{
+					Put(FVector(PX, SideY, 72.f), FVector(84.f, 84.f, 152.f), BridgeDark);
+				}
+			}
+			// Brückenbögen / Widerlager an beiden Ufern
+			Put(FVector(-Length * 0.46f, 0.f, -24.f), FVector(220.f, Width + 140.f, 58.f), BridgeDark);
+			Put(FVector( Length * 0.46f, 0.f, -24.f), FVector(220.f, Width + 140.f, 58.f), BridgeDark);
+		};
+
+		// Die 3 Steinbrücken: Seebrücke (Seestraße), Kirchbrücke (Kirchstraße) & Bergbrücke (Oststraße vor der Serpentine!)
+		SpawnStoneBridge(FVector(13200.f, 16000.f, 0.f), 2200.f, 840.f, 0.f);
+		SpawnStoneBridge(FVector(16000.f, 14200.f, 0.f), 2200.f, 840.f, 90.f);
+		SpawnStoneBridge(FVector(32000.f, 14200.f, 0.f), 2200.f, 920.f, 90.f);
+
+		// DIE ECHTE BEFAHRBARE ALPEN-SERPENTINE (3D-Passstraße mit Stützmauern, Leitplanken & Kehren wie am Foto!)
+		const TArray<FVector>& RoadPts = STBShapes::GetMountainRoadPoints();
+		const float RoadWidth = 1240.f;
+		for (int32 i = 0; i < RoadPts.Num() - 1; ++i)
+		{
+			const FVector& A = RoadPts[i];
+			const FVector& B = RoadPts[i + 1];
+			const FVector Dir = B - A;
+			const float SegLen = static_cast<float>(Dir.Size());
+			if (SegLen < 5.f)
+			{
+				continue;
+			}
+			const FVector MidPt = (A + B) * 0.5f;
+			const FRotator SegRot = Dir.Rotation();
+			const FVector RightVec = FRotationMatrix(SegRot).GetUnitAxis(EAxis::Y);
+
+			// Schräge Asphalt-Fahrbahn (mit leichtem Überlapp für nahtlose Kurven!)
+			STBShapes::BoxRot(World, MidPt - FVector(0.f, 0.f, 16.f), FVector(SegLen + 120.f, RoadWidth, 32.f), SegRot, Road, false);
+			// Weiße Randlinien & gestrichelte Mittellinie
+			STBShapes::BoxRot(World, MidPt + RightVec * (RoadWidth * 0.44f) + FVector(0.f, 0.f, 1.f), FVector(SegLen + 40.f, 18.f, 4.f), SegRot, StripeCol, false);
+			STBShapes::BoxRot(World, MidPt - RightVec * (RoadWidth * 0.44f) + FVector(0.f, 0.f, 1.f), FVector(SegLen + 40.f, 18.f, 4.f), SegRot, StripeCol, false);
+			if (i % 2 == 0)
+			{
+				STBShapes::BoxRot(World, MidPt + FVector(0.f, 0.f, 1.5f), FVector(SegLen * 0.55f, 20.f, 4.f), SegRot, StripeCol, false);
+			}
+			// Naturstein-Stützmauer unter der Bergstraße bis tief in den Hang
+			const float WallH = FMath::Max(160.f, static_cast<float>(MidPt.Z) + 80.f);
+			STBShapes::BoxRot(World, FVector(MidPt.X, MidPt.Y, MidPt.Z - WallH * 0.5f - 20.f),
+				FVector(SegLen + 140.f, RoadWidth + 90.f, WallH), FRotator(0.f, SegRot.Yaw, 0.f), BridgeDark, false);
+
+			// Alpen-Leitplanken & rot-weiße Begrenzungspfosten an beiden Seiten der Serpentine
+			if (i >= 4)
+			{
+				for (const float SideS : { -1.f, 1.f })
+				{
+					const FVector EdgePt = MidPt + RightVec * (SideS * (RoadWidth * 0.5f + 22.f));
+					STBShapes::BoxRot(World, EdgePt + FVector(0.f, 0.f, 52.f), FVector(SegLen + 60.f, 18.f, 22.f), SegRot, GuardWhite, false);
+					if (i % 3 == 0)
+					{
+						STBShapes::Box(World, EdgePt + FVector(0.f, 0.f, 44.f), FVector(22.f, 22.f, 92.f), (i % 6 == 0) ? GuardRed : GuardWhite, false);
+					}
+				}
+			}
+		}
+
+		// GIPFEL-PANORAMAPLATZ, WENDESCHLEIFE & BERGGASTHOF RADAU AUF Z = 2400 (Aussicht über ganz Bad Radau!)
+		const FVector Summit = STBShapes::GetMountainSummit();
+		const float SummitDia = STBShapes::GetMountainSummitRadius() * 2.f;
+		// Massiver Berg-Felsenkern & Stützsockel unter dem 48 m hohen Gipfelplateau
+		STBShapes::Cone(World, FVector(Summit.X + 400.f, Summit.Y + 400.f, 2380.f), FVector(16500.f, 16500.f, 4760.f), HillGreenLoc, false);
+		STBShapes::Cylinder(World, FVector(Summit.X, Summit.Y, Summit.Z * 0.5f - 20.f), FVector(SummitDia + 340.f, SummitDia + 340.f, Summit.Z), BridgeDark, false);
+		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 16.f), FVector(SummitDia, SummitDia, 32.f), Road, false);
+		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 12.f), FVector(SummitDia - 420.f, SummitDia - 420.f, 26.f), PlazaBase, false);
+
+		// Hölzerne Aussichtsplattform Richtung Dorfplatz & See (Südwest-Kante des Plateaus)
+		const FVector DeckAt = Summit + FVector(-1500.f, -1350.f, 0.f);
+		STBShapes::BoxRot(World, DeckAt + FVector(0.f, 0.f, 10.f), FVector(920.f, 480.f, 20.f), FRotator(0.f, 45.f, 0.f), TimberCol, false);
+		SpawnBench(DeckAt + FVector(120.f, 120.f, 20.f), 225.f);
+		// Großes hölzernes Gipfelkreuz neben der Aussichtsplattform!
+		const FVector CrossAt = Summit + FVector(-1850.f, 650.f, 0.f);
+		STBShapes::Box(World, CrossAt + FVector(0.f, 0.f, 280.f), FVector(42.f, 42.f, 560.f), TimberCol, false);
+		STBShapes::Box(World, CrossAt + FVector(0.f, 0.f, 440.f), FVector(42.f, 240.f, 38.f), TimberCol, false);
+
+		// Gemütlicher Berggasthof oben am Bergpass (Nordost-Seite des Gipfelplateaus, freie Wendeschleife davor!)
+		const FVector HutAt = Summit + FVector(1450.f, 1450.f, 0.f);
+		STBShapes::BoxRot(World, HutAt + FVector(0.f, 0.f, 220.f), FVector(960.f, 1380.f, 440.f), FRotator(0.f, -135.f, 0.f), FLinearColor(0.46f, 0.25f, 0.09f), false);
+		STBShapes::BoxRot(World, HutAt + FVector(-220.f, 220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(-28.f, -135.f, 0.f), Roofs[0], false);
+		STBShapes::BoxRot(World, HutAt + FVector( 220.f, -220.f, 520.f), FVector(760.f, 1540.f, 32.f), FRotator(28.f, -135.f, 0.f), Roofs[0], false);
+		SpawnTownSign(HutAt + FVector(-360.f, -360.f, 360.f), -135.f, TEXT("BERGGASTHOF RADAU"), 76.f, FColor::White);
+		SpawnParasol(HutAt + FVector(-680.f, -450.f, 0.f), FLinearColor(0.86f, 0.20f, 0.10f), true);
+		SpawnParasol(HutAt + FVector(-450.f, -680.f, 0.f), FLinearColor(0.94f, 0.88f, 0.72f), true);
+
+		// Hoch aufragender bewaldeter & felsiger Alpen-Berghang unterhalb und hinter der 48m-Serpentine!
+		struct FSlopeMound { float X; float Y; float Base; float H; bool bRock; };
+		const FSlopeMound Mounds[] = {
+			{ 38200.f, 19800.f,  7200.f,  680.f, false },
+			{ 37600.f, 24400.f,  8400.f, 1680.f, false },
+			{ 38600.f, 29400.f,  9800.f, 2850.f, false },
+			{ 38000.f, 34200.f, 11200.f, 3950.f, false },
+			{ 45800.f, 22500.f, 12800.f, 6400.f, true  },
+			{ 46500.f, 30500.f, 14600.f, 8800.f, true  },
+			{ 45500.f, 39800.f, 16200.f, 11200.f, true },
+		};
+		for (const FSlopeMound& M : Mounds)
+		{
+			STBShapes::Cone(World, FVector(M.X, M.Y, M.H * 0.5f), FVector(M.Base, M.Base, M.H), M.bRock ? RockGreyLoc : HillGreenLoc, false);
+		}
+
+		// Herbst- & Nadelwald eng entlang der Serpentinen-Kehren (immer sauber abseits der Asphalt-Fahrbahn!)
+		for (int32 i = 6; i < RoadPts.Num() - 6; i += 4)
+		{
+			const FVector& P = RoadPts[i];
+			const FVector Dir = (RoadPts[i + 1] - RoadPts[i - 1]).GetSafeNormal();
+			const FVector RightV = FRotationMatrix(Dir.Rotation()).GetUnitAxis(EAxis::Y);
+			for (const float SideS : { -1.f, 1.f })
+			{
+				const FVector TreeBase = P + RightV * (SideS * 1050.f);
+				float CheckZ = 0.f;
+				if (!STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(TreeBase.X), static_cast<float>(TreeBase.Y)), CheckZ, 180.f))
+				{
+					SpawnTree(FVector(TreeBase.X, TreeBase.Y, FMath::Max(0.f, static_cast<float>(P.Z) - 90.f)), 1.30f + (i % 3) * 0.22f, (i + (SideS > 0.f ? 1 : 0)) % 4);
+				}
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ 10. HOCHALPINES BERGPANORAMA (RIESIGE SCHNEEGIPFEL BIS 240 m HOCH!)
+	const FLinearColor HillGreen(0.08f, 0.22f, 0.06f);
+	const FLinearColor RockGrey(0.35f, 0.34f, 0.33f);
+	const FLinearColor SnowCap(0.93f, 0.95f, 0.98f);
+	struct FSTBPeak { float X; float Y; float Base; float Height; };
+	const FSTBPeak Peaks[] = {
+		{ -3400.f, 47500.f, 19500.f, 13500.f },
+		{  7200.f, 49500.f, 23000.f, 17800.f },
+		{ 19200.f, 51500.f, 26000.f, 22400.f },
+		{ 32400.f, 52000.f, 25500.f, 21800.f },
+		{ 47500.f, 50500.f, 26500.f, 24000.f },
+		{ 54500.f, 36500.f, 24000.f, 20500.f },
+		{ 54800.f, 23500.f, 22500.f, 18200.f },
+		{ 51200.f, 10200.f, 20500.f, 15200.f },
+		{ 46500.f,  -800.f, 17800.f, 11800.f },
+	};
+	for (const FSTBPeak& Pk : Peaks)
+	{
+		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.28f), FVector(Pk.Base, Pk.Base, Pk.Height * 0.56f), HillGreen, false);
+		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.56f), FVector(Pk.Base * 0.68f, Pk.Base * 0.68f, Pk.Height * 0.58f), RockGrey, false);
+		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.80f), FVector(Pk.Base * 0.34f, Pk.Base * 0.34f, Pk.Height * 0.36f), SnowCap, false);
+	}
+
+	// ------------------------------------------------------------------ 11. BUSHALTESTELLEN (INKL. AUSSICHT BERGPASS OBEN AUF DER SERPENTINE!) & STRASSENLATERNEN
 	Stops = {
-		{ TEXT("Hauptplatz"), FVector(5000, 0, 0) },
-		{ TEXT("Wirtshaus"), FVector(Side, 6000, 0) },
-		{ TEXT("Schule"), FVector(6000, Side, 0) },
-		{ TEXT("Gewerbegebiet"), FVector(0, 6000, 0) },
+		{ TEXT("Hauptplatz"), FVector(8850.f, 0.f, 0.f) },
+		{ TEXT("Wirtshaus"), FVector(Side, Mid, 0.f) },
+		{ TEXT("Schule"), FVector(Mid, Side, 0.f) },
+		{ TEXT("Gewerbegebiet"), FVector(0.f, Mid, 0.f) },
+		{ TEXT("Aussicht Bergpass"), STBShapes::GetMountainSummit() },
 	};
 	for (int32 i = 0; i < Stops.Num(); ++i)
 	{
-		const FVector Sign = Stops[i].Location + FVector(0, 0, 150) + (i % 2 == 0 ? FVector(0, 600, 0) : FVector(600, 0, 0));
-		STBShapes::Box(World, Sign, FVector(20, 20, 300), FLinearColor(0.3f, 0.3f, 0.3f), false);
-		STBShapes::Box(World, Sign + FVector(0, 0, 170), FVector(80, 80, 60), FLinearColor(0.9f, 0.7f, 0.0f), false);
+		const FVector Sign = Stops[i].Location + FVector(0.f, 0.f, 150.f) + (i % 2 == 0 ? FVector(0.f, 600.f, 0.f) : FVector(600.f, 0.f, 0.f));
+		STBShapes::Cylinder(World, Sign, FVector(16.f, 16.f, 300.f), FLinearColor(0.3f, 0.3f, 0.32f), false);
+		STBShapes::Box(World, Sign + FVector(0.f, 0.f, 170.f), FVector(84.f, 84.f, 62.f), FLinearColor(0.95f, 0.72f, 0.04f), false);
 		AddWaiting(i, 2);
 	}
 
-	// Straßenlaternen entlang der Hauptstraßen
-	const FLinearColor PoleColor(0.15f, 0.16f, 0.18f);
+	const FLinearColor PoleColor(0.14f, 0.15f, 0.17f);
 	const FLinearColor BulbOff(0.45f, 0.45f, 0.42f);
-	for (float P = 1500.f; P <= Side - 1500.f; P += 2200.f)
+	for (float P = 2400.f; P <= Side - 2400.f; P += 3600.f)
 	{
+		if (FMath::Abs(P - Mid) < 1000.f)
+		{
+			continue;
+		}
 		const FVector LampSpots[4] = {
-			FVector(P, 480.f, 0.f),
-			FVector(P, Side - 480.f, 0.f),
-			FVector(480.f, P, 0.f),
-			FVector(Side - 480.f, P, 0.f)
+			FVector(P, 500.f, 0.f),
+			FVector(P, Side - 500.f, 0.f),
+			FVector(500.f, P, 0.f),
+			FVector(Side - 500.f, P, 0.f)
 		};
 		for (const FVector& Base : LampSpots)
 		{
-			STBShapes::Box(World, Base + FVector(0.f, 0.f, 210.f), FVector(16, 16, 420), PoleColor, false);
-			StreetLampBulbs.Add(STBShapes::Box(World, Base + FVector(0.f, 0.f, 425.f), FVector(46, 46, 22), BulbOff, false));
+			STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 210.f), FVector(16.f, 16.f, 420.f), PoleColor, false);
+			StreetLampBulbs.Add(STBShapes::Sphere(World, Base + FVector(0.f, 0.f, 430.f), FVector(46.f, 46.f, 34.f), BulbOff, false));
 		}
+	}
+	// Altstadt-Laternen auf dem großen Dorfplatz
+	for (const FVector& PLamp : {
+		FVector(6850.f, 3250.f, 0.f), FVector(10350.f, 3250.f, 0.f),
+		FVector(6850.f, 6550.f, 0.f), FVector(10350.f, 6550.f, 0.f),
+		FVector(8975.f, 7750.f, 0.f), FVector(5900.f, 1750.f, 0.f) })
+	{
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 195.f), FVector(16.f, 16.f, 390.f), PoleColor, false);
+		StreetLampBulbs.Add(STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(44.f, 44.f, 36.f), BulbOff, false));
 	}
 }
 
@@ -463,73 +1187,70 @@ void ASTBGameMode::SpawnTraffic()
 		}
 	};
 
-	// 4 komplett getrennte Rundkurse ohne Doppelbelegung auf derselben Spur:
-	// Loop 0: Außenring im Uhrzeigersinn (innere Spur: 220..11780)
-	// Loop 1: Außenring gegen Uhrzeigersinn (äußere Spur: -220..12220)
-	// Loop 2: Südwest-Quartier gegen Uhrzeigersinn (X: 220..5800, Y: 220..5800 -> Südseite Y=220 fährt -X, also Gegenrichtung!)
-	// Loop 3: Nordost-Quartier im Uhrzeigersinn (X: 6200..11780, Y: 6200..11780)
-	struct FLoopBounds { float MinX, MaxX, MinY, MaxY; };
+	// 4 komplett konfliktfreie Rechtsverkehr-Rundkurse auf der 320 x 320 m Karte (Side = 32000, Mid = 16000):
+	struct FLoopBounds { float MinX, MaxX, MinY, MaxY; bool bCW; };
 	const FLoopBounds Loops[4] = {
-		{  220.f, 11780.f,  220.f, 11780.f },
-		{ -220.f, 12220.f, -220.f, 12220.f },
-		{  220.f,  5800.f,  220.f,  5800.f },
-		{ 6200.f, 11780.f, 6200.f, 11780.f },
+		{   210.f, 31790.f,   210.f, 31790.f, false },
+		{  -210.f, 32210.f,  -210.f, 32210.f, true  },
+		{   210.f, 15790.f,   210.f, 15790.f, false },
+		{ 16210.f, 31790.f, 16210.f, 31790.f, false },
 	};
 
 	// Sepp fährt immer fest auf Slot 0 mit seinem grünen Traktor die Hauptstraße entlang;
 	// die übrigen 15 bekannten Dorfbewohner wechseln sich auf den weiteren 13 Dorf-Slots ab.
 	struct FVillagerDriver { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Kind; };
 	const FVillagerDriver DriverPool[15] = {
-		{ Kranz,   TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 780.f, 0 },
-		{ Hubert,  TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 700.f, 3 },
-		{ Mario,   TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 830.f, 0 },
-		{ Leni,    TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 650.f, 2 },
-		{ Amara,   TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 750.f, 4 },
-		{ Karl,    TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 620.f, 2 },
-		{ Franzi,  TEXT("Franzis Tour-Bus"),     FLinearColor(0.52f, 0.08f, 0.42f), 670.f, 2 },
-		{ Moser,   TEXT("Dienstwagen Moser"),    FLinearColor(0.45f, 0.04f, 0.12f), 720.f, 0 },
-		{ Walter,  TEXT("Walters Oldtimer"),     FLinearColor(0.55f, 0.42f, 0.25f), 590.f, 0 },
-		{ Dominik, TEXT("Dominiks Coupé"),       FLinearColor(0.78f, 0.08f, 0.08f), 850.f, 0 },
-		{ Ferdl,   TEXT("Baumarkt-Transporter"), FLinearColor(0.78f, 0.32f, 0.04f), 610.f, 2 },
-		{ Nicole,  TEXT("Nicoles Stadtflitzer"), FLinearColor(0.65f, 0.08f, 0.35f), 650.f, 0 },
-		{ Mehmet,  TEXT("Mehmets Lieferwagen"),  FLinearColor(0.72f, 0.12f, 0.04f), 620.f, 2 },
-		{ Pichler, TEXT("Frau Pichlers Kombi"),  FLinearColor(0.22f, 0.24f, 0.28f), 660.f, 0 },
-		{ Toni,    TEXT("Tonis Werkstatt-Bus"),  FLinearColor(0.82f, 0.42f, 0.02f), 680.f, 2 },
+		{ Kranz,   TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 760.f, 0 },
+		{ Hubert,  TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 690.f, 3 },
+		{ Mario,   TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 800.f, 0 },
+		{ Leni,    TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 640.f, 2 },
+		{ Amara,   TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 740.f, 4 },
+		{ Karl,    TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 610.f, 2 },
+		{ Franzi,  TEXT("Franzis Tour-Bus"),     FLinearColor(0.52f, 0.08f, 0.42f), 650.f, 2 },
+		{ Moser,   TEXT("Dienstwagen Moser"),    FLinearColor(0.45f, 0.04f, 0.12f), 710.f, 0 },
+		{ Walter,  TEXT("Walters Oldtimer"),     FLinearColor(0.55f, 0.42f, 0.25f), 580.f, 0 },
+		{ Dominik, TEXT("Dominiks Coupé"),       FLinearColor(0.78f, 0.08f, 0.08f), 820.f, 0 },
+		{ Ferdl,   TEXT("Baumarkt-Transporter"), FLinearColor(0.78f, 0.32f, 0.04f), 600.f, 2 },
+		{ Nicole,  TEXT("Nicoles Stadtflitzer"), FLinearColor(0.65f, 0.08f, 0.35f), 640.f, 0 },
+		{ Mehmet,  TEXT("Mehmets Lieferwagen"),  FLinearColor(0.72f, 0.12f, 0.04f), 610.f, 2 },
+		{ Pichler, TEXT("Frau Pichlers Kombi"),  FLinearColor(0.22f, 0.24f, 0.28f), 650.f, 0 },
+		{ Toni,    TEXT("Tonis Werkstatt-Bus"),  FLinearColor(0.82f, 0.42f, 0.02f), 670.f, 2 },
 	};
 
-	struct FSlotDef { int32 Loop; int32 Leg; bool bCW; FVector Start; float Yaw; bool bVillagerSlot; FLinearColor FallbackCol; float FallbackSpd; int32 FallbackKind; const TCHAR* FallbackName; };
+	// Großzügig verteilte Startpunkte über die gesamten 320 x 320 m (Rechtsverkehr ohne Gegenverkehr!)
+	struct FSlotDef { int32 Loop; int32 Leg; FVector Start; float Yaw; bool bVillagerSlot; FLinearColor FallbackCol; float FallbackSpd; int32 FallbackKind; const TCHAR* FallbackName; };
 	const FSlotDef Slots[24] = {
-		// Loop 0: Außenring CW (Slot 0 = immer Bauer Sepp mit seinem grünen Traktor auf der Hauptstraße!)
-		{ 0, 0, true,  FVector(1600.f,   220.f, 0.f),   0.f, true,  FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1, TEXT("Sepps Traktor") },
-		{ 0, 0, true,  FVector(8400.f,   220.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 5, TEXT("Holz-LKW Sägewerk") },
-		{ 0, 1, true,  FVector(11780.f, 2600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 0, 1, true,  FVector(11780.f, 8600.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 630.f, 6, TEXT("Überlandbus Post") },
-		{ 0, 2, true,  FVector(9200.f, 11780.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 0, 2, true,  FVector(3200.f, 11780.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 720.f, 0, TEXT("Kurgast-Limousine") },
-		{ 0, 3, true,  FVector(220.f,   9200.f, 0.f), -90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 0, 3, true,  FVector(220.f,   3200.f, 0.f), -90.f, false, FLinearColor(0.65f, 0.12f, 0.05f), 430.f, 1, TEXT("Bauern-Traktor") },
+		// Loop 0: Innerer Außenring CCW (Slot 0 = immer Bauer Sepp mit seinem grünen Traktor auf der Hauptstraße!)
+		{ 0, 0, FVector( 2200.f,   210.f, 0.f),   0.f, true,  FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1, TEXT("Sepps Traktor") },
+		{ 0, 0, FVector(21200.f,   210.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 5, TEXT("Holz-LKW Sägewerk") },
+		{ 0, 1, FVector(31790.f,  6400.f, 0.f),  90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Post") },
+		{ 0, 2, FVector(24800.f, 31790.f, 0.f), 180.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 2, FVector( 8400.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 710.f, 0, TEXT("Kurgast-Limousine") },
+		{ 0, 3, FVector(  210.f, 24600.f, 0.f), -90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 3, FVector(  210.f,  8600.f, 0.f), -90.f, false, FLinearColor(0.65f, 0.12f, 0.05f), 430.f, 1, TEXT("Bauern-Traktor") },
 
-		// Loop 1: Außenring CCW (8 Fahrzeuge, 6000 cm Abstand)
-		{ 1, 0, false, FVector(9600.f,  -220.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 0, false, FVector(3600.f,  -220.f, 0.f), 180.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 3, false, FVector(-220.f,  2600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 3, false, FVector(-220.f,  8600.f, 0.f),  90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 2, false, FVector(2800.f, 12220.f, 0.f),   0.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 2, false, FVector(8800.f, 12220.f, 0.f),   0.f, false, FLinearColor(0.08f, 0.48f, 0.55f), 640.f, 6, TEXT("Therme-Shuttlebus") },
-		{ 1, 1, false, FVector(12220.f, 9400.f, 0.f), -90.f, true,  FLinearColor::Black, 700.f, 0, TEXT("PKW") },
-		{ 1, 1, false, FVector(12220.f, 3400.f, 0.f), -90.f, false, FLinearColor(0.45f, 0.22f, 0.05f), 550.f, 5, TEXT("Sägewerk-Holztransp.") },
+		// Loop 1: Äußerer Außenring CW (Rechtsverkehr in Gegenrichtung!)
+		{ 1, 0, FVector(26200.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 0, FVector(10400.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 3, FVector( -210.f,  5800.f, 0.f),  90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 3, FVector( -210.f, 21800.f, 0.f),  90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 2, FVector( 6800.f, 32210.f, 0.f),   0.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 2, FVector(22800.f, 32210.f, 0.f),   0.f, false, FLinearColor(0.08f, 0.48f, 0.55f), 630.f, 6, TEXT("Therme-Shuttlebus") },
+		{ 1, 1, FVector(32210.f, 26400.f, 0.f), -90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 1, FVector(32210.f,  9800.f, 0.f), -90.f, false, FLinearColor(0.45f, 0.22f, 0.05f), 550.f, 5, TEXT("Sägewerk-Holztransp.") },
 
-		// Loop 2: Südwest-Quartier CCW (4 Fahrzeuge)
-		{ 2, 0, false, FVector(4600.f,   220.f, 0.f), 180.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
-		{ 2, 3, false, FVector(220.f,   1800.f, 0.f),  90.f, false, FLinearColor(0.08f, 0.28f, 0.48f), 420.f, 1, TEXT("Landwirt-Traktor") },
-		{ 2, 2, false, FVector(1800.f,  5800.f, 0.f),   0.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
-		{ 2, 1, false, FVector(5800.f,  4200.f, 0.f), -90.f, false, FLinearColor(0.25f, 0.45f, 0.65f), 640.f, 2, TEXT("Lieferdienst") },
+		// Loop 2: Südwest-Stadtviertel CCW (Dorfplatz-Runde!)
+		{ 2, 0, FVector( 9800.f,   210.f, 0.f),   0.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
+		{ 2, 1, FVector(15790.f,  7200.f, 0.f),  90.f, false, FLinearColor(0.08f, 0.28f, 0.48f), 430.f, 1, TEXT("Landwirt-Traktor") },
+		{ 2, 2, FVector( 8400.f, 15790.f, 0.f), 180.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
+		{ 2, 3, FVector(  210.f, 13400.f, 0.f), -90.f, false, FLinearColor(0.25f, 0.45f, 0.65f), 630.f, 2, TEXT("Lieferdienst") },
 
-		// Loop 3: Nordost-Quartier CW (4 Fahrzeuge)
-		{ 3, 0, true,  FVector(7400.f,  6200.f, 0.f),   0.f, true,  FLinearColor::Black, 660.f, 0, TEXT("PKW") },
-		{ 3, 1, true,  FVector(11780.f, 7600.f, 0.f),  90.f, false, FLinearColor(0.35f, 0.35f, 0.38f), 660.f, 0, TEXT("Kurgast-Kombi") },
-		{ 3, 2, true,  FVector(10200.f,11780.f, 0.f), 180.f, true,  FLinearColor::Black, 660.f, 0, TEXT("PKW") },
-		{ 3, 3, true,  FVector(6200.f, 10200.f, 0.f), -90.f, false, FLinearColor(0.16f, 0.32f, 0.14f), 430.f, 1, TEXT("Forst-Traktor") },
+		// Loop 3: Nordost-Stadtviertel CCW (Therme, Sägewerk, Baumarkt & Schule!)
+		{ 3, 0, FVector(22600.f, 16210.f, 0.f),   0.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
+		{ 3, 1, FVector(31790.f, 27400.f, 0.f),  90.f, false, FLinearColor(0.35f, 0.35f, 0.38f), 650.f, 0, TEXT("Kurgast-Kombi") },
+		{ 3, 2, FVector(20400.f, 31790.f, 0.f), 180.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
+		{ 3, 3, FVector(16210.f, 24200.f, 0.f), -90.f, false, FLinearColor(0.16f, 0.32f, 0.14f), 430.f, 1, TEXT("Forst-Traktor") },
 	};
 
 	int32 PoolCursor = (Day * 3) % 15;
@@ -538,13 +1259,14 @@ void ASTBGameMode::SpawnTraffic()
 		const FSlotDef& S = Slots[s];
 		FSTBTrafficCar Car;
 		Car.Leg = S.Leg;
-		Car.bClockwise = S.bCW;
+		Car.bClockwise = Loops[S.Loop].bCW;
 		Car.MinX = Loops[S.Loop].MinX;
 		Car.MaxX = Loops[S.Loop].MaxX;
 		Car.MinY = Loops[S.Loop].MinY;
 		Car.MaxY = Loops[S.Loop].MaxY;
 		Car.Pos = S.Start;
 		Car.Yaw = S.Yaw;
+		Car.VisualYaw = S.Yaw;
 
 		int32 Kind = S.FallbackKind;
 		if (s == 0)
@@ -572,6 +1294,7 @@ void ASTBGameMode::SpawnTraffic()
 			Car.Color = S.FallbackCol;
 			Car.BaseSpeed = S.FallbackSpd;
 		}
+		Car.HalfLen = (Kind == 6) ? 335.f : (Kind == 5) ? 280.f : (Kind == 2) ? 205.f : (Kind == 1) ? 165.f : 175.f;
 		Car.Speed = Car.BaseSpeed;
 		MakeTrafficVehicle(Car, Kind);
 		TrafficCars.Add(Car);
@@ -603,17 +1326,38 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 		const FVector Fwd = Facing.Vector();
 		const FVector Right = FRotationMatrix(Facing).GetUnitAxis(EAxis::Y);
 
+		// Distanz zur nächsten Ecke berechnen, um vor Kurven realistisch abzubremsen
+		float DistToCorner = 9999.f;
+		if (!Car.bClockwise)
+		{
+			if (Car.Leg == 0) { DistToCorner = Car.MaxX - static_cast<float>(Car.Pos.X); }
+			else if (Car.Leg == 1) { DistToCorner = Car.MaxY - static_cast<float>(Car.Pos.Y); }
+			else if (Car.Leg == 2) { DistToCorner = static_cast<float>(Car.Pos.X) - Car.MinX; }
+			else { DistToCorner = static_cast<float>(Car.Pos.Y) - Car.MinY; }
+		}
+		else
+		{
+			if (Car.Leg == 0) { DistToCorner = static_cast<float>(Car.Pos.X) - Car.MinX; }
+			else if (Car.Leg == 3) { DistToCorner = Car.MaxY - static_cast<float>(Car.Pos.Y); }
+			else if (Car.Leg == 2) { DistToCorner = Car.MaxX - static_cast<float>(Car.Pos.X); }
+			else { DistToCorner = static_cast<float>(Car.Pos.Y) - Car.MinY; }
+		}
 		float TargetSpeed = Car.BaseSpeed;
+		if (DistToCorner < 520.f)
+		{
+			TargetSpeed = FMath::Min(TargetSpeed, Car.BaseSpeed * 0.48f);
+		}
+
+		// Spieler-Fahrzeug/Fußgänger sicher beachten (nie hindurchfahren!)
 		const FVector ToPlayer = PlayerLoc - Car.Pos;
 		const float DistPlayer = static_cast<float>(ToPlayer.Size2D());
 		const float AheadPlayer = static_cast<float>(FVector::DotProduct(ToPlayer, Fwd));
 		const float SidePlayer = FMath::Abs(static_cast<float>(FVector::DotProduct(ToPlayer, Right)));
-
-		// Nur abbremsen, wenn der Spieler wirklich auf derselben Fahrspur direkt voraus ist
-		if (AheadPlayer > 0.f && AheadPlayer < 950.f && SidePlayer < 210.f)
+		const float PlayerStopDist = Car.HalfLen + (Phase == 1 ? 370.f : 190.f);
+		if (AheadPlayer > 0.f && AheadPlayer < PlayerStopDist + 520.f && SidePlayer < 240.f)
 		{
-			TargetSpeed = AheadPlayer < 500.f ? 0.f : Car.BaseSpeed * 0.4f;
-			if (AheadPlayer < 560.f && Car.HonkCooldown <= 0.f && Phase == 1)
+			TargetSpeed = AheadPlayer < PlayerStopDist ? 0.f : FMath::Min(TargetSpeed, Car.BaseSpeed * 0.35f);
+			if (AheadPlayer < PlayerStopDist + 140.f && Car.HonkCooldown <= 0.f && Phase == 1)
 			{
 				Car.HonkCooldown = 7.f;
 				if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.35f); }
@@ -625,33 +1369,67 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.30f); }
 		}
 
-		// Folgeabstand nur zu Fahrzeugen in DERSSELBEN Fahrtrichtung halten (kein Blockieren bei Gegenverkehr!)
+		// Echter Sicherheitsabstand + Kreuzungs-Vorfahrt (niemals ineinander durchfahren!)
+		bool bHardBlocked = false;
 		for (int32 j = 0; j < TrafficCars.Num(); ++j)
 		{
 			if (i == j)
 			{
 				continue;
 			}
-			const FVector OtherFwd = FRotator(0.f, TrafficCars[j].Yaw, 0.f).Vector();
+			const FSTBTrafficCar& Other = TrafficCars[j];
+			const FVector ToOther = Other.Pos - Car.Pos;
+			const float Dist2D = static_cast<float>(ToOther.Size2D());
+			const float MinSep = Car.HalfLen + Other.HalfLen + 190.f;
+			if (Dist2D > MinSep + 900.f)
+			{
+				continue;
+			}
+
+			const FVector OtherFwd = FRotator(0.f, Other.Yaw, 0.f).Vector();
 			const float DirDot = static_cast<float>(FVector::DotProduct(Fwd, OtherFwd));
-			const FVector ToOther = TrafficCars[j].Pos - Car.Pos;
 			const float AheadOther = static_cast<float>(FVector::DotProduct(ToOther, Fwd));
 			const float SideOther = FMath::Abs(static_cast<float>(FVector::DotProduct(ToOther, Right)));
 
-			if (DirDot > 0.7f && AheadOther > 0.f && AheadOther < 850.f && SideOther < 160.f)
+			if (DirDot > 0.65f)
 			{
-				const float FollowSpeed = AheadOther < 480.f ? 0.f : FMath::Min(Car.BaseSpeed, TrafficCars[j].Speed * 0.92f);
-				TargetSpeed = FMath::Min(TargetSpeed, FollowSpeed);
+				// Gleiche Fahrtrichtung auf derselben Spur: exakten Folgeabstand halten!
+				if (AheadOther > 0.f && SideOther < 200.f)
+				{
+					if (AheadOther <= MinSep)
+					{
+						TargetSpeed = 0.f;
+						bHardBlocked = true;
+					}
+					else if (AheadOther < MinSep + 520.f)
+					{
+						const float Ratio = (AheadOther - MinSep) / 520.f;
+						TargetSpeed = FMath::Min(TargetSpeed, FMath::Lerp(0.f, FMath::Min(Car.BaseSpeed, Other.Speed * 0.94f), Ratio));
+					}
+				}
 			}
-			else if (FMath::Abs(DirDot) < 0.3f && AheadOther > 180.f && AheadOther < 580.f && SideOther < 260.f && TrafficCars[j].Speed > 120.f && i > j)
+			else if (FMath::Abs(DirDot) < 0.55f)
 			{
-				// Vorfahrt an Kreuzung nur gewähren, wenn Querverkehr aktiv fährt (kein Deadlock möglich)
-				TargetSpeed = FMath::Min(TargetSpeed, 0.f);
+				// Kreuzungs- & Einbiegeverkehr: wer näher am Schnittpunkt ist (oder kleinerer Index bei Gleichstand), fährt zuerst!
+				const float CrossZone = Car.HalfLen + Other.HalfLen + 460.f;
+				if (AheadOther > -80.f && AheadOther < CrossZone && SideOther < Other.HalfLen + 360.f)
+				{
+					const float OtherAheadMe = static_cast<float>(FVector::DotProduct(-ToOther, OtherFwd));
+					const bool bOtherCloser = (OtherAheadMe < AheadOther - 40.f) || (FMath::Abs(OtherAheadMe - AheadOther) <= 40.f && j < i);
+					if (bOtherCloser && (Other.Speed > 40.f || Dist2D < MinSep + 120.f))
+					{
+						TargetSpeed = 0.f;
+						if (Dist2D < MinSep + 80.f)
+						{
+							bHardBlocked = true;
+						}
+					}
+				}
 			}
 		}
 
 		// Zusammenstoß während der Busfahrt
-		if (Phase == 1 && DistPlayer < 350.f && Car.HitCooldown <= 0.f && Bus && FMath::Abs(Bus->GetSpeed()) > 160.f)
+		if (Phase == 1 && DistPlayer < (Car.HalfLen + 195.f) && Car.HitCooldown <= 0.f && Bus && FMath::Abs(Bus->GetSpeed()) > 160.f)
 		{
 			Car.HitCooldown = 6.f;
 			Bus->Jolt();
@@ -671,12 +1449,40 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 			}
 		}
 
-		Car.Speed = FMath::FInterpConstantTo(Car.Speed, TargetSpeed, Dt, 750.f);
-		Car.Pos += Fwd * Car.Speed * Dt;
-
-		// Wegpunkte entlang des jeweiligen Rundkurses (MinX..MaxX, MinY..MaxY)
-		if (Car.bClockwise)
+		if (bHardBlocked)
 		{
+			Car.Speed = 0.f;
+		}
+		else
+		{
+			const float Accel = TargetSpeed < Car.Speed ? 1150.f : 560.f;
+			Car.Speed = FMath::FInterpConstantTo(Car.Speed, TargetSpeed, Dt, Accel);
+		}
+
+		// Finale Anti-Durchfahr-Sicherung: nie in die Bounding-Box eines anderen Fahrzeugs hineinfahren
+		FVector NextPos = Car.Pos + Fwd * Car.Speed * Dt;
+		if (Car.Speed > 0.f)
+		{
+			for (int32 j = 0; j < TrafficCars.Num(); ++j)
+			{
+				if (i == j) { continue; }
+				const float NowD = static_cast<float>(FVector::Dist2D(Car.Pos, TrafficCars[j].Pos));
+				const float NextD = static_cast<float>(FVector::Dist2D(NextPos, TrafficCars[j].Pos));
+				const float HardMin = Car.HalfLen + TrafficCars[j].HalfLen + 70.f;
+				if (NextD < HardMin && NextD < NowD)
+				{
+					Car.Speed = 0.f;
+					NextPos = Car.Pos;
+					break;
+				}
+			}
+		}
+		Car.Pos = NextPos;
+
+		// Wegpunkte entlang des jeweiligen Rechtsverkehr-Rundkurses
+		if (!Car.bClockwise)
+		{
+			// CCW: +X (Leg 0) -> +Y (Leg 1) -> -X (Leg 2) -> -Y (Leg 3)
 			if (Car.Leg == 0 && Car.Pos.X >= Car.MaxX) { Car.Pos.X = Car.MaxX; Car.Leg = 1; Car.Yaw = 90.f; }
 			else if (Car.Leg == 1 && Car.Pos.Y >= Car.MaxY) { Car.Pos.Y = Car.MaxY; Car.Leg = 2; Car.Yaw = 180.f; }
 			else if (Car.Leg == 2 && Car.Pos.X <= Car.MinX) { Car.Pos.X = Car.MinX; Car.Leg = 3; Car.Yaw = -90.f; }
@@ -684,19 +1490,22 @@ void ASTBGameMode::UpdateTraffic(float DeltaSeconds, ASTBBus* Bus)
 		}
 		else
 		{
+			// CW: -X (Leg 0) -> +Y (Leg 3) -> +X (Leg 2) -> -Y (Leg 1)
 			if (Car.Leg == 0 && Car.Pos.X <= Car.MinX) { Car.Pos.X = Car.MinX; Car.Leg = 3; Car.Yaw = 90.f; }
 			else if (Car.Leg == 3 && Car.Pos.Y >= Car.MaxY) { Car.Pos.Y = Car.MaxY; Car.Leg = 2; Car.Yaw = 0.f; }
 			else if (Car.Leg == 2 && Car.Pos.X >= Car.MaxX) { Car.Pos.X = Car.MaxX; Car.Leg = 1; Car.Yaw = -90.f; }
 			else if (Car.Leg == 1 && Car.Pos.Y <= Car.MinY) { Car.Pos.Y = Car.MinY; Car.Leg = 0; Car.Yaw = 180.f; }
 		}
 
-		// Alle Fahrzeuge jederzeit sichtbar bewegen!
-		const FRotator NowRot(0.f, Car.Yaw, 0.f);
+		// Sanftes Lenken um Kurven (kein ruckartiges 90-Grad-Umklappen!)
+		Car.VisualYaw = FMath::FixedTurn(Car.VisualYaw, Car.Yaw, 230.f * Dt);
+
+		const FRotator NowRot(0.f, Car.VisualYaw, 0.f);
 		for (int32 p = 0; p < Car.Parts.Num(); ++p)
 		{
 			if (Car.Parts[p].IsValid())
 			{
-				const float PartYaw = Car.Yaw + (Car.YawOffsets.IsValidIndex(p) ? Car.YawOffsets[p] : 0.f);
+				const float PartYaw = Car.VisualYaw + (Car.YawOffsets.IsValidIndex(p) ? Car.YawOffsets[p] : 0.f);
 				Car.Parts[p]->SetActorLocationAndRotation(Car.Pos + NowRot.RotateVector(Car.Offsets[p]), FRotator(0.f, PartYaw, 0.f));
 			}
 		}
@@ -789,15 +1598,19 @@ static const FVector WorkshopYard(-2400.f, 0.f, 0.f);
 void ASTBGameMode::BuildWorkshop()
 {
 	UWorld* World = GetWorld();
-	const FLinearColor Road(0.03f, 0.03f, 0.035f);
-	const FLinearColor Blue(0.03f, 0.12f, 0.35f);
-	const FLinearColor Yellow(0.9f, 0.6f, 0.0f);
+	const FLinearColor Road(0.038f, 0.040f, 0.046f);
+	const FLinearColor Blue(0.04f, 0.16f, 0.44f);
+	const FLinearColor RoofGrey(0.18f, 0.20f, 0.24f);
+	const FLinearColor Yellow(0.92f, 0.66f, 0.04f);
 
 	STBShapes::Box(World, FVector(-600, 0, -2), FVector(1400, 900, 2), Road, false);
-	STBShapes::Box(World, WorkshopYard + FVector(0, 0, -1), FVector(2400, 2400, 2), FLinearColor(0.08f, 0.08f, 0.08f), false);
+	STBShapes::Box(World, WorkshopYard + FVector(0, 0, -1), FVector(2400, 2400, 2), FLinearColor(0.09f, 0.09f, 0.10f), false);
 	STBShapes::Box(World, FVector(-4100, 0, 300), FVector(900, 2000, 600), Blue);
-	STBShapes::Box(World, FVector(-3640, 0, 190), FVector(20, 700, 380), FLinearColor(0.01f, 0.01f, 0.01f), false);
-	STBShapes::Box(World, FVector(-3630, 0, 480), FVector(20, 1200, 120), Yellow, false);
+	// Echtes Satteldach auf der Busdepot-Halle + gelbes Firmenbanner + großes Rolltor
+	STBShapes::BoxRot(World, FVector(-4340, 0, 685), FVector(560, 2120, 28), FRotator(22.f, 0.f, 0.f), RoofGrey, false);
+	STBShapes::BoxRot(World, FVector(-3860, 0, 685), FVector(560, 2120, 28), FRotator(-22.f, 0.f, 0.f), RoofGrey, false);
+	STBShapes::Box(World, FVector(-3640, 0, 190), FVector(20, 700, 380), FLinearColor(0.02f, 0.02f, 0.03f), false);
+	STBShapes::Box(World, FVector(-3630, 0, 480), FVector(20, 1260, 124), Yellow, false);
 }
 
 void ASTBGameMode::UpdateBreakdown(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)

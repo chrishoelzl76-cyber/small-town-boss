@@ -8,6 +8,9 @@
 namespace
 {
 	TWeakObjectPtr<UStaticMesh> CachedCubeMesh;
+	TWeakObjectPtr<UStaticMesh> CachedCylinderMesh;
+	TWeakObjectPtr<UStaticMesh> CachedSphereMesh;
+	TWeakObjectPtr<UStaticMesh> CachedConeMesh;
 	TWeakObjectPtr<UMaterialInterface> CachedBaseMat;
 	TMap<uint32, TWeakObjectPtr<UMaterialInstanceDynamic>> CachedColorMats;
 
@@ -18,6 +21,30 @@ namespace
 		const uint32 B = static_cast<uint32>(FMath::Clamp(FMath::RoundToInt(C.B * 255.f), 0, 255));
 		const uint32 A = static_cast<uint32>(FMath::Clamp(FMath::RoundToInt(C.A * 255.f), 0, 255));
 		return (R << 24) | (G << 16) | (B << 8) | A;
+	}
+
+	AActor* SpawnPrimitive(UWorld* World, TWeakObjectPtr<UStaticMesh>& Cache, const TCHAR* AssetPath,
+		const FVector& Center, const FVector& Size, const FRotator& Rot, const FLinearColor& Color, bool bSolid)
+	{
+		AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Center, Rot);
+		if (!Actor)
+		{
+			return nullptr;
+		}
+		UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
+		Mesh->SetMobility(EComponentMobility::Movable);
+		if (!Cache.IsValid())
+		{
+			Cache = LoadObject<UStaticMesh>(nullptr, AssetPath);
+		}
+		Mesh->SetStaticMesh(Cache.Get());
+		Actor->SetActorScale3D(Size / 100.f);
+		if (!bSolid)
+		{
+			Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+		STBShapes::Paint(Mesh, Color);
+		return Actor;
 	}
 }
 
@@ -55,19 +82,139 @@ void STBShapes::Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color)
 
 AActor* STBShapes::Box(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid)
 {
-	AStaticMeshActor* Actor = World->SpawnActor<AStaticMeshActor>(Center, FRotator::ZeroRotator);
-	UStaticMeshComponent* Mesh = Actor->GetStaticMeshComponent();
-	Mesh->SetMobility(EComponentMobility::Movable);
-	if (!CachedCubeMesh.IsValid())
+	return SpawnPrimitive(World, CachedCubeMesh, TEXT("/Engine/BasicShapes/Cube.Cube"), Center, Size, FRotator::ZeroRotator, Color, bSolid);
+}
+
+AActor* STBShapes::BoxRot(UWorld* World, const FVector& Center, const FVector& Size, const FRotator& Rot, const FLinearColor& Color, bool bSolid)
+{
+	return SpawnPrimitive(World, CachedCubeMesh, TEXT("/Engine/BasicShapes/Cube.Cube"), Center, Size, Rot, Color, bSolid);
+}
+
+AActor* STBShapes::Cylinder(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid, const FRotator& Rot)
+{
+	return SpawnPrimitive(World, CachedCylinderMesh, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"), Center, Size, Rot, Color, bSolid);
+}
+
+AActor* STBShapes::Sphere(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid)
+{
+	return SpawnPrimitive(World, CachedSphereMesh, TEXT("/Engine/BasicShapes/Sphere.Sphere"), Center, Size, FRotator::ZeroRotator, Color, bSolid);
+}
+
+AActor* STBShapes::Cone(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid, const FRotator& Rot)
+{
+	return SpawnPrimitive(World, CachedConeMesh, TEXT("/Engine/BasicShapes/Cone.Cone"), Center, Size, Rot, Color, bSolid);
+}
+
+const TArray<FVector>& STBShapes::GetMountainRoadPoints()
+{
+	static TArray<FVector> Points;
+	if (Points.Num() == 0)
 	{
-		CachedCubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		// Imposante, breite Alpen-Serpentine im Nordosten (Anschluss an Oststraße X=32000 bei Y=17800 bis 48m hohen Gipfel Z=4800!)
+		// 4 große, weit geschwungene Kehren (Radius >= 1650 cm, perfekt für den Bus!)
+		const TArray<FVector> Ctrl = {
+			FVector(31700.f, 17800.f,    0.f),
+			FVector(32600.f, 17800.f,    0.f),
+			FVector(35600.f, 17900.f,  260.f),
+			FVector(39000.f, 18500.f,  580.f),
+			FVector(40800.f, 20400.f,  900.f), // Kehre 1 (Südost)
+			FVector(39000.f, 22400.f, 1240.f),
+			FVector(35800.f, 23000.f, 1580.f),
+			FVector(34200.f, 24800.f, 1920.f), // Kehre 2 (Mitte)
+			FVector(35800.f, 26800.f, 2280.f),
+			FVector(39400.f, 27600.f, 2660.f),
+			FVector(41200.f, 29600.f, 3040.f), // Kehre 3 (Hoch-Alpen)
+			FVector(39400.f, 31600.f, 3420.f),
+			FVector(36200.f, 32200.f, 3780.f),
+			FVector(34600.f, 34000.f, 4120.f), // Kehre 4 (Gipfel-Anstieg)
+			FVector(36400.f, 36000.f, 4460.f),
+			FVector(38600.f, 37400.f, 4720.f),
+			FVector(38200.f, 39200.f, 4800.f), // Hoher Gipfel-Aussichtsplatz (48 m über dem Tal!)
+		};
+
+		auto Catmull = [](const FVector& P0, const FVector& P1, const FVector& P2, const FVector& P3, float T) -> FVector
+		{
+			const float T2 = T * T;
+			const float T3 = T2 * T;
+			return 0.5f * ((2.f * P1) + (-P0 + P2) * T
+				+ (2.f * P0 - 5.f * P1 + 4.f * P2 - P3) * T2
+				+ (-P0 + 3.f * P1 - 3.f * P2 + P3) * T3);
+		};
+
+		const int32 SubSteps = 10;
+		for (int32 i = 0; i < Ctrl.Num() - 1; ++i)
+		{
+			const FVector& P0 = Ctrl[FMath::Max(0, i - 1)];
+			const FVector& P1 = Ctrl[i];
+			const FVector& P2 = Ctrl[i + 1];
+			const FVector& P3 = Ctrl[FMath::Min(Ctrl.Num() - 1, i + 2)];
+			for (int32 s = 0; s < SubSteps; ++s)
+			{
+				const float T = static_cast<float>(s) / static_cast<float>(SubSteps);
+				FVector Pt = Catmull(P0, P1, P2, P3, T);
+				Pt.Z = FMath::Max(0.0, Pt.Z);
+				Points.Add(Pt);
+			}
+		}
+		Points.Add(Ctrl.Last());
 	}
-	Mesh->SetStaticMesh(CachedCubeMesh.Get());
-	Actor->SetActorScale3D(Size / 100.f);
-	if (!bSolid)
+	return Points;
+}
+
+FVector STBShapes::GetMountainSummit()
+{
+	return FVector(38200.f, 39200.f, 4800.f);
+}
+
+float STBShapes::GetMountainSummitRadius()
+{
+	return 2150.f;
+}
+
+bool STBShapes::SampleRoadElevation(const FVector2D& Pos, float& OutZ, float ExtraHalfWidth)
+{
+	OutZ = 0.f;
+	if (Pos.X < 31200.f || Pos.Y < 16400.f)
 	{
-		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		return false;
 	}
-	Paint(Mesh, Color);
-	return Actor;
+
+	// 1. Flache Gipfel-Wendeschleife auf Z = 2400 cm
+	const FVector Summit = GetMountainSummit();
+	const float SummitDist = FVector2D::Distance(Pos, FVector2D(static_cast<float>(Summit.X), static_cast<float>(Summit.Y)));
+	if (SummitDist <= GetMountainSummitRadius() + ExtraHalfWidth)
+	{
+		OutZ = static_cast<float>(Summit.Z);
+		return true;
+	}
+
+	// 2. Nächsten Punkt auf der 3D-Serpentinen-Mittellinie finden (Straße ist 1240 cm breit -> Halbbreite 660 cm)
+	const TArray<FVector>& Pts = GetMountainRoadPoints();
+	const float MaxDistSq = FMath::Square(660.f + ExtraHalfWidth);
+	float BestDistSq = MaxDistSq;
+	float BestZ = 0.f;
+	bool bFound = false;
+
+	for (int32 i = 0; i < Pts.Num() - 1; ++i)
+	{
+		const FVector2D A(static_cast<float>(Pts[i].X), static_cast<float>(Pts[i].Y));
+		const FVector2D B(static_cast<float>(Pts[i + 1].X), static_cast<float>(Pts[i + 1].Y));
+		const FVector2D AB = B - A;
+		const float LenSq = AB.SizeSquared();
+		const float Alpha = LenSq > 1.f ? FMath::Clamp(FVector2D::DotProduct(Pos - A, AB) / LenSq, 0.f, 1.f) : 0.f;
+		const FVector2D Closest = A + AB * Alpha;
+		const float DistSq = (Pos - Closest).SizeSquared();
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			BestZ = static_cast<float>(FMath::Lerp(Pts[i].Z, Pts[i + 1].Z, static_cast<double>(Alpha)));
+			bFound = true;
+		}
+	}
+
+	if (bFound)
+	{
+		OutZ = BestZ;
+	}
+	return bFound;
 }

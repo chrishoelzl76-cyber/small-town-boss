@@ -974,16 +974,47 @@ void ASTBBus::Tick(float DeltaSeconds)
 	const FVector Delta = Target - GetActorLocation();
 	FHitResult Hit;
 	SetActorRotation(NewRotation);
-	AddActorWorldOffset(Delta, true, &Hit);
+	AddActorWorldOffset(FVector(Delta.X, Delta.Y, 0.f), true, &Hit);
 	if (Hit.bBlockingHit)
 	{
 		SetActorRotation(OldRotation);
 		Speed = 0.f;
 	}
 
-	// Aufbau nickt beim Bremsen und neigt sich in der Kurve.
+	// Höhenführung & Steigung auf der Alpen-Serpentine (echtes Bergauf-/Bergab-Fahrgefühl + Leitplanken-Schutz!)
+	const FVector CurLoc = GetActorLocation();
+	float RoadZ = 0.f;
+	const bool bOnSerpentine = STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(CurLoc.X), static_cast<float>(CurLoc.Y)), RoadZ, 90.f);
+	float RoadSlopePitch = 0.f;
+	if (bOnSerpentine)
+	{
+		const FVector Fwd2D = NewRotation.Vector();
+		float FrontZ = RoadZ;
+		float BackZ = RoadZ;
+		STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(CurLoc.X + Fwd2D.X * 260.f), static_cast<float>(CurLoc.Y + Fwd2D.Y * 260.f)), FrontZ, 260.f);
+		STBShapes::SampleRoadElevation(FVector2D(static_cast<float>(CurLoc.X - Fwd2D.X * 260.f), static_cast<float>(CurLoc.Y - Fwd2D.Y * 260.f)), BackZ, 260.f);
+		RoadSlopePitch = FMath::Clamp(FMath::RadiansToDegrees(FMath::Atan2(FrontZ - BackZ, 520.f)), -16.f, 16.f);
+
+		// Realistische Hangabtriebskraft auf der Bergstraße (bergauf muss der Motor ziehen, bergab rollt der Bus!)
+		Speed -= FMath::Sin(FMath::DegreesToRadians(RoadSlopePitch)) * 220.f * Dt;
+		const float TargetBusZ = RoadZ + 155.f;
+		SetActorLocation(FVector(CurLoc.X, CurLoc.Y, FMath::FInterpTo(static_cast<float>(CurLoc.Z), TargetBusZ, Dt, 14.f)));
+	}
+	else if (CurLoc.Z > 215.f)
+	{
+		// Leitplanken-Schutz oben am Berg: Bus kann nie von der Serpentine in den Abgrund stürzen!
+		SetActorLocationAndRotation(FVector(CurLoc.X - Delta.X, CurLoc.Y - Delta.Y, CurLoc.Z), OldRotation);
+		Speed *= 0.2f;
+	}
+	else
+	{
+		SetActorLocation(FVector(CurLoc.X, CurLoc.Y, FMath::FInterpTo(static_cast<float>(CurLoc.Z), 155.f, Dt, 10.f)));
+	}
+
+	// Aufbau folgt der Bergsteigung, nickt beim Bremsen und neigt sich in der Kurve.
 	const float Accel = (Speed - OldSpeed) / FMath::Max(Dt, 0.001f);
-	Pitch = FMath::FInterpTo(Pitch, FMath::Clamp(Accel / 250.f, -2.f, 2.f), Dt, 3.f);
+	const float TargetPitch = RoadSlopePitch + FMath::Clamp(Accel / 250.f, -2.f, 2.f);
+	Pitch = FMath::FInterpTo(Pitch, TargetPitch, Dt, 5.f);
 	Roll = FMath::FInterpTo(Roll, FMath::Clamp(-YawRate * Speed / 8000.f, -3.f, 3.f), Dt, 3.f);
 	Chassis->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
 

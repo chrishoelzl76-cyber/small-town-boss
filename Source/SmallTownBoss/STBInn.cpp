@@ -279,7 +279,7 @@ void ASTBGameMode::LeaveInn(APlayerController* PC, ASTBWalker* Walker)
 	ClearInn();
 	SetCursor(PC, false);
 	GoOutside(Walker);
-	Walker->SetActorLocationAndRotation(FVector(3600.f, 900.f, 90.f), FRotator(0.f, -90.f, 0.f));
+	Walker->SetActorLocationAndRotation(FVector(5480.f, 3250.f, 90.f), FRotator(0.f, 0.f, 0.f));
 }
 
 void ASTBGameMode::ClearInn()

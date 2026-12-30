@@ -33,7 +33,8 @@ namespace
 		const TCHAR* Name;
 		int32 Keeper;
 		float DoorX;
-		float Side;  // Seite der Straße, wie das Schild draußen
+		float DoorY;
+		float ExitYaw;
 		FLinearColor Color;
 		int32 Count;
 		FWare Wares[5];
@@ -42,39 +43,39 @@ namespace
 	// Reihenfolge wie die Schilder in der Stadt (Platz 1 = Wirtshaus, Platz 9 = Werkstatt, Platz 10 = Autohaus Mario)
 	const FShop Shops[] =
 	{
-		{ TEXT("Bäckerei"), Leni, 2000.f, 1.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
+		{ TEXT("Bäckerei"), Leni, 5480.f, 5650.f, 0.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
 			{ TEXT("Kipferl"), 2, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Häferlkaffee"), 3, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Torte für Mama"), 18, Mum, TEXT("Mama mag dich mehr") } } },
-		{ TEXT("Wirtshaus"), Hanni, 3600.f, 1.f, FLinearColor::White, 0, {} },
-		{ TEXT("Raiffeisen-Bank Bad Radau"), Pichler, 5200.f, 1.f, FLinearColor(0.02f, 0.1f, 0.4f), 5, {
+		{ TEXT("Wirtshaus"), Hanni, 5480.f, 3250.f, 0.f, FLinearColor::White, 0, {} },
+		{ TEXT("Raiffeisen-Bank Bad Radau"), Pichler, 11620.f, 6200.f, 180.f, FLinearColor(0.02f, 0.1f, 0.4f), 5, {
 			{ TEXT("Sondertilgung: 500 Euro zurückzahlen"), 500, PayDebt, TEXT("Restschuld direkt senken, Ruf +1") },
 			{ TEXT("Große Sondertilgung: 2.500 Euro"), 2500, PayDebt, TEXT("oder komplette Restschuld tilgen, Ruf +3") },
 			{ TEXT("Sparbuch: 1.000 Euro einzahlen"), 1000, SaveDeposit, TEXT("3 % Zinsen jeden Samstag") },
 			{ TEXT("Sparbuch: Guthaben abheben"), 0, SaveWithdraw, TEXT("Sparbuch komplett aufs Konto auszahlen") },
 			{ TEXT("Überbrückungskredit (+1.000 € bar)"), 0, TakeLoan, TEXT("Schuld +1.150 €, ab Ruf 35, 1x pro Woche") } } },
-		{ TEXT("Trafik"), Gerti, 6800.f, 1.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
+		{ TEXT("Trafik"), Gerti, 6200.f, 7320.f, -90.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
 			{ TEXT("Rubbellos"), 3, Scratch, TEXT("vielleicht gewinnst du") },
 			{ TEXT("Große Lose, zehn Stück"), 30, Scratch, TEXT("zehnmal Glück") } } },
-		{ TEXT("Friseur"), Nicole, 2000.f, -1.f, FLinearColor(0.6f, 0.05f, 0.3f), 2, {
+		{ TEXT("Friseur"), Nicole, 3600.f, -880.f, 90.f, FLinearColor(0.6f, 0.05f, 0.3f), 2, {
 			{ TEXT("Haarschnitt"), 22, Look, TEXT("Ruf +3, einmal am Tag") },
 			{ TEXT("Das volle Programm"), 60, Look, TEXT("Ruf +6, einmal am Tag") } } },
-		{ TEXT("Imbiss"), Mehmet, 3600.f, -1.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
+		{ TEXT("Imbiss"), Mehmet, 7350.f, 2380.f, 90.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
 			{ TEXT("Leberkässemmel"), 5, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Kebab mit allem"), 8, Fit, TEXT("heute schneller zu Fuß") } } },
-		{ TEXT("Lebensmittel"), Alex, 5200.f, -1.f, FLinearColor(0.02f, 0.25f, 0.2f), 3, {
+		{ TEXT("Lebensmittel"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 3, {
 			{ TEXT("Jause"), 6, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Blumen für Mama"), 12, Mum, TEXT("Mama mag dich mehr") },
 			{ TEXT("Speck für Papa"), 10, Dad, TEXT("Papa mag dich mehr") } } },
-		{ TEXT("Baumarkt"), Ferdl, 6800.f, -1.f, FLinearColor(0.7f, 0.3f, 0.0f), 3, {
+		{ TEXT("Baumarkt"), Ferdl, 24200.f, 16860.f, -90.f, FLinearColor(0.7f, 0.3f, 0.0f), 3, {
 			{ TEXT("Großer Herd fürs Wirtshaus"), 400, Stove, TEXT("kocht ein Drittel schneller") },
 			{ TEXT("Gepolsterte Sessel"), 300, Chairs, TEXT("Gäste warten länger") },
 			{ TEXT("Neuer Zapfhahn"), 250, Tap, TEXT("Zapfen geht leichter") } } },
-		{ TEXT("Tankstelle"), Jessi, 8400.f, 1.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
+		{ TEXT("Tankstelle"), Jessi, 19600.f, 900.f, -90.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
 			{ TEXT("Energiedrink"), 4, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Mitternachts-Toast"), 6, Fit, TEXT("heute schneller zu Fuß") } } },
-		{ TEXT("Werkstatt"), Toni, 10000.f, 1.f, FLinearColor::White, 0, {} },
-		{ TEXT("Autohaus Mario"), Mario, 8400.f, -1.f, FLinearColor(0.02f, 0.25f, 0.3f), 3, {
+		{ TEXT("Werkstatt"), Toni, 23200.f, 880.f, -90.f, FLinearColor::White, 0, {} },
+		{ TEXT("Autohaus Mario"), Mario, 23200.f, -860.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 3, {
 			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
 			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") },
 			{ TEXT("Sonntags-Ausfahrt im Cabrio"), 45, CabrioRide, TEXT("Ruf +2, Mario mag dich mehr") } } },
@@ -409,12 +410,13 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 	const bool bAtDoor = Here.X < -250.f && FMath::Abs(Here.Y) < 130.f;
 	if (bAtDoor || Code == ASTBHud::BackButton || PC->WasInputKeyJustPressed(EKeys::Escape))
 	{
-		const float Side = Shop.Side;
 		const float DoorX = Shop.DoorX;
+		const float DoorY = Shop.DoorY;
+		const float ExitYaw = Shop.ExitYaw;
 		Store = -1;
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
 		GoOutside(Walker);
-		Walker->SetActorLocationAndRotation(FVector(DoorX, Side * 900.f, 90.f), FRotator(0.f, -Side * 90.f, 0.f));
+		Walker->SetActorLocationAndRotation(FVector(DoorX, DoorY, 90.f), FRotator(0.f, ExitYaw, 0.f));
 	}
 }
