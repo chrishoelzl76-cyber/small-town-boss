@@ -1,4 +1,4 @@
-﻿// Echte Figurenmodelle: wer Ordner unter Content/Figuren anlegt, sieht sie statt der Klötze.
+﻿// Echte 3D-Modelle: Figuren (/Game/Figuren), Gebäude (/Game/Gebaeude), Fahrzeuge (/Game/Fahrzeuge) und Deko (/Game/Deko).
 #include "STBGameMode.h"
 #include "STBLines.h"
 #include "STBShapes.h"
@@ -6,7 +6,10 @@
 #include "Animation/SkeletalMeshActor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "Modules/ModuleManager.h"
 
@@ -29,6 +32,134 @@ namespace
 
 	// Gesten erkennt man am Namen, z. B. Sepp_Nod
 	const TCHAR* const GestureNames[5] = { TEXT("Nod"), TEXT("Shake"), TEXT("Happy"), TEXT("Rest"), TEXT("Dismiss") };
+
+	// Normalisiert Ordner- und Dateinamen (klein, Umlaute aufgelöst, nur Buchstaben/Ziffern)
+	FString NormalizeAssetKey(const FString& Raw)
+	{
+		FString S = Raw.ToLower();
+		S.ReplaceInline(TEXT("ä"), TEXT("ae"));
+		S.ReplaceInline(TEXT("ö"), TEXT("oe"));
+		S.ReplaceInline(TEXT("ü"), TEXT("ue"));
+		S.ReplaceInline(TEXT("ß"), TEXT("ss"));
+		FString Clean;
+		Clean.Reserve(S.Len());
+		for (TCHAR Ch : S)
+		{
+			if (FChar::IsAlnum(Ch))
+			{
+				Clean.AppendChar(Ch);
+			}
+		}
+		return Clean;
+	}
+
+	// Suchbegriffe je Figur (passt auf "01_Oma_Resi", "Oma Resi", "Resi", "Bauer", "Sänger Franzi", usw.)
+	const TCHAR* FigureMatchToken(int32 Figure)
+	{
+		switch (Figure)
+		{
+		case Resi:     return TEXT("resi");
+		case Monika:   return TEXT("monika");
+		case Josef:    return TEXT("josef");
+		case Sepp:     return TEXT("sepp");
+		case Gruber:   return TEXT("gruber");
+		case Karl:     return TEXT("karl");
+		case Kevin:    return TEXT("kevin");
+		case Nicole:   return TEXT("nicole");
+		case Mia:      return TEXT("mia");
+		case Tobi:     return TEXT("tobi");
+		case Guest:    return TEXT("fahrgast");
+		case Thief:    return TEXT("fremder");
+		case Franzi:   return TEXT("franzi");
+		case Hanni:    return TEXT("hanni");
+		case Leni:     return TEXT("leni");
+		case Toni:     return TEXT("toni");
+		case Kranz:    return TEXT("rudikranz");
+		case Moser:    return TEXT("moser");
+		case Benedikt: return TEXT("benedikt");
+		case Pichler:  return TEXT("pichler");
+		case Hubert:   return TEXT("hubert");
+		case Ziegler:  return TEXT("ziegler");
+		case Mario:    return TEXT("mario");
+		case Jessi:    return TEXT("jessi");
+		case Amara:    return TEXT("amara");
+		case Walter:   return TEXT("walter");
+		case Gerti:    return TEXT("gerti");
+		case Mehmet:   return TEXT("mehmet");
+		case Sabine:   return TEXT("sabine");
+		case Ferdl:    return TEXT("ferdl");
+		case Lisa:     return TEXT("lisa");
+		case Dominik:  return TEXT("dominik");
+		case Alex:     return TEXT("alex");
+		default:       return TEXT("");
+		}
+	}
+
+	struct FSTBStaticEntry
+	{
+		FString Key;
+		UStaticMesh* Mesh = nullptr;
+	};
+
+	TArray<FSTBStaticEntry> CachedBuildings;
+	TArray<FSTBStaticEntry> CachedVehicles;
+	TArray<FSTBStaticEntry> CachedProps;
+
+	void ScanStaticFolder(const TCHAR* RootPath, TArray<FSTBStaticEntry>& OutEntries, TArray<UObject*>& KeepAlive)
+	{
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPath(FName(RootPath), Assets, true);
+		const FString RootStr(RootPath);
+		for (const FAssetData& Data : Assets)
+		{
+			if (Data.AssetClassPath.GetAssetName() != FName(TEXT("StaticMesh")))
+			{
+				continue;
+			}
+			UStaticMesh* Mesh = Cast<UStaticMesh>(Data.GetAsset());
+			if (!Mesh)
+			{
+				continue;
+			}
+			// Ordnername + Assetname kombinieren, damit sowohl /Game/Gebaeude/Kirche/Meshy_AI.uasset als auch /Game/Gebaeude/Kirche.uasset erkannt wird
+			FString Combined = Data.PackagePath.ToString();
+			if (Combined.StartsWith(RootStr))
+			{
+				Combined = Combined.RightChop(RootStr.Len());
+			}
+			Combined += TEXT("_") + Data.AssetName.ToString();
+			FSTBStaticEntry Entry;
+			Entry.Key = NormalizeAssetKey(Combined);
+			Entry.Mesh = Mesh;
+			OutEntries.Add(Entry);
+			KeepAlive.Add(Mesh);
+		}
+		OutEntries.Sort([](const FSTBStaticEntry& A, const FSTBStaticEntry& B) { return A.Key < B.Key; });
+	}
+
+	UStaticMesh* PickStaticMesh(const TArray<FSTBStaticEntry>& Entries, const TCHAR* Key, int32 VariantIndex)
+	{
+		const FString Needle = NormalizeAssetKey(Key);
+		if (Needle.IsEmpty())
+		{
+			return nullptr;
+		}
+		TArray<UStaticMesh*> Matches;
+		for (const FSTBStaticEntry& Entry : Entries)
+		{
+			if (Entry.Mesh && Entry.Key.Contains(Needle))
+			{
+				Matches.Add(Entry.Mesh);
+			}
+		}
+		if (Matches.Num() == 0)
+		{
+			return nullptr;
+		}
+		const int32 SafeIdx = FMath::Abs(VariantIndex) % Matches.Num();
+		return Matches[SafeIdx];
+	}
 
 	void FindLooks(TArray<FSTBLook>& Looks)
 	{
@@ -102,9 +233,26 @@ namespace
 		}
 	}
 
-	// Eigene Rolle zuerst (Bauer, Polizist ...), sonst reihum Mann... oder Frau...
+	// Erst exakter Figuren-Ordner (alle 33 Bewohner einzeln!), dann Rolle (Bauer, Polizist ...), sonst Mann/Frau
 	const FSTBLook* PickLook(const TArray<FSTBLook>& Looks, int32 Figure)
 	{
+		const FString Token = FigureMatchToken(Figure);
+		const FString NumPrefix = FString::Printf(TEXT("%02d"), Figure + 1);
+		if (!Token.IsEmpty())
+		{
+			for (const FSTBLook& Look : Looks)
+			{
+				if (Look.Meshes.Num() == 0)
+				{
+					continue;
+				}
+				const FString NormFolder = NormalizeAssetKey(Look.Folder);
+				if (NormFolder.Contains(Token) || NormFolder.StartsWith(NumPrefix))
+				{
+					return &Look;
+				}
+			}
+		}
 		const TCHAR* Role = Figure == Sepp ? TEXT("Bauer") : Figure == Toni ? TEXT("Arbeiter") : Figure == Kranz ? TEXT("Chef")
 			: Figure == Hubert ? TEXT("Polizist") : Figure == Kevin ? TEXT("Student") : nullptr;
 		const bool bWoman = VoiceType[Figure] == 81 || Figure == Mia;
@@ -128,36 +276,85 @@ namespace
 		return Fitting.Num() > 0 ? Fitting[Figure % Fitting.Num()] : nullptr;
 	}
 
+	// Falls eine Figur nur ihr 3D-Modell im eigenen Ordner hat, können geteilte Mixamo-Animationen aus /Game/Figuren/Animationen genutzt werden
+	void FillSharedAnimations(TArray<FSTBLook>& Looks)
+	{
+		const FSTBLook* Shared = nullptr;
+		for (const FSTBLook& Look : Looks)
+		{
+			const FString Norm = NormalizeAssetKey(Look.Folder);
+			if (Norm == TEXT("animationen") || Norm == TEXT("animations") || Norm == TEXT("shared"))
+			{
+				Shared = &Look;
+				break;
+			}
+		}
+		if (!Shared)
+		{
+			return;
+		}
+		for (FSTBLook& Look : Looks)
+		{
+			if (&Look == Shared)
+			{
+				continue;
+			}
+			if (!Look.Idle) { Look.Idle = Shared->Idle; Look.IdleName = Shared->IdleName; }
+			if (!Look.Walk) { Look.Walk = Shared->Walk; }
+			if (!Look.Wave) { Look.Wave = Shared->Wave; }
+			if (!Look.Angry) { Look.Angry = Shared->Angry; }
+			for (int32 g = 0; g < 5; ++g)
+			{
+				if (!Look.Gestures[g]) { Look.Gestures[g] = Shared->Gestures[g]; }
+			}
+		}
+	}
+
 	TArray<FSTBLook> CachedLooks;
 	TWeakObjectPtr<ASTBGameMode> ScannedFor;
+
+	void EnsureAssetCaches(ASTBGameMode* Owner, TArray<UObject*>& KeepAlive)
+	{
+		if (ScannedFor.Get() == Owner)
+		{
+			return;
+		}
+		ScannedFor = Owner;
+		CachedLooks.Reset();
+		CachedBuildings.Reset();
+		CachedVehicles.Reset();
+		CachedProps.Reset();
+		KeepAlive.Reset();
+
+		FindLooks(CachedLooks);
+		FillSharedAnimations(CachedLooks);
+		for (const FSTBLook& Found : CachedLooks)
+		{
+			for (USkeletalMesh* Mesh : Found.Meshes)
+			{
+				KeepAlive.Add(Mesh);
+			}
+			KeepAlive.Add(Found.Idle);
+			KeepAlive.Add(Found.Walk);
+			KeepAlive.Add(Found.Wave);
+			KeepAlive.Add(Found.Angry);
+			for (int32 g = 0; g < 5; ++g)
+			{
+				KeepAlive.Add(Found.Gestures[g]);
+			}
+		}
+		ScanStaticFolder(TEXT("/Game/Gebaeude"), CachedBuildings, KeepAlive);
+		ScanStaticFolder(TEXT("/Game/Fahrzeuge"), CachedVehicles, KeepAlive);
+		ScanStaticFolder(TEXT("/Game/Deko"), CachedProps, KeepAlive);
+		UE_LOG(LogTemp, Display, TEXT("STB: Modelle gescannt -> Figuren=%d, Gebaeude=%d, Fahrzeuge=%d, Deko=%d"),
+			CachedLooks.Num(), CachedBuildings.Num(), CachedVehicles.Num(), CachedProps.Num());
+	}
 }
 
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
 bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
 {
-	// Pro Spielstart neu suchen; LookAssets hält die gefundenen Modelle im Speicher
-	if (ScannedFor.Get() != this)
-	{
-		ScannedFor = this;
-		CachedLooks.Reset();
-		FindLooks(CachedLooks);
-		LookAssets.Reset();
-		for (const FSTBLook& Found : CachedLooks)
-		{
-			for (USkeletalMesh* Mesh : Found.Meshes)
-			{
-				LookAssets.Add(Mesh);
-			}
-			LookAssets.Add(Found.Idle);
-			LookAssets.Add(Found.Walk);
-			LookAssets.Add(Found.Wave);
-			LookAssets.Add(Found.Angry);
-			for (int32 g = 0; g < 5; ++g)
-			{
-				LookAssets.Add(Found.Gestures[g]);
-			}
-		}
-	}
+	EnsureAssetCaches(this, LookAssets);
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
 	if (!Look)
 	{
@@ -219,28 +416,7 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 // Setzt ein vorhandenes 3D-Figurenmodell (z. B. Bauer Sepp) in ein Verkehrsfahrzeug.
 bool ASTBGameMode::SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight)
 {
-	if (ScannedFor.Get() != this)
-	{
-		ScannedFor = this;
-		CachedLooks.Reset();
-		FindLooks(CachedLooks);
-		LookAssets.Reset();
-		for (const FSTBLook& Found : CachedLooks)
-		{
-			for (USkeletalMesh* Mesh : Found.Meshes)
-			{
-				LookAssets.Add(Mesh);
-			}
-			LookAssets.Add(Found.Idle);
-			LookAssets.Add(Found.Walk);
-			LookAssets.Add(Found.Wave);
-			LookAssets.Add(Found.Angry);
-			for (int32 g = 0; g < 5; ++g)
-			{
-				LookAssets.Add(Found.Gestures[g]);
-			}
-		}
-	}
+	EnsureAssetCaches(this, LookAssets);
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
 	if (!Look)
 	{
@@ -335,4 +511,129 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	Puppet.Base = Base;
 	Puppet.Yaw = Yaw;
 	Puppet.Motion = Motion;
+}
+
+// Stellt ein 3D-Gebäude aus /Game/Gebaeude/ passgenau auf seinen Bauplatz (automatisch skaliert & auf Boden gesetzt).
+bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision)
+{
+	EnsureAssetCaches(this, LookAssets);
+	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float SizeX = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.X * 2.0));
+	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
+	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+
+	// Meshy-Gebäude schauen nach +Y; wir richten die breitere Seite sauber entlang der Fassade (Width) aus
+	float ExtraYaw = -90.f;
+	float FootprintDepth = SizeY;
+	float FootprintWidth = SizeX;
+	if ((TargetWidth > TargetDepth * 1.15f && SizeY > SizeX * 1.15f) || (TargetDepth > TargetWidth * 1.15f && SizeX > SizeY * 1.15f))
+	{
+		ExtraYaw = 0.f;
+		FootprintDepth = SizeX;
+		FootprintWidth = SizeY;
+	}
+
+	const float ScaleD = TargetDepth / FootprintDepth;
+	const float ScaleW = TargetWidth / FootprintWidth;
+	const float ScaleH = TargetHeight / SizeZ;
+	const float UniformScale = FMath::Min(FMath::Min(ScaleD, ScaleW), ScaleH * 1.35f);
+	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+
+	const FRotator WorldRot(0.f, Yaw + ExtraYaw, 0.f);
+	const FVector CenterOffset = WorldRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale);
+	const FVector SpawnLoc = Base + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
+
+	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
+	if (!Actor)
+	{
+		return false;
+	}
+	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetCollisionEnabled(bWithCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	Actor->SetActorScale3D(FVector(UniformScale));
+	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Gebaeude [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
+	return true;
+}
+
+// Stellt ein 3D-Fahrzeug aus /Game/Fahrzeuge/ als Verkehrsfahrzeug auf (längste Achse automatisch in Fahrtrichtung +X).
+bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex)
+{
+	EnsureAssetCaches(this, LookAssets);
+	UStaticMesh* Mesh = PickStaticMesh(CachedVehicles, Key, VariantIndex);
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float SizeX = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.X * 2.0));
+	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
+	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+
+	const bool bLongIsY = SizeY > SizeX * 1.05f;
+	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float LongAxis = bLongIsY ? SizeY : SizeX;
+	const float ShortAxis = bLongIsY ? SizeX : SizeY;
+
+	const float ScaleL = TargetLength / LongAxis;
+	const float ScaleW = TargetWidth / ShortAxis;
+	const float ScaleH = TargetHeight / SizeZ;
+	const float UniformScale = FMath::Min(ScaleL, FMath::Min(ScaleW * 1.15f, ScaleH * 1.25f));
+	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+
+	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(FVector(0.f, 0.f, -3000.f), FRotator(0.f, YawOffset, 0.f));
+	if (!Actor)
+	{
+		return false;
+	}
+	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Actor->SetActorScale3D(FVector(UniformScale));
+
+	const FRotator LocalRot(0.f, YawOffset, 0.f);
+	const FVector LocalOff = LocalRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale) + FVector(0.f, 0.f, -MinZ * UniformScale);
+	OutParts.Add(Actor);
+	OutOffsets.Add(LocalOff);
+	OutYawOffsets.Add(YawOffset);
+	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Fahrzeug [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
+	return true;
+}
+
+// Stellt 3D-Deko aus /Game/Deko/ auf (Bäume, Bänke, Sonnenschirme, Laternen aus Fab oder Meshy).
+bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
+{
+	EnsureAssetCaches(this, LookAssets);
+	UStaticMesh* Mesh = PickStaticMesh(CachedProps, Key, VariantIndex);
+	if (!Mesh)
+	{
+		return false;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+	const float UniformScale = TargetHeight / SizeZ;
+	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+
+	const FRotator WorldRot(0.f, Yaw, 0.f);
+	const FVector CenterOffset = WorldRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale);
+	const FVector SpawnLoc = Base + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
+
+	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
+	if (!Actor)
+	{
+		return false;
+	}
+	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Actor->SetActorScale3D(FVector(UniformScale));
+	return true;
 }

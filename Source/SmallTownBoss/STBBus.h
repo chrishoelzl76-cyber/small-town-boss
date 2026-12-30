@@ -141,6 +141,18 @@ private:
 	TArray<UStaticMeshComponent*> OutsideParts;
 
 	UPROPERTY()
+	TArray<UStaticMeshComponent*> BlockExteriorExtras;
+
+	UPROPERTY()
+	UStaticMeshComponent* CustomBodyMesh = nullptr;
+
+	UPROPERTY()
+	UStaticMesh* StandardBusMesh = nullptr;
+
+	UPROPERTY()
+	UStaticMesh* ModernBusMesh = nullptr;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> CockpitParts;
 
 	UPROPERTY()
@@ -261,5 +273,6 @@ private:
 	bool bIsNight = false;
 
 	UStaticMeshComponent* AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape);
+	void RefreshCustomBodyMesh();
 	void ApplyView();
 };

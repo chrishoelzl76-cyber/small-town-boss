@@ -9,10 +9,12 @@
 #include "STBShapes.h"
 #include "STBWalker.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Engine/SkyLight.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMeshActor.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
@@ -1204,13 +1206,17 @@ void ASTBGameMode::BuildStreetLife()
 	const FLinearColor TimberWood(0.34f, 0.18f, 0.06f);
 	const FLinearColor DoorWood(0.14f, 0.06f, 0.02f);
 
-	// Jedes Geschäft als individuelles 3D-Gebäude mit echtem Satteldach, Markise, Schild & Spezialdetails!
+	// Jedes Geschäft als individuelles 3D-Gebäude (zuerst echtes 3D-Modell aus /Game/Gebaeude/<Name>, sonst prozedural!)
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Places)); ++i)
 	{
 		const FTownPlace& Place = Places[i];
 		const FVector Base(Place.CX, Place.CY, 0.f);
 		const FRotator Rot(0.f, Place.FaceYaw, 0.f);
 		const float H = (i == 3) ? 640.f : (i == 1 || i == 2 || i == 5) ? 540.f : (i == 7 || i == 9) ? 450.f : 490.f;
+		const float FrontX = Place.Depth * 0.5f;
+
+		if (!SpawnTownMesh(Place.Sign, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true))
+		{
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
 		{
 			const FQuat WQ = Rot.Quaternion() * LocalRot.Quaternion();
@@ -1263,7 +1269,6 @@ void ASTBGameMode::BuildStreetLife()
 		}
 
 		// Eingangstür, Schaufenster, schräge Markise & farbiges Firmenschild an der Vorderseite (+X lokal)
-		const float FrontX = Place.Depth * 0.5f;
 		Put(FVector(FrontX + 8.f, 0.f, 110.f), FVector(16.f, 140.f, 220.f), DoorWood);
 		for (const float SY : { -Place.Width * 0.30f, Place.Width * 0.30f })
 		{
@@ -1373,6 +1378,7 @@ void ASTBGameMode::BuildStreetLife()
 				Put(FVector(FrontX + 220.f, CarY, 82.f), FVector(116.f, 155.f, 38.f), ShowCol);
 			}
 		}
+		}
 
 		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt 100+ cm frei!)
 		const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Place.FaceYaw))) > 0.5f;
@@ -1406,16 +1412,19 @@ void ASTBGameMode::BuildStreetLife()
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
-	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit echtem Satteldach & Holzbalkon
+	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus (zuerst /Game/Gebaeude/Elternhaus, sonst prozedural)
 	const FVector HomeBase(1100.f, 1450.f, 0.f);
-	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 34.f), FVector(740.f, 760.f, 68.f), PlinthCol, false);
-	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 230.f), FVector(700.f, 720.f, 460.f), FLinearColor(0.86f, 0.78f, 0.56f));
-	STBShapes::BoxRot(World, HomeBase + FVector(0.f, -210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, 30.f), RoofRed, false);
-	STBShapes::BoxRot(World, HomeBase + FVector(0.f,  210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, -30.f), RoofRed, false);
-	STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 670.f), FVector(860.f, 36.f, 30.f), RoofRed, false);
-	STBShapes::Box(World, HomeBase + FVector(0.f, -366.f, 110.f), FVector(135.f, 16.f, 220.f), DoorWood, false);
-	STBShapes::Box(World, HomeBase + FVector(0.f, -412.f, 330.f), FVector(460.f, 95.f, 16.f), TimberWood, false);
-	STBShapes::Box(World, HomeBase + FVector(0.f, -456.f, 370.f), FVector(460.f, 14.f, 72.f), TimberWood, false);
+	if (!SpawnTownMesh(TEXT("Elternhaus"), HomeBase, -90.f, 740.f, 760.f, 700.f, 0, true))
+	{
+		STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 34.f), FVector(740.f, 760.f, 68.f), PlinthCol, false);
+		STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 230.f), FVector(700.f, 720.f, 460.f), FLinearColor(0.86f, 0.78f, 0.56f));
+		STBShapes::BoxRot(World, HomeBase + FVector(0.f, -210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, 30.f), RoofRed, false);
+		STBShapes::BoxRot(World, HomeBase + FVector(0.f,  210.f, 555.f), FVector(840.f, 490.f, 28.f), FRotator(0.f, 0.f, -30.f), RoofRed, false);
+		STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 670.f), FVector(860.f, 36.f, 30.f), RoofRed, false);
+		STBShapes::Box(World, HomeBase + FVector(0.f, -366.f, 110.f), FVector(135.f, 16.f, 220.f), DoorWood, false);
+		STBShapes::Box(World, HomeBase + FVector(0.f, -412.f, 330.f), FVector(460.f, 95.f, 16.f), TimberWood, false);
+		STBShapes::Box(World, HomeBase + FVector(0.f, -456.f, 370.f), FVector(460.f, 14.f, 72.f), TimberWood, false);
+	}
 	SpawnLabel(World, HomeBase + FVector(0.f, -378.f, 265.f), -90.f, TEXT("DAHEIM"), 72.f);
 	Solids.Add(FSTBRect{ 720.f, 1060.f, 1480.f, 1840.f });
 	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Busdepot-Halle
@@ -1954,8 +1963,17 @@ void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 	{
 		if (ADirectionalLight* Light = Lights[i].Get())
 		{
-			Light->GetLightComponent()->SetIntensity(i == 0 ? (bNight ? 0.6f : 10.f) : (bNight ? 0.25f : 2.f));
-			Light->GetLightComponent()->SetLightColor(bNight ? FLinearColor(0.35f, 0.45f, 1.0f) : FLinearColor::White);
+			Light->GetLightComponent()->SetIntensity(i == 0 ? (bNight ? 0.55f : 3.6f) : (bNight ? 0.14f : 0.35f));
+			const FLinearColor DayCol = i == 0 ? FLinearColor(1.0f, 0.92f, 0.80f) : FLinearColor(0.68f, 0.82f, 1.0f);
+			Light->GetLightComponent()->SetLightColor(bNight ? FLinearColor(0.35f, 0.48f, 1.0f) : DayCol);
+		}
+	}
+	if (AExponentialHeightFog* Fog = FogRef.Get())
+	{
+		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		{
+			FogComp->SetFogInscatteringColor(bNight ? FLinearColor(0.05f, 0.08f, 0.18f) : FLinearColor(0.56f, 0.72f, 0.92f));
+			FogComp->SetFogDensity(bNight ? 0.0032f : 0.0022f);
 		}
 	}
 	for (const TWeakObjectPtr<AActor>& Bulb : StreetLampBulbs)
