@@ -11,6 +11,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Modules/ModuleManager.h"
 
 using namespace STBLines;
@@ -558,6 +559,17 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	Comp->SetStaticMesh(Mesh);
 	Comp->SetCollisionEnabled(bWithCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	Actor->SetActorScale3D(FVector(UniformScale));
+	// Dynamische Material-Instanz für Glas-Spiegelung, warmes Abend-Fensterlicht & Regen-Glanz
+	const int32 NumMats = Comp->GetNumMaterials();
+	for (int32 m = 0; m < NumMats; ++m)
+	{
+		if (UMaterialInstanceDynamic* Mid = Comp->CreateAndSetMaterialInstanceDynamic(m))
+		{
+			Mid->SetScalarParameterValue(TEXT("NightGlow"), CurrentNightFactor);
+			Mid->SetScalarParameterValue(TEXT("Wetness"), (DailyWeather == 2) ? 1.f : 0.f);
+			BuildingWindowMIDs.Add(Mid);
+		}
+	}
 	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Gebaeude [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
 	return true;
 }
