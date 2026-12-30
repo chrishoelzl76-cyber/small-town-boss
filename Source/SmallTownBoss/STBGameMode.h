@@ -480,6 +480,12 @@ private:
 	TArray<UObject*> LookAssets; // gefundene Figurenmodelle, damit Unreal sie nicht wegräumt
 	TWeakObjectPtr<class ASkyLight> SkyLightRef;
 	TWeakObjectPtr<AExponentialHeightFog> FogRef;
+	TArray<TWeakObjectPtr<class UPointLightComponent>> TownLampLights;
+	TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> BuildingWindowMIDs;
+	float WorldClockHours = 10.5f;
+	float CurrentNightFactor = 0.f;
+	float LastSkyRecaptureHour = -10.f;
+	int32 DailyWeather = 0; // 0 Sonnig, 1 Alpen-Morgennebel, 2 Regen, 3 Schneefall
 	bool bNight = false;
 	bool bFahrerin = false;
 	int32 Station = 0;             // 0 Radio aus
@@ -793,6 +799,9 @@ private:
 	bool IsFestDay() const;
 	void RefreshWorld();
 	void WorldMorning();
+	void RollDailyWeather();
+	const TCHAR* WeatherName() const;
+	void UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 	bool UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here);
 	bool UpdatePolice(APlayerController* PC, ASTBWalker* Walker, const FVector& Here);
 	void GoToJail(APlayerController* PC, ASTBWalker* Walker);

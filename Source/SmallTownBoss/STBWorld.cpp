@@ -195,9 +195,53 @@ void ASTBGameMode::RefreshWorld()
 	}
 }
 
-// Was am Morgen dazukommt: Jahreszeit, Fest und Steuer
+const TCHAR* ASTBGameMode::WeatherName() const
+{
+	switch (DailyWeather)
+	{
+	case 1: return TEXT("Alpen-Morgennebel");
+	case 2: return TEXT("Regenwetter");
+	case 3: return TEXT("Schneefall");
+	default: return TEXT("Sonnenschein");
+	}
+}
+
+void ASTBGameMode::RollDailyWeather()
+{
+	const int32 Now = Season();
+	const int32 Roll = FMath::RandRange(0, 99);
+	if (DayEvent == 2)
+	{
+		DailyWeather = 2; // Regen-Ereignis
+	}
+	else if (DayEvent == 4)
+	{
+		DailyWeather = 3; // Winter-Glatteis / Schnee
+	}
+	else if (Now == 2) // Winter
+	{
+		DailyWeather = Roll < 55 ? 3 : Roll < 80 ? 1 : 0;
+	}
+	else if (Now == 1) // Herbst
+	{
+		DailyWeather = Roll < 35 ? 1 : Roll < 65 ? 2 : 0;
+	}
+	else if (Now == 3) // Frühling
+	{
+		DailyWeather = Roll < 55 ? 0 : Roll < 80 ? 2 : 1;
+	}
+	else // Sommer
+	{
+		DailyWeather = Roll < 68 ? 0 : Roll < 85 ? 1 : 2;
+	}
+	WorldClockHours = 8.0f;
+}
+
+// Was am Morgen dazukommt: Jahreszeit, tägliches Wetter, Fest und Steuer
 void ASTBGameMode::WorldMorning()
 {
+	RollDailyWeather();
+	Mail += FString::Printf(TEXT("\nWetter in Bad Radau (%s): %s."), SeasonNames[Season()], WeatherName());
 	if (Day > 1 && (Day - 1) % 12 == 0)
 	{
 		Mail += FString::Printf(TEXT("\n\nAb heute ist %s."), SeasonNames[Season()]);

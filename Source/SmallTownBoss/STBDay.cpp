@@ -1959,6 +1959,9 @@ void ASTBGameMode::ResetBus(ASTBBus* Bus)
 void ASTBGameMode::SetNightTime(bool bNewNight, ASTBBus* Bus)
 {
 	bNight = bNewNight;
+	WorldClockHours = bNewNight ? 22.0f : 10.5f;
+	CurrentNightFactor = bNewNight ? 1.0f : 0.0f;
+	LastSkyRecaptureHour = -10.f;
 	for (int32 i = 0; i < Lights.Num(); ++i)
 	{
 		if (ADirectionalLight* Light = Lights[i].Get())

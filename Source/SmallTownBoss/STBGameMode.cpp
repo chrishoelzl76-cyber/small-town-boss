@@ -8,15 +8,18 @@
 #include "STBShapes.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Components/VolumetricCloudComponent.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/TextRenderActor.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Misc/ConfigCacheIni.h"
@@ -162,9 +165,9 @@ void ASTBGameMode::SpawnLight()
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	SkyLightRef = Sky;
-	Sky->GetLightComponent()->SetIntensity(0.95f);
+	Sky->GetLightComponent()->SetIntensity(1.15f);
 	Sky->GetLightComponent()->bLowerHemisphereIsBlack = false;
-	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.28f, 0.26f, 0.22f);
+	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.32f, 0.30f, 0.26f);
 	Sky->GetLightComponent()->bRealTimeCapture = false;
 	Sky->GetLightComponent()->MarkRenderStateDirty();
 	Sky->GetLightComponent()->RecaptureSky();
@@ -943,27 +946,30 @@ void ASTBGameMode::BuildTown()
 		}
 	}
 
-	// ------------------------------------------------------------------ 10. HOCHALPINES BERGPANORAMA (RIESIGE SCHNEEGIPFEL BIS 240 m HOCH!)
-	const FLinearColor HillGreen(0.08f, 0.22f, 0.06f);
-	const FLinearColor RockGrey(0.35f, 0.34f, 0.33f);
-	const FLinearColor SnowCap(0.93f, 0.95f, 0.98f);
-	struct FSTBPeak { float X; float Y; float Base; float Height; };
-	const FSTBPeak Peaks[] = {
-		{ -3400.f, 47500.f, 19500.f, 13500.f },
-		{  7200.f, 49500.f, 23000.f, 17800.f },
-		{ 19200.f, 51500.f, 26000.f, 22400.f },
-		{ 32400.f, 52000.f, 25500.f, 21800.f },
-		{ 47500.f, 50500.f, 26500.f, 24000.f },
-		{ 54500.f, 36500.f, 24000.f, 20500.f },
-		{ 54800.f, 23500.f, 22500.f, 18200.f },
-		{ 51200.f, 10200.f, 20500.f, 15200.f },
-		{ 46500.f,  -800.f, 17800.f, 11800.f },
+	// ------------------------------------------------------------------ 10. SANFTE ALPEN-GEBIRGSKETTEN IM TAL-HORIZONT (KEINE SPITZEN WEISSEN KEGEL MEHR!)
+	const FLinearColor AlpMeadow(0.11f, 0.24f, 0.10f);
+	const FLinearColor AlpForest(0.08f, 0.18f, 0.09f);
+	const FLinearColor AlpSlate(0.26f, 0.31f, 0.37f);
+	const FLinearColor AlpMistRidge(0.42f, 0.48f, 0.56f);
+	struct FSTBRidge { float X; float Y; float SX; float SY; float SZ; int32 Kind; };
+	const FSTBRidge Ridges[] = {
+		// Vordere sanfte grüne Voralpen-Rücken weit draußen hinter See & Stadt
+		{ -9500.f, 54000.f, 34000.f, 22000.f,  7800.f, 0 },
+		{ 14000.f, 56500.f, 40000.f, 24000.f,  9200.f, 1 },
+		{ 39000.f, 56000.f, 38000.f, 24000.f, 10500.f, 0 },
+		{ 58500.f, 36000.f, 26000.f, 36000.f,  9800.f, 1 },
+		{ 57500.f, 10000.f, 24000.f, 32000.f,  8400.f, 0 },
+		// Hintere hohe bläulich-graue Alpen-Gipfelketten im weichen Taldunst
+		{ -4000.f, 70000.f, 44000.f, 26000.f, 15200.f, 2 },
+		{ 22000.f, 74000.f, 48000.f, 28000.f, 18500.f, 3 },
+		{ 49000.f, 71000.f, 46000.f, 28000.f, 19600.f, 2 },
+		{ 72000.f, 44000.f, 30000.f, 44000.f, 17400.f, 3 },
+		{ 71000.f, 14000.f, 28000.f, 40000.f, 15000.f, 2 },
 	};
-	for (const FSTBPeak& Pk : Peaks)
+	for (const FSTBRidge& Rg : Ridges)
 	{
-		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.28f), FVector(Pk.Base, Pk.Base, Pk.Height * 0.56f), HillGreen, false);
-		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.56f), FVector(Pk.Base * 0.68f, Pk.Base * 0.68f, Pk.Height * 0.58f), RockGrey, false);
-		STBShapes::Cone(World, FVector(Pk.X, Pk.Y, Pk.Height * 0.80f), FVector(Pk.Base * 0.34f, Pk.Base * 0.34f, Pk.Height * 0.36f), SnowCap, false);
+		const FLinearColor Col = Rg.Kind == 0 ? AlpMeadow : Rg.Kind == 1 ? AlpForest : Rg.Kind == 2 ? AlpSlate : AlpMistRidge;
+		STBShapes::Sphere(World, FVector(Rg.X, Rg.Y, Rg.SZ * 0.12f), FVector(Rg.SX, Rg.SY, Rg.SZ * 1.15f), Col, false);
 	}
 
 	// ------------------------------------------------------------------ 11. BUSHALTESTELLEN (INKL. AUSSICHT BERGPASS OBEN AUF DER SERPENTINE!) & STRASSENLATERNEN
@@ -1002,14 +1008,30 @@ void ASTBGameMode::BuildTown()
 			StreetLampBulbs.Add(STBShapes::Sphere(World, Base + FVector(0.f, 0.f, 430.f), FVector(46.f, 46.f, 34.f), BulbOff, false));
 		}
 	}
-	// Altstadt-Laternen auf dem großen Dorfplatz
+	// Altstadt-Laternen auf dem großen Dorfplatz (mit echtem warmen Abend-Lichtkegel ohne Schatten-Last!)
 	for (const FVector& PLamp : {
 		FVector(6850.f, 3250.f, 0.f), FVector(10350.f, 3250.f, 0.f),
 		FVector(6850.f, 6550.f, 0.f), FVector(10350.f, 6550.f, 0.f),
-		FVector(8975.f, 7750.f, 0.f), FVector(5900.f, 1750.f, 0.f) })
+		FVector(8975.f, 7750.f, 0.f), FVector(5900.f, 1750.f, 0.f),
+		FVector(8600.f, 4950.f, 0.f), FVector(10850.f, 1550.f, 0.f) })
 	{
 		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 195.f), FVector(16.f, 16.f, 390.f), PoleColor, false);
-		StreetLampBulbs.Add(STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(44.f, 44.f, 36.f), BulbOff, false));
+		AActor* BulbActor = STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(44.f, 44.f, 36.f), BulbOff, false);
+		StreetLampBulbs.Add(BulbActor);
+		if (BulbActor)
+		{
+			if (UPointLightComponent* LampLight = NewObject<UPointLightComponent>(BulbActor))
+			{
+				LampLight->SetupAttachment(BulbActor->GetRootComponent());
+				LampLight->SetRelativeLocation(FVector(0.f, 0.f, -25.f));
+				LampLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.38f));
+				LampLight->SetAttenuationRadius(2400.f);
+				LampLight->SetIntensity(0.f);
+				LampLight->SetCastShadows(false);
+				LampLight->RegisterComponent();
+				TownLampLights.Add(LampLight);
+			}
+		}
 	}
 }
 
@@ -1672,11 +1694,152 @@ void ASTBGameMode::GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, 
 	}
 }
 
-// ------------------------------------------------------------------ Sichtbares Wetter (Regen & Schnee)
+// ------------------------------------------------------------------ Fließender Tag-Nacht-Zyklus, warmes Fenster-Abendlicht & Wetter
+
+void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
+{
+	// Schnell-Testtasten im Spiel: F7 spult +2 Stunden vor, F8 wechselt das Wetter sofort!
+	if (PC && !IsMenu())
+	{
+		if (PC->WasInputKeyJustPressed(EKeys::F7))
+		{
+			WorldClockHours = FMath::Fmod(WorldClockHours + 2.0f, 24.0f);
+			const int32 H = FMath::FloorToInt(WorldClockHours);
+			const int32 M = FMath::FloorToInt((WorldClockHours - H) * 60.f);
+			Tell(FString::Printf(TEXT("Uhrzeit: %02d:%02d Uhr  (F7: +2 Std. | F8: Wetter)"), H, M), FColor::Cyan);
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::F8))
+		{
+			DailyWeather = (DailyWeather + 1) % 4;
+			Tell(FString::Printf(TEXT("Wetter gewechselt: %s  (F8 zum Wechseln)"), WeatherName()), FColor::Cyan);
+		}
+	}
+
+	// Sanfter Zeitfluss während des Spielens (~1 Spielstunde in 45 Sekunden)
+	if (!IsMenu())
+	{
+		WorldClockHours = FMath::Fmod(WorldClockHours + DeltaSeconds / 45.f, 24.f);
+	}
+
+	// Sonnenhöhe & Richtung (06:00 Aufgang im Osten -> 13:00 Höchststand -> 20:00 Untergang im Westen)
+	const float DayPhase = FMath::Clamp((WorldClockHours - 6.0f) / 14.0f, 0.f, 1.f);
+	const float SunArc = FMath::Sin(DayPhase * PI);
+	const bool bSunUp = (WorldClockHours >= 5.75f && WorldClockHours <= 20.25f);
+	const float SunPitch = bSunUp ? FMath::Lerp(-6.f, -56.f, SunArc) : -38.f;
+	const float SunYaw = bSunUp ? FMath::Lerp(-70.f, 125.f, DayPhase) : 40.f;
+
+	// Sanfter Nacht-Faktor (0 = voller Tag, 1 = tiefe Nacht; fließender Übergang bei Dämmerung 18:15..20:30 und 05:30..07:15)
+	float TargetNight = 0.f;
+	if (WorldClockHours >= 20.5f || WorldClockHours < 5.5f)
+	{
+		TargetNight = 1.f;
+	}
+	else if (WorldClockHours >= 18.0f)
+	{
+		TargetNight = FMath::SmoothStep(18.0f, 20.5f, WorldClockHours);
+	}
+	else if (WorldClockHours < 7.5f)
+	{
+		TargetNight = 1.f - FMath::SmoothStep(5.5f, 7.5f, WorldClockHours);
+	}
+	CurrentNightFactor = FMath::FInterpTo(CurrentNightFactor, TargetNight, DeltaSeconds, 3.0f);
+
+	// Goldene Stunde (Morgen & Sonnenuntergang)
+	const float GoldenHour = bSunUp ? FMath::Clamp(1.f - FMath::Abs(SunArc - 0.25f) * 2.6f, 0.f, 1.f) * (1.f - CurrentNightFactor * 0.7f) : 0.f;
+	const float WeatherDim = (DailyWeather == 2) ? 0.58f : (DailyWeather == 1) ? 0.78f : (DailyWeather == 3) ? 0.72f : 1.0f;
+
+	// Sonnenfarbe & Intensität
+	const FLinearColor NoonCol(1.0f, 0.94f, 0.84f);
+	const FLinearColor SunsetCol(1.0f, 0.58f, 0.28f);
+	const FLinearColor MoonCol(0.32f, 0.46f, 0.95f);
+	FLinearColor SunCol = FMath::Lerp(NoonCol, SunsetCol, GoldenHour);
+	SunCol = FMath::Lerp(SunCol, MoonCol, CurrentNightFactor);
+
+	const float DayIntensity = FMath::Lerp(2.1f, 3.8f, SunArc) * WeatherDim;
+	const float SunIntensity = FMath::Lerp(DayIntensity, 0.52f, CurrentNightFactor);
+
+	if (Lights.Num() > 0 && Lights[0].IsValid())
+	{
+		ADirectionalLight* Sun = Lights[0].Get();
+		Sun->SetActorRotation(FRotator(SunPitch, SunYaw, 0.f));
+		Sun->GetLightComponent()->SetIntensity(SunIntensity);
+		Sun->GetLightComponent()->SetLightColor(SunCol);
+	}
+	if (Lights.Num() > 1 && Lights[1].IsValid())
+	{
+		ADirectionalLight* Fill = Lights[1].Get();
+		Fill->GetLightComponent()->SetIntensity(FMath::Lerp(0.38f * WeatherDim, 0.14f, CurrentNightFactor));
+		Fill->GetLightComponent()->SetLightColor(FMath::Lerp(FLinearColor(0.68f, 0.82f, 1.0f), FLinearColor(0.24f, 0.36f, 0.75f), CurrentNightFactor));
+	}
+
+	if (ASkyLight* Sky = SkyLightRef.Get())
+	{
+		Sky->GetLightComponent()->SetIntensity(FMath::Lerp(1.18f * WeatherDim, 0.42f, CurrentNightFactor));
+		if (FMath::Abs(WorldClockHours - LastSkyRecaptureHour) > 0.75f)
+		{
+			LastSkyRecaptureHour = WorldClockHours;
+			Sky->GetLightComponent()->RecaptureSky();
+		}
+	}
+
+	// Alpen-Nebel & Wetter-Atmosphäre
+	if (AExponentialHeightFog* Fog = FogRef.Get())
+	{
+		if (UExponentialHeightFogComponent* FogComp = Fog->GetComponent())
+		{
+			const float BaseFog = (DailyWeather == 1) ? 0.0085f : (DailyWeather == 2) ? 0.0048f : (DailyWeather == 3) ? 0.0055f : 0.0018f;
+			FogComp->SetFogDensity(BaseFog + CurrentNightFactor * 0.0012f);
+			FogComp->SetStartDistance((DailyWeather == 1) ? 1400.f : (DailyWeather == 2 || DailyWeather == 3) ? 2800.f : 6500.f);
+			FLinearColor FogCol = (DailyWeather == 2) ? FLinearColor(0.36f, 0.42f, 0.50f)
+				: (DailyWeather == 3) ? FLinearColor(0.76f, 0.80f, 0.88f)
+				: (DailyWeather == 1) ? FLinearColor(0.72f, 0.78f, 0.84f)
+				: FMath::Lerp(FLinearColor(0.56f, 0.72f, 0.92f), FLinearColor(0.92f, 0.62f, 0.42f), GoldenHour * 0.75f);
+			FogCol = FMath::Lerp(FogCol, FLinearColor(0.04f, 0.07f, 0.16f), CurrentNightFactor);
+			FogComp->SetFogInscatteringColor(FogCol);
+		}
+	}
+
+	// Straßenlaternen & Busscheinwerfer abends automatisch einschalten
+	const bool bLightsOn = CurrentNightFactor > 0.35f;
+	if (bLightsOn != bNight)
+	{
+		bNight = bLightsOn;
+		for (const TWeakObjectPtr<AActor>& Bulb : StreetLampBulbs)
+		{
+			if (AStaticMeshActor* LampActor = Cast<AStaticMeshActor>(Bulb.Get()))
+			{
+				STBShapes::Paint(LampActor->GetStaticMeshComponent(), bNight ? FLinearColor(1.0f, 0.85f, 0.32f) : FLinearColor(0.45f, 0.45f, 0.42f));
+			}
+		}
+		if (Bus)
+		{
+			Bus->SetNight(bNight);
+		}
+	}
+	const float LampPower = FMath::Clamp((CurrentNightFactor - 0.25f) / 0.55f, 0.f, 1.f);
+	for (const TWeakObjectPtr<UPointLightComponent>& Lamp : TownLampLights)
+	{
+		if (Lamp.IsValid())
+		{
+			Lamp->SetIntensity(LampPower * 38000.f);
+		}
+	}
+
+	// Warmes Abend-Fensterlicht + Regen-Glanz auf allen 3D-Gebäuden aktualisieren!
+	const float WetVal = (DailyWeather == 2) ? 1.f : 0.f;
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& MidPtr : BuildingWindowMIDs)
+	{
+		if (UMaterialInstanceDynamic* Mid = MidPtr.Get())
+		{
+			Mid->SetScalarParameterValue(TEXT("NightGlow"), LampPower);
+			Mid->SetScalarParameterValue(TEXT("Wetness"), WetVal);
+		}
+	}
+}
 
 void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 {
-	const int32 DesiredKind = (Season() == 2 || DayEvent == 4) ? 2 : (DayEvent == 2) ? 1 : 0;
+	const int32 DesiredKind = (DailyWeather == 3 || Season() == 2 || DayEvent == 4) ? 2 : (DailyWeather == 2 || DayEvent == 2) ? 1 : 0;
 	UWorld* World = GetWorld();
 	if (!World)
 	{
@@ -1695,11 +1858,11 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 		if (ActiveWeatherKind != 0)
 		{
 			const bool bSnow = (ActiveWeatherKind == 2);
-			const FVector Size = bSnow ? FVector(9.f, 9.f, 9.f) : FVector(3.f, 3.f, 38.f);
-			const FLinearColor Col = bSnow ? FLinearColor(0.92f, 0.95f, 1.0f) : FLinearColor(0.45f, 0.65f, 0.95f);
-			for (int32 i = 0; i < 40; ++i)
+			const FVector Size = bSnow ? FVector(10.f, 10.f, 10.f) : FVector(3.f, 3.f, 44.f);
+			const FLinearColor Col = bSnow ? FLinearColor(0.95f, 0.97f, 1.0f) : FLinearColor(0.55f, 0.72f, 0.96f);
+			for (int32 i = 0; i < 85; ++i)
 			{
-				WeatherOffsets.Add(FVector(FMath::FRandRange(-1000.f, 1000.f), FMath::FRandRange(-1000.f, 1000.f), FMath::FRandRange(40.f, 850.f)));
+				WeatherOffsets.Add(FVector(FMath::FRandRange(-1300.f, 1300.f), FMath::FRandRange(-1300.f, 1300.f), FMath::FRandRange(40.f, 950.f)));
 				WeatherDrops.Add(STBShapes::Box(World, FVector(0.f, 0.f, -4000.f), Size, Col, false));
 			}
 		}
@@ -1713,7 +1876,7 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 	const APawn* Pawn = PC ? PC->GetPawn() : nullptr;
 	const FVector Center = Pawn ? Pawn->GetActorLocation() : FVector::ZeroVector;
 	const bool bSnow = (ActiveWeatherKind == 2);
-	const float FallSpeed = bSnow ? 210.f : 980.f;
+	const float FallSpeed = bSnow ? 200.f : 1080.f;
 
 	for (int32 i = 0; i < WeatherDrops.Num(); ++i)
 	{
@@ -1721,13 +1884,13 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 		Off.Z -= FallSpeed * DeltaSeconds;
 		if (bSnow)
 		{
-			Off.X += FMath::Sin(MouthClock * 2.f + i) * 35.f * DeltaSeconds;
+			Off.X += FMath::Sin(MouthClock * 2.f + i) * 42.f * DeltaSeconds;
 		}
 		if (Off.Z < -40.f)
 		{
-			Off.Z = 850.f;
-			Off.X = FMath::FRandRange(-1000.f, 1000.f);
-			Off.Y = FMath::FRandRange(-1000.f, 1000.f);
+			Off.Z = 950.f;
+			Off.X = FMath::FRandRange(-1300.f, 1300.f);
+			Off.Y = FMath::FRandRange(-1300.f, 1300.f);
 		}
 		if (WeatherDrops[i].IsValid())
 		{
@@ -3613,6 +3776,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 	MoveTown(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
+	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);
 	AnimateMouths(DeltaSeconds);
 	UpdateMatePlayer(PC);
