@@ -176,17 +176,41 @@ void ASTBGameMode::RefreshWorld()
 	}
 	if (!IsFestDay())
 	{
+		RefreshWinterProps();
 		return;
 	}
+	// Dorffest-Deko erscheint EXKLUSIV am Dorffest: 3D-Musikbühne, 3 Feststandln & Fest-Biertische rund um den Brunnen!
+	if (AActor* Stage = SpawnPropActor(TEXT("Musikbuehne"), FVector(10350.f, 6600.f, 0.f), -135.f, 480.f, 0))
+	{
+		SeasonPieces.Add(Stage);
+	}
 	const FVector Stalls[] = { CanStall, BeerStall, HeartStall };
+	const float StallYaws[] = { 0.f, -90.f, 180.f };
 	const FLinearColor Roofs[] = { FLinearColor(0.6f, 0.03f, 0.03f), FLinearColor(0.9f, 0.65f, 0.05f), FLinearColor(0.6f, 0.05f, 0.3f) };
 	for (int32 i = 0; i < 3; ++i)
 	{
 		const FVector At(Stalls[i].X, Stalls[i].Y + 90.f, 0.f);
-		Box(At + FVector(0, 0, 50), FVector(260, 80, 100), Trunk);
-		Box(At + FVector(-125, 0, 160), FVector(10, 10, 220), Trunk);
-		Box(At + FVector(125, 0, 160), FVector(10, 10, 220), Trunk);
-		Box(At + FVector(0, 0, 280), FVector(320, 160, 30), Roofs[i]);
+		if (AActor* Stand = SpawnPropActor(TEXT("Feststandl"), At, StallYaws[i], 315.f, i))
+		{
+			SeasonPieces.Add(Stand);
+		}
+		else
+		{
+			Box(At + FVector(0, 0, 50), FVector(260, 80, 100), Trunk);
+			Box(At + FVector(-125, 0, 160), FVector(10, 10, 220), Trunk);
+			Box(At + FVector(125, 0, 160), FVector(10, 10, 220), Trunk);
+			Box(At + FVector(0, 0, 280), FVector(320, 160, 30), Roofs[i]);
+		}
+	}
+	for (const FVector& FestTable : {
+		FVector(7350.f, 5250.f, 0.f), FVector(7350.f, 4650.f, 0.f),
+		FVector(9750.f, 5150.f, 0.f), FVector(9750.f, 4550.f, 0.f),
+		FVector(9650.f, 6200.f, 0.f), FVector(8200.f, 6450.f, 0.f) })
+	{
+		if (AActor* Bt = SpawnPropActor(TEXT("Biertisch"), FestTable, 0.f, 118.f, 0))
+		{
+			SeasonPieces.Add(Bt);
+		}
 	}
 	for (int32 i = 0; i < 15; ++i)
 	{

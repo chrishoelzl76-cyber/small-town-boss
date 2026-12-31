@@ -256,6 +256,7 @@ private:
 
 	TArray<FLinearColor> PartColors;
 	void UpdateEffects(float Dt);
+	void RefreshPassengersVisibility();
 	void UpdatePeople(float Dt);
 	void BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, UStaticMesh* Cylinder);
 	void UpdateSeatLayout();

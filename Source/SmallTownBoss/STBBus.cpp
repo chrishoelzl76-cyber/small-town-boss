@@ -404,6 +404,14 @@ void ASTBBus::BeginPlay()
 	SetEngineOpen(false);
 	SetWrench(-1, 0);
 	SetInterior(false);
+	Seats.SetNum(SeatCount);
+	for (FSTBPerson& P : People)
+	{
+		for (UStaticMeshComponent* Part : P.All)
+		{
+			Part->SetVisibility(false);
+		}
+	}
 	SetPassengers(TArray<FSTBSeat>());
 	SetGoat(false, 0.f, 0.f, 0.f);
 	for (int32 i = 0; i < ItemCount; ++i)
@@ -563,10 +571,13 @@ void ASTBBus::TowTo(const FVector& Location, float Yaw)
 
 FVector ASTBBus::GetSeatOffset(int32 Seat) const
 {
-	// Klassischer Bus: 5 Reihen (10 Sitze). Moderner Reisebus: 7 Reihen (14 Sitze).
+	// Klassischer Bus: 5 Reihen (10 Sitze). Moderner Reisebus: 7 Reihen (14 Sitze). Alle bleiben sicher im Innenraum!
+	const int32 Active = ActiveSeatCount();
+	const int32 ClampedSeat = FMath::Clamp(Seat, 0, Active - 1);
 	const float StartX = bModernBus ? 155.f : 120.f;
-	const float StepX = bModernBus ? 92.f : 115.f;
-	return FVector(StartX - (Seat / 2) * StepX, Seat % 2 == 0 ? -90.f : 90.f, 0.f);
+	const float StepX = bModernBus ? 88.f : 112.f;
+	const float X = FMath::Clamp(StartX - (ClampedSeat / 2) * StepX, -385.f, 220.f);
+	return FVector(X, ClampedSeat % 2 == 0 ? -90.f : 90.f, 0.f);
 }
 
 void ASTBBus::UpdateSeatLayout()
@@ -611,6 +622,7 @@ void ASTBBus::SetModernBus(bool bModern)
 	RefreshCustomBodyMesh();
 	ApplyView();
 	UpdateSeatLayout();
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::SetInterior(bool bOn)
@@ -728,9 +740,10 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 	P.HairParts.Add(Chin);
 }
 
-void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
+void ASTBBus::RefreshPassengersVisibility()
 {
-	Seats.SetNum(SeatCount);
+	const bool bInside = ShowsInside();
+	const int32 Active = ActiveSeatCount();
 	auto Show = [](const TArray<UStaticMeshComponent*>& List, bool bShow)
 	{
 		for (UStaticMeshComponent* Part : List)
@@ -738,19 +751,38 @@ void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
 			Part->SetVisibility(bShow);
 		}
 	};
+	for (int32 Seat = 0; Seat < People.Num() && Seat < Seats.Num(); ++Seat)
+	{
+		const FSTBSeat& S = Seats[Seat];
+		const bool bShowSeat = bInside && Seat < Active && S.bUsed;
+		FSTBPerson& P = People[Seat];
+		Show(P.All, bShowSeat);
+		for (int32 Style = 0; Style < 3; ++Style)
+		{
+			Show(P.Styles[Style], bShowSeat && S.HairStyle == Style + 1);
+		}
+		Show(P.Styles[3], bShowSeat && S.HairStyle != 4 && S.Hat == 0 && !S.bCap);
+		for (int32 Hat = 0; Hat < 3; ++Hat)
+		{
+			Show(P.Hats[Hat], bShowSeat && S.Hat == Hat + 1 && !S.bCap);
+		}
+		Show(P.Hats[3], bShowSeat && S.bCap);
+		Show(P.Glasses, bShowSeat && S.bGlasses);
+		Show(P.Beard, bShowSeat && S.bBeard);
+	}
+}
+
+void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
+{
+	Seats.SetNum(SeatCount);
 	for (int32 Seat = 0; Seat < People.Num() && Seat < SeatCount; ++Seat)
 	{
 		const FSTBSeat New = NewSeats.IsValidIndex(Seat) ? NewSeats[Seat] : FSTBSeat();
 		const FSTBSeat Old = Seats[Seat];
 		Seats[Seat] = New;
-		// Nur anfassen, wenn jemand anderer dort sitzt oder sich etwas geändert hat.
-		if (Old.Who == New.Who && Old.bUsed == New.bUsed && Old.bCap == New.bCap)
+		if (New.bUsed && (Old.Who != New.Who || !Old.bUsed || Old.bCap != New.bCap))
 		{
-			continue;
-		}
-		FSTBPerson& P = People[Seat];
-		if (New.bUsed)
-		{
+			FSTBPerson& P = People[Seat];
 			for (UStaticMeshComponent* Part : P.Coat)
 			{
 				STBShapes::Paint(Part, New.Coat);
@@ -760,20 +792,8 @@ void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
 				STBShapes::Paint(Part, New.Hair);
 			}
 		}
-		Show(P.All, New.bUsed);
-		for (int32 Style = 0; Style < 3; ++Style)
-		{
-			Show(P.Styles[Style], New.bUsed && New.HairStyle == Style + 1);
-		}
-		Show(P.Styles[3], New.bUsed && New.HairStyle != 4 && New.Hat == 0 && !New.bCap);
-		for (int32 Hat = 0; Hat < 3; ++Hat)
-		{
-			Show(P.Hats[Hat], New.bUsed && New.Hat == Hat + 1 && !New.bCap);
-		}
-		Show(P.Hats[3], New.bUsed && New.bCap);
-		Show(P.Glasses, New.bUsed && New.bGlasses);
-		Show(P.Beard, New.bUsed && New.bBeard);
 	}
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::Speak(int32 Seat, float Seconds)
@@ -960,6 +980,7 @@ void ASTBBus::ApplyView()
 		Part->SetVisibility(ShowsInside());
 	}
 	UpdateSeatLayout();
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::UpdateEffects(float Dt)

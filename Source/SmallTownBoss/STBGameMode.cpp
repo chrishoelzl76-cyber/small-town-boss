@@ -466,23 +466,13 @@ void ASTBGameMode::BuildTown()
 	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f), 0.f);
 	SpawnBench(PlazaCenter + FVector(0.f, 820.f, 0.f), 180.f);
 
-	// Stolzer österreichischer Maibaum, Musikbühne für die Blasmusik & Feststandln am Dorfplatz!
-	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 980.f, 0);
-	SpawnPropMesh(TEXT("Musikbuehne"), FVector(10350.f, 6600.f, 0.f), -135.f, 460.f, 0);
-	SpawnPropMesh(TEXT("Feststandl"), FVector(6900.f, 5250.f, 0.f), 0.f, 310.f, 0);
-	SpawnPropMesh(TEXT("Feststandl"), FVector(10300.f, 4950.f, 0.f), 180.f, 310.f, 1);
+	// Stolzer österreichischer Maibaum (einmalig & 14,5 m hoch!) + 2 Wirtshaus-Biertische (Musikbühne & Feststandln stehen NUR am Dorffest!)
+	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(5950.f, 3250.f, 0.f), 0.f, 118.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6380.f, 3420.f, 0.f), 0.f, 118.f, 0);
 
-	// Gemütliche 3D-Biertische im Gastgarten (Wirtshaus, Feststandl, Musikbühne)
-	for (const FVector& Bt : {
-		FVector(5950.f, 3250.f, 0.f), FVector(6380.f, 3420.f, 0.f),
-		FVector(7350.f, 5250.f, 0.f), FVector(9750.f, 5150.f, 0.f),
-		FVector(9650.f, 6200.f, 0.f), FVector(8200.f, 6450.f, 0.f) })
-	{
-		SpawnPropMesh(TEXT("Biertisch"), Bt, 0.f, 118.f, 0);
-	}
-
-	// Winter-Highlights am Dorfplatz (erscheinen automatisch im Winter & bei Schneefall mit F8!)
-	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 680.f, 0))
+	// Winter-Highlights am Dorfplatz (ein einziger großer Christbaum + 2 Schneemänner — nur im Winter / bei Schneefall mit F6!)
+	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 980.f, 0))
 	{
 		WinterProps.Add(XmasTree);
 	}
@@ -628,25 +618,25 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(ChurchBase, -940.f, -380.f, 1480.f, 700.f);
 
-	// ------------------------------------------------------------------ 4. THERME BAD RADAU (Südost-Quadrant, östlich der Kirchstraße)
-	const FVector ThermeAt(19800.f, 7600.f, 0.f);
-	STBShapes::Box(World, ThermeAt + FVector(0.f, 0.f, -2.f), FVector(3400.f, 3200.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false);
-	if (!SpawnTownMesh(TEXT("Therme"), ThermeAt + FVector(0.f, 920.f, 0.f), -90.f, 960.f, 2450.f, 620.f, 0, true))
+	// ------------------------------------------------------------------ 4. THERME BAD RADAU (großzügiges Alpen-Thermen-Hauptgebäude + Außenbecken!)
+	const FVector ThermeAt(20200.f, 7800.f, 0.f);
+	STBShapes::Box(World, ThermeAt + FVector(0.f, 400.f, -2.f), FVector(5000.f, 4600.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false);
+	if (!SpawnTownMesh(TEXT("Therme"), ThermeAt + FVector(0.f, 1550.f, 0.f), -90.f, 2200.f, 3800.f, 1350.f, 0, true))
 	{
-		STBShapes::Box(World, ThermeAt + FVector(0.f, 920.f, 250.f), FVector(2400.f, 920.f, 500.f), FLinearColor(0.89f, 0.86f, 0.80f));
-		STBShapes::Box(World, ThermeAt + FVector(0.f, 455.f, 220.f), FVector(2050.f, 20.f, 330.f), FLinearColor(0.16f, 0.56f, 0.74f), false);
-		STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 920.f, 540.f), FVector(2550.f, 1080.f, 44.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
-		SpawnTownSign(ThermeAt + FVector(0.f, 440.f, 430.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
+		STBShapes::Box(World, ThermeAt + FVector(0.f, 1550.f, 350.f), FVector(3400.f, 1400.f, 700.f), FLinearColor(0.89f, 0.86f, 0.80f));
+		STBShapes::Box(World, ThermeAt + FVector(0.f, 845.f, 260.f), FVector(2850.f, 20.f, 430.f), FLinearColor(0.16f, 0.56f, 0.74f), false);
+		STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 1550.f, 760.f), FVector(3600.f, 1600.f, 48.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
+		SpawnTownSign(ThermeAt + FVector(0.f, 830.f, 560.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
 	}
-	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 6.f), FVector(1280.f, 960.f, 18.f), CurbCol, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(-560.f, -440.f, 14.f), FVector(1180.f, 860.f, 16.f), WaterBright, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(740.f, -460.f, 6.f), FVector(880.f, 880.f, 18.f), CurbCol, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(740.f, -460.f, 14.f), FVector(780.f, 780.f, 16.f), WaterBright, false);
-	for (const FVector& Umb : { FVector(-1080.f, -1180.f, 0.f), FVector(-420.f, -1180.f, 0.f), FVector(280.f, -1180.f, 0.f), FVector(960.f, -1180.f, 0.f) })
+	STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 6.f), FVector(1650.f, 1180.f, 18.f), CurbCol, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 14.f), FVector(1520.f, 1060.f, 16.f), WaterBright, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 6.f), FVector(1160.f, 1160.f, 18.f), CurbCol, false);
+	STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 14.f), FVector(1040.f, 1040.f, 16.f), WaterBright, false);
+	for (const FVector& Umb : { FVector(-1380.f, -1380.f, 0.f), FVector(-520.f, -1380.f, 0.f), FVector(380.f, -1380.f, 0.f), FVector(1220.f, -1380.f, 0.f) })
 	{
 		SpawnParasol(ThermeAt + Umb, FLinearColor(0.90f, 0.28f, 0.12f), false);
 	}
-	AddSolid(ThermeAt, -1240.f, 420.f, 1240.f, 1420.f);
+	AddSolid(ThermeAt, -1850.f, 550.f, 1850.f, 2550.f);
 
 	// ------------------------------------------------------------------ 5. SÄGEWERK RADAU + LANGES EISENBAHNGLEIS (ganz rechts im Südost-Quadranten!)
 	const FVector MillAt(27200.f, 7800.f, 0.f);
@@ -726,7 +716,6 @@ void ASTBGameMode::BuildTown()
 
 	// ------------------------------------------------------------------ 7. VOLKSSCHULE (Nordost) & BAUER SEPPS HOF (Südwest)
 	BuildAlpineHouse(19600.f, 29400.f, 960.f, 1680.f, 580.f, 90.f, FLinearColor(0.90f, 0.84f, 0.60f), Roofs[0], false, true, TEXT("Schule"));
-	SpawnTownSign(FVector(19600.f, 29895.f, 440.f), 90.f, TEXT("VOLKSSCHULE BAD RADAU"), 72.f, FColor::White);
 
 	// Bauer Sepps Hof im Südwesten (mit Holzstadl, Koppelzaun & runden Heuballen wie links unten am Foto!)
 	BuildAlpineHouse(-2500.f, -2500.f, 860.f, 1280.f, 480.f, 90.f, FLinearColor(0.44f, 0.24f, 0.09f), Roofs[0], false, true, TEXT("Bauernhof"));
@@ -738,7 +727,6 @@ void ASTBGameMode::BuildTown()
 
 	// ------------------------------------------------------------------ 7B. FEUERWEHRHAUS, GEMEINDEAMT, ARZTPRAXIS & PFANDLEIHE (alle 4 prominent an der Hauptstraße!)
 	BuildAlpineHouse(13800.f,  1500.f, 860.f, 1320.f, 560.f, -90.f, FLinearColor(0.92f, 0.90f, 0.86f), Roofs[0], false, true, TEXT("Feuerwehrhaus"));
-	SpawnTownSign(FVector(13800.f, 1020.f, 345.f), -90.f, TEXT("FEUERWEHR"), 64.f, FColor(185, 22, 18));
 
 	BuildAlpineHouse( 5800.f, -1550.f, 820.f, 1120.f, 520.f,  90.f, FLinearColor(0.84f, 0.72f, 0.56f), Roofs[0], false, true, TEXT("Pfandleihe"));
 	BuildAlpineHouse( 8800.f, -1550.f, 860.f, 1340.f, 580.f,  90.f, FLinearColor(0.92f, 0.88f, 0.78f), Roofs[0], false, true, TEXT("Gemeindeamt"));
@@ -752,61 +740,185 @@ void ASTBGameMode::BuildTown()
 	SpawnTownAnimal(1, FVector( 6150.f,  3550.f, 0.f), 360.f); // Katze 2 beim Wirtshaus
 	SpawnTownAnimal(1, FVector( 6150.f,  5650.f, 0.f), 340.f); // Katze 3 bei der Bäckerei
 
-	// ------------------------------------------------------------------ 8. WOHN- & DORFHÄUSER (100 % straßenfrei auf der großen 320x320m Karte!)
+	// ------------------------------------------------------------------ 8. ECHTES DICHTES ALPENDORF: ÜBER 105 HÄUSER — JEDES HAUS AN EINER STRASSE/DORFGASSE & RICHTIG ZUR STRASSE AUSGERICHTET!
+	// Vier gepflasterte Dorfgassen verbinden alle Wohnreihen sauber mit Haupt-, West-, Kirch- & Seestraße (kein Haus steht einfach in der Wiese!)
+	const FLinearColor LaneCobble(0.46f, 0.44f, 0.40f);
+	const FLinearColor YardStone(0.54f, 0.51f, 0.45f);
+	// 1) Süd-Gasse (hinter 1. Reihe Hauptstraße Süd) + 3 Stichwege zur Hauptstraße
+	STBShapes::Box(World, FVector(15800.f, -2420.f, -2.5f), FVector(29600.f, 480.f, 5.f), LaneCobble, false);
+	STBShapes::Box(World, FVector( 4150.f, -1200.f, -2.5f), FVector(380.f, 2400.f, 5.f), LaneCobble, false);
+	STBShapes::Box(World, FVector(15800.f, -1200.f, -2.5f), FVector(380.f, 2400.f, 5.f), LaneCobble, false);
+	STBShapes::Box(World, FVector(24200.f, -1200.f, -2.5f), FVector(380.f, 2400.f, 5.f), LaneCobble, false);
+	// 2) West-Dorfgasse (hinter Wirtshaus & Bäckerei, verbindet Hauptstraße & Seestraße!)
+	STBShapes::Box(World, FVector( 2450.f,  8000.f, -2.5f), FVector(480.f, 15200.f, 5.f), LaneCobble, false);
+	// 3) Kirchweg (hinter Kirche & Trafik, angebunden an West-Dorfgasse)
+	STBShapes::Box(World, FVector( 6900.f, 11850.f, -2.5f), FVector(9200.f, 460.f, 5.f), LaneCobble, false);
+	// 4) Nordost-Dorfgasse (Wohnviertel zwischen Kirchstraße & Baumarkt/Schule)
+	STBShapes::Box(World, FVector(22900.f, 21900.f, -2.5f), FVector(13200.f, 480.f, 5.f), LaneCobble, false);
+	// 5) Gewerbegasse (hinter Tankstelle & Werkstatt, angebunden an Kirchstraße)
+	STBShapes::Box(World, FVector(21000.f,  2550.f, -2.5f), FVector(9800.f, 440.f, 5.f), LaneCobble, false);
+
 	struct FHouseLot { float X; float Y; float Yaw; bool bBalcony; };
 	const FHouseLot ResidentialLots[] = {
-		// Südseite Hauptstraße (dazwischen Friseur 3600, Pfandleihe 5800, Gemeindeamt 8800, Arztpraxis 11800, Autohaus 23200!)
-		{  1600.f, -1450.f,  90.f, true },
-		{ 14000.f, -1450.f,  90.f, true },
-		{ 18200.f, -1450.f,  90.f, true },
-		{ 20600.f, -1450.f,  90.f, false },
-		{ 26200.f, -1450.f,  90.f, true },
-		{ 29200.f, -1450.f,  90.f, true },
+		// Südseite Hauptstraße — 1. Reihe schaut nach NORDEN (+90) zur Hauptstraße!
+		{  1650.f, -1480.f,  90.f, true },
+		{  2680.f, -1480.f,  90.f, false },
+		{  4750.f, -1480.f,  90.f, true },
+		{  7320.f, -1480.f,  90.f, false },
+		{ 10320.f, -1480.f,  90.f, true },
+		{ 13350.f, -1480.f,  90.f, true },
+		{ 14650.f, -1480.f,  90.f, false },
+		{ 17450.f, -1480.f,  90.f, true },
+		{ 18800.f, -1480.f,  90.f, false },
+		{ 20150.f, -1480.f,  90.f, true },
+		{ 21500.f, -1480.f,  90.f, false },
+		{ 25100.f, -1480.f,  90.f, true },
+		{ 26500.f, -1480.f,  90.f, false },
+		{ 27900.f, -1480.f,  90.f, true },
+		{ 29300.f, -1480.f,  90.f, true },
+		{ 30550.f, -1480.f,  90.f, false },
 
-		// Nordseite Nordstraße (Y = 33450)
-		{  2800.f, 33450.f, -90.f, true },
-		{  6200.f, 33450.f, -90.f, false },
-		{  9800.f, 33450.f, -90.f, true },
-		{ 13400.f, 33450.f, -90.f, true },
-		{ 18600.f, 33450.f, -90.f, true },
-		{ 22400.f, 33450.f, -90.f, false },
-		{ 26000.f, 33450.f, -90.f, true },
-		{ 29400.f, 33450.f, -90.f, true },
+		// Süd-Gasse (Y = -2420) — 2. Reihe steht direkt an der gepflasterten Süd-Gasse und schaut nach NORDEN (+90)!
+		{  1850.f, -3380.f,  90.f, true },
+		{  3450.f, -3380.f,  90.f, false },
+		{  5050.f, -3380.f,  90.f, true },
+		{  6650.f, -3380.f,  90.f, false },
+		{  8250.f, -3380.f,  90.f, true },
+		{  9850.f, -3380.f,  90.f, false },
+		{ 11450.f, -3380.f,  90.f, true },
+		{ 13050.f, -3380.f,  90.f, false },
+		{ 14650.f, -3380.f,  90.f, true },
+		{ 17800.f, -3380.f,  90.f, false },
+		{ 19500.f, -3380.f,  90.f, true },
+		{ 21200.f, -3380.f,  90.f, false },
+		{ 23000.f, -3380.f,  90.f, true },
+		{ 24800.f, -3380.f,  90.f, false },
+		{ 26600.f, -3380.f,  90.f, true },
+		{ 28400.f, -3380.f,  90.f, false },
 
-		// Westseite Weststraße (X = -1450)
-		{ -1450.f,  2800.f,   0.f, true },
-		{ -1450.f,  6400.f,   0.f, false },
-		{ -1450.f, 10200.f,   0.f, true },
-		{ -1450.f, 13600.f,   0.f, true },
-		{ -1450.f, 18800.f,   0.f, true },
-		{ -1450.f, 22600.f,   0.f, false },
-		{ -1450.f, 26400.f,   0.f, true },
-		{ -1450.f, 29600.f,   0.f, true },
+		// West-Dorfgasse (X = 2450): Ostseite schaut nach WESTEN (180) auf die Gasse, Westseite nach OSTEN (0) auf die Gasse!
+		{  3420.f,  3850.f, 180.f, true },
+		{  3420.f,  5250.f, 180.f, false },
+		{  3420.f,  6650.f, 180.f, true },
+		{  3420.f,  8050.f, 180.f, false },
+		{  3420.f,  9450.f, 180.f, true },
+		{  3420.f, 10850.f, 180.f, false },
+		{  3420.f, 13450.f, 180.f, true },
+		{  1480.f,  3850.f,   0.f, false },
+		{  1480.f,  5250.f,   0.f, true },
+		{  1480.f,  6650.f,   0.f, false },
+		{  1480.f,  8050.f,   0.f, true },
+		{  1480.f,  9450.f,   0.f, false },
+		{  1480.f, 10850.f,   0.f, true },
+		{  1480.f, 12250.f,   0.f, false },
+		{  1480.f, 13850.f,   0.f, true },
 
-		// Ostseite Oststraße (südlich von Fluss & Berg-Serpentine; nördlich ab Y=16000 steigt der Alpenhang!)
-		{ 33450.f,  2800.f, 180.f, true },
-		{ 33450.f,  6400.f, 180.f, false },
-		{ 33450.f, 10400.f, 180.f, true },
+		// Kirchweg (Y = 11850) — Nordseite schaut nach SÜDEN (-90) auf den gepflasterten Kirchweg!
+		{  4750.f, 12850.f, -90.f, true },
+		{  6250.f, 12850.f, -90.f, false },
+		{  7750.f, 12850.f, -90.f, true },
+		{  9250.f, 12850.f, -90.f, false },
+		{ 10750.f, 12850.f, -90.f, true },
 
-		// Ruhige Dorfhäuser im Inneren (weitab von Straßen, See, Dorfplatz & Kirche!)
-		{  1800.f,  6400.f,   0.f, true },
-		{  1800.f, 10400.f,   0.f, false },
-		{  4600.f, 12800.f, -90.f, true },
-		{ 14000.f, 12800.f, 180.f, true },
-		{ 18800.f, 19600.f, -90.f, true },
-		{ 21600.f, 19600.f, -90.f, false },
-		{ 27600.f, 19600.f, -90.f, true },
-		{ 19200.f, 24200.f,   0.f, true },
-		{ 23200.f, 24200.f, 180.f, true },
-		{ 27400.f, 24200.f, 180.f, false },
-		{ 24200.f, 29200.f,  90.f, true },
-		{ 27800.f, 29200.f,  90.f, true },
+		// Westseite Kirchstraße (X = 16000) — schaut sauber nach OSTEN (0) direkt zur Kirchstraße!
+		{ 14520.f,  3350.f,   0.f, true },
+		{ 14520.f,  4750.f,   0.f, false },
+		{ 14520.f,  6150.f,   0.f, true },
+		{ 14520.f,  7550.f,   0.f, false },
+		{ 14520.f,  8950.f,   0.f, true },
+		{ 14520.f, 10350.f,   0.f, false },
+		{ 14520.f, 11750.f,   0.f, true },
+
+		// Nordseite Hauptstraße Ost (Y = 0 -> schauen nach SÜDEN -90) + Gewerbegasse (Y = 2550 -> schauen nach SÜDEN -90)!
+		{ 17850.f,  1480.f, -90.f, true },
+		{ 21400.f,  1480.f, -90.f, false },
+		{ 25350.f,  1480.f, -90.f, true },
+		{ 26850.f,  1480.f, -90.f, false },
+		{ 28350.f,  1480.f, -90.f, true },
+		{ 29850.f,  1480.f, -90.f, false },
+		{ 17850.f,  3520.f, -90.f, false },
+		{ 19650.f,  3520.f, -90.f, true },
+		{ 21450.f,  3520.f, -90.f, false },
+		{ 23250.f,  3520.f, -90.f, true },
+		{ 25050.f,  3520.f, -90.f, false },
+
+		// Westseite Weststraße (X = 0 -> schauen nach OSTEN 0 auf die Weststraße!)
+		{ -1480.f,  2300.f,   0.f, true },
+		{ -1480.f,  4050.f,   0.f, false },
+		{ -1480.f,  5800.f,   0.f, true },
+		{ -1480.f,  7550.f,   0.f, false },
+		{ -1480.f,  9300.f,   0.f, true },
+		{ -1480.f, 11050.f,   0.f, false },
+		{ -1480.f, 12800.f,   0.f, true },
+		{ -1480.f, 14450.f,   0.f, false },
+		{ -1480.f, 18200.f,   0.f, true },
+		{ -1480.f, 20000.f,   0.f, false },
+		{ -1480.f, 21800.f,   0.f, true },
+		{ -1480.f, 23600.f,   0.f, false },
+		{ -1480.f, 25400.f,   0.f, true },
+		{ -1480.f, 27200.f,   0.f, false },
+		{ -1480.f, 29000.f,   0.f, true },
+		{ -1480.f, 30550.f,   0.f, false },
+
+		// Nordseite Nordstraße (Y = 32000 -> schauen nach SÜDEN -90 auf die Nordstraße!)
+		{  2000.f, 33480.f, -90.f, true },
+		{  3850.f, 33480.f, -90.f, false },
+		{  5700.f, 33480.f, -90.f, true },
+		{  7550.f, 33480.f, -90.f, false },
+		{  9400.f, 33480.f, -90.f, true },
+		{ 11250.f, 33480.f, -90.f, false },
+		{ 13100.f, 33480.f, -90.f, true },
+		{ 14600.f, 33480.f, -90.f, false },
+		{ 17850.f, 33480.f, -90.f, true },
+		{ 19700.f, 33480.f, -90.f, false },
+		{ 21550.f, 33480.f, -90.f, true },
+		{ 23400.f, 33480.f, -90.f, false },
+		{ 25250.f, 33480.f, -90.f, true },
+		{ 27100.f, 33480.f, -90.f, false },
+		{ 28950.f, 33480.f, -90.f, true },
+		{ 30500.f, 33480.f, -90.f, false },
+
+		// Ostseite Oststraße (X = 32000 -> schauen nach WESTEN 180 auf die Oststraße!)
+		{ 33480.f,  2100.f, 180.f, true },
+		{ 33480.f,  3900.f, 180.f, false },
+		{ 33480.f,  5700.f, 180.f, true },
+		{ 33480.f,  7500.f, 180.f, false },
+		{ 33480.f,  9300.f, 180.f, true },
+		{ 33480.f, 11100.f, 180.f, false },
+
+		// Wohnviertel Nordost: alle Häuser direkt an Seestraße (Y=16000), Nordost-Dorfgasse (Y=21900) oder Nordstraße (Y=32000)!
+		{ 17850.f, 17520.f, -90.f, true },
+		{ 19650.f, 17520.f, -90.f, false },
+		{ 21450.f, 17520.f, -90.f, true },
+		{ 26600.f, 17520.f, -90.f, false },
+		{ 28400.f, 17520.f, -90.f, true },
+		// Südseite Nordost-Dorfgasse (schauen nach NORDEN +90 auf die Gasse!)
+		{ 18200.f, 20880.f,  90.f, true },
+		{ 20200.f, 20880.f,  90.f, false },
+		{ 22200.f, 20880.f,  90.f, true },
+		{ 24200.f, 20880.f,  90.f, false },
+		{ 26200.f, 20880.f,  90.f, true },
+		{ 28200.f, 20880.f,  90.f, false },
+		// Nordseite Nordost-Dorfgasse (schauen nach SÜDEN -90 auf die Gasse!)
+		{ 18200.f, 22920.f, -90.f, false },
+		{ 20200.f, 22920.f, -90.f, true },
+		{ 22200.f, 22920.f, -90.f, false },
+		{ 24200.f, 22920.f, -90.f, true },
+		{ 26200.f, 22920.f, -90.f, false },
+		{ 28200.f, 22920.f, -90.f, true },
+		// Südseite Nordstraße Ost (schauen nach NORDEN +90 auf die Nordstraße!)
+		{ 23800.f, 30480.f,  90.f, true },
+		{ 26000.f, 30480.f,  90.f, false },
+		{ 28200.f, 30480.f,  90.f, true },
 	};
 	for (const FHouseLot& Lot : ResidentialLots)
 	{
 		const float H = Random.FRandRange(450.f, 640.f);
 		const FLinearColor WCol = Walls[Random.RandRange(0, 4)];
 		const FLinearColor RCol = Roofs[Random.RandRange(0, 2)];
+		// Gepflasterter Hof & Zugangsweg bis zur Straße, damit kein Haus nackt in der Wiese steht!
+		const FRotator LotRot(0.f, Lot.Yaw, 0.f);
+		STBShapes::BoxRot(World, FVector(Lot.X, Lot.Y, -2.f) + LotRot.RotateVector(FVector(150.f, 0.f, 0.f)), FVector(1080.f, 1060.f, 4.f), LotRot, YardStone, false);
 		BuildAlpineHouse(Lot.X, Lot.Y, 740.f, 940.f, H, Lot.Yaw, WCol, RCol, Lot.bBalcony);
 	}
 
@@ -942,8 +1054,8 @@ void ASTBGameMode::BuildTown()
 		// GIPFEL-PANORAMAPLATZ, WENDESCHLEIFE & BERGGASTHOF RADAU AUF Z = 2400 (Aussicht über ganz Bad Radau!)
 		const FVector Summit = STBShapes::GetMountainSummit();
 		const float SummitDia = STBShapes::GetMountainSummitRadius() * 2.f;
-		// Massiver Berg-Felsenkern & Stützsockel unter dem 48 m hohen Gipfelplateau
-		STBShapes::Cone(World, FVector(Summit.X + 400.f, Summit.Y + 400.f, 2380.f), FVector(16500.f, 16500.f, 4760.f), HillGreenLoc, false);
+		// Massiver sanft gerundeter Alpen-Bergsockel unter dem Gipfelplateau (keine spitzen Kegel!)
+		STBShapes::Sphere(World, FVector(Summit.X + 400.f, Summit.Y + 400.f, 800.f), FVector(21000.f, 21000.f, 3400.f), HillGreenLoc, false);
 		STBShapes::Cylinder(World, FVector(Summit.X, Summit.Y, Summit.Z * 0.5f - 20.f), FVector(SummitDia + 340.f, SummitDia + 340.f, Summit.Z), BridgeDark, false);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 16.f), FVector(SummitDia, SummitDia, 32.f), Road, false);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 12.f), FVector(SummitDia - 420.f, SummitDia - 420.f, 26.f), PlazaBase, false);
@@ -982,7 +1094,7 @@ void ASTBGameMode::BuildTown()
 		};
 		for (const FSlopeMound& M : Mounds)
 		{
-			STBShapes::Cone(World, FVector(M.X, M.Y, M.H * 0.5f), FVector(M.Base, M.Base, M.H), M.bRock ? RockGreyLoc : HillGreenLoc, false);
+			STBShapes::Sphere(World, FVector(M.X, M.Y, M.H * 0.10f), FVector(M.Base * 1.45f, M.Base * 1.45f, M.H * 1.15f), M.bRock ? RockGreyLoc : HillGreenLoc, false);
 		}
 
 		// Herbst- & Nadelwald eng entlang der Serpentinen-Kehren (immer sauber abseits der Asphalt-Fahrbahn!)
@@ -1760,7 +1872,7 @@ void ASTBGameMode::GetMinimapData(FVector2D& OutPlayerPos, float& OutPlayerYaw, 
 
 void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
 {
-	// Schnell-Testtasten im Spiel: F7 spult +2 Stunden vor, F8 wechselt das Wetter sofort!
+	// Schnell-Testtasten im Spiel: F7 spult +2 Stunden vor, F6 wechselt das Wetter sofort! (F8 ist in Unreal Editor für Kamera-Ausstieg belegt)
 	if (PC && !IsMenu())
 	{
 		if (PC->WasInputKeyJustPressed(EKeys::F7))
@@ -1768,12 +1880,13 @@ void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, AST
 			WorldClockHours = FMath::Fmod(WorldClockHours + 2.0f, 24.0f);
 			const int32 H = FMath::FloorToInt(WorldClockHours);
 			const int32 M = FMath::FloorToInt((WorldClockHours - H) * 60.f);
-			Tell(FString::Printf(TEXT("Uhrzeit: %02d:%02d Uhr  (F7: +2 Std. | F8: Wetter)"), H, M), FColor::Cyan);
+			Tell(FString::Printf(TEXT("Uhrzeit: %02d:%02d Uhr  (F7: +2 Std. | F6: Wetter)"), H, M), FColor::Cyan);
 		}
-		if (PC->WasInputKeyJustPressed(EKeys::F8))
+		if (PC->WasInputKeyJustPressed(EKeys::F6))
 		{
 			DailyWeather = (DailyWeather + 1) % 4;
-			Tell(FString::Printf(TEXT("Wetter gewechselt: %s  (F8 zum Wechseln)"), WeatherName()), FColor::Cyan);
+			RefreshWinterProps();
+			Tell(FString::Printf(TEXT("Wetter gewechselt: %s  (F6 zum Wechseln)"), WeatherName()), FColor::Cyan);
 		}
 	}
 
@@ -2025,8 +2138,26 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 			continue;
 		}
 
-		// Kind 0 = Henne (pickt & trippelt), Kind 1 = Katze (streift & schaut neugierig zum Spieler)
-		const bool bHen = (A.Kind == 0);
+		// Kind 1 = Sitzende Katze: bleibt ruhig & echt sitzen, atmet sanft und schaut neugierig zum Spieler!
+		if (A.Kind == 1)
+		{
+			const float DistToPlayer = FVector::Dist2D(A.Pos, PlayerPos);
+			float TargetYaw = A.Yaw;
+			float TiltRoll = 0.f;
+			if (DistToPlayer < 800.f)
+			{
+				TargetYaw = static_cast<float>((PlayerPos - A.Pos).Rotation().Yaw) - 90.f;
+				TiltRoll = FMath::Sin(A.Phase * 1.6f) * 3.5f;
+			}
+			A.Yaw = FMath::FixedTurn(A.Yaw, TargetYaw, 95.f * DeltaSeconds);
+			const float BreathPitch = FMath::Sin(A.Phase * 2.2f) * 1.5f;
+			Actor->SetActorLocationAndRotation(
+				FVector(A.Home.X, A.Home.Y, A.BaseZ),
+				FRotator(BreathPitch, A.Yaw, TiltRoll));
+			continue;
+		}
+
+		// Kind 0 = Henne (pickt gemütlich am Boden & trippelt ganz sanft herum)
 		float Pitch = 0.f;
 		float Roll = 0.f;
 		float BounceZ = 0.f;
@@ -2034,30 +2165,14 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 		if (A.Wait > 0.f)
 		{
 			A.Wait -= DeltaSeconds;
-			if (bHen)
+			const float PeckCycle = FMath::Fmod(A.Phase * 1.25f, 1.0f);
+			if (PeckCycle < 0.22f)
 			{
-				// Rhythmisches Picken am Boden (schneller Doppel-Pick!)
-				const float PeckCycle = FMath::Fmod(A.Phase * 1.4f, 1.0f);
-				if (PeckCycle < 0.22f)
-				{
-					Pitch = -28.f * FMath::Sin((PeckCycle / 0.22f) * PI);
-				}
-				else if (PeckCycle > 0.30f && PeckCycle < 0.48f)
-				{
-					Pitch = -24.f * FMath::Sin(((PeckCycle - 0.30f) / 0.18f) * PI);
-				}
+				Pitch = -24.f * FMath::Sin((PeckCycle / 0.22f) * PI);
 			}
-			else
+			else if (PeckCycle > 0.30f && PeckCycle < 0.48f)
 			{
-				// Katze: sanftes Atmen; wenn der Spieler nahe steht, dreht sie sich neugierig zu ihm!
-				BounceZ = FMath::Sin(A.Phase * 2.4f) * 0.8f;
-				const float DistToPlayer = FVector::Dist2D(A.Pos, PlayerPos);
-				if (DistToPlayer < 750.f)
-				{
-					const float LookYaw = static_cast<float>((PlayerPos - A.Pos).Rotation().Yaw) - 90.f;
-					A.Yaw = FMath::FixedTurn(A.Yaw, LookYaw, 110.f * DeltaSeconds);
-					Roll = FMath::Sin(A.Phase * 1.8f) * 5.f; // neugieriges Kopf-/Körper-Neigen
-				}
+				Pitch = -20.f * FMath::Sin(((PeckCycle - 0.30f) / 0.18f) * PI);
 			}
 			if (A.Wait <= 0.f)
 			{
@@ -2070,30 +2185,19 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 		{
 			const FVector Delta = FVector(A.Target.X - A.Pos.X, A.Target.Y - A.Pos.Y, 0.f);
 			const float Dist = static_cast<float>(Delta.Size2D());
-			const float Speed = bHen ? 68.f : 92.f;
+			const float Speed = 52.f;
 			if (Dist < 18.f)
 			{
-				A.Wait = bHen ? FMath::FRandRange(1.8f, 4.2f) : FMath::FRandRange(2.5f, 6.0f);
+				A.Wait = FMath::FRandRange(2.4f, 5.2f);
 			}
 			else
 			{
 				const FVector Step = Delta / Dist;
 				A.Pos += Step * FMath::Min(Dist, Speed * DeltaSeconds);
 				const float WalkYaw = static_cast<float>(Delta.Rotation().Yaw) - 90.f;
-				A.Yaw = FMath::FixedTurn(A.Yaw, WalkYaw, (bHen ? 260.f : 180.f) * DeltaSeconds);
-				if (bHen)
-				{
-					// Lustiges Hühner-Watscheln & kleines Hüpfen
-					Roll = FMath::Sin(A.Phase * 13.f) * 7.5f;
-					BounceZ = FMath::Abs(FMath::Sin(A.Phase * 13.f)) * 4.5f;
-					Pitch = FMath::Sin(A.Phase * 13.f) * 4.f;
-				}
-				else
-				{
-					// Geschmeidiges Katzen-Schleichen
-					Roll = FMath::Sin(A.Phase * 7.5f) * 3.5f;
-					BounceZ = FMath::Abs(FMath::Sin(A.Phase * 7.5f)) * 2.2f;
-				}
+				A.Yaw = FMath::FixedTurn(A.Yaw, WalkYaw, 210.f * DeltaSeconds);
+				Roll = FMath::Sin(A.Phase * 10.f) * 4.5f;
+				BounceZ = FMath::Abs(FMath::Sin(A.Phase * 10.f)) * 1.4f;
 			}
 		}
 
