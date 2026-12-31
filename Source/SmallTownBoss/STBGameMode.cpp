@@ -729,6 +729,22 @@ void ASTBGameMode::BuildTown()
 
 	// ------------------------------------------------------------------ 7B. FEUERWEHRHAUS, GEMEINDEAMT, ARZTPRAXIS & PFANDLEIHE (alle 4 prominent an der Hauptstraße!)
 	BuildAlpineHouse(13800.f,  1500.f, 860.f, 1320.f, 560.f, -90.f, FLinearColor(0.92f, 0.90f, 0.86f), Roofs[0], false, true, TEXT("Feuerwehrhaus"));
+	// Geparktes 3D-Feuerwehrauto vor dem Feuerwehrhaus, 3D-Abschleppwagen vor der Werkstatt & 2 3D-Ausstellungsautos vor Autohaus Mario!
+	auto SpawnParkedVehicle = [&](const TCHAR* Key, const FVector& At, float Yaw, float Len, float Wid, float Hgt)
+	{
+		TArray<TWeakObjectPtr<AActor>> PParts;
+		TArray<FVector> POffs;
+		TArray<float> PYaws;
+		if (SpawnVehicleMesh(Key, PParts, POffs, PYaws, Len, Wid, Hgt, 0) && PParts.Num() > 0 && PParts[0].IsValid())
+		{
+			const FRotator PRot(0.f, Yaw, 0.f);
+			PParts[0]->SetActorLocationAndRotation(At + PRot.RotateVector(POffs[0]), FRotator(0.f, Yaw + PYaws[0], 0.f));
+		}
+	};
+	SpawnParkedVehicle(TEXT("Feuerwehr"),      FVector(13820.f,   820.f, 0.f), -90.f, 520.f, 190.f, 235.f);
+	SpawnParkedVehicle(TEXT("Abschleppwagen"), FVector(23480.f,   820.f, 0.f), -90.f, 460.f, 180.f, 215.f);
+	SpawnParkedVehicle(TEXT("Auto"),           FVector(22920.f,  -880.f, 0.f),  65.f, 340.f, 155.f, 148.f);
+	SpawnParkedVehicle(TEXT("Limo"),           FVector(23520.f,  -880.f, 0.f), 115.f, 385.f, 160.f, 146.f);
 
 	BuildAlpineHouse( 5800.f, -1550.f, 820.f, 1120.f, 520.f,  90.f, FLinearColor(0.84f, 0.72f, 0.56f), Roofs[0], false, true, TEXT("Pfandleihe"));
 	BuildAlpineHouse( 8800.f, -1550.f, 860.f, 1340.f, 580.f,  90.f, FLinearColor(0.92f, 0.88f, 0.78f), Roofs[0], false, true, TEXT("Gemeindeamt"));
@@ -1365,7 +1381,7 @@ void ASTBGameMode::SpawnTraffic()
 		}
 	};
 
-	// Kind: 0 PKW, 1 Traktor, 2 Lieferwagen, 3 Polizei, 4 Arzt-Kombi, 5 Langholz-LKW, 6 Überlandbus
+	// Kind: 0 PKW, 1 Traktor, 2 Lieferwagen, 3 Polizei, 4 Arzt-Kombi, 5 Langholz-LKW, 6 Überlandbus, 7 Schwarze Limousine, 8 Feuerwehrauto, 9 Abschleppwagen
 	int32 VehicleVarIdx = 0;
 	auto MakeTrafficVehicle = [&](FSTBTrafficCar& Car, int32 Kind)
 	{
@@ -1374,24 +1390,57 @@ void ASTBGameMode::SpawnTraffic()
 		const TCHAR* VehKey = Kind == 1 ? TEXT("Traktor")
 			: Kind == 2 ? TEXT("Lieferwagen")
 			: Kind == 3 ? TEXT("Polizei")
-			: Kind == 4 ? TEXT("Arztauto")
 			: Kind == 5 ? TEXT("LKW")
-			: Kind == 6 ? TEXT("Bus")
+			: Kind == 6 ? ((VarIdx % 2 == 0) ? TEXT("Bus") : TEXT("Reisebus"))
+			: Kind == 7 ? TEXT("Limo")
+			: Kind == 8 ? TEXT("Feuerwehr")
+			: Kind == 9 ? TEXT("Abschleppwagen")
 			: TEXT("Auto");
-		const float VLen = Kind == 1 ? 260.f : Kind == 2 ? 390.f : Kind == 5 ? 540.f : Kind == 6 ? 660.f : 335.f;
-		const float VWid = Kind == 1 ? 155.f : Kind == 2 ? 165.f : Kind == 5 ? 185.f : Kind == 6 ? 205.f : 155.f;
-		const float VHgt = Kind == 1 ? 215.f : Kind == 2 ? 195.f : Kind == 5 ? 220.f : Kind == 6 ? 235.f : 148.f;
+		const float VLen = Kind == 1 ? 275.f : Kind == 2 ? 400.f : Kind == 5 ? 550.f : Kind == 6 ? 670.f : Kind == 7 ? 390.f : Kind == 8 ? 540.f : Kind == 9 ? 490.f : 345.f;
+		const float VWid = Kind == 1 ? 160.f : Kind == 2 ? 170.f : Kind == 5 ? 190.f : Kind == 6 ? 210.f : Kind == 7 ? 162.f : Kind == 8 ? 195.f : Kind == 9 ? 185.f : 158.f;
+		const float VHgt = Kind == 1 ? 220.f : Kind == 2 ? 205.f : Kind == 5 ? 235.f : Kind == 6 ? 250.f : Kind == 7 ? 148.f : Kind == 8 ? 245.f : Kind == 9 ? 225.f : 152.f;
 		bool bLoaded3D = SpawnVehicleMesh(VehKey, Car.Parts, Car.Offsets, Car.YawOffsets, VLen, VWid, VHgt, VarIdx);
-		if (!bLoaded3D && Kind == 4)
+		if (!bLoaded3D && (Kind == 4 || Kind == 7))
 		{
 			bLoaded3D = SpawnVehicleMesh(TEXT("Auto"), Car.Parts, Car.Offsets, Car.YawOffsets, VLen, VWid, VHgt, VarIdx);
 		}
 		if (bLoaded3D)
 		{
-			if (Kind == 1 && Car.Figure != Guest)
+			// Echten animierten 3D-Fahrer sichtbar hinter der durchsichtigen Windschutzscheibe platzieren!
+			if (Kind == 1)
 			{
-				AddDriverToCar(Car, -28.f, 0.f, 68.f, 140.f);
+				AddDriverToCar(Car, -30.f, 0.f, 76.f, 146.f);
+				// Bauer Sepps Goaß fährt stolz auf seinem Traktor mit!
+				if (Car.Figure == Sepp)
+				{
+					if (USkeletalMesh* GoatMesh = FindAnimalMesh(TEXT("Goass")))
+					{
+						const FBoxSphereBounds GB = GoatMesh->GetBounds();
+						const float GScale = 76.f / FMath::Max(1.f, static_cast<float>(GB.BoxExtent.Z * 2.0));
+						const float GMinZ = static_cast<float>(GB.Origin.Z - GB.BoxExtent.Z);
+						if (AActor* RideGoat = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FVector(0.f, 0.f, -3000.f), FRotator::ZeroRotator))
+						{
+							UPoseableMeshComponent* GComp = NewObject<UPoseableMeshComponent>(RideGoat);
+							GComp->SetMobility(EComponentMobility::Movable);
+							GComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+							GComp->SetSkinnedAssetAndUpdate(GoatMesh);
+							GComp->SetWorldScale3D(FVector(GScale));
+							RideGoat->SetRootComponent(GComp);
+							GComp->RegisterComponent();
+							Car.Parts.Add(RideGoat);
+							Car.Offsets.Add(FVector(-94.f, 0.f, 96.f - GMinZ * GScale));
+							Car.YawOffsets.Add(-90.f);
+						}
+					}
+				}
 			}
+			else if (Kind == 6) { AddDriverToCar(Car, 215.f, -48.f, 96.f, 150.f); }
+			else if (Kind == 8) { AddDriverToCar(Car, 148.f, -38.f, 104.f, 148.f); }
+			else if (Kind == 5) { AddDriverToCar(Car, 142.f, -36.f, 102.f, 146.f); }
+			else if (Kind == 9) { AddDriverToCar(Car,  92.f, -34.f,  94.f, 144.f); }
+			else if (Kind == 2) { AddDriverToCar(Car,  82.f, -34.f,  74.f, 140.f); }
+			else if (Kind == 7) { AddDriverToCar(Car,  10.f, -28.f,  46.f, 128.f); }
+			else                { AddDriverToCar(Car,   8.f, -28.f,  50.f, 130.f); }
 			return;
 		}
 		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
@@ -1567,25 +1616,24 @@ void ASTBGameMode::SpawnTraffic()
 		{ 16210.f, 31790.f, 16210.f, 31790.f, false },
 	};
 
-	// Sepp fährt immer fest auf Slot 0 mit seinem grünen Traktor die Hauptstraße entlang;
-	// die übrigen 15 bekannten Dorfbewohner wechseln sich auf den weiteren 13 Dorf-Slots ab.
+	// Sepp fährt immer fest auf Slot 0 mit Traktor + Goaß, Bürgermeisterin Moser fest auf Slot 9 in ihrer schwarzen Limousine!
 	struct FVillagerDriver { int32 Fig; const TCHAR* Name; FLinearColor Col; float Spd; int32 Kind; };
 	const FVillagerDriver DriverPool[15] = {
-		{ Kranz,   TEXT("Kranz Limousine"),      FLinearColor(0.02f, 0.02f, 0.03f), 760.f, 0 },
-		{ Hubert,  TEXT("Polizei Hubert"),       FLinearColor(0.82f, 0.84f, 0.88f), 690.f, 3 },
-		{ Mario,   TEXT("Marios Flitzer"),       FLinearColor(0.03f, 0.35f, 0.42f), 800.f, 0 },
-		{ Leni,    TEXT("Lenis Bäckerbus"),      FLinearColor(0.86f, 0.72f, 0.42f), 640.f, 2 },
-		{ Amara,   TEXT("Arzt-Kombi Amara"),     FLinearColor(0.90f, 0.91f, 0.93f), 740.f, 4 },
-		{ Karl,    TEXT("Postler Karls Bus"),    FLinearColor(0.92f, 0.72f, 0.04f), 610.f, 2 },
-		{ Franzi,  TEXT("Franzis Tour-Bus"),     FLinearColor(0.52f, 0.08f, 0.42f), 650.f, 2 },
-		{ Moser,   TEXT("Dienstwagen Moser"),    FLinearColor(0.45f, 0.04f, 0.12f), 710.f, 0 },
-		{ Walter,  TEXT("Walters Oldtimer"),     FLinearColor(0.55f, 0.42f, 0.25f), 580.f, 0 },
-		{ Dominik, TEXT("Dominiks Coupé"),       FLinearColor(0.78f, 0.08f, 0.08f), 820.f, 0 },
-		{ Ferdl,   TEXT("Baumarkt-Transporter"), FLinearColor(0.78f, 0.32f, 0.04f), 600.f, 2 },
-		{ Nicole,  TEXT("Nicoles Stadtflitzer"), FLinearColor(0.65f, 0.08f, 0.35f), 640.f, 0 },
-		{ Mehmet,  TEXT("Mehmets Lieferwagen"),  FLinearColor(0.72f, 0.12f, 0.04f), 610.f, 2 },
-		{ Pichler, TEXT("Frau Pichlers Kombi"),  FLinearColor(0.22f, 0.24f, 0.28f), 650.f, 0 },
-		{ Toni,    TEXT("Tonis Werkstatt-Bus"),  FLinearColor(0.82f, 0.42f, 0.02f), 670.f, 2 },
+		{ Moser,   TEXT("Bürgermeisterin Mosers Limo"), FLinearColor(0.02f, 0.02f, 0.03f), 710.f, 7 },
+		{ Hubert,  TEXT("Polizei Hubert"),              FLinearColor(0.82f, 0.84f, 0.88f), 690.f, 3 },
+		{ Ferdl,   TEXT("Feuerwehr Bad Radau"),         FLinearColor(0.78f, 0.08f, 0.06f), 660.f, 8 },
+		{ Toni,    TEXT("Tonis Abschleppwagen"),        FLinearColor(0.82f, 0.42f, 0.02f), 650.f, 9 },
+		{ Kranz,   TEXT("Kranz Limousine"),             FLinearColor(0.02f, 0.02f, 0.03f), 760.f, 7 },
+		{ Mario,   TEXT("Marios Flitzer"),              FLinearColor(0.03f, 0.35f, 0.42f), 800.f, 0 },
+		{ Leni,    TEXT("Lenis Bäckerbus"),             FLinearColor(0.86f, 0.72f, 0.42f), 640.f, 2 },
+		{ Amara,   TEXT("Arzt-Wagen Dr. Amara"),        FLinearColor(0.90f, 0.91f, 0.93f), 740.f, 4 },
+		{ Karl,    TEXT("Postler Karls Lieferwagen"),   FLinearColor(0.92f, 0.72f, 0.04f), 610.f, 2 },
+		{ Franzi,  TEXT("Franzis Tour-Bus"),            FLinearColor(0.52f, 0.08f, 0.42f), 650.f, 2 },
+		{ Walter,  TEXT("Walters Oldtimer"),            FLinearColor(0.55f, 0.42f, 0.25f), 580.f, 0 },
+		{ Dominik, TEXT("Dominiks Coupé"),              FLinearColor(0.78f, 0.08f, 0.08f), 820.f, 0 },
+		{ Nicole,  TEXT("Nicoles Stadtflitzer"),        FLinearColor(0.65f, 0.08f, 0.35f), 640.f, 0 },
+		{ Mehmet,  TEXT("Mehmets Lieferwagen"),         FLinearColor(0.72f, 0.12f, 0.04f), 610.f, 2 },
+		{ Pichler, TEXT("Frau Pichlers Kombi"),         FLinearColor(0.22f, 0.24f, 0.28f), 650.f, 0 },
 	};
 
 	// Großzügig verteilte Startpunkte über die gesamten 320 x 320 m (Rechtsverkehr ohne Gegenverkehr!)
@@ -1648,10 +1696,29 @@ void ASTBGameMode::SpawnTraffic()
 			Car.BaseSpeed = 440.f;
 			Kind = 1;
 		}
+		else if (s == 9)
+		{
+			// Bürgermeisterin Moser fährt immer prominent in ihrer schwarzen Limousine die Hauptstraße am Dorfplatz entlang!
+			Car.Figure = Moser;
+			Car.Name = TEXT("Bürgermeisterin Mosers Limo");
+			Car.Color = FLinearColor(0.02f, 0.02f, 0.03f);
+			Car.BaseSpeed = 690.f;
+			Kind = 7;
+		}
 		else if (S.bVillagerSlot)
 		{
-			const FVillagerDriver& V = DriverPool[PoolCursor % 15];
-			++PoolCursor;
+			const FVillagerDriver* PickV = nullptr;
+			for (int32 tries = 0; tries < 15; ++tries)
+			{
+				const FVillagerDriver& Cand = DriverPool[PoolCursor % 15];
+				++PoolCursor;
+				if (Cand.Fig != Moser)
+				{
+					PickV = &Cand;
+					break;
+				}
+			}
+			const FVillagerDriver& V = PickV ? *PickV : DriverPool[1];
 			Car.Figure = V.Fig;
 			Car.Name = V.Name;
 			Car.Color = V.Col;
@@ -1665,7 +1732,7 @@ void ASTBGameMode::SpawnTraffic()
 			Car.Color = S.FallbackCol;
 			Car.BaseSpeed = S.FallbackSpd;
 		}
-		Car.HalfLen = (Kind == 6) ? 335.f : (Kind == 5) ? 280.f : (Kind == 2) ? 205.f : (Kind == 1) ? 165.f : 175.f;
+		Car.HalfLen = (Kind == 6) ? 340.f : (Kind == 5 || Kind == 8) ? 280.f : (Kind == 9) ? 250.f : (Kind == 2 || Kind == 7) ? 205.f : (Kind == 1) ? 165.f : 175.f;
 		Car.Speed = Car.BaseSpeed;
 		MakeTrafficVehicle(Car, Kind);
 		TrafficCars.Add(Car);

@@ -742,7 +742,9 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 
 void ASTBBus::RefreshPassengersVisibility()
 {
-	const bool bInside = ShowsInside();
+	// Mit echtem 3D-Bus & durchsichtigen Scheiben sieht man eingestiegene Fahrgäste auch von außen durch die Fenster!
+	const bool bHasCustomBus = CustomBodyMesh && CustomBodyMesh->GetStaticMesh() != nullptr;
+	const bool bCanSeePassengers = ShowsInside() || bHasCustomBus;
 	const int32 Active = ActiveSeatCount();
 	auto Show = [](const TArray<UStaticMeshComponent*>& List, bool bShow)
 	{
@@ -754,7 +756,7 @@ void ASTBBus::RefreshPassengersVisibility()
 	for (int32 Seat = 0; Seat < People.Num() && Seat < Seats.Num(); ++Seat)
 	{
 		const FSTBSeat& S = Seats[Seat];
-		const bool bShowSeat = bInside && Seat < Active && S.bUsed;
+		const bool bShowSeat = bCanSeePassengers && Seat < Active && S.bUsed;
 		FSTBPerson& P = People[Seat];
 		Show(P.All, bShowSeat);
 		for (int32 Style = 0; Style < 3; ++Style)
