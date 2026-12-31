@@ -9,6 +9,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -18,6 +19,7 @@
 #include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/PostProcessVolume.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/SkyLight.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/TextRenderActor.h"
@@ -732,13 +734,43 @@ void ASTBGameMode::BuildTown()
 	BuildAlpineHouse( 8800.f, -1550.f, 860.f, 1340.f, 580.f,  90.f, FLinearColor(0.92f, 0.88f, 0.78f), Roofs[0], false, true, TEXT("Gemeindeamt"));
 	BuildAlpineHouse(11800.f, -1550.f, 820.f, 1160.f, 520.f,  90.f, FLinearColor(0.93f, 0.93f, 0.91f), Roofs[0], false, true, TEXT("Arztpraxis"));
 
-	// Lebendige Tiere in Bad Radau: Hennen picken & trippeln am Bauernhof/Elternhaus, Katzen streifen am Feuerwehrhaus & Dorfplatz!
-	SpawnTownAnimal(0, FVector(-1720.f, -1520.f, 0.f), 280.f); // Henne 1 bei Bauer Sepp
-	SpawnTownAnimal(0, FVector(-2050.f, -1820.f, 0.f), 240.f); // Henne 2 bei Bauer Sepp
-	SpawnTownAnimal(0, FVector( 1720.f,  1120.f, 0.f), 220.f); // Henne 3 neben dem Elternhaus
-	SpawnTownAnimal(1, FVector(13350.f,   920.f, 0.f), 320.f); // Katze 1 beim Feuerwehrhaus!
-	SpawnTownAnimal(1, FVector( 6150.f,  3550.f, 0.f), 360.f); // Katze 2 beim Wirtshaus
-	SpawnTownAnimal(1, FVector( 6150.f,  5650.f, 0.f), 340.f); // Katze 3 bei der Bäckerei
+	// Zusätzliche animierte Dorf-Charaktere: Inspektor Hannes (Streifenpartner neben Hubert!) & Schulkinder Lukas & Lina vor der Volksschule!
+	SpawnExtraCharacter(TEXT("hannes"), FVector(10540.f, 1520.f, 0.f), -90.f, 180.f, TEXT("Idle"));
+	SpawnExtraCharacter(TEXT("lukas"),  FVector(19350.f, 28650.f, 0.f), -90.f, 125.f, TEXT("Happy"));
+	SpawnExtraCharacter(TEXT("lina"),   FVector(19850.f, 28650.f, 0.f), -90.f, 122.f, TEXT("Talk"));
+
+	// Lebendige Tiere mit echtem Skelett & Knochen-Animation quer durch Bad Radau!
+	// Hennen (Kind 0) bei Bauer Sepp & Elternhaus
+	SpawnTownAnimal(0, FVector(-1720.f, -1520.f, 0.f), 280.f, TEXT("Huhn"));
+	SpawnTownAnimal(0, FVector(-2050.f, -1820.f, 0.f), 240.f, TEXT("Huhn"));
+	SpawnTownAnimal(0, FVector(-2350.f, -1420.f, 0.f), 240.f, TEXT("Huhn"));
+	SpawnTownAnimal(0, FVector( 1720.f,  1120.f, 0.f), 220.f, TEXT("Huhn"));
+	// Katzen (Kind 1) streifen mit echten bewegten Beinen am Feuerwehrhaus, Wirtshaus & Bäckerei
+	SpawnTownAnimal(1, FVector(13350.f,   920.f, 0.f), 320.f, TEXT("Katze"));
+	SpawnTownAnimal(1, FVector( 6150.f,  3550.f, 0.f), 360.f, TEXT("Katze"));
+	SpawnTownAnimal(1, FVector( 6150.f,  5650.f, 0.f), 340.f, TEXT("Katze"));
+	// Goaß (Kind 3) bei Bauer Sepps Hof
+	SpawnTownAnimal(3, FVector(-1620.f, -2450.f, 0.f), 380.f, TEXT("Goass"));
+	SpawnTownAnimal(3, FVector(-2950.f, -1720.f, 0.f), 340.f, TEXT("Goass"));
+	// Alpenkühe (Kind 4) auf Bauer Sepps Weide & an den Alpenwiesen
+	SpawnTownAnimal(4, FVector(-3650.f, -3150.f, 0.f), 520.f, TEXT("Kuh"));
+	SpawnTownAnimal(4, FVector(-4250.f, -2350.f, 0.f), 480.f, TEXT("Kuh"));
+	SpawnTownAnimal(4, FVector(34500.f, 15200.f, 0.f), 560.f, TEXT("Kuh"));
+	SpawnTownAnimal(4, FVector(35200.f, 16800.f, 0.f), 520.f, TEXT("Kuh"));
+	// Alpenschafe (Kind 5) auf der Bergwiese & Nordost-Wiese
+	SpawnTownAnimal(5, FVector(36500.f, 13400.f, 0.f), 460.f, TEXT("Schaf"));
+	SpawnTownAnimal(5, FVector(37200.f, 12600.f, 0.f), 460.f, TEXT("Schaf"));
+	SpawnTownAnimal(5, FVector(16800.f, 28500.f, 0.f), 440.f, TEXT("Schaf"));
+	SpawnTownAnimal(5, FVector(17400.f, 27900.f, 0.f), 440.f, TEXT("Schaf"));
+	// Rehe (Kind 6) am Waldrand entlang der Berg-Serpentine
+	SpawnTownAnimal(6, FVector(34200.f, 18800.f, 0.f), 520.f, TEXT("Reh"));
+	SpawnTownAnimal(6, FVector(35500.f, 24500.f, 0.f), 560.f, TEXT("Reh"));
+	SpawnTownAnimal(6, FVector(24500.f, 12200.f, 0.f), 480.f, TEXT("Reh"));
+	// Ente & Enterich (Kind 7) schwimmen gemütlich am Bad-Radau-See!
+	SpawnTownAnimal(7, FVector(11550.f, 22850.f, 0.f), 480.f, TEXT("Ente"));
+	SpawnTownAnimal(7, FVector(11850.f, 22450.f, 0.f), 480.f, TEXT("Enterich"));
+	SpawnTownAnimal(7, FVector(11500.f, 25150.f, 0.f), 480.f, TEXT("Ente"));
+	SpawnTownAnimal(7, FVector(11820.f, 25550.f, 0.f), 480.f, TEXT("Enterich"));
 
 	// ------------------------------------------------------------------ 8. ECHTES DICHTES ALPENDORF: ÜBER 105 HÄUSER — JEDES HAUS AN EINER STRASSE/DORFGASSE & RICHTIG ZUR STRASSE AUSGERICHTET!
 	// Vier gepflasterte Dorfgassen verbinden alle Wohnreihen sauber mit Haupt-, West-, Kirch- & Seestraße (kein Haus steht einfach in der Wiese!)
@@ -2087,26 +2119,201 @@ void ASTBGameMode::RefreshWinterProps()
 	}
 }
 
-void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius)
+void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey)
 {
-	const TCHAR* Key = (Kind == 0) ? TEXT("Henne") : TEXT("Katze");
-	const float Height = (Kind == 0) ? 48.f : 44.f;
-	AActor* Actor = SpawnPropActor(Key, Home, FMath::FRandRange(0.f, 360.f), Height, TownAnimals.Num());
+	const TCHAR* Key = CustomKey ? CustomKey
+		: (Kind == 0) ? TEXT("Huhn")
+		: (Kind == 1) ? TEXT("Katze")
+		: (Kind == 3) ? TEXT("Goass")
+		: (Kind == 4) ? TEXT("Kuh")
+		: (Kind == 5) ? TEXT("Schaf")
+		: (Kind == 6) ? TEXT("Reh")
+		: TEXT("Ente");
+	const float Height = (Kind == 4) ? 148.f  // Alpenkuh
+		: (Kind == 6) ? 112.f                 // Reh
+		: (Kind == 3) ? 88.f                  // Goaß
+		: (Kind == 5) ? 86.f                  // Alpenschaf
+		: (Kind == 1) ? 44.f                  // Katze
+		: (Kind == 0) ? 46.f                  // Huhn
+		: 40.f;                               // Ente / Enterich
+
+	FSTBAnimal Animal;
+	Animal.Kind = Kind;
+	Animal.Radius = Radius;
+	Animal.Phase = FMath::FRandRange(0.f, 6.28f);
+	Animal.Wait = FMath::FRandRange(0.5f, 3.0f);
+
+	// 1) Bevorzugt geriggtes 3D-Tiermodell aus /Game/Tiere/ mit echtem Skelett (UPoseableMeshComponent!)
+	if (USkeletalMesh* SkelMesh = FindAnimalMesh(Key))
+	{
+		const FBoxSphereBounds Bounds = SkelMesh->GetBounds();
+		const float SizeX = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.X * 2.0));
+		const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
+		const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+		const float UniformScale = Height / SizeZ;
+		const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+		const float WaterOffset = (Kind == 7) ? -10.f : 0.f;
+		const float StartYaw = FMath::FRandRange(0.f, 360.f);
+
+		AActor* Actor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), Home + FVector(0.f, 0.f, -MinZ * UniformScale + WaterOffset), FRotator(0.f, StartYaw, 0.f));
+		if (!Actor)
+		{
+			return;
+		}
+		UPoseableMeshComponent* PoseComp = NewObject<UPoseableMeshComponent>(Actor);
+		PoseComp->SetMobility(EComponentMobility::Movable);
+		PoseComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		PoseComp->SetSkinnedAssetAndUpdate(SkelMesh);
+		PoseComp->SetWorldScale3D(FVector(UniformScale));
+		Actor->SetRootComponent(PoseComp);
+		PoseComp->RegisterComponent();
+
+		// Skelett automatisch anhand der 3D-Knochenpositionen klassifizieren (Beine, Hals/Kopf, Schwanz!)
+		const FReferenceSkeleton& RefSkel = SkelMesh->GetRefSkeleton();
+		const int32 NumBones = RefSkel.GetNum();
+		Animal.RefLocal = RefSkel.GetRefBonePose();
+		Animal.ParentIdx.SetNum(NumBones);
+		Animal.BoneNames.SetNum(NumBones);
+		TArray<FTransform> CompRef;
+		CompRef.SetNum(NumBones);
+		TArray<float> MinDescZ;
+		MinDescZ.SetNum(NumBones);
+
+		float BMinX = 1e9f, BMaxX = -1e9f, BMinY = 1e9f, BMaxY = -1e9f, BMinZ = 1e9f, BMaxZ = -1e9f;
+		for (int32 b = 0; b < NumBones; ++b)
+		{
+			const int32 P = RefSkel.GetParentIndex(b);
+			Animal.ParentIdx[b] = P;
+			Animal.BoneNames[b] = RefSkel.GetBoneName(b);
+			CompRef[b] = (P >= 0) ? (Animal.RefLocal[b] * CompRef[P]) : Animal.RefLocal[b];
+			const FVector Loc = CompRef[b].GetLocation();
+			MinDescZ[b] = static_cast<float>(Loc.Z);
+			BMinX = FMath::Min(BMinX, static_cast<float>(Loc.X));
+			BMaxX = FMath::Max(BMaxX, static_cast<float>(Loc.X));
+			BMinY = FMath::Min(BMinY, static_cast<float>(Loc.Y));
+			BMaxY = FMath::Max(BMaxY, static_cast<float>(Loc.Y));
+			BMinZ = FMath::Min(BMinZ, static_cast<float>(Loc.Z));
+			BMaxZ = FMath::Max(BMaxZ, static_cast<float>(Loc.Z));
+		}
+		for (int32 b = NumBones - 1; b >= 0; --b)
+		{
+			const int32 P = Animal.ParentIdx[b];
+			if (P >= 0)
+			{
+				MinDescZ[P] = FMath::Min(MinDescZ[P], MinDescZ[b]);
+			}
+		}
+
+		const float SpanX = FMath::Max(1.f, BMaxX - BMinX);
+		const float SpanY = FMath::Max(1.f, BMaxY - BMinY);
+		const float SpanZ = FMath::Max(1.f, BMaxZ - BMinZ);
+		const float MidX = 0.5f * (BMinX + BMaxX);
+		const float MidY = 0.5f * (BMinY + BMaxY);
+
+		// Vorwärtsachse erkennen: längere horizontale Achse, Seite mit höchstem Kopf-Knochen = vorne!
+		const bool bLongIsY = SizeY >= SizeX;
+		int32 HighBone = INDEX_NONE;
+		float BestTopScore = -1e9f;
+		for (int32 b = 1; b < NumBones; ++b)
+		{
+			const FVector Loc = CompRef[b].GetLocation();
+			const float Along = bLongIsY ? static_cast<float>(Loc.Y - MidY) : static_cast<float>(Loc.X - MidX);
+			const float Score = static_cast<float>(Loc.Z - BMinZ) + FMath::Abs(Along) * 0.25f;
+			if (Score > BestTopScore)
+			{
+				BestTopScore = Score;
+				HighBone = b;
+			}
+		}
+		float FwdSign = 1.f;
+		if (HighBone != INDEX_NONE)
+		{
+			const FVector HLoc = CompRef[HighBone].GetLocation();
+			const float HAlong = bLongIsY ? static_cast<float>(HLoc.Y - MidY) : static_cast<float>(HLoc.X - MidX);
+			if (HAlong < 0.f) { FwdSign = -1.f; }
+		}
+		// FwdVec in Component Space & SideAxis (rechts) + YawOffset damit das Tier immer vorwärts geht!
+		const FVector FwdVec = bLongIsY ? FVector(0.f, FwdSign, 0.f) : FVector(FwdSign, 0.f, 0.f);
+		Animal.SideAxis = FVector::CrossProduct(FVector::UpVector, FwdVec).GetSafeNormal();
+		Animal.MeshYawOffset = -static_cast<float>(FwdVec.Rotation().Yaw);
+
+		// Kopf/Hals-Knochen (vorne oben) & Schwanz-Knochen (ganz hinten mittig)
+		float BestNeck = -1e9f;
+		float BestTail = -1e9f;
+		for (int32 b = 1; b < NumBones; ++b)
+		{
+			const FVector Loc = CompRef[b].GetLocation();
+			const float NormZ = (static_cast<float>(Loc.Z) - BMinZ) / SpanZ;
+			const float FwdCoord = static_cast<float>(FVector::DotProduct(Loc - FVector(MidX, MidY, BMinZ), FwdVec));
+			const float SideCoord = static_cast<float>(FVector::DotProduct(Loc - FVector(MidX, MidY, BMinZ), Animal.SideAxis));
+
+			// Bein-Wurzeln: Knochen im mittleren Höhenbereich, deren Kinder bis fast zum Boden reichen!
+			const bool bReachesGround = (MinDescZ[b] - BMinZ) < SpanZ * 0.25f;
+			const bool bIsUpperLeg = bReachesGround && NormZ > 0.28f && NormZ < 0.68f && FMath::Abs(SideCoord) > FMath::Min(SpanX, SpanY) * 0.08f;
+			if (bIsUpperLeg)
+			{
+				const int32 P = Animal.ParentIdx[b];
+				const bool bParentIsAlsoLeg = (P > 0) && ((MinDescZ[P] - BMinZ) < SpanZ * 0.25f) && (((static_cast<float>(CompRef[P].GetLocation().Z) - BMinZ) / SpanZ) < 0.68f)
+					&& (FMath::Abs(FVector::DotProduct(CompRef[P].GetLocation() - FVector(MidX, MidY, BMinZ), Animal.SideAxis)) > FMath::Min(SpanX, SpanY) * 0.08f);
+				if (!bParentIsAlsoLeg)
+				{
+					if (FwdCoord >= 0.f)
+					{
+						if (SideCoord < 0.f) { Animal.LegFL.Add(b); } else { Animal.LegFR.Add(b); }
+					}
+					else
+					{
+						if (SideCoord < 0.f) { Animal.LegBL.Add(b); } else { Animal.LegBR.Add(b); }
+					}
+				}
+			}
+
+			if (NormZ > 0.56f && FwdCoord > 0.f && FMath::Abs(SideCoord) < FMath::Min(SpanX, SpanY) * 0.25f)
+			{
+				const float NeckScore = NormZ * 100.f + FwdCoord;
+				if (NeckScore > BestNeck)
+				{
+					BestNeck = NeckScore;
+					Animal.NeckBone = b;
+				}
+			}
+			if (!bReachesGround && FwdCoord < -FMath::Max(SpanX, SpanY) * 0.18f && FMath::Abs(SideCoord) < FMath::Min(SpanX, SpanY) * 0.22f)
+			{
+				const float TailScore = -FwdCoord;
+				if (TailScore > BestTail)
+				{
+					BestTail = TailScore;
+					Animal.TailBone = b;
+				}
+			}
+		}
+
+		Animal.Actor = Actor;
+		Animal.PoseComp = PoseComp;
+		Animal.Home = Actor->GetActorLocation();
+		Animal.Pos = Animal.Home;
+		Animal.Target = Animal.Home;
+		Animal.BaseZ = static_cast<float>(Animal.Home.Z);
+		Animal.Yaw = StartYaw;
+		TownAnimals.Add(Animal);
+		UE_LOG(LogTemp, Display, TEXT("STB: Animiertes 3D-Tier [%s] (%d Knochen, FL=%d FR=%d BL=%d BR=%d Neck=%d Tail=%d)"),
+			Key, NumBones, Animal.LegFL.Num(), Animal.LegFR.Num(), Animal.LegBL.Num(), Animal.LegBR.Num(), Animal.NeckBone, Animal.TailBone);
+		return;
+	}
+
+	// 2) Fallback: statisches Prop aus /Game/Deko/
+	const TCHAR* FallbackKey = (Kind == 0) ? TEXT("Henne") : Key;
+	AActor* Actor = SpawnPropActor(FallbackKey, Home, FMath::FRandRange(0.f, 360.f), Height, TownAnimals.Num());
 	if (!Actor)
 	{
 		return;
 	}
-	FSTBAnimal Animal;
 	Animal.Actor = Actor;
 	Animal.Home = Actor->GetActorLocation();
 	Animal.Pos = Animal.Home;
 	Animal.Target = Animal.Home;
 	Animal.BaseZ = static_cast<float>(Animal.Home.Z);
 	Animal.Yaw = static_cast<float>(Actor->GetActorRotation().Yaw);
-	Animal.Phase = FMath::FRandRange(0.f, 6.28f);
-	Animal.Wait = FMath::FRandRange(0.5f, 3.0f);
-	Animal.Radius = Radius;
-	Animal.Kind = Kind;
 	TownAnimals.Add(Animal);
 }
 
@@ -2138,42 +2345,66 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 			continue;
 		}
 
-		// Kind 1 = Sitzende Katze: bleibt ruhig & echt sitzen, atmet sanft und schaut neugierig zum Spieler!
-		if (A.Kind == 1)
+		// Kind 8: Feuerwehr-Blasmusikanten schunkeln fröhlich im Takt auf der Dorffest-Bühne!
+		if (A.Kind == 8)
 		{
-			const float DistToPlayer = FVector::Dist2D(A.Pos, PlayerPos);
-			float TargetYaw = A.Yaw;
-			float TiltRoll = 0.f;
-			if (DistToPlayer < 800.f)
-			{
-				TargetYaw = static_cast<float>((PlayerPos - A.Pos).Rotation().Yaw) - 90.f;
-				TiltRoll = FMath::Sin(A.Phase * 1.6f) * 3.5f;
-			}
-			A.Yaw = FMath::FixedTurn(A.Yaw, TargetYaw, 95.f * DeltaSeconds);
-			const float BreathPitch = FMath::Sin(A.Phase * 2.2f) * 1.5f;
+			const float Sway = FMath::Sin(A.Phase * 4.2f) * 4.5f;
+			const float Bob = FMath::Abs(FMath::Sin(A.Phase * 4.2f)) * 2.2f;
 			Actor->SetActorLocationAndRotation(
-				FVector(A.Home.X, A.Home.Y, A.BaseZ),
-				FRotator(BreathPitch, A.Yaw, TiltRoll));
+				FVector(A.Home.X, A.Home.Y, A.BaseZ + Bob),
+				FRotator(0.f, A.Yaw, Sway));
 			continue;
 		}
 
-		// Kind 0 = Henne (pickt gemütlich am Boden & trippelt ganz sanft herum)
-		float Pitch = 0.f;
-		float Roll = 0.f;
-		float BounceZ = 0.f;
+		// Bewegung & echte Knochen-Animation für alle 8 Tierarten!
+		const bool bDuck = (A.Kind == 7);
+		const bool bHen  = (A.Kind == 0);
+		const bool bCat  = (A.Kind == 1);
+		const bool bGrazingAnimal = (A.Kind == 3 || A.Kind == 4 || A.Kind == 5 || A.Kind == 6); // Goaß, Kuh, Schaf, Reh
+		const bool bHasSkeleton = A.PoseComp.IsValid() && A.RefLocal.Num() > 0;
+
+		float WalkBlend = 0.f;
+		float HeadDipDeg = 0.f;
+		float HeadTurnDeg = 0.f;
+		float TailWagDeg = FMath::Sin(A.Phase * (bCat ? 3.5f : 5.5f)) * (bCat ? 16.f : 12.f);
+		float BodyBounceZ = 0.f;
+		float BodyRoll = 0.f;
+		float BodyPitch = 0.f;
 
 		if (A.Wait > 0.f)
 		{
 			A.Wait -= DeltaSeconds;
-			const float PeckCycle = FMath::Fmod(A.Phase * 1.25f, 1.0f);
-			if (PeckCycle < 0.22f)
+			if (bHen)
 			{
-				Pitch = -24.f * FMath::Sin((PeckCycle / 0.22f) * PI);
+				// Rhythmisches Picken am Boden!
+				const float PeckCycle = FMath::Fmod(A.Phase * 1.35f, 1.0f);
+				if (PeckCycle < 0.22f) { HeadDipDeg = 32.f * FMath::Sin((PeckCycle / 0.22f) * PI); }
+				else if (PeckCycle > 0.30f && PeckCycle < 0.48f) { HeadDipDeg = 26.f * FMath::Sin(((PeckCycle - 0.30f) / 0.18f) * PI); }
 			}
-			else if (PeckCycle > 0.30f && PeckCycle < 0.48f)
+			else if (bGrazingAnimal)
 			{
-				Pitch = -20.f * FMath::Sin(((PeckCycle - 0.30f) / 0.18f) * PI);
+				// Gemütliches Grasen (Kopf senkt sich zur Wiese & kaut!)
+				const float GrazeWave = 0.5f + 0.5f * FMath::Sin(A.Phase * 0.7f);
+				HeadDipDeg = GrazeWave * 28.f + FMath::Sin(A.Phase * 5.0f) * 3.5f;
+				HeadTurnDeg = FMath::Sin(A.Phase * 0.55f) * 12.f;
 			}
+			else if (bCat)
+			{
+				// Katze schaut neugierig zum Spieler, wenn er nahe vorbeikommt!
+				const float DistToPlayer = FVector::Dist2D(A.Pos, PlayerPos);
+				if (DistToPlayer < 850.f)
+				{
+					const float LookYaw = static_cast<float>((PlayerPos - A.Pos).Rotation().Yaw) + A.MeshYawOffset;
+					A.Yaw = FMath::FixedTurn(A.Yaw, LookYaw, 120.f * DeltaSeconds);
+					HeadTurnDeg = FMath::Sin(A.Phase * 1.6f) * 10.f;
+				}
+			}
+			else if (bDuck)
+			{
+				BodyBounceZ = FMath::Sin(A.Phase * 2.1f) * 2.0f;
+				HeadTurnDeg = FMath::Sin(A.Phase * 1.2f) * 18.f;
+			}
+
 			if (A.Wait <= 0.f)
 			{
 				const float Angle = FMath::FRandRange(0.f, 2.f * PI);
@@ -2185,25 +2416,92 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 		{
 			const FVector Delta = FVector(A.Target.X - A.Pos.X, A.Target.Y - A.Pos.Y, 0.f);
 			const float Dist = static_cast<float>(Delta.Size2D());
-			const float Speed = 52.f;
-			if (Dist < 18.f)
+			const float Speed = (A.Kind == 4) ? 55.f   // Kuh gemütlich
+				: (A.Kind == 5) ? 62.f                 // Schaf
+				: (A.Kind == 6) ? 105.f                // Reh elegant
+				: (A.Kind == 3) ? 75.f                 // Goaß flink
+				: (A.Kind == 1) ? 88.f                 // Katze geschmeidig
+				: (A.Kind == 7) ? 52.f                 // Ente schwimmend
+				: 58.f;                                // Huhn
+
+			if (Dist < 20.f)
 			{
-				A.Wait = FMath::FRandRange(2.4f, 5.2f);
+				A.Wait = bGrazingAnimal ? FMath::FRandRange(3.5f, 7.5f) : FMath::FRandRange(2.0f, 4.8f);
 			}
 			else
 			{
+				WalkBlend = 1.f;
 				const FVector Step = Delta / Dist;
 				A.Pos += Step * FMath::Min(Dist, Speed * DeltaSeconds);
-				const float WalkYaw = static_cast<float>(Delta.Rotation().Yaw) - 90.f;
-				A.Yaw = FMath::FixedTurn(A.Yaw, WalkYaw, 210.f * DeltaSeconds);
-				Roll = FMath::Sin(A.Phase * 10.f) * 4.5f;
-				BounceZ = FMath::Abs(FMath::Sin(A.Phase * 10.f)) * 1.4f;
+				const float WalkYaw = static_cast<float>(Delta.Rotation().Yaw) + A.MeshYawOffset;
+				A.Yaw = FMath::FixedTurn(A.Yaw, WalkYaw, (bCat || bHen ? 210.f : 120.f) * DeltaSeconds);
+
+				const float GaitFreq = (A.Kind == 4 || A.Kind == 5) ? 4.8f : (bHen ? 9.0f : 6.8f);
+				if (bDuck)
+				{
+					BodyBounceZ = FMath::Sin(A.Phase * 2.4f) * 2.2f;
+					BodyRoll = FMath::Sin(A.Phase * 3.0f) * 3.5f;
+				}
+				else
+				{
+					BodyBounceZ = FMath::Abs(FMath::Sin(A.Phase * GaitFreq)) * (bHasSkeleton ? 1.8f : 1.5f);
+					BodyRoll = FMath::Sin(A.Phase * GaitFreq) * (bHasSkeleton ? 2.0f : 4.2f);
+				}
 			}
 		}
 
+		if (!bHasSkeleton)
+		{
+			BodyPitch = -HeadDipDeg * 0.7f;
+		}
 		Actor->SetActorLocationAndRotation(
-			FVector(A.Pos.X, A.Pos.Y, A.BaseZ + BounceZ),
-			FRotator(Pitch, A.Yaw, Roll));
+			FVector(A.Pos.X, A.Pos.Y, A.BaseZ + BodyBounceZ),
+			FRotator(BodyPitch, A.Yaw, BodyRoll));
+
+		// ECHTE KNOCHEN-ANIMATION: Beine schwingen im Vierbeiner-/Zweibeiner-Takt, Hals/Kopf pickt & grast, Schwanz wedelt!
+		if (bHasSkeleton)
+		{
+			UPoseableMeshComponent* PoseComp = A.PoseComp.Get();
+			const int32 NumBones = A.RefLocal.Num();
+			const float GaitFreq = (A.Kind == 4 || A.Kind == 5) ? 4.8f : (bHen ? 9.0f : 6.8f);
+			const float SwingAmpRad = FMath::DegreesToRadians((bHen ? 24.f : (bDuck ? 16.f : 22.f)) * WalkBlend);
+			const float SwingA = FMath::Sin(A.Phase * GaitFreq) * SwingAmpRad;
+			const float SwingB = -SwingA;
+
+			TArray<FTransform> CompPose;
+			CompPose.SetNum(NumBones);
+			for (int32 b = 0; b < NumBones; ++b)
+			{
+				const int32 P = A.ParentIdx[b];
+				FTransform T = (P >= 0) ? (A.RefLocal[b] * CompPose[P]) : A.RefLocal[b];
+
+				if (WalkBlend > 0.01f)
+				{
+					if (A.LegFL.Contains(b) || A.LegBR.Contains(b))
+					{
+						T.SetRotation(FQuat(A.SideAxis, SwingA) * T.GetRotation());
+					}
+					else if (A.LegFR.Contains(b) || A.LegBL.Contains(b))
+					{
+						T.SetRotation(FQuat(A.SideAxis, SwingB) * T.GetRotation());
+					}
+				}
+				if (b == A.NeckBone)
+				{
+					const float DipRad = FMath::DegreesToRadians(HeadDipDeg + FMath::Sin(A.Phase * GaitFreq * 2.f) * 3.f * WalkBlend);
+					const float TurnRad = FMath::DegreesToRadians(HeadTurnDeg);
+					T.SetRotation(FQuat(FVector::UpVector, TurnRad) * FQuat(A.SideAxis, DipRad) * T.GetRotation());
+				}
+				else if (b == A.TailBone)
+				{
+					const float WagRad = FMath::DegreesToRadians(TailWagDeg);
+					T.SetRotation(FQuat(FVector::UpVector, WagRad) * T.GetRotation());
+				}
+
+				CompPose[b] = T;
+				PoseComp->SetBoneTransformByName(A.BoneNames[b], T, EBoneSpaces::ComponentSpace);
+			}
+		}
 	}
 }
 

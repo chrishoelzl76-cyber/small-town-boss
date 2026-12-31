@@ -179,10 +179,45 @@ void ASTBGameMode::RefreshWorld()
 		RefreshWinterProps();
 		return;
 	}
-	// Dorffest-Deko erscheint EXKLUSIV am Dorffest: 3D-Musikbühne, 3 Feststandln & Fest-Biertische rund um den Brunnen!
+	// Dorffest-Deko erscheint EXKLUSIV am Dorffest: 3D-Musikbühne, Feuerwehr-Blasmusik + Sänger Franzi, 3 Feststandln & Biertische!
 	if (AActor* Stage = SpawnPropActor(TEXT("Musikbuehne"), FVector(10350.f, 6600.f, 0.f), -135.f, 480.f, 0))
 	{
 		SeasonPieces.Add(Stage);
+	}
+	// Feuerwehr-Blasmusik (Harmonika, Trompete, Tuba) schunkelt auf der Bühne + Sänger Franzi tanzt vorne mit!
+	const FVector BandSpots[3] = {
+		FVector(10220.f, 6720.f, 88.f),
+		FVector(10420.f, 6640.f, 88.f),
+		FVector(10510.f, 6460.f, 88.f)
+	};
+	const TCHAR* BandKeys[3] = { TEXT("Feuerwehr_Harmonika"), TEXT("Feuerwehr_Trompete"), TEXT("Feuerwehr_Tuba") };
+	for (int32 m = 0; m < 3; ++m)
+	{
+		if (AActor* Musi = SpawnPropActor(BandKeys[m], BandSpots[m], -135.f, 178.f, m))
+		{
+			SeasonPieces.Add(Musi);
+			FSTBAnimal BandAnim;
+			BandAnim.Actor = Musi;
+			BandAnim.Home = Musi->GetActorLocation();
+			BandAnim.Pos = BandAnim.Home;
+			BandAnim.BaseZ = static_cast<float>(BandAnim.Home.Z);
+			BandAnim.Yaw = -135.f;
+			BandAnim.Phase = m * 0.9f;
+			BandAnim.Kind = 8;
+			TownAnimals.Add(BandAnim);
+		}
+	}
+	if (AActor* StageFranzi = SpawnExtraCharacter(TEXT("franzi"), FVector(10180.f, 6430.f, 88.f), -135.f, 180.f, TEXT("Dance")))
+	{
+		SeasonPieces.Add(StageFranzi);
+	}
+	if (AActor* FanA = SpawnExtraCharacter(TEXT("charakterer"), FVector(9880.f, 6120.f, 0.f), 45.f, 180.f, TEXT("Clap")))
+	{
+		SeasonPieces.Add(FanA);
+	}
+	if (AActor* FanB = SpawnExtraCharacter(TEXT("charaktersie"), FVector(10020.f, 5980.f, 0.f), 45.f, 170.f, TEXT("Dance")))
+	{
+		SeasonPieces.Add(FanB);
 	}
 	const FVector Stalls[] = { CanStall, BeerStall, HeartStall };
 	const float StallYaws[] = { 0.f, -90.f, 180.f };

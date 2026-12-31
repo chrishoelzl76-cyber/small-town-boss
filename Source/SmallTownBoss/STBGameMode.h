@@ -5,6 +5,8 @@
 #include "STBGameMode.generated.h"
 
 class UAnimSequence;
+class USkeletalMesh;
+class UPoseableMeshComponent;
 class ASTBBus;
 class ASTBHud;
 class ASTBWalker;
@@ -92,10 +94,22 @@ struct FSTBModel
 	TArray<FVector> Offsets;
 };
 
-// Lebendige Tiere & sanft schaukelnde Boote in Bad Radau (0 Henne, 1 Katze, 2 Ruderboot)
+// Lebendige Tiere & sanft schaukelnde Boote in Bad Radau (mit echtem Knochen-Skelett über UPoseableMeshComponent!)
 struct FSTBAnimal
 {
 	TWeakObjectPtr<AActor> Actor;
+	TWeakObjectPtr<UPoseableMeshComponent> PoseComp;
+	TArray<FTransform> RefLocal;
+	TArray<int32> ParentIdx;
+	TArray<FName> BoneNames;
+	TArray<int32> LegFL;
+	TArray<int32> LegFR;
+	TArray<int32> LegBL;
+	TArray<int32> LegBR;
+	int32 NeckBone = INDEX_NONE;
+	int32 TailBone = INDEX_NONE;
+	FVector SideAxis = FVector(1.f, 0.f, 0.f);
+	float MeshYawOffset = -90.f;
 	FVector Home = FVector::ZeroVector;
 	FVector Pos = FVector::ZeroVector;
 	FVector Target = FVector::ZeroVector;
@@ -104,6 +118,7 @@ struct FSTBAnimal
 	float Wait = 0.f;
 	float Radius = 260.f;
 	float BaseZ = 0.f;
+	// 0 Henne, 1 Katze, 2 Ruderboot, 3 Goaß, 4 Alpenkuh, 5 Alpenschaf, 6 Reh, 7 Ente/Enterich (schwimmend), 8 Blasmusik-Schunkeln
 	int32 Kind = 0;
 };
 
@@ -636,9 +651,11 @@ private:
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	AActor* SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword = TEXT("Idle")); // STBModels.cpp
+	USkeletalMesh* FindAnimalMesh(const TCHAR* Key); // STBModels.cpp
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
-	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius);
+	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey = nullptr);
 	void UpdateAnimals(float DeltaSeconds);
 	void RefreshWinterProps();
 	void RemovePuppet(int32 Figure, const FVector& Near);
