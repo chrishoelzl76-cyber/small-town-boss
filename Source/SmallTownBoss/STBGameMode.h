@@ -92,6 +92,21 @@ struct FSTBModel
 	TArray<FVector> Offsets;
 };
 
+// Lebendige Tiere & sanft schaukelnde Boote in Bad Radau (0 Henne, 1 Katze, 2 Ruderboot)
+struct FSTBAnimal
+{
+	TWeakObjectPtr<AActor> Actor;
+	FVector Home = FVector::ZeroVector;
+	FVector Pos = FVector::ZeroVector;
+	FVector Target = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Phase = 0.f;
+	float Wait = 0.f;
+	float Radius = 260.f;
+	float BaseZ = 0.f;
+	int32 Kind = 0;
+};
+
 // Eine Hebebühne in der Werkstatt
 struct FSTBLift
 {
@@ -620,6 +635,12 @@ private:
 	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true); // STBModels.cpp
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	TArray<FSTBAnimal> TownAnimals;
+	TArray<TWeakObjectPtr<AActor>> WinterProps;
+	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius);
+	void UpdateAnimals(float DeltaSeconds);
+	void RefreshWinterProps();
 	void RemovePuppet(int32 Figure, const FVector& Near);
 	void AnimateMouths(float DeltaSeconds);
 	float MouthClock = 0.f;

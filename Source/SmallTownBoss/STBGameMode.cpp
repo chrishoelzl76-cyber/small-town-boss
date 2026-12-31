@@ -460,11 +460,40 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
 
-	// 4 Holzbänke rund um den großen Brunnen
+	// 4 Holzbänke rund um den großen Brunnen + echte 3D-Dorfplatz-Deko (Maibaum, Musikbühne, Feststandl, Biertische & Winter-Deko!)
 	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), 90.f);
 	SpawnBench(PlazaCenter + FVector(820.f, 0.f, 0.f), -90.f);
 	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f), 0.f);
 	SpawnBench(PlazaCenter + FVector(0.f, 820.f, 0.f), 180.f);
+
+	// Stolzer österreichischer Maibaum, Musikbühne für die Blasmusik & Feststandln am Dorfplatz!
+	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 980.f, 0);
+	SpawnPropMesh(TEXT("Musikbuehne"), FVector(10350.f, 6600.f, 0.f), -135.f, 460.f, 0);
+	SpawnPropMesh(TEXT("Feststandl"), FVector(6900.f, 5250.f, 0.f), 0.f, 310.f, 0);
+	SpawnPropMesh(TEXT("Feststandl"), FVector(10300.f, 4950.f, 0.f), 180.f, 310.f, 1);
+
+	// Gemütliche 3D-Biertische im Gastgarten (Wirtshaus, Feststandl, Musikbühne)
+	for (const FVector& Bt : {
+		FVector(5950.f, 3250.f, 0.f), FVector(6380.f, 3420.f, 0.f),
+		FVector(7350.f, 5250.f, 0.f), FVector(9750.f, 5150.f, 0.f),
+		FVector(9650.f, 6200.f, 0.f), FVector(8200.f, 6450.f, 0.f) })
+	{
+		SpawnPropMesh(TEXT("Biertisch"), Bt, 0.f, 118.f, 0);
+	}
+
+	// Winter-Highlights am Dorfplatz (erscheinen automatisch im Winter & bei Schneefall mit F8!)
+	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 680.f, 0))
+	{
+		WinterProps.Add(XmasTree);
+	}
+	for (const FVector& SnowPos : { FVector(7820.f, 4250.f, 0.f), FVector(9380.f, 4250.f, 0.f) })
+	{
+		if (AActor* SnowMan = SpawnPropActor(TEXT("Schneemann"), SnowPos, -90.f, 195.f, 0))
+		{
+			WinterProps.Add(SnowMan);
+		}
+	}
+	RefreshWinterProps();
 
 	// Kleiner runder Eck-Brunnen & grüne Buchsbaum-Hecken am Süd-Zugang (exakt unten Mitte im Foto!)
 	const FVector MiniFountain(8850.f, 920.f, 0.f);
@@ -674,8 +703,23 @@ void ASTBGameMode::BuildTown()
 			STBShapes::Cylinder(World, PierAt + FVector(PX, -84.f, 18.f), FVector(22.f, 22.f, 58.f), LogBark, false);
 			STBShapes::Cylinder(World, PierAt + FVector(PX,  84.f, 18.f), FVector(22.f, 22.f, 58.f), LogBark, false);
 		}
-		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 18.f), FVector(245.f, 102.f, 34.f), FLinearColor(0.42f, 0.22f, 0.07f), false);
-		STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 30.f), FVector(190.f, 70.f, 18.f), CutWood, false);
+		if (AActor* Boat = SpawnPropActor(TEXT("Ruderboot"), PierAt + FVector(-620.f, 220.f, 4.f), 12.f, 95.f, 0))
+		{
+			FSTBAnimal FloatBoat;
+			FloatBoat.Actor = Boat;
+			FloatBoat.Home = Boat->GetActorLocation();
+			FloatBoat.Pos = FloatBoat.Home;
+			FloatBoat.BaseZ = static_cast<float>(FloatBoat.Home.Z);
+			FloatBoat.Yaw = 12.f;
+			FloatBoat.Phase = PierY * 0.001f;
+			FloatBoat.Kind = 2;
+			TownAnimals.Add(FloatBoat);
+		}
+		else
+		{
+			STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 18.f), FVector(245.f, 102.f, 34.f), FLinearColor(0.42f, 0.22f, 0.07f), false);
+			STBShapes::Box(World, PierAt + FVector(-620.f, 220.f, 30.f), FVector(190.f, 70.f, 18.f), CutWood, false);
+		}
 	}
 	BuildAlpineHouse(13450.f, 24000.f, 560.f, 760.f, 350.f, 180.f, FLinearColor(0.42f, 0.24f, 0.09f), Roofs[1], false, true, TEXT("Bootshaus"));
 	AddSolid(LakeAt, -5100.f, -4300.f, 5100.f, 4300.f);
@@ -692,14 +736,27 @@ void ASTBGameMode::BuildTown()
 		STBShapes::Cylinder(World, HayPos, FVector(114.f, 114.f, 130.f), HayGold, false, FRotator(90.f, 25.f, 0.f));
 	}
 
+	// ------------------------------------------------------------------ 7B. FEUERWEHRHAUS, GEMEINDEAMT, ARZTPRAXIS & PFANDLEIHE (alle 4 prominent an der Hauptstraße!)
+	BuildAlpineHouse(13800.f,  1500.f, 860.f, 1320.f, 560.f, -90.f, FLinearColor(0.92f, 0.90f, 0.86f), Roofs[0], false, true, TEXT("Feuerwehrhaus"));
+	SpawnTownSign(FVector(13800.f, 1020.f, 345.f), -90.f, TEXT("FEUERWEHR"), 64.f, FColor(185, 22, 18));
+
+	BuildAlpineHouse( 5800.f, -1550.f, 820.f, 1120.f, 520.f,  90.f, FLinearColor(0.84f, 0.72f, 0.56f), Roofs[0], false, true, TEXT("Pfandleihe"));
+	BuildAlpineHouse( 8800.f, -1550.f, 860.f, 1340.f, 580.f,  90.f, FLinearColor(0.92f, 0.88f, 0.78f), Roofs[0], false, true, TEXT("Gemeindeamt"));
+	BuildAlpineHouse(11800.f, -1550.f, 820.f, 1160.f, 520.f,  90.f, FLinearColor(0.93f, 0.93f, 0.91f), Roofs[0], false, true, TEXT("Arztpraxis"));
+
+	// Lebendige Tiere in Bad Radau: Hennen picken & trippeln am Bauernhof/Elternhaus, Katzen streifen am Feuerwehrhaus & Dorfplatz!
+	SpawnTownAnimal(0, FVector(-1720.f, -1520.f, 0.f), 280.f); // Henne 1 bei Bauer Sepp
+	SpawnTownAnimal(0, FVector(-2050.f, -1820.f, 0.f), 240.f); // Henne 2 bei Bauer Sepp
+	SpawnTownAnimal(0, FVector( 1720.f,  1120.f, 0.f), 220.f); // Henne 3 neben dem Elternhaus
+	SpawnTownAnimal(1, FVector(13350.f,   920.f, 0.f), 320.f); // Katze 1 beim Feuerwehrhaus!
+	SpawnTownAnimal(1, FVector( 6150.f,  3550.f, 0.f), 360.f); // Katze 2 beim Wirtshaus
+	SpawnTownAnimal(1, FVector( 6150.f,  5650.f, 0.f), 340.f); // Katze 3 bei der Bäckerei
+
 	// ------------------------------------------------------------------ 8. WOHN- & DORFHÄUSER (100 % straßenfrei auf der großen 320x320m Karte!)
 	struct FHouseLot { float X; float Y; float Yaw; bool bBalcony; };
 	const FHouseLot ResidentialLots[] = {
-		// Südseite Hauptstraße (dazwischen Friseur 3600 & Autohaus 23200; weitab von 0, 16000, 32000!)
+		// Südseite Hauptstraße (dazwischen Friseur 3600, Pfandleihe 5800, Gemeindeamt 8800, Arztpraxis 11800, Autohaus 23200!)
 		{  1600.f, -1450.f,  90.f, true },
-		{  5800.f, -1450.f,  90.f, true },
-		{  8800.f, -1450.f,  90.f, false },
-		{ 11800.f, -1450.f,  90.f, true },
 		{ 14000.f, -1450.f,  90.f, true },
 		{ 18200.f, -1450.f,  90.f, true },
 		{ 20600.f, -1450.f,  90.f, false },
@@ -982,9 +1039,14 @@ void ASTBGameMode::BuildTown()
 	};
 	for (int32 i = 0; i < Stops.Num(); ++i)
 	{
-		const FVector Sign = Stops[i].Location + FVector(0.f, 0.f, 150.f) + (i % 2 == 0 ? FVector(0.f, 600.f, 0.f) : FVector(600.f, 0.f, 0.f));
-		STBShapes::Cylinder(World, Sign, FVector(16.f, 16.f, 300.f), FLinearColor(0.3f, 0.3f, 0.32f), false);
-		STBShapes::Box(World, Sign + FVector(0.f, 0.f, 170.f), FVector(84.f, 84.f, 62.f), FLinearColor(0.95f, 0.72f, 0.04f), false);
+		const FVector ShelterBase = Stops[i].Location + (i % 2 == 0 ? FVector(0.f, 640.f, 0.f) : FVector(640.f, 0.f, 0.f));
+		const float ShelterYaw = (i % 2 == 0) ? -90.f : 180.f;
+		if (!SpawnPropMesh(TEXT("Haltestelle"), ShelterBase, ShelterYaw, 290.f, i))
+		{
+			const FVector Sign = ShelterBase + FVector(0.f, 0.f, 150.f);
+			STBShapes::Cylinder(World, Sign, FVector(16.f, 16.f, 300.f), FLinearColor(0.3f, 0.3f, 0.32f), false);
+			STBShapes::Box(World, Sign + FVector(0.f, 0.f, 170.f), FVector(84.f, 84.f, 62.f), FLinearColor(0.95f, 0.72f, 0.04f), false);
+		}
 		AddWaiting(i, 2);
 	}
 
@@ -1848,6 +1910,7 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 	if (DesiredKind != ActiveWeatherKind)
 	{
 		ActiveWeatherKind = DesiredKind;
+		RefreshWinterProps();
 		for (const TWeakObjectPtr<AActor>& Drop : WeatherDrops)
 		{
 			if (Drop.IsValid()) { Drop->Destroy(); }
@@ -1896,6 +1959,147 @@ void ASTBGameMode::UpdateWeather(float DeltaSeconds)
 		{
 			WeatherDrops[i]->SetActorLocation(FVector(Center.X + Off.X, Center.Y + Off.Y, Center.Z + Off.Z));
 		}
+	}
+}
+
+void ASTBGameMode::RefreshWinterProps()
+{
+	const bool bShowWinter = (DailyWeather == 3 || Season() == 2 || DayEvent == 4);
+	for (const TWeakObjectPtr<AActor>& PropPtr : WinterProps)
+	{
+		if (AActor* Prop = PropPtr.Get())
+		{
+			Prop->SetActorHiddenInGame(!bShowWinter);
+		}
+	}
+}
+
+void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius)
+{
+	const TCHAR* Key = (Kind == 0) ? TEXT("Henne") : TEXT("Katze");
+	const float Height = (Kind == 0) ? 48.f : 44.f;
+	AActor* Actor = SpawnPropActor(Key, Home, FMath::FRandRange(0.f, 360.f), Height, TownAnimals.Num());
+	if (!Actor)
+	{
+		return;
+	}
+	FSTBAnimal Animal;
+	Animal.Actor = Actor;
+	Animal.Home = Actor->GetActorLocation();
+	Animal.Pos = Animal.Home;
+	Animal.Target = Animal.Home;
+	Animal.BaseZ = static_cast<float>(Animal.Home.Z);
+	Animal.Yaw = static_cast<float>(Actor->GetActorRotation().Yaw);
+	Animal.Phase = FMath::FRandRange(0.f, 6.28f);
+	Animal.Wait = FMath::FRandRange(0.5f, 3.0f);
+	Animal.Radius = Radius;
+	Animal.Kind = Kind;
+	TownAnimals.Add(Animal);
+}
+
+void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	const APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
+	const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
+	const FVector PlayerPos = PlayerPawn ? PlayerPawn->GetActorLocation() : FVector(999999.f, 999999.f, 0.f);
+
+	for (FSTBAnimal& A : TownAnimals)
+	{
+		AActor* Actor = A.Actor.Get();
+		if (!Actor)
+		{
+			continue;
+		}
+		A.Phase += DeltaSeconds;
+
+		// Kind 2: Ruderboot schaukelt sanft auf den Wellen des Bad-Radau-Sees
+		if (A.Kind == 2)
+		{
+			const float BobZ = FMath::Sin(A.Phase * 1.55f) * 4.5f;
+			const float Pitch = FMath::Sin(A.Phase * 1.2f) * 2.1f;
+			const float Roll = FMath::Cos(A.Phase * 1.7f) * 2.6f;
+			Actor->SetActorLocationAndRotation(
+				FVector(A.Home.X, A.Home.Y, A.BaseZ + BobZ),
+				FRotator(Pitch, A.Yaw, Roll));
+			continue;
+		}
+
+		// Kind 0 = Henne (pickt & trippelt), Kind 1 = Katze (streift & schaut neugierig zum Spieler)
+		const bool bHen = (A.Kind == 0);
+		float Pitch = 0.f;
+		float Roll = 0.f;
+		float BounceZ = 0.f;
+
+		if (A.Wait > 0.f)
+		{
+			A.Wait -= DeltaSeconds;
+			if (bHen)
+			{
+				// Rhythmisches Picken am Boden (schneller Doppel-Pick!)
+				const float PeckCycle = FMath::Fmod(A.Phase * 1.4f, 1.0f);
+				if (PeckCycle < 0.22f)
+				{
+					Pitch = -28.f * FMath::Sin((PeckCycle / 0.22f) * PI);
+				}
+				else if (PeckCycle > 0.30f && PeckCycle < 0.48f)
+				{
+					Pitch = -24.f * FMath::Sin(((PeckCycle - 0.30f) / 0.18f) * PI);
+				}
+			}
+			else
+			{
+				// Katze: sanftes Atmen; wenn der Spieler nahe steht, dreht sie sich neugierig zu ihm!
+				BounceZ = FMath::Sin(A.Phase * 2.4f) * 0.8f;
+				const float DistToPlayer = FVector::Dist2D(A.Pos, PlayerPos);
+				if (DistToPlayer < 750.f)
+				{
+					const float LookYaw = static_cast<float>((PlayerPos - A.Pos).Rotation().Yaw) - 90.f;
+					A.Yaw = FMath::FixedTurn(A.Yaw, LookYaw, 110.f * DeltaSeconds);
+					Roll = FMath::Sin(A.Phase * 1.8f) * 5.f; // neugieriges Kopf-/Körper-Neigen
+				}
+			}
+			if (A.Wait <= 0.f)
+			{
+				const float Angle = FMath::FRandRange(0.f, 2.f * PI);
+				const float Dist = FMath::FRandRange(A.Radius * 0.25f, A.Radius);
+				A.Target = A.Home + FVector(FMath::Cos(Angle) * Dist, FMath::Sin(Angle) * Dist, 0.f);
+			}
+		}
+		else
+		{
+			const FVector Delta = FVector(A.Target.X - A.Pos.X, A.Target.Y - A.Pos.Y, 0.f);
+			const float Dist = static_cast<float>(Delta.Size2D());
+			const float Speed = bHen ? 68.f : 92.f;
+			if (Dist < 18.f)
+			{
+				A.Wait = bHen ? FMath::FRandRange(1.8f, 4.2f) : FMath::FRandRange(2.5f, 6.0f);
+			}
+			else
+			{
+				const FVector Step = Delta / Dist;
+				A.Pos += Step * FMath::Min(Dist, Speed * DeltaSeconds);
+				const float WalkYaw = static_cast<float>(Delta.Rotation().Yaw) - 90.f;
+				A.Yaw = FMath::FixedTurn(A.Yaw, WalkYaw, (bHen ? 260.f : 180.f) * DeltaSeconds);
+				if (bHen)
+				{
+					// Lustiges Hühner-Watscheln & kleines Hüpfen
+					Roll = FMath::Sin(A.Phase * 13.f) * 7.5f;
+					BounceZ = FMath::Abs(FMath::Sin(A.Phase * 13.f)) * 4.5f;
+					Pitch = FMath::Sin(A.Phase * 13.f) * 4.f;
+				}
+				else
+				{
+					// Geschmeidiges Katzen-Schleichen
+					Roll = FMath::Sin(A.Phase * 7.5f) * 3.5f;
+					BounceZ = FMath::Abs(FMath::Sin(A.Phase * 7.5f)) * 2.2f;
+				}
+			}
+		}
+
+		Actor->SetActorLocationAndRotation(
+			FVector(A.Pos.X, A.Pos.Y, A.BaseZ + BounceZ),
+			FRotator(Pitch, A.Yaw, Roll));
 	}
 }
 
@@ -3775,6 +3979,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	MoveTown(DeltaSeconds);
+	UpdateAnimals(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);

@@ -243,6 +243,9 @@ private:
 	USceneComponent* DackelHead;
 
 	UPROPERTY()
+	UStaticMeshComponent* CustomDackelMesh = nullptr;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> DackelParts;
 
 	TArray<FSTBSeat> Seats;

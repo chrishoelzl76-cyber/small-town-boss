@@ -193,6 +193,7 @@ void ASTBGameMode::RefreshWorld()
 		Box(FestAt + FVector(-1400.f + i * 200.f, -850.f, 310.f), FVector(46, 10, 34), Roofs[i % 3]); // Fest-Girlande quer über den Dorfplatz
 		Box(FestAt + FVector(-1400.f + i * 200.f,  850.f, 310.f), FVector(46, 10, 34), Roofs[(i + 1) % 3]);
 	}
+	RefreshWinterProps();
 }
 
 const TCHAR* ASTBGameMode::WeatherName() const

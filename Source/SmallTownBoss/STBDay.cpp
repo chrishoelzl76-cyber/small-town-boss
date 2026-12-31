@@ -1215,7 +1215,9 @@ void ASTBGameMode::BuildStreetLife()
 		const float H = (i == 3) ? 640.f : (i == 1 || i == 2 || i == 5) ? 540.f : (i == 7 || i == 9) ? 450.f : 490.f;
 		const float FrontX = Place.Depth * 0.5f;
 
-		if (!SpawnTownMesh(Place.Sign, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true))
+		// Werkstatt (i == 9) nutzt dasselbe 3D-Gebäude-Motiv wie das Busdepot!
+		const TCHAR* MeshKey = (i == 9) ? TEXT("Busdepot") : Place.Sign;
+		if (!SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true))
 		{
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
 		{
@@ -1403,12 +1405,36 @@ void ASTBGameMode::BuildStreetLife()
 	CompanySigns[0] = SpawnLabel(World, FVector(-3614.f, 0.f, 442.f), 0.f, *GetCompanyName(0), 96.f);
 	RefreshCompanySigns();
 
-	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau
-	SpawnSignpost(World, FVector(560.f, 620.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DORFPLATZ & WIRTSHAUS >>>"));
-	SpawnSignpost(World, FVector(-540.f, 540.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DAHEIM & DORFPLATZ >>>"));
-	SpawnSignpost(World, FVector(5450.f, 620.f, 0.f), TEXT("<<< DAHEIM & DEPOT"), TEXT("DORFPLATZ & KIRCHE >>>"));
-	SpawnSignpost(World, FVector(17200.f, 620.f, 0.f), TEXT("<<< DORFPLATZ"), TEXT("TANKSTELLE & WERKSTATT >>>"));
-	SpawnSignpost(World, FVector(31450.f, 17300.f, 0.f), TEXT("<<< SEE & SCHULE"), TEXT("BERGPASS-SERPENTINE >>>"));
+	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau (3D-Modell + klare Pfeil-Schilder)
+	const FVector SignSpots[5] = {
+		FVector(560.f, 620.f, 0.f),
+		FVector(-540.f, 540.f, 0.f),
+		FVector(5450.f, 620.f, 0.f),
+		FVector(17200.f, 620.f, 0.f),
+		FVector(31450.f, 17300.f, 0.f)
+	};
+	const TCHAR* SignLeft[5] = {
+		TEXT("<<< BUSDEPOT"), TEXT("<<< BUSDEPOT"), TEXT("<<< DAHEIM & DEPOT"),
+		TEXT("<<< DORFPLATZ"), TEXT("<<< SEE & SCHULE")
+	};
+	const TCHAR* SignRight[5] = {
+		TEXT("DORFPLATZ & WIRTSHAUS >>>"), TEXT("DAHEIM & DORFPLATZ >>>"), TEXT("DORFPLATZ & KIRCHE >>>"),
+		TEXT("TANKSTELLE & WERKSTATT >>>"), TEXT("BERGPASS-SERPENTINE >>>")
+	};
+	for (int32 s = 0; s < 5; ++s)
+	{
+		if (SpawnPropMesh(TEXT("Wegweiser"), SignSpots[s], -90.f, 255.f, s))
+		{
+			if (ATextRenderActor* Lbl = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(0.f, -26.f, 222.f), -90.f, *FString::Printf(TEXT("%s  |  %s"), SignLeft[s], SignRight[s]), 15.f)))
+			{
+				Lbl->GetTextRender()->SetTextRenderColor(FColor(245, 240, 220));
+			}
+		}
+		else
+		{
+			SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
+		}
+	}
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 

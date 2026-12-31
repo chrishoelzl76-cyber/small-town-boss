@@ -313,6 +313,10 @@ ASTBBus::ASTBBus()
 		DackelHead = CreateDefaultSubobject<USceneComponent>(TEXT("DackelHead"));
 		DackelHead->SetupAttachment(Chassis);
 		DackelHead->SetRelativeLocation(FVector(428, -11, 33));
+		CustomDackelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CustomDackelMesh"));
+		CustomDackelMesh->SetupAttachment(DackelHead);
+		CustomDackelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CustomDackelMesh->SetVisibility(false);
 		DackelParts.Add(AddPart(TEXT("DackelSkull"), DackelHead, FVector(0, 3, 3), FVector(8, 9, 8), Fur2, Sphere.Object));
 		DackelParts.Add(AddPart(TEXT("DackelEarA"), DackelHead, FVector(-4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
 		DackelParts.Add(AddPart(TEXT("DackelEarB"), DackelHead, FVector(4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
@@ -441,6 +445,32 @@ void ASTBBus::BeginPlay()
 			}
 		}
 		RefreshCustomBodyMesh();
+		// Suche nach echtem 3D-Wackeldackel in /Game/Deko/Wackeldackel fürs Armaturenbrett
+		TArray<FAssetData> DekoAssets;
+		Registry.GetAssetsByPath(FName(TEXT("/Game/Deko")), DekoAssets, true);
+		for (const FAssetData& Data : DekoAssets)
+		{
+			if (Data.AssetClassPath.GetAssetName() != FName(TEXT("StaticMesh")))
+			{
+				continue;
+			}
+			const FString Key = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
+			if (Key.Contains(TEXT("wackeldackel")) || Key.Contains(TEXT("wackeldeckel")) || Key.Contains(TEXT("dackel")))
+			{
+				if (UStaticMesh* DogMesh = Cast<UStaticMesh>(Data.GetAsset()); DogMesh && CustomDackelMesh)
+				{
+					CustomDackelMesh->SetStaticMesh(DogMesh);
+					const FBoxSphereBounds Bounds = DogMesh->GetBounds();
+					const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+					const float Scale = 22.f / SizeZ;
+					const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+					CustomDackelMesh->SetRelativeScale3D(FVector(Scale));
+					CustomDackelMesh->SetRelativeLocation(FVector(0.f, -8.f, -12.f - MinZ * Scale));
+					CustomDackelMesh->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+					break;
+				}
+			}
+		}
 	}
 	SetNight(false);
 	SetBall(false, FVector::ZeroVector);
@@ -889,11 +919,18 @@ void ASTBBus::SetItem(int32 Index, bool bShow, float X, float Y, float Yaw)
 
 void ASTBBus::SetDackel(bool bShow)
 {
+	const bool bHas3D = CustomDackelMesh && CustomDackelMesh->GetStaticMesh() != nullptr;
+	if (CustomDackelMesh)
+	{
+		// Der echte 3D-Wackeldackel fährt stolz im Cockpit mit und wippt beim Fahren!
+		CustomDackelMesh->SetVisibility(bHas3D && ShowsInside());
+	}
 	for (UStaticMeshComponent* Part : DackelParts)
 	{
-		Part->SetVisibility(bShow && ShowsInside());
+		Part->SetVisibility(!bHas3D && bShow && ShowsInside());
 	}
-	DackelHead->SetRelativeRotation(FRotator(0.f, 0.f, FMath::Sin(Clock * 7.f) * (FMath::Abs(Speed) > 30.f ? 14.f : 3.f)));
+	const float Amp = FMath::Abs(Speed) > 30.f ? 14.f : 3.f;
+	DackelHead->SetRelativeRotation(FRotator(FMath::Sin(Clock * 6.5f) * (Amp * 0.65f), 0.f, FMath::Sin(Clock * 7.f) * Amp));
 }
 
 void ASTBBus::ApplyView()

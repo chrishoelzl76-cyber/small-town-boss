@@ -619,14 +619,14 @@ bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AAct
 	return true;
 }
 
-// Stellt 3D-Deko aus /Game/Deko/ auf (Bäume, Bänke, Sonnenschirme, Laternen aus Fab oder Meshy).
-bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
+// Stellt 3D-Deko aus /Game/Deko/ auf (Bäume, Bänke, Sonnenschirme, Tiere, Fest-Deko) und gibt den Actor zurück.
+AActor* ASTBGameMode::SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
 {
 	EnsureAssetCaches(this, LookAssets);
 	UStaticMesh* Mesh = PickStaticMesh(CachedProps, Key, VariantIndex);
 	if (!Mesh)
 	{
-		return false;
+		return nullptr;
 	}
 	const FBoxSphereBounds Bounds = Mesh->GetBounds();
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
@@ -640,12 +640,17 @@ bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Ya
 	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
 	if (!Actor)
 	{
-		return false;
+		return nullptr;
 	}
 	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
 	Comp->SetMobility(EComponentMobility::Movable);
 	Comp->SetStaticMesh(Mesh);
 	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Actor->SetActorScale3D(FVector(UniformScale));
-	return true;
+	return Actor;
+}
+
+bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
+{
+	return SpawnPropActor(Key, Base, Yaw, TargetHeight, VariantIndex) != nullptr;
 }
