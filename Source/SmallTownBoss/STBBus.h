@@ -243,6 +243,9 @@ private:
 	USceneComponent* DackelHead;
 
 	UPROPERTY()
+	UStaticMeshComponent* CustomDackelMesh = nullptr;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> DackelParts;
 
 	TArray<FSTBSeat> Seats;
@@ -253,6 +256,7 @@ private:
 
 	TArray<FLinearColor> PartColors;
 	void UpdateEffects(float Dt);
+	void RefreshPassengersVisibility();
 	void UpdatePeople(float Dt);
 	void BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, UStaticMesh* Cylinder);
 	void UpdateSeatLayout();

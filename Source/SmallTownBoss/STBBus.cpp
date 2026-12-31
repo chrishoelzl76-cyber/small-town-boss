@@ -313,6 +313,10 @@ ASTBBus::ASTBBus()
 		DackelHead = CreateDefaultSubobject<USceneComponent>(TEXT("DackelHead"));
 		DackelHead->SetupAttachment(Chassis);
 		DackelHead->SetRelativeLocation(FVector(428, -11, 33));
+		CustomDackelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CustomDackelMesh"));
+		CustomDackelMesh->SetupAttachment(DackelHead);
+		CustomDackelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CustomDackelMesh->SetVisibility(false);
 		DackelParts.Add(AddPart(TEXT("DackelSkull"), DackelHead, FVector(0, 3, 3), FVector(8, 9, 8), Fur2, Sphere.Object));
 		DackelParts.Add(AddPart(TEXT("DackelEarA"), DackelHead, FVector(-4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
 		DackelParts.Add(AddPart(TEXT("DackelEarB"), DackelHead, FVector(4, 2, 1), FVector(2, 4, 9), Dark, Cube.Object));
@@ -400,6 +404,14 @@ void ASTBBus::BeginPlay()
 	SetEngineOpen(false);
 	SetWrench(-1, 0);
 	SetInterior(false);
+	Seats.SetNum(SeatCount);
+	for (FSTBPerson& P : People)
+	{
+		for (UStaticMeshComponent* Part : P.All)
+		{
+			Part->SetVisibility(false);
+		}
+	}
 	SetPassengers(TArray<FSTBSeat>());
 	SetGoat(false, 0.f, 0.f, 0.f);
 	for (int32 i = 0; i < ItemCount; ++i)
@@ -441,6 +453,32 @@ void ASTBBus::BeginPlay()
 			}
 		}
 		RefreshCustomBodyMesh();
+		// Suche nach echtem 3D-Wackeldackel in /Game/Deko/Wackeldackel fürs Armaturenbrett
+		TArray<FAssetData> DekoAssets;
+		Registry.GetAssetsByPath(FName(TEXT("/Game/Deko")), DekoAssets, true);
+		for (const FAssetData& Data : DekoAssets)
+		{
+			if (Data.AssetClassPath.GetAssetName() != FName(TEXT("StaticMesh")))
+			{
+				continue;
+			}
+			const FString Key = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
+			if (Key.Contains(TEXT("wackeldackel")) || Key.Contains(TEXT("wackeldeckel")) || Key.Contains(TEXT("dackel")))
+			{
+				if (UStaticMesh* DogMesh = Cast<UStaticMesh>(Data.GetAsset()); DogMesh && CustomDackelMesh)
+				{
+					CustomDackelMesh->SetStaticMesh(DogMesh);
+					const FBoxSphereBounds Bounds = DogMesh->GetBounds();
+					const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+					const float Scale = 22.f / SizeZ;
+					const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+					CustomDackelMesh->SetRelativeScale3D(FVector(Scale));
+					CustomDackelMesh->SetRelativeLocation(FVector(0.f, -8.f, -12.f - MinZ * Scale));
+					CustomDackelMesh->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
+					break;
+				}
+			}
+		}
 	}
 	SetNight(false);
 	SetBall(false, FVector::ZeroVector);
@@ -533,10 +571,13 @@ void ASTBBus::TowTo(const FVector& Location, float Yaw)
 
 FVector ASTBBus::GetSeatOffset(int32 Seat) const
 {
-	// Klassischer Bus: 5 Reihen (10 Sitze). Moderner Reisebus: 7 Reihen (14 Sitze).
+	// Klassischer Bus: 5 Reihen (10 Sitze). Moderner Reisebus: 7 Reihen (14 Sitze). Alle bleiben sicher im Innenraum!
+	const int32 Active = ActiveSeatCount();
+	const int32 ClampedSeat = FMath::Clamp(Seat, 0, Active - 1);
 	const float StartX = bModernBus ? 155.f : 120.f;
-	const float StepX = bModernBus ? 92.f : 115.f;
-	return FVector(StartX - (Seat / 2) * StepX, Seat % 2 == 0 ? -90.f : 90.f, 0.f);
+	const float StepX = bModernBus ? 88.f : 112.f;
+	const float X = FMath::Clamp(StartX - (ClampedSeat / 2) * StepX, -385.f, 220.f);
+	return FVector(X, ClampedSeat % 2 == 0 ? -90.f : 90.f, 0.f);
 }
 
 void ASTBBus::UpdateSeatLayout()
@@ -581,6 +622,7 @@ void ASTBBus::SetModernBus(bool bModern)
 	RefreshCustomBodyMesh();
 	ApplyView();
 	UpdateSeatLayout();
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::SetInterior(bool bOn)
@@ -698,9 +740,10 @@ void ASTBBus::BuildPerson(int32 Seat, UStaticMesh* Cube, UStaticMesh* Sphere, US
 	P.HairParts.Add(Chin);
 }
 
-void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
+void ASTBBus::RefreshPassengersVisibility()
 {
-	Seats.SetNum(SeatCount);
+	const bool bInside = ShowsInside();
+	const int32 Active = ActiveSeatCount();
 	auto Show = [](const TArray<UStaticMeshComponent*>& List, bool bShow)
 	{
 		for (UStaticMeshComponent* Part : List)
@@ -708,19 +751,38 @@ void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
 			Part->SetVisibility(bShow);
 		}
 	};
+	for (int32 Seat = 0; Seat < People.Num() && Seat < Seats.Num(); ++Seat)
+	{
+		const FSTBSeat& S = Seats[Seat];
+		const bool bShowSeat = bInside && Seat < Active && S.bUsed;
+		FSTBPerson& P = People[Seat];
+		Show(P.All, bShowSeat);
+		for (int32 Style = 0; Style < 3; ++Style)
+		{
+			Show(P.Styles[Style], bShowSeat && S.HairStyle == Style + 1);
+		}
+		Show(P.Styles[3], bShowSeat && S.HairStyle != 4 && S.Hat == 0 && !S.bCap);
+		for (int32 Hat = 0; Hat < 3; ++Hat)
+		{
+			Show(P.Hats[Hat], bShowSeat && S.Hat == Hat + 1 && !S.bCap);
+		}
+		Show(P.Hats[3], bShowSeat && S.bCap);
+		Show(P.Glasses, bShowSeat && S.bGlasses);
+		Show(P.Beard, bShowSeat && S.bBeard);
+	}
+}
+
+void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
+{
+	Seats.SetNum(SeatCount);
 	for (int32 Seat = 0; Seat < People.Num() && Seat < SeatCount; ++Seat)
 	{
 		const FSTBSeat New = NewSeats.IsValidIndex(Seat) ? NewSeats[Seat] : FSTBSeat();
 		const FSTBSeat Old = Seats[Seat];
 		Seats[Seat] = New;
-		// Nur anfassen, wenn jemand anderer dort sitzt oder sich etwas geändert hat.
-		if (Old.Who == New.Who && Old.bUsed == New.bUsed && Old.bCap == New.bCap)
+		if (New.bUsed && (Old.Who != New.Who || !Old.bUsed || Old.bCap != New.bCap))
 		{
-			continue;
-		}
-		FSTBPerson& P = People[Seat];
-		if (New.bUsed)
-		{
+			FSTBPerson& P = People[Seat];
 			for (UStaticMeshComponent* Part : P.Coat)
 			{
 				STBShapes::Paint(Part, New.Coat);
@@ -730,20 +792,8 @@ void ASTBBus::SetPassengers(const TArray<FSTBSeat>& NewSeats)
 				STBShapes::Paint(Part, New.Hair);
 			}
 		}
-		Show(P.All, New.bUsed);
-		for (int32 Style = 0; Style < 3; ++Style)
-		{
-			Show(P.Styles[Style], New.bUsed && New.HairStyle == Style + 1);
-		}
-		Show(P.Styles[3], New.bUsed && New.HairStyle != 4 && New.Hat == 0 && !New.bCap);
-		for (int32 Hat = 0; Hat < 3; ++Hat)
-		{
-			Show(P.Hats[Hat], New.bUsed && New.Hat == Hat + 1 && !New.bCap);
-		}
-		Show(P.Hats[3], New.bUsed && New.bCap);
-		Show(P.Glasses, New.bUsed && New.bGlasses);
-		Show(P.Beard, New.bUsed && New.bBeard);
 	}
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::Speak(int32 Seat, float Seconds)
@@ -889,11 +939,18 @@ void ASTBBus::SetItem(int32 Index, bool bShow, float X, float Y, float Yaw)
 
 void ASTBBus::SetDackel(bool bShow)
 {
+	const bool bHas3D = CustomDackelMesh && CustomDackelMesh->GetStaticMesh() != nullptr;
+	if (CustomDackelMesh)
+	{
+		// Der echte 3D-Wackeldackel fährt stolz im Cockpit mit und wippt beim Fahren!
+		CustomDackelMesh->SetVisibility(bHas3D && ShowsInside());
+	}
 	for (UStaticMeshComponent* Part : DackelParts)
 	{
-		Part->SetVisibility(bShow && ShowsInside());
+		Part->SetVisibility(!bHas3D && bShow && ShowsInside());
 	}
-	DackelHead->SetRelativeRotation(FRotator(0.f, 0.f, FMath::Sin(Clock * 7.f) * (FMath::Abs(Speed) > 30.f ? 14.f : 3.f)));
+	const float Amp = FMath::Abs(Speed) > 30.f ? 14.f : 3.f;
+	DackelHead->SetRelativeRotation(FRotator(FMath::Sin(Clock * 6.5f) * (Amp * 0.65f), 0.f, FMath::Sin(Clock * 7.f) * Amp));
 }
 
 void ASTBBus::ApplyView()
@@ -923,6 +980,7 @@ void ASTBBus::ApplyView()
 		Part->SetVisibility(ShowsInside());
 	}
 	UpdateSeatLayout();
+	RefreshPassengersVisibility();
 }
 
 void ASTBBus::UpdateEffects(float Dt)

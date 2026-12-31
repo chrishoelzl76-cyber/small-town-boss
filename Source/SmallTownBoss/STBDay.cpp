@@ -226,6 +226,50 @@ namespace
 		return Label;
 	}
 
+	// Schönes österreichisches 3D-Ladenschild auf Holzständer direkt neben dem Eingang (verdeckt niemals Balkone oder Fenster!)
+	AActor* SpawnShopPlaque(UWorld* World, const FVector& At, float FaceYaw, const TCHAR* Title, const FLinearColor& AccentColor)
+	{
+		const FRotator Rot(0.f, FaceYaw, 0.f);
+		const FLinearColor WoodDark(0.22f, 0.11f, 0.04f);
+		const FLinearColor CreamPlate(0.95f, 0.92f, 0.84f);
+		const FLinearColor GoldTrim(0.80f, 0.62f, 0.16f);
+
+		const int32 Len = FCString::Strlen(Title);
+		const float BoardW = FMath::Clamp(155.f + Len * 10.f, 195.f, 340.f);
+		const float TextSz = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
+
+		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator)
+		{
+			const FQuat Q = Rot.Quaternion() * LocalR.Quaternion();
+			STBShapes::BoxRot(World, At + Rot.RotateVector(Off), Sz, Q.Rotator(), Col, false);
+		};
+
+		// Zwei dunkle Holzpfosten + kleines alpenländisches Satteldach über der Tafel
+		const float HalfW = BoardW * 0.5f;
+		Put(FVector(0.f, -HalfW - 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
+		Put(FVector(0.f,  HalfW + 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
+		Put(FVector( 12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator(-24.f, 0.f, 0.f));
+		Put(FVector(-12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator( 24.f, 0.f, 0.f));
+
+		// Farbig gerahmte Emaille-Tafel mit feiner Gold-Kante + cremeweißem Hintergrund
+		Put(FVector(0.f, 0.f, 196.f), FVector(10.f, BoardW + 10.f, 64.f), AccentColor);
+		Put(FVector(0.f, 0.f, 196.f), FVector(12.f, BoardW + 2.f, 56.f), GoldTrim);
+		Put(FVector(0.f, 0.f, 196.f), FVector(14.f, BoardW - 8.f, 48.f), CreamPlate);
+
+		// Gestochen scharfe dunkle Schrift vorne (+X lokal) und hinten (-X lokal)
+		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(9.f, 0.f, 185.f)), FaceYaw, Title, TextSz);
+		if (ATextRenderActor* F = Cast<ATextRenderActor>(FrontLbl))
+		{
+			F->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+		}
+		AActor* BackLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-9.f, 0.f, 185.f)), FaceYaw + 180.f, Title, TextSz);
+		if (ATextRenderActor* B = Cast<ATextRenderActor>(BackLbl))
+		{
+			B->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+		}
+		return FrontLbl;
+	}
+
 	// Authentischer österreichischer Holz-Wegweiser an Kreuzungen in Bad Radau
 	void SpawnSignpost(UWorld* World, const FVector& At, const TCHAR* LeftText, const TCHAR* RightText)
 	{
@@ -918,17 +962,21 @@ void ASTBGameMode::RefreshCompanySigns()
 			const FString Text = GetCompanyName(i);
 			Render->SetText(FText::FromString(Text));
 			const int32 Len = Text.Len();
-			if (i == 0)
+			if (i == 0 || i == 2)
 			{
-				// Großes gelbes Schild an der blauen Busdepot-Halle: dunkle Schrift für klaren Kontrast
-				const float SignSize = Len > 16 ? 70.f : Len > 12 ? 84.f : 98.f;
+				// Sauber eingepasst in das rechteckige Schildfeld über den Toren von Busdepot & Werkstatt
+				const float SignSize = Len > 16 ? 32.f : Len > 12 ? 38.f : 46.f;
 				Render->SetWorldSize(SignSize);
-				Render->SetTextRenderColor(FColor(12, 24, 48));
+				Render->SetTextRenderColor(FColor(246, 244, 234));
+				LabelActor->SetActorHiddenInGame(false);
 			}
 			else
 			{
-				const float SignSize = Len > 15 ? 52.f : Len > 11 ? 66.f : Len > 8 ? 78.f : 88.f;
+				// Wirtshaus-Plakette am Eingang: stets sauber lesbar und live umbenennbar!
+				const float SignSize = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
 				Render->SetWorldSize(SignSize);
+				Render->SetTextRenderColor(FColor(26, 22, 18));
+				LabelActor->SetActorHiddenInGame(false);
 			}
 		}
 	}
@@ -1215,7 +1263,10 @@ void ASTBGameMode::BuildStreetLife()
 		const float H = (i == 3) ? 640.f : (i == 1 || i == 2 || i == 5) ? 540.f : (i == 7 || i == 9) ? 450.f : 490.f;
 		const float FrontX = Place.Depth * 0.5f;
 
-		if (!SpawnTownMesh(Place.Sign, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true))
+		// Werkstatt (i == 9) nutzt dasselbe 3D-Gebäude-Motiv wie das Busdepot!
+		const TCHAR* MeshKey = (i == 9) ? TEXT("Busdepot") : Place.Sign;
+		const bool bHasMesh = SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true);
+		if (!bHasMesh)
 		{
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
 		{
@@ -1386,35 +1437,95 @@ void ASTBGameMode::BuildStreetLife()
 		const float HalfY = (bSwap ? Place.Depth : Place.Width) * 0.5f + 30.f;
 		Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
 
-		// Firmenschild-Text außen auf der Tafel
-		const FVector SignPos = Base + Rot.RotateVector(FVector(FrontX + 26.f, 0.f, 305.f));
-		AActor* SignActor = SpawnLabel(World, SignPos, Place.FaceYaw, Place.Sign, 84.f);
+		// Schönes österreichisches 3D-Ladenschild mit eigenem Namen direkt neben dem Eingang (verdeckt weder Balkon noch Fenster!)
+		static const TCHAR* const ShopTitles[11] = {
+			TEXT("BÄCKEREI LENI"),
+			TEXT("WIRTSHAUS"),
+			TEXT("RADAUER DORFBANK"),
+			TEXT("TRAFIK GERTI"),
+			TEXT("SALON NICOLE"),
+			TEXT("MEHMETS IMBISS"),
+			TEXT("GREISSLEREI ALEX"),
+			TEXT("BAUMARKT WALTER"),
+			TEXT("TANKSTELLE JESSI"),
+			TEXT("WERKSTATT"),
+			TEXT("AUTOHAUS MARIO")
+		};
+		const float PlaqueSideY = (i == 9) ? -340.f : 260.f;
+		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 68.f, PlaqueSideY, 0.f));
+		AActor* PlaqueSign = SpawnShopPlaque(World, PlaqueAt, Place.FaceYaw, ShopTitles[i], Place.Color);
 		if (i == 1)
 		{
-			CompanySigns[1] = SignActor;
+			CompanySigns[1] = PlaqueSign;
 		}
 		else if (i == 9)
 		{
-			CompanySigns[2] = SignActor;
+			// Werkstatt hat zusätzlich die große anpassbare Tafel über den Rolltoren
+			const FVector SignPos = Base + Rot.RotateVector(FVector(FrontX + 18.f, 0.f, 312.f));
+			CompanySigns[2] = SpawnLabel(World, SignPos, Place.FaceYaw, *GetCompanyName(2), 46.f);
 		}
 	}
 
-	// Schild am großen gelben Balken der blauen Busdepot-Halle (-4100, 0)
-	CompanySigns[0] = SpawnLabel(World, FVector(-3614.f, 0.f, 442.f), 0.f, *GetCompanyName(0), 96.f);
+	// Schöne österreichische 3D-Schilder für die übrigen Dorf-Einrichtungen & das Elternhaus
+	SpawnShopPlaque(World, FVector(13520.f,  1020.f, 0.f), -90.f, TEXT("FF BAD RADAU"),         FLinearColor(0.72f, 0.08f, 0.06f));
+	SpawnShopPlaque(World, FVector( 6120.f, -1040.f, 0.f),  90.f, TEXT("PFANDLEIHE ZIEGLER"),   FLinearColor(0.42f, 0.24f, 0.08f));
+	SpawnShopPlaque(World, FVector( 9180.f, -1040.f, 0.f),  90.f, TEXT("GEMEINDEAMT"),          FLinearColor(0.10f, 0.24f, 0.48f));
+	SpawnShopPlaque(World, FVector(12120.f, -1040.f, 0.f),  90.f, TEXT("ORDINATION DR. AMARA"), FLinearColor(0.08f, 0.42f, 0.36f));
+	SpawnShopPlaque(World, FVector(19200.f, 28820.f, 0.f), -90.f, TEXT("VOLKSSCHULE"),          FLinearColor(0.72f, 0.50f, 0.10f));
+	SpawnShopPlaque(World, FVector(19100.f,  6880.f, 0.f), -90.f, TEXT("THERME BAD RADAU"),     FLinearColor(0.08f, 0.46f, 0.64f));
+	SpawnShopPlaque(World, FVector(26200.f,  7200.f, 0.f), -90.f, TEXT("SÄGEWERK RADAU"),       FLinearColor(0.36f, 0.20f, 0.06f));
+	SpawnShopPlaque(World, FVector( 1460.f,   980.f, 0.f), -90.f, TEXT("DAHEIM"),               FLinearColor(0.16f, 0.42f, 0.18f));
+
+	// Schild exakt mittig im rechteckigen Schildrahmen über den beiden Toren des Busdepots (-4100, 0)
+	CompanySigns[0] = SpawnLabel(World, FVector(-3632.f, -210.f, 326.f), 0.f, *GetCompanyName(0), 46.f);
 	RefreshCompanySigns();
 
-	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau
-	SpawnSignpost(World, FVector(560.f, 620.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DORFPLATZ & WIRTSHAUS >>>"));
-	SpawnSignpost(World, FVector(-540.f, 540.f, 0.f), TEXT("<<< BUSDEPOT"), TEXT("DAHEIM & DORFPLATZ >>>"));
-	SpawnSignpost(World, FVector(5450.f, 620.f, 0.f), TEXT("<<< DAHEIM & DEPOT"), TEXT("DORFPLATZ & KIRCHE >>>"));
-	SpawnSignpost(World, FVector(17200.f, 620.f, 0.f), TEXT("<<< DORFPLATZ"), TEXT("TANKSTELLE & WERKSTATT >>>"));
-	SpawnSignpost(World, FVector(31450.f, 17300.f, 0.f), TEXT("<<< SEE & SCHULE"), TEXT("BERGPASS-SERPENTINE >>>"));
+	// Authentische Holz-Wegweiser an den wichtigsten Kreuzungen in Bad Radau (Schrift exakt AUF den beiden Holzpfeilen, vorne & hinten!)
+	const FVector SignSpots[5] = {
+		FVector(560.f, 620.f, 0.f),
+		FVector(-540.f, 540.f, 0.f),
+		FVector(5450.f, 620.f, 0.f),
+		FVector(17200.f, 620.f, 0.f),
+		FVector(31450.f, 17300.f, 0.f)
+	};
+	const TCHAR* SignLeft[5] = {
+		TEXT("BUSDEPOT"), TEXT("BUSDEPOT"), TEXT("DAHEIM"),
+		TEXT("DORFPLATZ"), TEXT("SEE & SCHULE")
+	};
+	const TCHAR* SignRight[5] = {
+		TEXT("DORFPLATZ"), TEXT("DORFPLATZ"), TEXT("KIRCHE"),
+		TEXT("WERKSTATT"), TEXT("BERGPASS")
+	};
+	for (int32 s = 0; s < 5; ++s)
+	{
+		if (SpawnPropMesh(TEXT("Wegweiser"), SignSpots[s], -90.f, 255.f, s))
+		{
+			// Oberer Holzpfeil (Z = 166) & unterer Holzpfeil (Z = 122), sauber eingepasst vorne (-Y) und hinten (+Y)
+			for (const float SideY : { -11.f, 11.f })
+			{
+				const float LabelYaw = SideY < 0.f ? -90.f : 90.f;
+				if (ATextRenderActor* TopLbl = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(-4.f, SideY, 166.f), LabelYaw, SignLeft[s], 10.5f)))
+				{
+					TopLbl->GetTextRender()->SetTextRenderColor(FColor(246, 240, 218));
+				}
+				if (ATextRenderActor* BotLbl = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(4.f, SideY, 122.f), LabelYaw, SignRight[s], 10.5f)))
+				{
+					BotLbl->GetTextRender()->SetTextRenderColor(FColor(246, 240, 218));
+				}
+			}
+		}
+		else
+		{
+			SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
+		}
+	}
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
-	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus (zuerst /Game/Gebaeude/Elternhaus, sonst prozedural)
+	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus (ohne störende Riesenschrift vor dem Balkon!)
 	const FVector HomeBase(1100.f, 1450.f, 0.f);
-	if (!SpawnTownMesh(TEXT("Elternhaus"), HomeBase, -90.f, 740.f, 760.f, 700.f, 0, true))
+	const bool bHasHomeMesh = SpawnTownMesh(TEXT("Elternhaus"), HomeBase, -90.f, 740.f, 760.f, 700.f, 0, true);
+	if (!bHasHomeMesh)
 	{
 		STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 34.f), FVector(740.f, 760.f, 68.f), PlinthCol, false);
 		STBShapes::Box(World, HomeBase + FVector(0.f, 0.f, 230.f), FVector(700.f, 720.f, 460.f), FLinearColor(0.86f, 0.78f, 0.56f));
@@ -1424,8 +1535,8 @@ void ASTBGameMode::BuildStreetLife()
 		STBShapes::Box(World, HomeBase + FVector(0.f, -366.f, 110.f), FVector(135.f, 16.f, 220.f), DoorWood, false);
 		STBShapes::Box(World, HomeBase + FVector(0.f, -412.f, 330.f), FVector(460.f, 95.f, 16.f), TimberWood, false);
 		STBShapes::Box(World, HomeBase + FVector(0.f, -456.f, 370.f), FVector(460.f, 14.f, 72.f), TimberWood, false);
+		SpawnLabel(World, HomeBase + FVector(0.f, -378.f, 265.f), -90.f, TEXT("DAHEIM"), 72.f);
 	}
-	SpawnLabel(World, HomeBase + FVector(0.f, -378.f, 265.f), -90.f, TEXT("DAHEIM"), 72.f);
 	Solids.Add(FSTBRect{ 720.f, 1060.f, 1480.f, 1840.f });
 	Solids.Add(FSTBRect{ -4600.f, -1050.f, -3600.f, 1050.f }); // Busdepot-Halle
 

@@ -34,14 +34,18 @@ namespace
 	// Gesten erkennt man am Namen, z. B. Sepp_Nod
 	const TCHAR* const GestureNames[5] = { TEXT("Nod"), TEXT("Shake"), TEXT("Happy"), TEXT("Rest"), TEXT("Dismiss") };
 
-	// Normalisiert Ordner- und Dateinamen (klein, Umlaute aufgelöst, nur Buchstaben/Ziffern)
+	// Normalisiert Ordner- und Dateinamen (klein, Umlaute groß & klein aufgelöst, nur Buchstaben/Ziffern)
 	FString NormalizeAssetKey(const FString& Raw)
 	{
-		FString S = Raw.ToLower();
+		FString S = Raw;
+		S.ReplaceInline(TEXT("Ä"), TEXT("ae"));
+		S.ReplaceInline(TEXT("Ö"), TEXT("oe"));
+		S.ReplaceInline(TEXT("Ü"), TEXT("ue"));
 		S.ReplaceInline(TEXT("ä"), TEXT("ae"));
 		S.ReplaceInline(TEXT("ö"), TEXT("oe"));
 		S.ReplaceInline(TEXT("ü"), TEXT("ue"));
 		S.ReplaceInline(TEXT("ß"), TEXT("ss"));
+		S = S.ToLower();
 		FString Clean;
 		Clean.Reserve(S.Len());
 		for (TCHAR Ch : S)
@@ -98,6 +102,7 @@ namespace
 
 	struct FSTBStaticEntry
 	{
+		FString FolderKey;
 		FString Key;
 		UStaticMesh* Mesh = nullptr;
 	};
@@ -123,15 +128,26 @@ namespace
 			{
 				continue;
 			}
-			// Ordnername + Assetname kombinieren, damit sowohl /Game/Gebaeude/Kirche/Meshy_AI.uasset als auch /Game/Gebaeude/Kirche.uasset erkannt wird
-			FString Combined = Data.PackagePath.ToString();
-			if (Combined.StartsWith(RootStr))
+			// Ordnername + Assetname trennen, damit z. B. "Baum" NIEMALS "Weihnachtsbaum" oder "Maibaum" trifft!
+			FString SubPath = Data.PackagePath.ToString();
+			if (SubPath.StartsWith(RootStr))
 			{
-				Combined = Combined.RightChop(RootStr.Len());
+				SubPath = SubPath.RightChop(RootStr.Len());
 			}
-			Combined += TEXT("_") + Data.AssetName.ToString();
+			SubPath.RemoveFromStart(TEXT("/"));
+			FString FirstFolder = SubPath;
+			int32 Slash = INDEX_NONE;
+			if (FirstFolder.FindChar('/', Slash))
+			{
+				FirstFolder = FirstFolder.Left(Slash);
+			}
+			if (FirstFolder.IsEmpty())
+			{
+				FirstFolder = Data.AssetName.ToString();
+			}
 			FSTBStaticEntry Entry;
-			Entry.Key = NormalizeAssetKey(Combined);
+			Entry.FolderKey = NormalizeAssetKey(FirstFolder);
+			Entry.Key = NormalizeAssetKey(SubPath + TEXT("_") + Data.AssetName.ToString());
 			Entry.Mesh = Mesh;
 			OutEntries.Add(Entry);
 			KeepAlive.Add(Mesh);
@@ -146,20 +162,30 @@ namespace
 		{
 			return nullptr;
 		}
-		TArray<UStaticMesh*> Matches;
+		TArray<UStaticMesh*> ExactMatches;
+		TArray<UStaticMesh*> PrefixMatches;
 		for (const FSTBStaticEntry& Entry : Entries)
 		{
-			if (Entry.Mesh && Entry.Key.Contains(Needle))
+			if (!Entry.Mesh)
 			{
-				Matches.Add(Entry.Mesh);
+				continue;
+			}
+			if (Entry.FolderKey == Needle)
+			{
+				ExactMatches.Add(Entry.Mesh);
+			}
+			else if (Entry.FolderKey.StartsWith(Needle))
+			{
+				PrefixMatches.Add(Entry.Mesh);
 			}
 		}
-		if (Matches.Num() == 0)
+		const TArray<UStaticMesh*>& Chosen = ExactMatches.Num() > 0 ? ExactMatches : PrefixMatches;
+		if (Chosen.Num() == 0)
 		{
 			return nullptr;
 		}
-		const int32 SafeIdx = FMath::Abs(VariantIndex) % Matches.Num();
-		return Matches[SafeIdx];
+		const int32 SafeIdx = FMath::Abs(VariantIndex) % Chosen.Num();
+		return Chosen[SafeIdx];
 	}
 
 	void FindLooks(TArray<FSTBLook>& Looks)
@@ -619,14 +645,14 @@ bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AAct
 	return true;
 }
 
-// Stellt 3D-Deko aus /Game/Deko/ auf (Bäume, Bänke, Sonnenschirme, Laternen aus Fab oder Meshy).
-bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
+// Stellt 3D-Deko aus /Game/Deko/ auf (Bäume, Bänke, Sonnenschirme, Tiere, Fest-Deko) und gibt den Actor zurück.
+AActor* ASTBGameMode::SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
 {
 	EnsureAssetCaches(this, LookAssets);
 	UStaticMesh* Mesh = PickStaticMesh(CachedProps, Key, VariantIndex);
 	if (!Mesh)
 	{
-		return false;
+		return nullptr;
 	}
 	const FBoxSphereBounds Bounds = Mesh->GetBounds();
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
@@ -640,12 +666,17 @@ bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Ya
 	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
 	if (!Actor)
 	{
-		return false;
+		return nullptr;
 	}
 	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
 	Comp->SetMobility(EComponentMobility::Movable);
 	Comp->SetStaticMesh(Mesh);
 	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Actor->SetActorScale3D(FVector(UniformScale));
-	return true;
+	return Actor;
+}
+
+bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
+{
+	return SpawnPropActor(Key, Base, Yaw, TargetHeight, VariantIndex) != nullptr;
 }
