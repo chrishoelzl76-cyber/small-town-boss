@@ -55,23 +55,34 @@
 
 ---
 
-## Etappe 3 — Grafik-Krönung, Bräuche & Endgame
+## Etappe 3 — Grafik-Krönung, Bräuche, Twitch & Endgame
 - [ ] **Echte hochauflösende Boden- & Umwelt-Texturen:** Asphalt mit Markierungen, Kopfsteinpflaster, saftige Wiesen/Schnee & glitzerndes Wasser (See & Fluss)
-- [ ] **Echte Tagesabläufe der Dorfbewohner** (morgens Schule/Bäcker, mittags Gastgarten, nachmittags Therme, abends Wirtshaus)
-- [ ] **Österreichische Jahres-Bräuche:** Samstag-Wochenmarkt am Dorfplatz, Maibaum-Wache, Almabtrieb quer durch die Hauptstraße, Krampus-/Perchtenlauf & Silvester-Feuerwerk über dem See
-- [ ] **„Radio Bad Radau“** im Bus & Privatauto (lustiger Dorf-Verkehrsfunk, Wetter & eigene MP3-Playlist)
+- [ ] **Echte Tagesabläufe der Dorfbewohner** (morgens Schule/Bäcker, mittags Gastgarten, nachmittags Therme, abends Wirtshaus) + **Dorf-Tratsch-Netzwerk**
+- [ ] **Österreichische Jahres-Bräuche:** Samstag-Wochenmarkt am Dorfplatz, Maibaum-Wache, Almabtrieb quer durch die Hauptstraße, Krampus-/Perchtenlauf, Sommer-Kino am See & Silvester-Feuerwerk
+- [ ] **„Radio Bad Radau“** im Bus & Privatauto (lustiger Dorf-Verkehrsfunk, Wetter & eigene MP3-Playlist) + **Hupen-Echo** auf der Alpen-Serpentine
 - [ ] **Berggasthof ganz oben auf der Alpen-Serpentine** mit Kaiserschmarrn & Panoramablick
-- [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes + **Foto-Aufträge** für Reporterin Lisa + **Scheunenfund-Oldtimer** zum Restaurieren
-- [ ] **Wirtshaus-Minispiele** (Schnapsen & Dart am Stammtisch) + **10 versteckte goldene Brezeln** in Bad Radau
-- [ ] **Dorf-Abzeichen (Steam Achievements)**, **Lebenslauf-Statistiken**, **Foto-Modus (`F9`)** & **Schwierigkeitsgrade** (Gemütlich / Normal / Hardcore)
+- [ ] **Das „Schwarze Brett“ am Dorfplatz** (3 tägliche 2-Minuten-Mini-Aufträge) + **Fundbüro im Busdepot** (ehrlich zurückbringen oder bei Ziegler verkaufen)
+- [ ] **Rivale Dominik Kranz** (protzt, schnappt Baugründe weg, stichelt – bis du ihn mit deinem Imperium übertrumpfst!) + **Zwei Wege (Vorzeige-Chef vs. Dorf-Schlitzohr)**
+- [ ] **Sonderfahrten (Charter-Bus):** Winter-Skibus, Hochzeits-Shuttle, Feuerwehr-Ausflug + **Inkognito-Verkehrsprüfer & VIP-Fahrgäste**
+- [ ] **Großer Preis von Bad Radau:** Urkomisches **Traktor- & Oldtimer-Rennen** gegen Sepp, Mario & Dominik Kranz!
+- [ ] **Sperrmüll- & Flohmarkt-Tag**, **Waschstraße bei Tankstelle Jessi** (dreckige Fahrzeuge waschen), **Samstag-Lottoziehung live im Wohnzimmer-TV** & **Gewitter-Stromausfall-Nacht („Blackout“)**
+- [ ] **5-Sterne-Gästebuch** für deine Ferienhäuser & Pensionen + **eigene Wunsch-Namen für deine Immobilien** + **Garten-Anbau** & **Einweihungs-Party** + **„Wall of Fame“**
+- [ ] **Angestellter Fahrer (Walter) fährt wirklich mit deinem 2. Bus durch Bad Radau** und hupt dir zu!
+- [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes, **Foto-Aufträge** für Reporterin Lisa, **Scheunenfund-Oldtimer**, **Dorf-Mysterien** (Bad-Radau-Seeungeheuer & geheime Almhütte!)
+- [ ] **Spielzeug-Details & Minispiele:** Schnapsen & Dart im Wirtshaus, Bierkrug-Stemmen & Hau-den-Lukas am Kirtag, echter Fußball zum Kicken, Schneebälle werfen, Glücksmünze im Brunnen, Jukebox & 10 versteckte goldene Brezeln
 - [ ] **Endgame — Bürgermeister-Wahl:** Gegen Bürgermeisterin Moser antreten & selbst Chef von Bad Radau werden!
 
 ---
 
-## Etappe 4 — Steam-Bestseller-Strategie (Publisher-Checkliste 🏆)
+## Etappe 4 — Steam-Bestseller- & Twitch-Strategie (Publisher-Checkliste 🏆)
 - [ ] **2–4 Spieler Online-Koop** *(einer fährt Bus, einer führt Wirtshaus, einer schraubt in der Werkstatt / hilft bei der Feuerwehr → 3×–5× höhere Steam-Verkäufe!)*
+- [ ] **Twitch-Streamer-Paket:**
+  - **Twitch-Chat-Chaos-Modus** *(Chat stimmt live über Goaß-Ausbruch, Cent-Münzen-Tag, Unwetter & Blitzer ab!)*
+  - **Zuschauer-Namen als echte Fahrgäste & Wirtshaus-Gäste**
+  - **„Peinlichste Schlagzeile der Woche“** automatisch im Radauer Dorfboten
+  - **Streamer-Challenge-Modi mit Timer** *(„Schuldenfrei in 14 Tagen“ / „Hardcore-Dorfchef“)*
 - [ ] **Zweisprachig: Österreichisches Deutsch + Englisch** *(weltweiter Steam-Markt: „Austrian Alpine Village Bus & Life Sim“)*
 - [ ] **Kostenlose Steam-Demo („Die ersten 5 Tage in Bad Radau“)** fürs **Steam Next Fest** inkl. Speicherstand-Übernahme
-- [ ] **Steam Achievements, Steam Cloud Saves, Controller-Support & Steam Deck Verified** *(läuft flüssig auf 4 GB VRAM!)*
+- [ ] **Steam Achievements, Steam Cloud Saves, Foto-Modus (`F9`), Lebenslauf-Statistiken, Schwierigkeitsgrade & Steam Deck Verified** *(läuft flüssig auf 4 GB VRAM!)*
 - [ ] **Sattes Sounddesign** (Laden-Türglocken, eigene Motorengeräusche pro Fahrzeug, Schrittgeräusche je Untergrund, Kirchenglocken, Sirene, Magenknurren)
-- [ ] **Trailer & Streamer-Keys:** 60-Sekunden-Trailer voll mit den lustigsten Kult-Momenten (Goaß im Bus, Samstag-Sirene, schwarze Limousine, Wildpinkeln vor Hubert, eigenes Haus bauen)
+- [ ] **Preis- & Launch-Strategie:** 14,99 € – 19,99 € (15 % Launch-Rabatt) + kostenlose Saison-Updates nach Release + 60-Sekunden-Kult-Trailer!
