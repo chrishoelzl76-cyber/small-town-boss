@@ -489,8 +489,14 @@ private:
 	int32 PawnRatePct = 100;
 	float PlayerSmokeLeft = 0.f;
 	float SmokePuffCooldown = 0.f;
+	float PeeStreamTimer = 0.f;
+	FVector PeeOrigin = FVector::ZeroVector;
+	FVector PeeForward = FVector(1.f, 0.f, 0.f);
+	TArray<TWeakObjectPtr<AActor>> PeeStreamParts;
+	TWeakObjectPtr<AActor> PeePuddle;
 	FString LastHeadline;
 	void UpdateNeedsAndLife(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker);
+	void UpdatePeeStream(float DeltaSeconds);
 	void UseToilet(bool bPoop, ASTBWalker* Walker);
 	void TryWildPee(ASTBWalker* Walker);
 	void SmokeCigarette(ASTBWalker* Walker);

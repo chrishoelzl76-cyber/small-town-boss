@@ -110,7 +110,7 @@ namespace
 			{ TEXT("Sonntagsmesse besuchen (jeden Samstag/Sonntag)"), 0, AttendMass, TEXT("Ruf +5, Energie voll & Dorf-Sympathie!") },
 			{ TEXT("Kerze anzünden"), 5, DonateRuf, TEXT("Ruf +2, bringt inneren Frieden") },
 			{ TEXT("Spende für die Kirchturm-Uhr"), 35, DonateHeart, TEXT("Ruf +4, Pfarrer Benedikt mag dich mehr") } } },
-		{ TEXT("Gemeindeamt & Bauamt"), Moser, 8800.f, -900.f, 90.f, FLinearColor(0.14f, 0.24f, 0.38f), 3, {
+		{ TEXT("Gemeindeamt & Bauamt"), Moser, 11480.f, 7750.f, 180.f, FLinearColor(0.14f, 0.24f, 0.38f), 3, {
 			{ TEXT("Dorf-Haus mieten / kündigen (85 €/Tag)"), 0, RentHouseToggle, TEXT("Sofort möbliert einziehen — eigenes Zuhause in Bad Radau!") },
 			{ TEXT("Wieder im Elternhaus wohnen (kostenlos)"), 0, MoveParentsHome, TEXT("Morgens wieder bei Mama & Papa aufwachen") },
 			{ TEXT("Spende für den Dorfplatz-Schmuck"), 100, DonateHeart, TEXT("Ruf +5, Bürgermeisterin Moser mag dich mehr") } } },
@@ -266,13 +266,20 @@ void ASTBGameMode::BuildStore(int32 Which)
 	else if (Which == 16)                              { FloorCol = FLinearColor(0.20f, 0.12f, 0.06f); WallCol = FLinearColor(0.36f, 0.26f, 0.16f); } // Pfandleihe
 	else if (Which == 17)                              { FloorCol = FLinearColor(0.68f, 0.76f, 0.78f); WallCol = FLinearColor(0.78f, 0.88f, 0.90f); } // Therme
 
-	// Großzügiger heller Raum (860 x 760 cm) mit Decke, Fenstern & warmer Innenbeleuchtung
-	Box(0, 0, 0, FVector(860, 760, 6), FloorCol);
-	Box(0, 0, 340, FVector(860, 760, 8), FLinearColor(0.86f, 0.84f, 0.78f));
-	Box(425, 0, 170, FVector(10, 760, 340), WallCol);
-	Box(0, -375, 170, FVector(860, 10, 340), WallCol);
-	Box(0, 375, 170, FVector(860, 10, 340), WallCol);
-	Box(-425, 0, 170, FVector(10, 760, 340), WallCol);
+	// Großzügiger heller Raum (860 x 760 cm) mit Decke, Fenstern, Tavern-Legends-Holz/Putz-Texturen & warmer Innenbeleuchtung!
+	AActor* FloorA = STBShapes::Box(World, At + FVector(0, 0, 0), FVector(860, 760, 6), FloorCol, false);
+	if (Which == 11) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster")); }
+	else if (Which != 2 && Which != 10 && Which != 13 && Which != 17) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz")); }
+	Box(0, 0, 340, FVector(860, 760, 8), FLinearColor(0.88f, 0.84f, 0.76f));
+	for (const TPair<FVector, FVector>& WallDef : {
+		TPair<FVector, FVector>(FVector(425, 0, 170), FVector(10, 760, 340)),
+		TPair<FVector, FVector>(FVector(0, -375, 170), FVector(860, 10, 340)),
+		TPair<FVector, FVector>(FVector(0, 375, 170), FVector(860, 10, 340)),
+		TPair<FVector, FVector>(FVector(-425, 0, 170), FVector(10, 760, 340)) })
+	{
+		AActor* WA = STBShapes::Box(World, At + WallDef.Key, WallDef.Value, WallCol, false);
+		if (Which != 10 && Which != 13 && Which != 17) { STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand")); }
+	}
 	// Eingangstür hinten + Fenster links & rechts
 	Box(-418, 0, 115, FVector(8, 125, 225), Wood);
 	Box(-412, 46, 108, FVector(8, 10, 12), Gold);
@@ -496,7 +503,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 	else if (Which == 17) // THERME BAD RADAU: Begehbares Innen-Thermalbecken, HOLZ-SAUNA MIT DAMPF & Therme-WC!
 	{
 		Box(40, 0, 10, FVector(430, 380, 20), White); // Beckenrand
-		Box(40, 0, 16, FVector(390, 340, 16), FLinearColor(0.08f, 0.72f, 0.86f)); // Glitzerndes Thermalwasser!
+		AActor* PoolWater = STBShapes::Box(World, At + FVector(40, 0, 16), FVector(390, 340, 16), FLinearColor(0.08f, 0.72f, 0.86f), false);
+		STBShapes::ApplyMaterial(PoolWater, TEXT("/Game/Umgebung/M_STBWasser.M_STBWasser"));
 		// Echte Holz-Sauna-Kabine (links an der Wand) mit Bänken, heißem Saunaofen & weißen Dampfwolken!
 		Box(-160, -310, 130, FVector(240, 120, 250), FLinearColor(0.62f, 0.42f, 0.18f)); // Sauna-Holzverkleidung
 		Box(-160, -325, 38, FVector(200, 62, 18), LightWood); // Sauna-Sitzbank

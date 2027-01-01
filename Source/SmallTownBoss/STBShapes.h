@@ -7,6 +7,7 @@ class UStaticMeshComponent;
 namespace STBShapes
 {
 	void Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color);
+	bool ApplyMaterial(AActor* Actor, const TCHAR* MatPath);
 	AActor* Box(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true);
 	AActor* BoxRot(UWorld* World, const FVector& Center, const FVector& Size, const FRotator& Rot, const FLinearColor& Color, bool bSolid = true);
 	AActor* Cylinder(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid = true, const FRotator& Rot = FRotator::ZeroRotator);

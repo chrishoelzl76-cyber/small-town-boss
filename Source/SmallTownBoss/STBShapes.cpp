@@ -13,6 +13,7 @@ namespace
 	TWeakObjectPtr<UStaticMesh> CachedConeMesh;
 	TWeakObjectPtr<UMaterialInterface> CachedBaseMat;
 	TMap<uint32, TWeakObjectPtr<UMaterialInstanceDynamic>> CachedColorMats;
+	TMap<FString, TWeakObjectPtr<UMaterialInterface>> CachedNamedMats;
 
 	uint32 ColorKey(const FLinearColor& C)
 	{
@@ -78,6 +79,40 @@ void STBShapes::Paint(UStaticMeshComponent* Mesh, const FLinearColor& Color)
 		CachedColorMats.Add(Key, Material);
 		Mesh->SetMaterial(0, Material);
 	}
+}
+
+bool STBShapes::ApplyMaterial(AActor* Actor, const TCHAR* MatPath)
+{
+	AStaticMeshActor* SMA = Cast<AStaticMeshActor>(Actor);
+	if (!SMA || !MatPath)
+	{
+		return false;
+	}
+	UStaticMeshComponent* Comp = SMA->GetStaticMeshComponent();
+	if (!Comp)
+	{
+		return false;
+	}
+	const FString Key(MatPath);
+	UMaterialInterface* Mat = nullptr;
+	if (const TWeakObjectPtr<UMaterialInterface>* Found = CachedNamedMats.Find(Key))
+	{
+		Mat = Found->Get();
+	}
+	if (!Mat)
+	{
+		Mat = LoadObject<UMaterialInterface>(nullptr, MatPath);
+		if (Mat)
+		{
+			CachedNamedMats.Add(Key, Mat);
+		}
+	}
+	if (Mat)
+	{
+		Comp->SetMaterial(0, Mat);
+		return true;
+	}
+	return false;
 }
 
 AActor* STBShapes::Box(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid)

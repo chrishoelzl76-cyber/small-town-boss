@@ -501,9 +501,10 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
-		if (UAnimSequence* DriveAnim = Look->Sit ? Look->Sit : Look->Idle)
+		// Stehende Dorfbewohner spielen IMMER ihre entspannte Steh-Animation (Idle), NIEMALS Sitzen in der Luft!
+		if (Look->Idle)
 		{
-			Body->PlayAnimation(DriveAnim, true);
+			Body->PlayAnimation(Look->Idle, true);
 		}
 		Puppet.Parts.Add(Actor);
 	}
@@ -560,6 +561,7 @@ bool ASTBGameMode::SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
+		// Fahrer im Auto spielen natürlich ihre Sitz-Animation (Sit)!
 		if (UAnimSequence* DriveAnim = Look->Sit ? Look->Sit : Look->Idle)
 		{
 			Body->PlayAnimation(DriveAnim, true);
@@ -640,12 +642,14 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
 	// Die meisten Meshy-Gebäude haben ihre Fassade auf +Y (ExtraYaw = -90°);
-	// Feuerwehrhaus, Tankstelle & Kirche haben ihre Vorderseite/Tore im Rohmodell auf +X (ExtraYaw = 0°)!
+	// Feuerwehrhaus, Tankstelle & Kirche haben ihre Front auf +X (ExtraYaw = 0°);
+	// Pfandleihe hat Eingangstür & goldene Taschenuhr auf -X (ExtraYaw = 180°)!
 	const FString NormKey = NormalizeAssetKey(Key);
-	const bool bFrontIsPlusX = NormKey.Contains(TEXT("feuerwehr")) || NormKey.Contains(TEXT("tankstelle")) || NormKey.Contains(TEXT("kirche"));
-	const float ExtraYaw = bFrontIsPlusX ? 0.f : -90.f;
-	const float FootprintDepth = bFrontIsPlusX ? SizeX : SizeY;
-	const float FootprintWidth = bFrontIsPlusX ? SizeY : SizeX;
+	const bool bFrontIsPlusX  = NormKey.Contains(TEXT("feuerwehr")) || NormKey.Contains(TEXT("tankstelle")) || NormKey.Contains(TEXT("kirche"));
+	const bool bFrontIsMinusX = NormKey.Contains(TEXT("pfandleihe"));
+	const float ExtraYaw = bFrontIsPlusX ? 0.f : bFrontIsMinusX ? 180.f : -90.f;
+	const float FootprintDepth = (bFrontIsPlusX || bFrontIsMinusX) ? SizeX : SizeY;
+	const float FootprintWidth = (bFrontIsPlusX || bFrontIsMinusX) ? SizeY : SizeX;
 
 	const float ScaleD = TargetDepth / FootprintDepth;
 	const float ScaleW = TargetWidth / FootprintWidth;
