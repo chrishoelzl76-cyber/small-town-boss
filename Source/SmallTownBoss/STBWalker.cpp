@@ -2,6 +2,7 @@
 #include "STBGameMode.h"
 #include "STBShapes.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
@@ -234,6 +235,17 @@ void ASTBWalker::ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, i
 		}
 		if (FoundMesh)
 		{
+			if (USkeleton* Skel = FoundMesh->GetSkeleton())
+			{
+				const FReferenceSkeleton& Ref = Skel->GetReferenceSkeleton();
+				for (int32 b = 0; b < Ref.GetNum(); ++b)
+				{
+					const FString BName = Ref.GetBoneName(b).ToString().ToLower();
+					const bool bRoot = (b == 0) || BName.Contains(TEXT("hips")) || BName.Contains(TEXT("pelvis")) || BName == TEXT("armature");
+					Skel->SetBoneTranslationRetargetingMode(b,
+						bRoot ? EBoneTranslationRetargetingMode::AnimationScaled : EBoneTranslationRetargetingMode::Skeleton, false);
+				}
+			}
 			PlayerMesh->SetSkeletalMeshAsset(FoundMesh);
 			const FBoxSphereBounds B = FoundMesh->GetBounds();
 			const float Low = static_cast<float>(B.Origin.Z - B.BoxExtent.Z);

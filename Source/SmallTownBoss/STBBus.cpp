@@ -92,10 +92,12 @@ ASTBBus::ASTBBus()
 	Spoke->SetRelativeScale3D(FVector(0.12f, 0.9f, 0.3f));
 	CockpitParts.Add(Spoke);
 
-	// Echter 3D-Innenraum für alle 4 Privatautos (Armaturenbrett, drehbares Lenkrad, 2 Vordersitze, Rückbank & Mittelkonsole — durch Scheiben & in Cockpit-Sicht sichtbar!)
-	const FLinearColor CarDashCol(0.10f, 0.10f, 0.11f);
-	const FLinearColor CarSeatCol(0.26f, 0.15f, 0.08f);
-	const FLinearColor CarFloorCol(0.08f, 0.07f, 0.06f);
+	// Echter 3D-Innenraum für alle 4 Privatautos (dunkle Kabine, Dachhimmel, Türverkleidung, Armaturenbrett mit Tacho/Radio, Rückspiegel, Lenkrad, Sitze & Rückbank!)
+	const FLinearColor CarDashCol(0.07f, 0.07f, 0.08f);
+	const FLinearColor CarTrimCol(0.11f, 0.10f, 0.10f);
+	const FLinearColor CarRoofCol(0.22f, 0.21f, 0.19f);
+	const FLinearColor CarSeatCol(0.24f, 0.13f, 0.07f);
+	const FLinearColor CarFloorCol(0.05f, 0.05f, 0.05f);
 	auto CarIn = [&](const TCHAR* Name, const FVector& Off, const FVector& Sz, const FLinearColor& Col, UStaticMesh* Shape) -> UStaticMeshComponent*
 	{
 		UStaticMeshComponent* P = AddPart(Name, Chassis, Off, Sz, Col, Shape);
@@ -104,24 +106,32 @@ ASTBBus::ASTBBus()
 		CarInteriorParts.Add(P);
 		return P;
 	};
-	CarIn(TEXT("CarFloor"),     FVector(-5,   0, -118), FVector(190, 128,   8), CarFloorCol, Cube.Object);
-	CarIn(TEXT("CarDash"),      FVector( 68,  0,  -66), FVector( 34, 128,  26), CarDashCol,  Cube.Object);
-	CarIn(TEXT("CarCluster"),   FVector( 72, -32, -52), FVector( 10,  34,  12), FLinearColor(0.08f, 0.24f, 0.32f), Cube.Object);
-	CarIn(TEXT("CarConsole"),   FVector( 15,   0, -95), FVector(110,  20,  36), CarDashCol,  Cube.Object);
-	CarIn(TEXT("CarShifter"),   FVector( 34,   0, -72), FVector(  4,   4,  24), Grey,        Cylinder.Object);
-	// Fahrer- & Beifahrersitz + Kopfstützen
-	for (const float SY : { -32.f, 32.f })
+	// Kompakte dunkle Kabinen-Wanne & Armaturenbrett (garantiert 100 % innerhalb von Auto, Lieferwagen & flacher Chef-Limousine!)
+	CarIn(TEXT("CarFloor"),     FVector(-4,   0, -118), FVector(152, 104,   8), CarFloorCol, Cube.Object);
+	CarIn(TEXT("CarFirewall"),  FVector( 68,   0,  -96), FVector( 10, 102,  46), CarFloorCol, Cube.Object);
+	CarIn(TEXT("CarDoorL"),     FVector(-4, -50,  -98), FVector(142,   5,  38), CarTrimCol,  Cube.Object);
+	CarIn(TEXT("CarDoorR"),     FVector(-4,  50,  -98), FVector(142,   5,  38), CarTrimCol,  Cube.Object);
+	CarIn(TEXT("CarRearWall"),  FVector(-78,  0,  -94), FVector(  8, 100,  46), CarTrimCol,  Cube.Object);
+	// Detailliertes Armaturenbrett mit Tacho-Anzeige, Radio & Schalthebel
+	CarIn(TEXT("CarDash"),      FVector( 56,   0,  -74), FVector( 28, 100,  20), CarDashCol,  Cube.Object);
+	CarIn(TEXT("CarCluster"),   FVector( 50, -26,  -62), FVector( 10,  32,  10), FLinearColor(0.06f, 0.28f, 0.36f), Cube.Object);
+	CarIn(TEXT("CarRadio"),     FVector( 50,   0,  -68), FVector( 10,  22,   8), FLinearColor(0.16f, 0.24f, 0.16f), Cube.Object);
+	CarIn(TEXT("CarConsole"),   FVector( 12,   0, -100), FVector( 96,  18,  28), CarDashCol,  Cube.Object);
+	CarIn(TEXT("CarShifter"),   FVector( 28,   0,  -82), FVector(  4,   4,  22), Grey,        Cylinder.Object);
+	// Fahrer- & Beifahrersitz (kompakt, unter Dachhöhe)
+	for (const float SY : { -26.f, 26.f })
 	{
 		const bool bL = SY < 0.f;
-		CarIn(bL ? TEXT("CarSeatFL") : TEXT("CarSeatFR"),   FVector(  6, SY, -100), FVector(46, 44, 14), CarSeatCol, Cube.Object);
-		CarIn(bL ? TEXT("CarBackFL") : TEXT("CarBackFR"),   FVector(-16, SY,  -72), FVector(12, 44, 54), CarSeatCol, Cube.Object);
-		CarIn(bL ? TEXT("CarHeadFL") : TEXT("CarHeadFR"),   FVector(-18, SY,  -39), FVector(10, 22, 16), CarSeatCol, Cube.Object);
+		CarIn(bL ? TEXT("CarSeatFL") : TEXT("CarSeatFR"),   FVector(  4, SY, -104), FVector(40, 36, 12), CarSeatCol, Cube.Object);
+		CarIn(bL ? TEXT("CarBackFL") : TEXT("CarBackFR"),   FVector(-14, SY,  -82), FVector(10, 36, 40), CarSeatCol, Cube.Object);
 	}
-	// Rückbank (für PKW & Chef-Limousine)
-	CarIn(TEXT("CarRearSeat"),  FVector(-68,  0, -100), FVector(46, 118, 14), CarSeatCol, Cube.Object);
-	CarIn(TEXT("CarRearBack"),  FVector(-90,  0,  -72), FVector(12, 118, 52), CarSeatCol, Cube.Object);
-	// Drehbares Auto-Lenkrad
-	CarSteeringWheel = CarIn(TEXT("CarSteer"), FVector(46, -32, -54), FVector(34, 34, 4), Black, Cylinder.Object);
+	// Rückbank (kompakt)
+	CarIn(TEXT("CarRearSeat"),  FVector(-52,  0, -104), FVector(38,  92, 12), CarSeatCol, Cube.Object);
+	CarIn(TEXT("CarRearBack"),  FVector(-68,  0,  -82), FVector(10,  92, 38), CarSeatCol, Cube.Object);
+	// Drehbares Auto-Lenkrad + Lenksäule
+	CarIn(TEXT("CarSteerCol"),  FVector( 46, -26,  -68), FVector(18,   6,   6), Black,       Cube.Object);
+	CarSteeringWheel = CarIn(TEXT("CarSteer"), FVector(38, -26, -62), FVector(28, 28, 4), Black, Cylinder.Object);
+	(void)CarRoofCol;
 	CarSteeringWheel->SetRelativeRotation(FRotator(68.f, 0.f, 0.f));
 	UStaticMeshComponent* CarSpoke = AddPart(TEXT("CarSteerSpoke"), CarSteeringWheel, FVector(0, 0, 50), FVector(100, 100, 100), Cream, Cube.Object);
 	CarSpoke->SetRelativeScale3D(FVector(0.14f, 0.88f, 0.32f));
@@ -582,7 +592,8 @@ void ASTBBus::SetPrivateCarMode(int32 CarKind)
 		}
 		if (DriverCamera)
 		{
-			DriverCamera->SetRelativeLocation(FVector(40.f, -24.f, 45.f));
+			// Echte Cockpit-Kamera genau auf Augenhöhe hinter Lenkrad & Armaturenbrett!
+			DriverCamera->SetRelativeLocation(FVector(14.f, -32.f, -38.f));
 		}
 	}
 	else

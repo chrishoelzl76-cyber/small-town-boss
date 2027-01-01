@@ -6,8 +6,10 @@
 #include "STBShapes.h"
 #include "STBHud.h"
 #include "STBWalker.h"
+#include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/PointLight.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -179,11 +181,28 @@ void ASTBGameMode::BuildGarage()
 	const FLinearColor Yellow(0.8f, 0.55f, 0.02f);
 	const FLinearColor Red(0.4f, 0.03f, 0.02f);
 
-	Box(-50, 0, 0, FVector(1120, 1120, 6), Floor);
-	Box(505, 0, 170, FVector(10, 1120, 340), Wall);
-	Box(-50, -555, 170, FVector(1120, 10, 340), Wall);
-	Box(-50, 555, 170, FVector(1120, 10, 340), Wall);
-	Box(-605, 0, 170, FVector(10, 1120, 340), Wall);
+	STBShapes::ApplyMaterial(STBShapes::Box(World, GarageAt + FVector(-50, 0, 0), FVector(1120, 1120, 6), Floor, false), TEXT("/Game/Umgebung/M_STBAsphalt.M_STBAsphalt"));
+	Box(-50, 0, 342, FVector(1130, 1130, 8), FLinearColor(0.72f, 0.74f, 0.76f));
+	for (const FVector& Lp : { FVector(-180.f, -240.f, 305.f), FVector(-180.f, 240.f, 305.f), FVector(220.f, 0.f, 305.f) })
+	{
+		if (APointLight* L = World->SpawnActor<APointLight>(GarageAt + Lp, FRotator::ZeroRotator))
+		{
+			L->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			L->PointLightComponent->SetIntensity(7500.f);
+			L->PointLightComponent->SetAttenuationRadius(1400.f);
+			L->PointLightComponent->SetLightColor(FLinearColor(0.96f, 0.98f, 1.0f));
+			L->PointLightComponent->SetCastShadows(false);
+		}
+		Box(Lp.X, Lp.Y, 334.f, FVector(90, 28, 10), FLinearColor(0.98f, 0.98f, 1.0f));
+	}
+	for (const TPair<FVector, FVector>& GW : {
+		TPair<FVector, FVector>(FVector( 505,    0, 170), FVector(10, 1120, 340)),
+		TPair<FVector, FVector>(FVector( -50, -555, 170), FVector(1120, 10, 340)),
+		TPair<FVector, FVector>(FVector( -50,  555, 170), FVector(1120, 10, 340)),
+		TPair<FVector, FVector>(FVector(-605,    0, 170), FVector(10, 1120, 340)) })
+	{
+		STBShapes::ApplyMaterial(STBShapes::Box(World, GarageAt + GW.Key, GW.Value, Wall, false), TEXT("/Game/Umgebung/M_STBWand.M_STBWand"));
+	}
 	Box(-597, 0, 120, FVector(6, 160, 240), Steel);                 // Tor
 	// Hebebühnen
 	for (int32 i = 0; i < 2; ++i)

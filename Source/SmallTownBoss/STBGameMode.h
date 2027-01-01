@@ -161,6 +161,22 @@ struct FSTBConvo
 	float Wait = 0.f;
 };
 
+// Ein zusätzlicher Spaziergänger / Tourist / Einkäufer für lebendiges Getümmel auf Straßen & Dorfplatz
+struct FSTBExtraWalker
+{
+	TWeakObjectPtr<AActor> Actor;
+	TWeakObjectPtr<UAnimSequence> IdleAnim;
+	TWeakObjectPtr<UAnimSequence> WalkAnim;
+	FVector Start = FVector::ZeroVector;
+	FVector End = FVector::ZeroVector;
+	FVector Pos = FVector::ZeroVector;
+	float Yaw = 0.f;
+	float Wait = 0.f;
+	float Speed = 105.f;
+	bool bToEnd = true;
+	bool bWalking = false;
+};
+
 // Ein KI-Fahrzeug im dichten Verkehr von Bad Radau (unterstützt beliebige Rundkurse bis 4x4 km)
 struct FSTBTrafficCar
 {
@@ -489,6 +505,10 @@ private:
 	int32 PawnRatePct = 100;
 	float PlayerSmokeLeft = 0.f;
 	float SmokePuffCooldown = 0.f;
+	bool bPlayerSeated = false;
+	FVector SeatedReturnPos = FVector::ZeroVector;
+	FVector SeatedPos = FVector::ZeroVector;
+	float SeatedYaw = 0.f;
 	float PeeStreamTimer = 0.f;
 	FVector PeeOrigin = FVector::ZeroVector;
 	FVector PeeForward = FVector(1.f, 0.f, 0.f);
@@ -762,7 +782,12 @@ private:
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword = TEXT("Idle")); // STBModels.cpp
+	bool SpawnStrollingVillager(const TCHAR* Token, const FVector& StartPos, const FVector& EndPos, float WantedHeight, float WalkSpeed, FSTBExtraWalker& OutWalker); // STBModels.cpp
 	USkeletalMesh* FindAnimalMesh(const TCHAR* Key); // STBModels.cpp
+	TArray<FSTBExtraWalker> ExtraWalkers;
+	void SpawnExtraCrowd();
+	void UpdateExtraCrowd(float DeltaSeconds);
+	void AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind);
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
 	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey = nullptr);

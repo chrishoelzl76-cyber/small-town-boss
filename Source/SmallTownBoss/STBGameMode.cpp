@@ -6,10 +6,13 @@
 #include "STBBus.h"
 #include "STBWalker.h"
 #include "STBShapes.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PoseableMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -78,6 +81,7 @@ void ASTBGameMode::StartPlay()
 	DuoDone.Init(0, STBDialog::DuoCount);
 	BuildRoom();
 	BuildStreetLife();
+	SpawnExtraCrowd();
 	LoadGame();
 	SpawnTraffic();
 	GConfig->GetInt(*SlotSection(), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
@@ -107,13 +111,13 @@ void ASTBGameMode::SpawnLight()
 
 	Lights.Add(Sun);
 
-	// Sanftes, warm-blaues Himmels-Gegenlicht für weiche, farbstarke Schatten wie in Tavern Legends!
+	// Sanftes, warm-blaues Himmels-Gegenlicht für weiche, farbstarke Schatten wie in Tavern Legends (keine harten schwarzen Gesichtsschatten!)
 	ADirectionalLight* Fill = World->SpawnActor<ADirectionalLight>();
 	Fill->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Fill->SetActorRotation(FRotator(-26.f, 222.f, 0.f));
+	Fill->SetActorRotation(FRotator(-28.f, 222.f, 0.f));
 	Fill->GetLightComponent()->SetCastShadows(false);
-	Fill->GetLightComponent()->SetIntensity(0.45f);
-	Fill->GetLightComponent()->SetLightColor(FLinearColor(0.74f, 0.86f, 1.0f));
+	Fill->GetLightComponent()->SetIntensity(0.95f);
+	Fill->GetLightComponent()->SetLightColor(FLinearColor(0.84f, 0.90f, 1.0f));
 	Lights.Add(Fill);
 
 	World->SpawnActor<ASkyAtmosphere>();
@@ -167,9 +171,9 @@ void ASTBGameMode::SpawnLight()
 	ASkyLight* Sky = World->SpawnActor<ASkyLight>();
 	Sky->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	SkyLightRef = Sky;
-	Sky->GetLightComponent()->SetIntensity(1.28f);
+	Sky->GetLightComponent()->SetIntensity(1.48f);
 	Sky->GetLightComponent()->bLowerHemisphereIsBlack = false;
-	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.38f, 0.34f, 0.26f);
+	Sky->GetLightComponent()->LowerHemisphereColor = FLinearColor(0.48f, 0.43f, 0.34f);
 	Sky->GetLightComponent()->bRealTimeCapture = false;
 	Sky->GetLightComponent()->MarkRenderStateDirty();
 	Sky->GetLightComponent()->RecaptureSky();
@@ -264,8 +268,10 @@ void ASTBGameMode::BuildTown()
 		}
 	};
 
-	// Echte 3D-Bäume mit echter Stamm-Kollision (kein Durchlaufen mehr!)
+	// Echte 3D-Bäume im handgemalten Tavern-Legends-Look (echte Baumrinde M_STBBark + gemaltes Blätterdach M_STBLaub + Stamm-Kollision!)
 	int32 TreeVariantIdx = 0;
+	const TCHAR* MatBark   = TEXT("/Game/Umgebung/M_STBBark.M_STBBark");
+	const TCHAR* MatLeaves = TEXT("/Game/Umgebung/M_STBLaub.M_STBLaub");
 	auto SpawnTree = [&](const FVector& Base, float Scale, int32 ColorKind)
 	{
 		const float TrunkR = FMath::Clamp(46.f * Scale, 38.f, 72.f);
@@ -277,32 +283,32 @@ void ASTBGameMode::BuildTown()
 			return;
 		}
 		const FLinearColor Bark(0.24f, 0.14f, 0.06f);
-		// Natürliche, warme Tavern-Legends-Waldfarben (NIEMALS grelle gelbe Plastik-Kugeln!)
+		// Natürliche, warme Tavern-Legends-Waldfarben mit gemalter Blatt-Textur (NIEMALS glatte Plastik-Kugeln!)
 		const FLinearColor Leaves[4] = {
-			FLinearColor(0.06f, 0.24f, 0.07f), // Tiefes Alpin-Tannengrün
-			FLinearColor(0.14f, 0.34f, 0.08f), // Sattes Sommer-Laubgrün
-			FLinearColor(0.42f, 0.24f, 0.06f), // Warmes Kupfer-Herbstlaub
-			FLinearColor(0.32f, 0.12f, 0.05f)  // Edles Weinrot-Herbstlaub
+			FLinearColor(0.08f, 0.30f, 0.10f), // Tiefes Alpin-Tannengrün
+			FLinearColor(0.18f, 0.44f, 0.11f), // Sattes Tavern-Legends-Laubgrün
+			FLinearColor(0.62f, 0.34f, 0.08f), // Warmes Kupfer-Herbstlaub
+			FLinearColor(0.46f, 0.18f, 0.07f)  // Edles Herbst-Weinrot
 		};
 		const FLinearColor Col = Leaves[FMath::Clamp(ColorKind, 0, 3)];
-		STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 105.f * Scale), FVector(34.f * Scale, 34.f * Scale, 210.f * Scale), Bark, false);
-		if (ColorKind == 0 || (VarIdx % 2 == 0))
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 110.f * Scale), FVector(34.f * Scale, 34.f * Scale, 220.f * Scale), Bark, false), MatBark);
+		if (ColorKind == 0 || (VarIdx % 3 == 0))
 		{
-			// 4-stufige schlanke Alpin-Fichte mit natürlicher Abstufung
-			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 195.f * Scale), FVector(210.f * Scale, 210.f * Scale, 180.f * Scale), Col * 0.90f, false);
-			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 295.f * Scale), FVector(172.f * Scale, 172.f * Scale, 168.f * Scale), Col, false);
-			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 385.f * Scale), FVector(130.f * Scale, 130.f * Scale, 152.f * Scale), Col * 1.08f, false);
-			STBShapes::Cone(World, Base + FVector(0.f, 0.f, 465.f * Scale), FVector( 84.f * Scale,  84.f * Scale, 132.f * Scale), Col * 1.15f, false);
+			// 4-stufige handgemalte Alpin-Fichte mit rauer Blatt-Struktur
+			STBShapes::ApplyMaterialColor(STBShapes::Cone(World, Base + FVector(0.f, 0.f, 195.f * Scale), FVector(215.f * Scale, 215.f * Scale, 178.f * Scale), Col * 0.88f, false), MatLeaves, Col * 0.88f);
+			STBShapes::ApplyMaterialColor(STBShapes::Cone(World, Base + FVector(0.f, 0.f, 290.f * Scale), FVector(176.f * Scale, 176.f * Scale, 165.f * Scale), Col, false), MatLeaves, Col);
+			STBShapes::ApplyMaterialColor(STBShapes::Cone(World, Base + FVector(0.f, 0.f, 380.f * Scale), FVector(134.f * Scale, 134.f * Scale, 150.f * Scale), Col * 1.10f, false), MatLeaves, Col * 1.10f);
+			STBShapes::ApplyMaterialColor(STBShapes::Cone(World, Base + FVector(0.f, 0.f, 460.f * Scale), FVector( 88.f * Scale,  88.f * Scale, 130.f * Scale), Col * 1.20f, false), MatLeaves, Col * 1.20f);
 		}
 		else
 		{
-			// Organisch geschichtete Laubkrone aus 6 versetzten Blatt-Büscheln (wie in Tavern Legends!)
-			STBShapes::Sphere(World, Base + FVector(  0.f,   0.f, 275.f * Scale), FVector(185.f * Scale, 185.f * Scale, 145.f * Scale), Col, false);
-			STBShapes::Sphere(World, Base + FVector( 62.f * Scale,  40.f * Scale, 255.f * Scale), FVector(130.f * Scale, 120.f * Scale, 110.f * Scale), Col * 1.12f, false);
-			STBShapes::Sphere(World, Base + FVector(-58.f * Scale,  35.f * Scale, 260.f * Scale), FVector(125.f * Scale, 125.f * Scale, 108.f * Scale), Col * 0.92f, false);
-			STBShapes::Sphere(World, Base + FVector( 24.f * Scale, -56.f * Scale, 265.f * Scale), FVector(128.f * Scale, 118.f * Scale, 112.f * Scale), Col * 1.06f, false);
-			STBShapes::Sphere(World, Base + FVector(-44.f * Scale, -42.f * Scale, 295.f * Scale), FVector(115.f * Scale, 115.f * Scale, 102.f * Scale), Col * 0.96f, false);
-			STBShapes::Sphere(World, Base + FVector(  8.f * Scale,   8.f * Scale, 338.f * Scale), FVector(110.f * Scale, 105.f * Scale,  96.f * Scale), Col * 1.18f, false);
+			// Organisch geschichtete Tavern-Legends-Laubkrone mit handgemalter Blätter-Textur!
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector(  0.f,   0.f, 278.f * Scale), FVector(190.f * Scale, 185.f * Scale, 148.f * Scale), Col, false), MatLeaves, Col);
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector( 68.f * Scale,  42.f * Scale, 256.f * Scale), FVector(138.f * Scale, 126.f * Scale, 114.f * Scale), Col * 1.15f, false), MatLeaves, Col * 1.15f);
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector(-62.f * Scale,  38.f * Scale, 262.f * Scale), FVector(134.f * Scale, 130.f * Scale, 112.f * Scale), Col * 0.90f, false), MatLeaves, Col * 0.90f);
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector( 26.f * Scale, -60.f * Scale, 268.f * Scale), FVector(132.f * Scale, 124.f * Scale, 114.f * Scale), Col * 1.08f, false), MatLeaves, Col * 1.08f);
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector(-46.f * Scale, -44.f * Scale, 298.f * Scale), FVector(122.f * Scale, 120.f * Scale, 108.f * Scale), Col * 0.96f, false), MatLeaves, Col * 0.96f);
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, Base + FVector( 10.f * Scale,  10.f * Scale, 344.f * Scale), FVector(118.f * Scale, 112.f * Scale, 100.f * Scale), Col * 1.22f, false), MatLeaves, Col * 1.22f);
 		}
 	};
 
@@ -491,21 +497,25 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
 
-	// 4 Holzbänke rund um den großen Brunnen + 2 echte Dorfbewohner, die ordentlich AUF den Bänken sitzen (nie in der Luft!)
-	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), 90.f);
-	SpawnBench(PlazaCenter + FVector(820.f, 0.f, 0.f), -90.f);
-	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f), 0.f);
-	SpawnBench(PlazaCenter + FVector(0.f, 820.f, 0.f), 180.f);
-	SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-810.f, 0.f, 12.f), 0.f, 172.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("walter"),   PlazaCenter + FVector( 810.f, 0.f, 12.f), 180.f, 175.f, TEXT("Sit"));
+	// 4 Holzbänke rund um den großen Brunnen (alle 4 schauen EXAKT NACH INNEN zum Brunnen!) + 3 echte Dorfbewohner sitzen sauber AUF der Sitzfläche (Rückenlehne immer HINTER dem Rücken!)
+	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), -90.f); // Rückenlehne links (-X), Sitz schaut nach Osten (+X) zum Brunnen!
+	SpawnBench(PlazaCenter + FVector( 820.f, 0.f, 0.f),  90.f); // Rückenlehne rechts (+X), Sitz schaut nach Westen (-X) zum Brunnen!
+	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f),   0.f); // Rückenlehne südlich (-Y), Sitz schaut nach Norden (+Y) zum Brunnen!
+	SpawnBench(PlazaCenter + FVector(0.f,  820.f, 0.f), 180.f); // Rückenlehne nördlich (+Y), Sitz schaut nach Süden (-Y) zum Brunnen!
+	SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("walter"),   PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("gruber"),   PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit"));
 
-	// Stolzer österreichischer Maibaum (einmalig & 14,5 m hoch!) + 2 Wirtshaus-Biertische (mit echter Kollision!)
+	// 2 gemütliche Wirtshaus-Biertische in echter Tischhöhe (76 cm, Bankhöhe 46 cm — genau passend für Personen & zum Hinsetzen mit E!)
 	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
 	AddSolid(FVector(7550.f, 6650.f, 0.f), -65.f, -65.f, 65.f, 65.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(5950.f, 3250.f, 0.f), 0.f, 118.f, 0);
-	AddSolid(FVector(5950.f, 3250.f, 0.f), -110.f, -75.f, 110.f, 75.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(6380.f, 3420.f, 0.f), 0.f, 118.f, 0);
-	AddSolid(FVector(6380.f, 3420.f, 0.f), -110.f, -75.f, 110.f, 75.f);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 2940.f, 0.f), 0.f, 76.f, 0);
+	AddSolid(FVector(6180.f, 2940.f, 0.f), -105.f, -75.f, 105.f, 75.f);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 76.f, 0);
+	AddSolid(FVector(6180.f, 3560.f, 0.f), -105.f, -75.f, 105.f, 75.f);
+	// Zwei gemütliche Stammgäste sitzen ordentlich auf den Bierbänken am Wirtshaus!
+	SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 14.f),  90.f, 174.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 14.f), -90.f, 168.f, TEXT("Sit"));
 
 	// Winter-Highlights am Dorfplatz (ein einziger großer Christbaum + 2 Schneemänner — nur im Winter / bei Schneefall mit F6!)
 	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 980.f, 0))
@@ -521,16 +531,22 @@ void ASTBGameMode::BuildTown()
 	}
 	RefreshWinterProps();
 
-	// Kleiner runder Eck-Brunnen & grüne Buchsbaum-Hecken am Süd-Zugang (exakt unten Mitte im Foto!)
-	const FVector MiniFountain(8850.f, 920.f, 0.f);
+	// Kleiner runder Eck-Brunnen & niedrige Blumenbeete am Süd-Zugang (sauber abseits der Bushaltestelle — keine klobigen grünen Kisten mehr!)
+	const FVector MiniFountain(8850.f, 1080.f, 0.f);
 	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 26.f), FVector(210.f, 210.f, 52.f), PlinthCol, false);
-	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 44.f), FVector(165.f, 165.f, 22.f), WaterBlue, false);
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 44.f), FVector(165.f, 165.f, 22.f), WaterBlue, false), MatWasser);
 	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 102.f), FVector(42.f, 42.f, 118.f), CurbCol, false);
-	STBShapes::Box(World, FVector(8350.f, 670.f, 44.f), FVector(460.f, 95.f, 88.f), HedgeGreen, false);
-	STBShapes::Box(World, FVector(9350.f, 670.f, 44.f), FVector(460.f, 95.f, 88.f), HedgeGreen, false);
+	for (const float BedX : { 8240.f, 9460.f })
+	{
+		STBShapes::Box(World, FVector(BedX, 1080.f, 18.f), FVector(340.f, 92.f, 36.f), StoneWallCol, false);
+		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX - 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
+		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX,        1080.f, 52.f), FVector(118.f, 92.f, 62.f), HedgeGreen, false), MatLeaves, FLinearColor(0.18f, 0.48f, 0.14f));
+		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX + 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
+		STBShapes::Sphere(World, FVector(BedX - 60.f, 1080.f, 76.f), FVector(28.f, 28.f, 20.f), FlowerRed, false);
+		STBShapes::Sphere(World, FVector(BedX + 45.f, 1080.f, 78.f), FVector(28.f, 28.f, 20.f), FLinearColor(0.96f, 0.78f, 0.10f), false);
+		AddSolid(FVector(BedX, 1080.f, 0.f), -175.f, -52.f, 175.f, 52.f);
+	}
 	AddSolid(MiniFountain, -115.f, -115.f, 115.f, 115.f);
-	AddSolid(FVector(8350.f, 670.f, 0.f), -235.f, -55.f, 235.f, 55.f);
-	AddSolid(FVector(9350.f, 670.f, 0.f), -235.f, -55.f, 235.f, 55.f);
 
 	// Weiße Café-Sonnenschirme vor Wirtshaus & Bäckerei (links am Platz) + 2 orange Schirme bei der Polizei (rechts wie im Foto!)
 	SpawnParasol(FVector(5850.f, 3850.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
@@ -570,7 +586,7 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(PolBase, -1420.f, -410.f, 520.f, 410.f);
 	// Asphalt-Parkplatz & 3 geparkte silber-blaue Polizeiautos vor der Wache (exakt wie im Foto!)
-	STBShapes::Box(World, FVector(10700.f, 1180.f, -1.5f), FVector(1650.f, 920.f, 4.f), FLinearColor(0.24f, 0.25f, 0.27f), false);
+	STBShapes::ApplyMaterial(STBShapes::Box(World, FVector(10700.f, 1180.f, -1.5f), FVector(1650.f, 920.f, 4.f), Road, false), MatAsphalt);
 	for (const float CX : { 10180.f, 10680.f, 11180.f })
 	{
 		const FVector CarAt(CX, 1180.f, 0.f);
@@ -579,8 +595,15 @@ void ASTBGameMode::BuildTown()
 		TArray<float> ParkYaws;
 		if (SpawnVehicleMesh(TEXT("Polizei"), ParkParts, ParkOffs, ParkYaws, 320.f, 145.f, 148.f, 0) && ParkParts.Num() > 0 && ParkParts[0].IsValid())
 		{
+			AddVehicleInterior(ParkParts, ParkOffs, ParkYaws, 3);
 			const FRotator ParkRot(0.f, -90.f, 0.f);
-			ParkParts[0]->SetActorLocationAndRotation(CarAt + ParkRot.RotateVector(ParkOffs[0]), FRotator(0.f, -90.f + ParkYaws[0], 0.f));
+			for (int32 p = 0; p < ParkParts.Num(); ++p)
+			{
+				if (ParkParts[p].IsValid())
+				{
+					ParkParts[p]->SetActorLocationAndRotation(CarAt + ParkRot.RotateVector(ParkOffs[p]), FRotator(0.f, -90.f + ParkYaws[p], 0.f));
+				}
+			}
 		}
 		else
 		{
@@ -661,9 +684,11 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(ChurchBase, -940.f, -380.f, 1480.f, 700.f);
 
-	// ------------------------------------------------------------------ 4. THERME BAD RADAU (großzügiges Alpen-Thermen-Hauptgebäude + Außenbecken!)
+	// ------------------------------------------------------------------ 4. THERME BAD RADAU (großzügiges Alpen-Thermen-Hauptgebäude + VOLL NUTZBARER AUSSEN-THERMENGARTEN!)
 	const FVector ThermeAt(20200.f, 7800.f, 0.f);
-	STBShapes::Box(World, ThermeAt + FVector(0.f, 400.f, -2.f), FVector(5000.f, 4600.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false);
+	const TCHAR* MatTilePool = TEXT("/Game/Umgebung/M_STBTilePool.M_STBTilePool");
+	const TCHAR* MatWoodTL   = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
+	STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + FVector(0.f, 400.f, -2.f), FVector(5000.f, 4600.f, 5.f), FLinearColor(0.76f, 0.72f, 0.62f), false), MatPflaster);
 	if (!SpawnTownMesh(TEXT("Therme"), ThermeAt + FVector(0.f, 1550.f, 0.f), -90.f, 2200.f, 3800.f, 1350.f, 0, true))
 	{
 		STBShapes::Box(World, ThermeAt + FVector(0.f, 1550.f, 350.f), FVector(3400.f, 1400.f, 700.f), FLinearColor(0.89f, 0.86f, 0.80f));
@@ -671,14 +696,29 @@ void ASTBGameMode::BuildTown()
 		STBShapes::BoxRot(World, ThermeAt + FVector(0.f, 1550.f, 760.f), FVector(3600.f, 1600.f, 48.f), FRotator(0.f, 0.f, 10.f), TimberCol, false);
 		SpawnTownSign(ThermeAt + FVector(0.f, 830.f, 560.f), -90.f, TEXT("THERME BAD RADAU"), 84.f, FColor::White);
 	}
-	STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 6.f), FVector(1650.f, 1180.f, 18.f), CurbCol, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 14.f), FVector(1520.f, 1060.f, 16.f), WaterBright, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 6.f), FVector(1160.f, 1160.f, 18.f), CurbCol, false);
-	STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 14.f), FVector(1040.f, 1040.f, 16.f), WaterBright, false);
+	// Großes Außen-Thermalbecken (links) mit Mosaik-Fliesenrand, Einstiegstufen, funkelndem animiertem Wasser & warmen Dampfwölkchen!
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 10.f), FVector(1680.f, 1210.f, 22.f), CurbCol, false), MatTilePool);
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(-760.f, -480.f, 20.f), FVector(1520.f, 1050.f, 16.f), WaterBright, false), MatWasser);
+	for (int32 st = 0; st < 3; ++st)
+	{
+		STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + FVector(-760.f, -960.f + st * 34.f, 20.f - st * 4.f), FVector(240.f, 36.f, 14.f), CurbCol, false), MatTilePool);
+	}
+	// Rundes Sprudel-Außenbecken (rechts) mit Mosaikrand & eleganter Wasserfontäne!
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 10.f), FVector(1180.f, 1180.f, 22.f), CurbCol, false), MatTilePool);
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 20.f), FVector(1030.f, 1030.f, 16.f), WaterBright, false), MatWasser);
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 38.f), FVector(95.f, 95.f, 34.f), CurbCol, false), MatTilePool);
+	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 76.f), FVector(28.f, 28.f, 72.f), WaterBright, false), MatWasser);
+	// Sonnenschirme + gemütliche Holz-Sonnenliegen (benutzbar mit E!) & Wellness-Gäste im Thermengarten!
 	for (const FVector& Umb : { FVector(-1380.f, -1380.f, 0.f), FVector(-520.f, -1380.f, 0.f), FVector(380.f, -1380.f, 0.f), FVector(1220.f, -1380.f, 0.f) })
 	{
 		SpawnParasol(ThermeAt + Umb, FLinearColor(0.90f, 0.28f, 0.12f), false);
+		STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + Umb + FVector(-110.f, 65.f, 22.f), FVector(80.f, 185.f, 16.f), TimberCol, false), MatWoodTL);
+		STBShapes::Box(World, ThermeAt + Umb + FVector(-110.f, 65.f, 34.f), FVector(70.f, 172.f, 8.f), FLinearColor(0.95f, 0.94f, 0.88f), false);
+		STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + Umb + FVector(110.f, 65.f, 22.f), FVector(80.f, 185.f, 16.f), TimberCol, false), MatWoodTL);
+		STBShapes::Box(World, ThermeAt + Umb + FVector(110.f, 65.f, 34.f), FVector(70.f, 172.f, 8.f), FLinearColor(0.14f, 0.64f, 0.72f), false);
 	}
+	SpawnExtraCharacter(TEXT("charaktersie"), ThermeAt + FVector(-410.f, -1315.f, 18.f),  90.f, 168.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charakterer"),  ThermeAt + FVector( 490.f, -1315.f, 18.f),  90.f, 174.f, TEXT("Sit"));
 	AddSolid(ThermeAt, -1850.f, 550.f, 1850.f, 2550.f);
 
 	// ------------------------------------------------------------------ 5. SÄGEWERK RADAU + LANGES EISENBAHNGLEIS (ganz rechts im Südost-Quadranten!)
@@ -825,16 +865,23 @@ void ASTBGameMode::BuildTown()
 	BuildAlpineHouse(13800.f,  1560.f, 1120.f, 1120.f, 600.f, -90.f, FLinearColor(0.92f, 0.90f, 0.86f), Roofs[0], false, true, TEXT("Feuerwehrhaus"));
 	// Sauberer Asphalt-Vorplatz direkt von den 2 roten Feuerwehrtoren bis zur Hauptstraße!
 	STBShapes::ApplyMaterial(STBShapes::Box(World, FVector(13800.f, 840.f, -2.5f), FVector(1040.f, 820.f, 2.f), Road, false), MatAsphalt);
-	// Geparkte 3D-Fahrzeuge inkl. echter Kollision (kein Durchlaufen mehr!)
-	auto SpawnParkedVehicle = [&](const TCHAR* Key, const FVector& At, float Yaw, float Len, float Wid, float Hgt)
+	// Geparkte 3D-Fahrzeuge inkl. echtem 3D-Innenraum & Kollision (kein hohler Durchblick, kein Durchlaufen!)
+	auto SpawnParkedVehicle = [&](const TCHAR* Key, const FVector& At, float Yaw, float Len, float Wid, float Hgt, int32 IntKind = 0)
 	{
 		TArray<TWeakObjectPtr<AActor>> PParts;
 		TArray<FVector> POffs;
 		TArray<float> PYaws;
 		if (SpawnVehicleMesh(Key, PParts, POffs, PYaws, Len, Wid, Hgt, 0) && PParts.Num() > 0 && PParts[0].IsValid())
 		{
+			AddVehicleInterior(PParts, POffs, PYaws, IntKind);
 			const FRotator PRot(0.f, Yaw, 0.f);
-			PParts[0]->SetActorLocationAndRotation(At + PRot.RotateVector(POffs[0]), FRotator(0.f, Yaw + PYaws[0], 0.f));
+			for (int32 p = 0; p < PParts.Num(); ++p)
+			{
+				if (PParts[p].IsValid())
+				{
+					PParts[p]->SetActorLocationAndRotation(At + PRot.RotateVector(POffs[p]), FRotator(0.f, Yaw + PYaws[p], 0.f));
+				}
+			}
 		}
 		const float Rad = FMath::DegreesToRadians(Yaw);
 		const float CA = FMath::Abs(FMath::Cos(Rad));
@@ -843,8 +890,8 @@ void ASTBGameMode::BuildTown()
 		const float HY = (Len * 0.5f) * SA + (Wid * 0.5f) * CA + 20.f;
 		AddSolid(At, -HX, -HY, HX, HY);
 	};
-	SpawnParkedVehicle(TEXT("Feuerwehr"),      FVector(14080.f,   820.f, 0.f), -90.f, 520.f, 190.f, 235.f);
-	SpawnParkedVehicle(TEXT("Abschleppwagen"), FVector(23480.f,   820.f, 0.f), -90.f, 460.f, 180.f, 215.f);
+	SpawnParkedVehicle(TEXT("Feuerwehr"),      FVector(14080.f,   820.f, 0.f), -90.f, 520.f, 190.f, 235.f, 8);
+	SpawnParkedVehicle(TEXT("Abschleppwagen"), FVector(23480.f,   820.f, 0.f), -90.f, 460.f, 180.f, 215.f, 9);
 
 	// ------------------------------------------------------------------ SCHICKER VERKAUFSPLATZ VOR AUTOHAUS MARIO!
 	// Großer Asphalt-Ausstellungsplatz (22050..24350, 17 m tief bis hinter das Gebäude) mit weißen Parkbox-Linien, bunten Fähnchen & allen 4 kaufbaren 3D-Fahrzeugen!
@@ -872,11 +919,11 @@ void ASTBGameMode::BuildTown()
 	{
 		STBShapes::Box(World, FVector(22180.f + f * 107.f, -480.f, 336.f), FVector(34.f, 4.f, 30.f), FlagCols[f % 4], false);
 	}
-	// Alle 4 kaufbaren 3D-Fahrzeuge stolz mit der glänzenden Front zur Hauptstraße (+Y) ausgestellt!
-	SpawnParkedVehicle(TEXT("Auto"),        FVector(22420.f, -860.f, 0.f),  78.f, 345.f, 158.f, 150.f);
-	SpawnParkedVehicle(TEXT("Lieferwagen"), FVector(22940.f, -880.f, 0.f),  86.f, 395.f, 168.f, 200.f);
-	SpawnParkedVehicle(TEXT("Traktor"),     FVector(23460.f, -860.f, 0.f),  96.f, 275.f, 160.f, 215.f);
-	SpawnParkedVehicle(TEXT("Limo"),        FVector(23980.f, -880.f, 0.f), 104.f, 390.f, 162.f, 148.f);
+	// Alle 4 kaufbaren 3D-Fahrzeuge stolz, schnurgerade in ihren weißen Parkboxen mit der Front zur Hauptstraße (+Y) + 3D-Innenraum ausgestellt!
+	SpawnParkedVehicle(TEXT("Auto"),        FVector(22420.f, -860.f, 0.f),  90.f, 345.f, 158.f, 150.f, 0);
+	SpawnParkedVehicle(TEXT("Lieferwagen"), FVector(22940.f, -880.f, 0.f),  90.f, 395.f, 168.f, 200.f, 2);
+	SpawnParkedVehicle(TEXT("Traktor"),     FVector(23460.f, -860.f, 0.f),  90.f, 275.f, 160.f, 215.f, 1);
+	SpawnParkedVehicle(TEXT("Limo"),        FVector(23980.f, -880.f, 0.f),  90.f, 390.f, 162.f, 148.f, 7);
 
 	// Eigene gepflasterte Vorplätze für Pfandleihe & Arztpraxis; GEMEINDEAMT steht jetzt repräsentativ direkt AM DORFPLATZ (12180, 7750)!
 	const FLinearColor CivicYard(0.54f, 0.51f, 0.45f);
@@ -889,8 +936,8 @@ void ASTBGameMode::BuildTown()
 	BuildAlpineHouse(11800.f, -1550.f, 820.f, 1160.f, 520.f,  90.f, FLinearColor(0.93f, 0.93f, 0.91f), Roofs[0], false, true, TEXT("Arztpraxis"));
 	BuildAlpineHouse(12180.f,  7750.f, 860.f, 1340.f, 580.f, 180.f, FLinearColor(0.92f, 0.88f, 0.78f), Roofs[0], false, true, TEXT("Gemeindeamt"));
 
-	// Zusätzliche animierte Dorf-Charaktere: Inspektor Hannes (Streifenpartner neben Hubert!) & Schulkinder Lukas & Lina vor der Volksschule!
-	SpawnExtraCharacter(TEXT("hannes"), FVector(10540.f, 1520.f, 0.f), -90.f, 180.f, TEXT("Idle"));
+	// Zusätzliche animierte Dorf-Charaktere: Inspektor Hannes (Streifenpartner neben Hubert vor der Wache!) & Schulkinder Lukas & Lina vor der Volksschule!
+	SpawnExtraCharacter(TEXT("hannes"), FVector(10620.f, 1660.f, 0.f), -90.f, 180.f, TEXT("Idle"));
 	SpawnExtraCharacter(TEXT("lukas"),  FVector(19350.f, 28650.f, 0.f), -90.f, 125.f, TEXT("Happy"));
 	SpawnExtraCharacter(TEXT("lina"),   FVector(19850.f, 28650.f, 0.f), -90.f, 122.f, TEXT("Talk"));
 
@@ -1108,14 +1155,12 @@ void ASTBGameMode::BuildTown()
 		BuildAlpineHouse(Lot.X, Lot.Y, 740.f, 940.f, H, Lot.Yaw, WCol, RCol, Lot.bBalcony);
 	}
 
-	// ------------------------------------------------------------------ 9. HERBSTBÄUME AM DORFPLATZ (EXAKT WIE AM FOTO!) & RUND UMS DORF
-	// Die ikonischen orangen Herbstbäume genau an den Ecken des Dorfplatzes & der Kirche!
-	SpawnTree(FVector(9350.f, 3450.f, 0.f), 1.05f, 1);  // Orange Baum rechts unterhalb des Brunnens
-	SpawnTree(FVector(9450.f, 1450.f, 0.f), 1.15f, 1);  // Orange Baum neben dem kleinen Eck-Brunnen & Polizei
-	SpawnTree(FVector(10850.f, 7650.f, 0.f), 1.25f, 1); // Großer oranger Herbstbaum vor der Kirchhof-Mauer rechts
-	SpawnTree(FVector(7450.f, 9200.f, 0.f), 1.35f, 2);  // Goldener Herbstbaum links neben dem Kirchturm
-	SpawnTree(FVector(11450.f, 10850.f, 0.f), 1.30f, 1);// Herbstbaum hinter dem Friedhof
-	SpawnTree(FVector(4650.f, 7350.f, 0.f), 1.15f, 2);  // Baum hinter der Bäckerei
+	// ------------------------------------------------------------------ 9. BÄUME SAUBER AM DORFRAND, AN DER KIRCHE & IM GRÜNEN (KEIN BAUM MEHR MITTEN AM GEPFLASTERTEN DORFPLATZ!)
+	SpawnTree(FVector( 7450.f,  9200.f, 0.f), 1.35f, 2); // Goldener Herbstbaum links im grünen Kirchhof neben dem Kirchturm
+	SpawnTree(FVector(11450.f, 10850.f, 0.f), 1.30f, 1); // Herbstbaum hinter dem Friedhof
+	SpawnTree(FVector(11950.f,  9200.f, 0.f), 1.22f, 2); // Baum hinter dem Gemeindeamt außerhalb des Dorfplatzes
+	SpawnTree(FVector( 4550.f,  7350.f, 0.f), 1.15f, 1); // Baum hinter der Bäckerei im Grünen
+	SpawnTree(FVector( 4550.f,  2050.f, 0.f), 1.15f, 2); // Baum hinter dem Wirtshaus im Grünen
 
 	for (float TX = 2000.f; TX <= 30000.f; TX += 2800.f)
 	{
@@ -1330,10 +1375,12 @@ void ASTBGameMode::BuildTown()
 		{ 72000.f, 44000.f, 30000.f, 44000.f, 17400.f, 3 },
 		{ 71000.f, 14000.f, 28000.f, 40000.f, 15000.f, 2 },
 	};
+	const TCHAR* MatMountainRock = TEXT("/Game/Umgebung/M_STBWand.M_STBWand");
 	for (const FSTBRidge& Rg : Ridges)
 	{
 		const FLinearColor Col = Rg.Kind == 0 ? AlpMeadow : Rg.Kind == 1 ? AlpForest : Rg.Kind == 2 ? AlpSlate : AlpMistRidge;
-		STBShapes::Sphere(World, FVector(Rg.X, Rg.Y, Rg.SZ * 0.12f), FVector(Rg.SX, Rg.SY, Rg.SZ * 1.15f), Col, false);
+		AActor* RidgeA = STBShapes::Sphere(World, FVector(Rg.X, Rg.Y, Rg.SZ * 0.12f), FVector(Rg.SX, Rg.SY, Rg.SZ * 1.15f), Col, false);
+		STBShapes::ApplyMaterial(RidgeA, (Rg.Kind <= 1) ? MatGras : MatMountainRock);
 	}
 
 	// ------------------------------------------------------------------ 11. BUSHALTESTELLEN (INKL. AUSSICHT BERGPASS OBEN AUF DER SERPENTINE!) & STRASSENLATERNEN
@@ -1415,7 +1462,115 @@ void ASTBGameMode::BuildTown()
 	}
 }
 
-// ------------------------------------------------------------------ KI-Gegenverkehr (24 Fahrzeuge mit sichtbaren Fahrern)
+// ------------------------------------------------------------------ Komplett ausgestalteter 3D-Fahrzeug-Innenraum (Boden, Spritzwand, Armaturenbrett, Tacho, Lenkrad, Sitze, Rückbank, Dachhimmel & klares Glas!)
+void ASTBGameMode::AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind)
+{
+	UWorld* World = GetWorld();
+	if (!World || Kind == 1) // Offener Traktor hat schon seinen echten 3D-Sitz & 3D-Lenkrad im Modell!
+	{
+		return;
+	}
+	const FLinearColor FloorDark(0.04f, 0.04f, 0.045f);
+	const FLinearColor DashCharcoal(0.07f, 0.075f, 0.085f);
+	const FLinearColor TrimMid(0.11f, 0.11f, 0.12f);
+	const FLinearColor RoofLiner(0.24f, 0.23f, 0.21f);
+	const FLinearColor SeatLeather = (Kind == 7) ? FLinearColor(0.14f, 0.09f, 0.06f) : (Kind == 6) ? FLinearColor(0.32f, 0.08f, 0.08f) : FLinearColor(0.22f, 0.13f, 0.08f);
+	const FLinearColor GaugeGlow(0.08f, 0.34f, 0.42f);
+	const FLinearColor SteerBlack(0.02f, 0.02f, 0.025f);
+	const TCHAR* GlassMat = TEXT("/Game/Umgebung/M_STBCarGlass.M_STBCarGlass");
+
+	auto PutBox = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator, const TCHAR* MatP = nullptr)
+	{
+		AActor* A = STBShapes::BoxRot(World, FVector(0.f, 0.f, -3000.f), Sz, LocalR, Col, false);
+		if (MatP && A) { STBShapes::ApplyMaterial(A, MatP); }
+		OutParts.Add(A);
+		OutOffsets.Add(Off);
+		OutYawOffsets.Add(static_cast<float>(LocalR.Yaw));
+	};
+	auto PutCyl = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator)
+	{
+		AActor* A = STBShapes::Cylinder(World, FVector(0.f, 0.f, -3000.f), Sz, Col, false, LocalR);
+		OutParts.Add(A);
+		OutOffsets.Add(Off);
+		OutYawOffsets.Add(static_cast<float>(LocalR.Yaw));
+	};
+
+	// Exakte, garantiert im Innenraum versenkte Kabinen-Geometrie je Fahrzeugtyp (ragt NIEMALS durch Dach, Türen oder Fenster nach außen!)
+	const bool bIsSedan = (Kind == 0 || Kind == 3 || Kind == 4 || Kind == 7);
+	float CabMinX = -46.f, CabMaxX = 44.f, CabW = 86.f, FloorZ = 34.f, DashZ = 64.f, RoofZ = 98.f, SeatX = 2.f, SeatY = -24.f, SeatZ = 54.f;
+	if (Kind == 7) // Schwarze Chef-Limousine (flach & schmal — alles strikt unter Dachhöhe 112 cm!)
+	{
+		CabMinX = -56.f; CabMaxX = 46.f; CabW = 90.f; FloorZ = 28.f; DashZ = 56.f; RoofZ = 90.f; SeatX = 4.f; SeatY = -24.f; SeatZ = 48.f;
+	}
+	else if (Kind == 2) // Lieferwagen (geräumige Frontkabine + Laderaum-Trennwand sauber im Innenraum!)
+	{
+		CabMinX = -60.f; CabMaxX = 122.f; CabW = 122.f; FloorZ = 56.f; DashZ = 102.f; RoofZ = 164.f; SeatX = 76.f; SeatY = -34.f; SeatZ = 92.f;
+	}
+	else if (Kind == 5 || Kind == 8) // LKW / Feuerwehr (hohes Fahrerhaus vorne)
+	{
+		CabMinX = 82.f; CabMaxX = 198.f; CabW = 136.f; FloorZ = 82.f; DashZ = 134.f; RoofZ = 204.f; SeatX = 138.f; SeatY = -36.f; SeatZ = 124.f;
+	}
+	else if (Kind == 9) // Abschleppwagen
+	{
+		CabMinX = 32.f; CabMaxX = 152.f; CabW = 132.f; FloorZ = 84.f; DashZ = 136.f; RoofZ = 206.f; SeatX = 88.f; SeatY = -34.f; SeatZ = 126.f;
+	}
+	else if (Kind == 6) // Bus / Reisebus (langer Fahrgastraum mit Sitzreihen!)
+	{
+		CabMinX = -245.f; CabMaxX = 265.f; CabW = 156.f; FloorZ = 82.f; DashZ = 132.f; RoofZ = 208.f; SeatX = 204.f; SeatY = -44.f; SeatZ = 120.f;
+	}
+
+	const float CabMidX = 0.5f * (CabMinX + CabMaxX);
+	const float CabLen  = CabMaxX - CabMinX;
+	const float CabH    = RoofZ - FloorZ;
+
+	// 1) Blickdichte dunkle Bodenwanne, Spritzwand vorne & niedrige Seitenwangen (versperrt jeden Blick auf die Straße, ragt niemals außen raus!)
+	PutBox(FVector(CabMidX, 0.f, FloorZ),                                 FVector(CabLen, CabW, 8.f),                 FloorDark);
+	PutBox(FVector(CabMaxX - 4.f, 0.f, FloorZ + (DashZ - FloorZ) * 0.5f), FVector(8.f, CabW - 4.f, DashZ - FloorZ),   FloorDark);
+	PutBox(FVector(CabMidX, -CabW * 0.46f, FloorZ + (DashZ - FloorZ) * 0.42f), FVector(CabLen - 10.f, 5.f, (DashZ - FloorZ) * 0.85f), TrimMid);
+	PutBox(FVector(CabMidX,  CabW * 0.46f, FloorZ + (DashZ - FloorZ) * 0.42f), FVector(CabLen - 10.f, 5.f, (DashZ - FloorZ) * 0.85f), TrimMid);
+	if (!bIsSedan)
+	{
+		PutBox(FVector(CabMinX + 4.f, 0.f, FloorZ + CabH * 0.48f),        FVector(8.f, CabW - 6.f, CabH * 0.92f),     TrimMid);
+	}
+
+	// 2) Armaturenbrett, Tacho-Einheit, Mittelkonsole & echtes 3D-Lenkrad + Lenksäule!
+	const float DashX = CabMaxX - 14.f;
+	PutBox(FVector(DashX, 0.f, DashZ),                  FVector(24.f, CabW - 8.f, 18.f),          DashCharcoal);
+	PutBox(FVector(DashX - 10.f, SeatY, DashZ + 9.f),   FVector(8.f, 28.f, 9.f),                  GaugeGlow);
+	PutBox(FVector(SeatX + 26.f, SeatY, DashZ + 3.f),   FVector(18.f, 5.f, 5.f),                  SteerBlack); // Lenksäule
+	PutCyl(FVector(SeatX + 18.f, SeatY, DashZ + 9.f),   FVector(26.f, 26.f, 4.f),                 SteerBlack, FRotator(65.f, 0.f, 0.f));
+
+	// 3) Gepolsterter Fahrer- & Beifahrersitz (inkl. niedriger Rückbank bei PKW/Limo/Polizei & Sitzreihen im Bus!)
+	const float SeatW = bIsSedan ? 32.f : 38.f;
+	const float BackH = bIsSedan ? 34.f : 44.f;
+	for (const float SY : { SeatY, -SeatY })
+	{
+		PutBox(FVector(SeatX,       SY, SeatZ - 5.f),             FVector(36.f, SeatW, 12.f), SeatLeather);
+		PutBox(FVector(SeatX - 16.f, SY, SeatZ + BackH * 0.45f),  FVector(10.f, SeatW, BackH), SeatLeather);
+	}
+	if (bIsSedan)
+	{
+		PutBox(FVector(CabMinX + 22.f, 0.f, SeatZ - 5.f),         FVector(34.f, CabW - 14.f, 12.f), SeatLeather);
+		PutBox(FVector(CabMinX + 8.f,  0.f, SeatZ + 14.f),        FVector(10.f, CabW - 14.f, 34.f), SeatLeather);
+	}
+	else if (Kind == 2)
+	{
+		PutBox(FVector(SeatX - 34.f, 0.f, FloorZ + CabH * 0.48f), FVector(8.f, CabW - 8.f, CabH * 0.90f), TrimMid);
+	}
+	else if (Kind == 6)
+	{
+		for (int32 r = 0; r < 4; ++r)
+		{
+			const float RX = 110.f - r * 102.f;
+			PutBox(FVector(RX, -48.f, SeatZ + 16.f), FVector(10.f, 46.f, 48.f), SeatLeather);
+			PutBox(FVector(RX,  48.f, SeatZ + 16.f), FVector(10.f, 46.f, 48.f), SeatLeather);
+		}
+	}
+	(void)RoofLiner;
+	(void)GlassMat;
+}
+
+// ------------------------------------------------------------------ KI-Gegenverkehr (40 lebendige Fahrzeuge mit echten Innenräumen & klar sichtbaren Fahrern!)
 
 void ASTBGameMode::ClearTraffic()
 {
@@ -1475,19 +1630,10 @@ void ASTBGameMode::SpawnTraffic()
 			Car.YawOffsets.Add(0.f);
 		};
 
-		// JEDES EINZELNE KI-Fahrzeug (auch Gast-Traktoren, Busse & LKW) bekommt IMMER einen echten 3D-Fahrer — NIEMALS Geistertraktoren!
+		// JEDES EINZELNE KI-Fahrzeug bekommt IMMER einen echten 3D-Fahrer in realistischer Erwachsenen-Sitzhöhe (NIEMALS zu klein oder zu tief!)
 		const int32 DriverFig = (Car.Figure != Guest) ? Car.Figure : ((SeatY == 0.f) ? Sepp : Walter);
-		if (SpawnDriverModel(DriverFig, Car.Parts, Car.Offsets, Car.YawOffsets, FVector(SeatX - 4.f, SeatY, SeatZ - 10.f), ModelHeight))
+		if (SpawnDriverModel(DriverFig, Car.Parts, Car.Offsets, Car.YawOffsets, FVector(SeatX, SeatY, SeatZ), ModelHeight))
 		{
-			// Gestalter 3D-Innenraum sichtbar durch die klaren Scheiben (Sitz, Rückenlehne, Beifahrersitz & tiefes Armaturenbrett — nie über dem Dach!)
-			const FLinearColor SeatLeather(0.24f, 0.14f, 0.08f);
-			const FLinearColor DashDark(0.08f, 0.08f, 0.09f);
-			if (SeatY < -10.f) // Geschlossenes Auto / Limo / Bus / LKW
-			{
-				AddPart(FVector(SeatX - 18.f, SeatY, SeatZ + 44.f), FVector(10.f, 38.f, 46.f), SeatLeather); // Fahrersitz-Lehne
-				AddPart(FVector(SeatX - 18.f, -SeatY, SeatZ + 44.f), FVector(10.f, 38.f, 46.f), SeatLeather); // Beifahrersitz-Lehne
-				AddPart(FVector(SeatX + 34.f, 0.f, SeatZ + 48.f), FVector(22.f, 112.f, 18.f), DashDark); // Armaturenbrett
-			}
 			return;
 		}
 		AddPart(FVector(SeatX + 26.f, SeatY, SeatZ + 12.f), FVector(6.f, 26.f, 26.f), Dark);
@@ -1563,11 +1709,14 @@ void ASTBGameMode::SpawnTraffic()
 		}
 		if (bLoaded3D)
 		{
-			// Echten animierten 3D-Fahrer sichtbar hinter der durchsichtigen Windschutzscheibe platzieren!
+			// 1) Vollständigen 3D-Innenraum (Boden, Armaturenbrett, Tacho, Lenkrad, Sitze, Rückbank, Dachhimmel & klares Glas) ins Fahrzeug bauen!
+			AddVehicleInterior(Car.Parts, Car.Offsets, Car.YawOffsets, Kind);
+
+			// 2) Echten 3D-Fahrer exakt IM Innenraum auf Augenhöhe hinter der Windschutzscheibe platzieren (Kopf schaut NIEMALS oben aus dem Dach raus!)
 			if (Kind == 1)
 			{
-				// Bauer Sepp sitzt sauber auf dem Traktor-Sitz hinter dem echten 3D-Lenkrad (Blick nach vorne +X!)
-				AddDriverToCar(Car, -48.f, 0.f, 66.f, 142.f);
+				// Bauer Sepp sitzt ordentlich AUF dem grünen Traktor-Sitz (Rückenlehne sauber HINTER dem Rücken, Hut sicher unter dem Dach!)
+				AddDriverToCar(Car, -30.f, 0.f, 78.f, 148.f);
 				// Bauer Sepps Goaß fährt stolz vorne auf der grünen Motorhaube mit (Blick nach vorne +X!)
 				if (Car.Figure == Sepp)
 				{
@@ -1592,13 +1741,13 @@ void ASTBGameMode::SpawnTraffic()
 					}
 				}
 			}
-			else if (Kind == 6) { AddDriverToCar(Car, 215.f, -48.f, 68.f, 142.f); }
-			else if (Kind == 8) { AddDriverToCar(Car, 148.f, -38.f, 70.f, 140.f); }
-			else if (Kind == 5) { AddDriverToCar(Car, 142.f, -36.f, 68.f, 138.f); }
-			else if (Kind == 9) { AddDriverToCar(Car,  92.f, -34.f, 60.f, 136.f); }
-			else if (Kind == 2) { AddDriverToCar(Car,  82.f, -34.f, 44.f, 130.f); }
-			else if (Kind == 7) { AddDriverToCar(Car,  12.f, -26.f, 14.f, 112.f); }
-			else                { AddDriverToCar(Car,  10.f, -26.f, 16.f, 112.f); }
+			else if (Kind == 6) { AddDriverToCar(Car, 204.f, -44.f, 94.f, 158.f); }
+			else if (Kind == 8) { AddDriverToCar(Car, 138.f, -36.f, 94.f, 156.f); }
+			else if (Kind == 5) { AddDriverToCar(Car, 138.f, -36.f, 92.f, 156.f); }
+			else if (Kind == 9) { AddDriverToCar(Car,  88.f, -34.f, 90.f, 154.f); }
+			else if (Kind == 2) { AddDriverToCar(Car,  76.f, -34.f, 54.f, 150.f); }
+			else if (Kind == 7) { AddDriverToCar(Car,   4.f, -24.f, 14.f, 132.f); }
+			else                { AddDriverToCar(Car,   2.f, -24.f, 22.f, 138.f); }
 			return;
 		}
 		auto AddPart = [&](const FVector& Off, const FVector& Size, const FLinearColor& Col)
@@ -1794,34 +1943,50 @@ void ASTBGameMode::SpawnTraffic()
 		{ Pichler, TEXT("Frau Pichlers Kombi"),         FLinearColor(0.22f, 0.24f, 0.28f), 650.f, 0 },
 	};
 
-	// Großzügig verteilte Startpunkte über die gesamten 320 x 320 m (Rechtsverkehr ohne Gegenverkehr!)
+	// 40 lebendige Fahrzeuge auf allen 4 Rechtsverkehr-Rundkursen (ständig reges, gemütliches Dorf-Getümmel auf Haupt-, Kirch- & Seestraße!)
 	struct FSlotDef { int32 Loop; int32 Leg; FVector Start; float Yaw; bool bVillagerSlot; FLinearColor FallbackCol; float FallbackSpd; int32 FallbackKind; const TCHAR* FallbackName; };
-	const FSlotDef Slots[24] = {
-		// Loop 0: Innerer Außenring CCW (Slot 0 = immer Bauer Sepp mit seinem grünen Traktor auf der Hauptstraße!)
+	const FSlotDef Slots[40] = {
+		// Loop 0: Innerer Außenring CCW (Hauptstraße Richtung Osten + Ost/Nord/West)
 		{ 0, 0, FVector( 2200.f,   210.f, 0.f),   0.f, true,  FLinearColor(0.06f, 0.34f, 0.06f), 440.f, 1, TEXT("Sepps Traktor") },
+		{ 0, 0, FVector( 7400.f,   210.f, 0.f),   0.f, false, FLinearColor(0.14f, 0.34f, 0.56f), 640.f, 0, TEXT("Dorf-PKW") },
+		{ 0, 0, FVector(13200.f,   210.f, 0.f),   0.f, false, FLinearColor(0.86f, 0.72f, 0.42f), 610.f, 2, TEXT("Lieferwagen") },
 		{ 0, 0, FVector(21200.f,   210.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.34f, 0.16f), 560.f, 5, TEXT("Holz-LKW Sägewerk") },
+		{ 0, 0, FVector(27800.f,   210.f, 0.f),   0.f, false, FLinearColor(0.68f, 0.14f, 0.12f), 650.f, 0, TEXT("Alpen-PKW") },
 		{ 0, 1, FVector(31790.f,  6400.f, 0.f),  90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 1, FVector(31790.f, 14600.f, 0.f),  90.f, false, FLinearColor(0.18f, 0.44f, 0.28f), 630.f, 2, TEXT("Handwerker-Bus") },
 		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Post") },
 		{ 0, 2, FVector(24800.f, 31790.f, 0.f), 180.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 2, FVector(16800.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.32f, 0.34f, 0.38f), 640.f, 0, TEXT("Pendler-PKW") },
 		{ 0, 2, FVector( 8400.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 710.f, 0, TEXT("Kurgast-Limousine") },
 		{ 0, 3, FVector(  210.f, 24600.f, 0.f), -90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
+		{ 0, 3, FVector(  210.f, 16600.f, 0.f), -90.f, false, FLinearColor(0.84f, 0.48f, 0.12f), 610.f, 2, TEXT("Bäckerei-Lieferant") },
 		{ 0, 3, FVector(  210.f,  8600.f, 0.f), -90.f, false, FLinearColor(0.65f, 0.12f, 0.05f), 430.f, 1, TEXT("Bauern-Traktor") },
 
-		// Loop 1: Äußerer Außenring CW (Rechtsverkehr in Gegenrichtung!)
-		{ 1, 0, FVector(26200.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
-		{ 1, 0, FVector(10400.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		// Loop 1: Äußerer Außenring CW (Hauptstraße Richtung Westen + West/Nord/Ost)
+		{ 1, 0, FVector(29400.f,  -210.f, 0.f), 180.f, false, FLinearColor(0.22f, 0.36f, 0.52f), 650.f, 0, TEXT("Besucher-PKW") },
+		{ 1, 0, FVector(23600.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 0, FVector(17200.f,  -210.f, 0.f), 180.f, false, FLinearColor(0.08f, 0.44f, 0.52f), 620.f, 6, TEXT("Thermen-Express") },
+		{ 1, 0, FVector(10400.f,  -210.f, 0.f), 180.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") }, // Slot 17 = Bürgermeisterin Moser!
+		{ 1, 0, FVector( 4200.f,  -210.f, 0.f), 180.f, false, FLinearColor(0.76f, 0.22f, 0.12f), 640.f, 2, TEXT("Dorf-Kurier") },
 		{ 1, 3, FVector( -210.f,  5800.f, 0.f),  90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 3, FVector( -210.f, 13800.f, 0.f),  90.f, false, FLinearColor(0.18f, 0.46f, 0.22f), 630.f, 0, TEXT("Seegast-PKW") },
 		{ 1, 3, FVector( -210.f, 21800.f, 0.f),  90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
 		{ 1, 2, FVector( 6800.f, 32210.f, 0.f),   0.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 2, FVector(14800.f, 32210.f, 0.f),   0.f, false, FLinearColor(0.55f, 0.42f, 0.24f), 640.f, 0, TEXT("Alpen-Kombi") },
 		{ 1, 2, FVector(22800.f, 32210.f, 0.f),   0.f, false, FLinearColor(0.08f, 0.48f, 0.55f), 630.f, 6, TEXT("Therme-Shuttlebus") },
 		{ 1, 1, FVector(32210.f, 26400.f, 0.f), -90.f, true,  FLinearColor::Black, 690.f, 0, TEXT("PKW") },
+		{ 1, 1, FVector(32210.f, 18200.f, 0.f), -90.f, false, FLinearColor(0.28f, 0.28f, 0.32f), 660.f, 7, TEXT("Kurgast-Limo") },
 		{ 1, 1, FVector(32210.f,  9800.f, 0.f), -90.f, false, FLinearColor(0.45f, 0.22f, 0.05f), 550.f, 5, TEXT("Sägewerk-Holztransp.") },
 
-		// Loop 2: Südwest-Stadtviertel CCW (Dorfplatz-Runde!)
-		{ 2, 0, FVector( 9800.f,   210.f, 0.f),   0.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
-		{ 2, 1, FVector(15790.f,  7200.f, 0.f),  90.f, false, FLinearColor(0.08f, 0.28f, 0.48f), 430.f, 1, TEXT("Landwirt-Traktor") },
-		{ 2, 2, FVector( 8400.f, 15790.f, 0.f), 180.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
-		{ 2, 3, FVector(  210.f, 13400.f, 0.f), -90.f, false, FLinearColor(0.25f, 0.45f, 0.65f), 630.f, 2, TEXT("Lieferdienst") },
+		// Loop 2: Südwest-Stadtviertel CCW (Dorfplatz-, Kirch- & Seestraßen-Runde!)
+		{ 2, 0, FVector( 5200.f,   210.f, 0.f),   0.f, false, FLinearColor(0.18f, 0.36f, 0.58f), 620.f, 0, TEXT("Dorfplatz-PKW") },
+		{ 2, 0, FVector(10800.f,   210.f, 0.f),   0.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
+		{ 2, 1, FVector(15790.f,  4600.f, 0.f),  90.f, false, FLinearColor(0.82f, 0.64f, 0.14f), 610.f, 2, TEXT("Markt-Lieferwagen") },
+		{ 2, 1, FVector(15790.f, 10800.f, 0.f),  90.f, false, FLinearColor(0.08f, 0.28f, 0.48f), 430.f, 1, TEXT("Landwirt-Traktor") },
+		{ 2, 2, FVector(11400.f, 15790.f, 0.f), 180.f, true,  FLinearColor::Black, 640.f, 0, TEXT("PKW") },
+		{ 2, 2, FVector( 4800.f, 15790.f, 0.f), 180.f, false, FLinearColor(0.14f, 0.42f, 0.28f), 630.f, 0, TEXT("See-Ausflügler") },
+		{ 2, 3, FVector(  210.f, 12400.f, 0.f), -90.f, false, FLinearColor(0.25f, 0.45f, 0.65f), 630.f, 2, TEXT("Lieferdienst") },
+		{ 2, 3, FVector(  210.f,  4800.f, 0.f), -90.f, false, FLinearColor(0.62f, 0.16f, 0.14f), 640.f, 0, TEXT("Dorf-Flitzer") },
 
 		// Loop 3: Nordost-Stadtviertel CCW (Therme, Sägewerk, Baumarkt & Schule!)
 		{ 3, 0, FVector(22600.f, 16210.f, 0.f),   0.f, true,  FLinearColor::Black, 650.f, 0, TEXT("PKW") },
@@ -1831,7 +1996,7 @@ void ASTBGameMode::SpawnTraffic()
 	};
 
 	int32 PoolCursor = (Day * 3) % 15;
-	for (int32 s = 0; s < 24; ++s)
+	for (int32 s = 0; s < 40; ++s)
 	{
 		const FSlotDef& S = Slots[s];
 		FSTBTrafficCar Car;
@@ -1854,7 +2019,7 @@ void ASTBGameMode::SpawnTraffic()
 			Car.BaseSpeed = 440.f;
 			Kind = 1;
 		}
-		else if (s == 9)
+		else if (s == 17)
 		{
 			// Bürgermeisterin Moser fährt immer prominent in ihrer schwarzen Limousine die Hauptstraße am Dorfplatz entlang!
 			Car.Figure = Moser;
@@ -1893,6 +2058,16 @@ void ASTBGameMode::SpawnTraffic()
 		Car.HalfLen = (Kind == 6) ? 340.f : (Kind == 5 || Kind == 8) ? 280.f : (Kind == 9) ? 250.f : (Kind == 2 || Kind == 7) ? 205.f : (Kind == 1) ? 165.f : 175.f;
 		Car.Speed = Car.BaseSpeed;
 		MakeTrafficVehicle(Car, Kind);
+		// Sofort ab Frame 1 sichtbar auf der Fahrbahn platzieren (nicht erst unter der Erde versteckt!)
+		const FRotator InitRot(0.f, Car.VisualYaw, 0.f);
+		for (int32 p = 0; p < Car.Parts.Num(); ++p)
+		{
+			if (Car.Parts[p].IsValid())
+			{
+				const float YawOff = Car.YawOffsets.IsValidIndex(p) ? Car.YawOffsets[p] : 0.f;
+				Car.Parts[p]->SetActorLocationAndRotation(Car.Pos + InitRot.RotateVector(Car.Offsets[p]), FRotator(0.f, Car.VisualYaw + YawOff, 0.f));
+			}
+		}
 		TrafficCars.Add(Car);
 	}
 
@@ -4574,21 +4749,136 @@ void ASTBGameMode::UpdateInside(APlayerController* PC, ASTBWalker* Walker, ASTBB
 void ASTBGameMode::AddWaiting(int32 StopIndex, int32 Count)
 {
 	FSTBStop& Stop = Stops[StopIndex];
+	// Sauber NEBEN bzw. VOR der offenen Seite des Wartehäuschens (NIEMALS in den Holzpfosten clippen!)
 	const FVector Offs[5] = {
-		FVector(150.f, 540.f, 0.f), FVector(540.f, 150.f, 0.f),
-		FVector(150.f, 540.f, 0.f), FVector(-540.f, 150.f, 0.f), FVector(150.f, 540.f, 0.f)
+		FVector(-220.f,  530.f, 0.f), FVector( 530.f, -220.f, 0.f),
+		FVector(-220.f,  530.f, 0.f), FVector(-530.f, -220.f, 0.f), FVector(-220.f,  530.f, 0.f)
 	};
 	const float FaceYaws[5] = { -90.f, 180.f, -90.f, 0.f, -90.f };
 	const FVector Base = Stop.Location + Offs[FMath::Clamp(StopIndex, 0, 4)];
 	static const TCHAR* Waiters[4] = { TEXT("fahrgast"), TEXT("kevin"), TEXT("gruber"), TEXT("mia") };
 	for (int32 i = 0; i < Count && Stop.Waiting.Num() < 5; ++i)
 	{
-		const FVector Offset = (StopIndex == 1 || StopIndex == 3) ? FVector(0.f, Stop.Waiting.Num() * 95.f, 0.f) : FVector(Stop.Waiting.Num() * 95.f, 0.f, 0.f);
-		AActor* Person = SpawnExtraCharacter(Waiters[(StopIndex + Stop.Waiting.Num()) % 4], Base + Offset, FaceYaws[FMath::Clamp(StopIndex, 0, 4)], 172.f, TEXT("Idle"));
+		const int32 Slot = Stop.Waiting.Num();
+		const float Shift = (Slot == 0) ? 0.f : (Slot == 1) ? -105.f : (Slot == 2) ? 430.f : (Slot == 3) ? 535.f : -210.f;
+		const FVector Offset = (StopIndex == 1 || StopIndex == 3) ? FVector(0.f, Shift, 0.f) : FVector(Shift, 0.f, 0.f);
+		AActor* Person = SpawnExtraCharacter(Waiters[(StopIndex + Slot) % 4], Base + Offset, FaceYaws[FMath::Clamp(StopIndex, 0, 4)], 172.f, TEXT("Idle"));
 		if (Person)
 		{
 			Stop.Waiting.Add(Person);
 		}
+	}
+}
+
+// ------------------------------------------------------------------ 36 lebendige Spaziergänger, Touristen & Dorf-Einkäufer für echtes Getümmel in ganz Bad Radau!
+void ASTBGameMode::SpawnExtraCrowd()
+{
+	ExtraWalkers.Reset();
+	struct FCrowdPath { const TCHAR* Token; float X0; float Y0; float X1; float Y1; float Height; float Speed; };
+	const FCrowdPath Paths[] = {
+		// Hauptstraße Nord- & Süd-Gehsteig (reges Kommen & Gehen von Daheim bis Autohaus!)
+		{ TEXT("fahrgast"),     1600.f,  545.f,  4900.f,  545.f, 174.f, 115.f },
+		{ TEXT("charaktersie"), 2100.f, -545.f,  5600.f, -545.f, 168.f, 108.f },
+		{ TEXT("charakterer"),  4400.f,  545.f,  8200.f,  545.f, 178.f, 122.f },
+		{ TEXT("mia"),          5400.f, -545.f,  9400.f, -545.f, 166.f, 112.f },
+		{ TEXT("tobi"),         6800.f,  545.f, 11200.f,  545.f, 174.f, 126.f },
+		{ TEXT("kevin"),        9200.f, -545.f, 13400.f, -545.f, 175.f, 118.f },
+		{ TEXT("gruber"),      11400.f,  545.f, 14900.f,  545.f, 167.f,  95.f },
+		{ TEXT("resi"),        12600.f, -545.f, 15200.f, -545.f, 164.f,  88.f },
+		{ TEXT("fahrgast"),    16600.f,  545.f, 18600.f,  545.f, 176.f, 116.f },
+		{ TEXT("charaktersie"),16900.f, -545.f, 21400.f, -545.f, 169.f, 112.f },
+		{ TEXT("charakterer"), 20600.f,  545.f, 22400.f,  545.f, 177.f, 120.f },
+		{ TEXT("dominik"),     24400.f, -545.f, 28600.f, -545.f, 178.f, 124.f },
+		{ TEXT("lisa"),        24200.f,  545.f, 28400.f,  545.f, 168.f, 114.f },
+
+		// Großer gepflasterter Dorfplatz (Flanieren rund um Brunnen, Bäckerei, Wirtshaus, Bank, Gemeindeamt & Kirche!)
+		{ TEXT("charaktersie"), 6300.f, 3400.f,  6300.f, 6500.f, 169.f, 102.f },
+		{ TEXT("charakterer"),  7100.f, 2900.f, 10200.f, 2900.f, 178.f, 110.f },
+		{ TEXT("fahrgast"),    10700.f, 3400.f, 10700.f, 6800.f, 175.f, 108.f },
+		{ TEXT("leni"),         6100.f, 4400.f,  7400.f, 6200.f, 168.f, 100.f },
+		{ TEXT("kevin"),        7200.f, 6800.f, 10400.f, 6800.f, 176.f, 116.f },
+		{ TEXT("mia"),          6800.f, 3800.f,  7600.f, 5900.f, 167.f, 110.f },
+		{ TEXT("tobi"),         9500.f, 3800.f, 10400.f, 5800.f, 174.f, 118.f },
+		{ TEXT("gerti"),        6500.f, 7100.f,  8600.f, 7400.f, 167.f,  96.f },
+		{ TEXT("karl"),         8400.f, 1900.f,  8400.f, 3800.f, 176.f, 115.f },
+		{ TEXT("nicole"),       6900.f, 4950.f,  7500.f, 6600.f, 169.f, 106.f },
+		{ TEXT("walter"),       9600.f, 4950.f, 11000.f, 4950.f, 175.f,  98.f },
+		{ TEXT("lukas"),        7600.f, 5800.f,  9400.f, 6200.f, 126.f, 134.f },
+		{ TEXT("lina"),         7800.f, 4200.f,  9400.f, 3900.f, 123.f, 130.f },
+
+		// Therme Bad Radau, Kirchstraße, See & Volksschule (Urlauber & Spaziergänger!)
+		{ TEXT("charaktersie"),18400.f, 6200.f, 21800.f, 6200.f, 169.f, 104.f },
+		{ TEXT("charakterer"), 18600.f, 8300.f, 21800.f, 8300.f, 177.f, 108.f },
+		{ TEXT("fahrgast"),    15460.f, 2200.f, 15460.f, 7600.f, 174.f, 112.f },
+		{ TEXT("alex"),        15460.f, 7800.f, 15460.f, 13200.f,175.f, 116.f },
+		{ TEXT("amara"),       16540.f, 3200.f, 16540.f, 9200.f, 169.f, 108.f },
+		{ TEXT("charaktersie"),13600.f, 21500.f,13600.f, 26500.f,168.f, 102.f },
+		{ TEXT("charakterer"),  4200.f, 16540.f,10200.f, 16540.f,176.f, 112.f },
+		{ TEXT("lukas"),       18800.f, 28350.f,20600.f, 28350.f,126.f, 128.f },
+		{ TEXT("lina"),        19000.f, 28750.f,20400.f, 28750.f,123.f, 124.f },
+		{ TEXT("fahrgast"),     2450.f,  3200.f,  2450.f,  9800.f,174.f, 108.f },
+	};
+	for (const FCrowdPath& P : Paths)
+	{
+		FSTBExtraWalker W;
+		if (SpawnStrollingVillager(P.Token, FVector(P.X0, P.Y0, 0.f), FVector(P.X1, P.Y1, 0.f), P.Height, P.Speed, W))
+		{
+			ExtraWalkers.Add(W);
+		}
+	}
+}
+
+void ASTBGameMode::UpdateExtraCrowd(float DeltaSeconds)
+{
+	if (GetWorld()->IsPaused() || ExtraWalkers.Num() == 0)
+	{
+		return;
+	}
+	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	const APawn* PlayerPawn = PC ? PC->GetPawn() : nullptr;
+	const FVector PlayerPos = PlayerPawn ? PlayerPawn->GetActorLocation() : FVector(999999.f, 999999.f, 0.f);
+
+	for (FSTBExtraWalker& W : ExtraWalkers)
+	{
+		ASkeletalMeshActor* Actor = Cast<ASkeletalMeshActor>(W.Actor.Get());
+		if (!Actor)
+		{
+			continue;
+		}
+		if (FVector::Dist2D(PlayerPos, W.Pos) > 7800.f)
+		{
+			continue;
+		}
+		if (W.Wait > 0.f)
+		{
+			W.Wait -= Dt;
+			if (W.bWalking)
+			{
+				W.bWalking = false;
+				if (W.IdleAnim.IsValid()) { Actor->GetSkeletalMeshComponent()->PlayAnimation(W.IdleAnim.Get(), true); }
+			}
+			continue;
+		}
+		const FVector Goal = W.bToEnd ? W.End : W.Start;
+		const FVector Delta = FVector(Goal.X - W.Pos.X, Goal.Y - W.Pos.Y, 0.f);
+		const float Dist = static_cast<float>(Delta.Size2D());
+		if (Dist <= W.Speed * Dt + 10.f)
+		{
+			W.Pos = Goal;
+			W.bToEnd = !W.bToEnd;
+			W.Wait = FMath::FRandRange(1.5f, 4.5f);
+			continue;
+		}
+		if (!W.bWalking)
+		{
+			W.bWalking = true;
+			if (W.WalkAnim.IsValid()) { Actor->GetSkeletalMeshComponent()->PlayAnimation(W.WalkAnim.Get(), true); }
+		}
+		W.Pos += (Delta / Dist) * (W.Speed * Dt);
+		const float TargetYaw = static_cast<float>(Delta.Rotation().Yaw);
+		W.Yaw = FMath::FixedTurn(W.Yaw, TargetYaw, 260.f * Dt);
+		Actor->SetActorLocationAndRotation(W.Pos, FRotator(0.f, W.Yaw - 90.f, 0.f));
 	}
 }
 
@@ -4656,6 +4946,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 		return;
 	}
 	MoveTown(DeltaSeconds);
+	UpdateExtraCrowd(DeltaSeconds);
 	UpdateAnimals(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);

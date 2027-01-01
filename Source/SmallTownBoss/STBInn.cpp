@@ -7,8 +7,10 @@
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
+#include "Components/PointLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/PointLight.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -185,14 +187,38 @@ void ASTBGameMode::BuildInn()
 	const FLinearColor Steel(0.3f, 0.32f, 0.35f);
 	const FLinearColor White(0.75f, 0.75f, 0.72f);
 
-	Box(-100, 0, 0, FVector(1020, 1020, 6), Wood);
-	Box(405, 0, 160, FVector(10, 1020, 320), Wall);
-	Box(-100, -505, 160, FVector(1020, 10, 320), Wall);
-	Box(-100, 505, 160, FVector(1020, 10, 320), Wall);
-	Box(-605, 0, 160, FVector(10, 1020, 320), Wall);
+	// Gemütliche Tavern-Legends-Wirtshausstube: Eichendielen, handverputzte Wände, Holz-Deckenbalken & warmes Kronleuchter-Licht!
+	const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
+	const TCHAR* MatWand = TEXT("/Game/Umgebung/M_STBWand.M_STBWand");
+	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100, 0, 0), FVector(1020, 1020, 6), Wood, false), MatHolz);
+	Box(-100, 0, 322, FVector(1030, 1030, 8), FLinearColor(0.86f, 0.80f, 0.68f));
+	for (const float BX : { -420.f, -180.f, 60.f, 300.f })
+	{
+		STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(BX, 0, 308), FVector(22, 1010, 22), DarkWood, false), MatHolz);
+	}
+	for (const FVector& Lp : { FVector(-220.f, -200.f, 285.f), FVector(-220.f, 200.f, 285.f), FVector(210.f, 0.f, 285.f) })
+	{
+		if (APointLight* L = World->SpawnActor<APointLight>(InnAt + Lp, FRotator::ZeroRotator))
+		{
+			L->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			L->PointLightComponent->SetIntensity(6800.f);
+			L->PointLightComponent->SetAttenuationRadius(1350.f);
+			L->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.88f, 0.66f));
+			L->PointLightComponent->SetCastShadows(false);
+		}
+		Box(Lp.X, Lp.Y, 314.f, FVector(60, 60, 10), FLinearColor(1.0f, 0.90f, 0.55f));
+	}
+	for (const TPair<FVector, FVector>& IW : {
+		TPair<FVector, FVector>(FVector( 405,    0, 160), FVector(10, 1020, 320)),
+		TPair<FVector, FVector>(FVector(-100, -505, 160), FVector(1020, 10, 320)),
+		TPair<FVector, FVector>(FVector(-100,  505, 160), FVector(1020, 10, 320)),
+		TPair<FVector, FVector>(FVector(-605,    0, 160), FVector(10, 1020, 320)) })
+	{
+		STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + IW.Key, IW.Value, Wall, false), MatWand);
+	}
 	// Holzvertäfelung
-	Box(-100, -498, 60, FVector(1000, 6, 120), DarkWood);
-	Box(-100, 498, 60, FVector(1000, 6, 120), DarkWood);
+	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100, -498, 60), FVector(1000, 6, 120), DarkWood, false), MatHolz);
+	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100,  498, 60), FVector(1000, 6, 120), DarkWood, false), MatHolz);
 	Box(-597, 0, 110, FVector(6, 120, 220), DarkWood);              // Tür
 	Box(-593, 40, 105, FVector(6, 10, 10), FLinearColor(0.8f, 0.6f, 0.1f));
 

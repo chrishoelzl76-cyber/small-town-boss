@@ -84,7 +84,7 @@ namespace
 		{ TEXT("Mehmets Imbiss"), Mehmet, 7350.f, 2380.f, 90.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
 			{ TEXT("Leberkässemmel"), 5, EatMeal, TEXT("+70 Hunger & heute fit") },
 			{ TEXT("Scharfer Kebab mit allem"), 8, EatSpicy, TEXT("+100 % Hunger voll — aber danach bald aufs WC!") } } },
-		{ TEXT("Greißlerei Alex"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 4, {
+		{ TEXT("Greißlerei Alex"), Alex, 11620.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 4, {
 			{ TEXT("Wocheneinkauf für deinen Kühlschrank (+6 Mahlzeiten)"), 35, BuyFridgePack, TEXT("Jederzeit daheim in deiner Küche gratis satt essen!") },
 			{ TEXT("Frische Jause für unterwegs"), 6, EatMeal, TEXT("+65 Hunger & fit") },
 			{ TEXT("Blumen für Mama"), 12, Mum, TEXT("Mama mag dich mehr") },
@@ -269,7 +269,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 	// Großzügiger heller Raum (860 x 760 cm) mit Decke, Fenstern, Tavern-Legends-Holz/Putz-Texturen & warmer Innenbeleuchtung!
 	AActor* FloorA = STBShapes::Box(World, At + FVector(0, 0, 0), FVector(860, 760, 6), FloorCol, false);
 	if (Which == 11) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster")); }
-	else if (Which != 2 && Which != 10 && Which != 13 && Which != 17) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz")); }
+	else if (Which == 17) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster")); }
+	else if (Which != 2 && Which != 10 && Which != 13) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz")); }
 	Box(0, 0, 340, FVector(860, 760, 8), FLinearColor(0.88f, 0.84f, 0.76f));
 	for (const TPair<FVector, FVector>& WallDef : {
 		TPair<FVector, FVector>(FVector(425, 0, 170), FVector(10, 760, 340)),
@@ -278,7 +279,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 		TPair<FVector, FVector>(FVector(-425, 0, 170), FVector(10, 760, 340)) })
 	{
 		AActor* WA = STBShapes::Box(World, At + WallDef.Key, WallDef.Value, WallCol, false);
-		if (Which != 10 && Which != 13 && Which != 17) { STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand")); }
+		if (Which != 10 && Which != 13) { STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand")); }
 	}
 	// Eingangstür hinten + Fenster links & rechts
 	Box(-418, 0, 115, FVector(8, 125, 225), Wood);
@@ -500,26 +501,77 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Box(398, 0, 185, FVector(10, 190, 122), FLinearColor(0.14f, 0.28f, 0.45f));
 		StationSign(115, -150, 185, 180.f, TEXT("SCHATZ-VITRINE\nE: Schatzkiste (15 €)"));
 	}
-	else if (Which == 17) // THERME BAD RADAU: Begehbares Innen-Thermalbecken, HOLZ-SAUNA MIT DAMPF & Therme-WC!
+	else if (Which == 17) // THERME BAD RADAU: Luxuriöse Alpen-Wellnesshalle (Mosaik-Thermalbecken, Holz-Sauna, Sprudel-Whirlpool, Massage, Ruheliegen & WC!)
 	{
-		Box(40, 0, 10, FVector(430, 380, 20), White); // Beckenrand
-		AActor* PoolWater = STBShapes::Box(World, At + FVector(40, 0, 16), FVector(390, 340, 16), FLinearColor(0.08f, 0.72f, 0.86f), false);
-		STBShapes::ApplyMaterial(PoolWater, TEXT("/Game/Umgebung/M_STBWasser.M_STBWasser"));
-		// Echte Holz-Sauna-Kabine (links an der Wand) mit Bänken, heißem Saunaofen & weißen Dampfwolken!
-		Box(-160, -310, 130, FVector(240, 120, 250), FLinearColor(0.62f, 0.42f, 0.18f)); // Sauna-Holzverkleidung
-		Box(-160, -325, 38, FVector(200, 62, 18), LightWood); // Sauna-Sitzbank
-		Box(-230, -305, 42, FVector(52, 52, 72), FLinearColor(0.22f, 0.22f, 0.24f)); // Sauna-Ofen
-		Box(-230, -305, 82, FVector(42, 42, 16), FLinearColor(0.96f, 0.34f, 0.06f)); // Glühende Saunasteine!
-		STBShapes::Sphere(World, At + FVector(-230.f, -305.f, 125.f), FVector(45, 45, 45), FLinearColor(0.94f, 0.96f, 0.98f), false);
-		STBShapes::Sphere(World, At + FVector(-210.f, -295.f, 165.f), FVector(58, 58, 52), FLinearColor(0.94f, 0.96f, 0.98f), false);
-		// Ruheliegen + Therme-WC rechts
-		Box(140, 285, 26, FVector(180, 75, 22), White);
-		Box(-210, 315, 42, FVector(70, 56, 72), White); // Therme-WC!
-		Cyl(350, -290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f));
-		Cyl(350,  290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f));
-		StationSign(40, 0, 130, 180.f, TEXT("THERMALBECKEN\nE: Echt schwimmen!"));
-		StationSign(-160, -260, 210, 90.f, TEXT("HOLZ-SAUNA\nE: Aufguss & Dampf!"));
-		StationSign(-210, 300, 130, -90.f, TEXT("THERME-WC\nE: Pinkeln | G: Kacken"));
+		const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
+		const TCHAR* MatTile = TEXT("/Game/Umgebung/M_STBTilePool.M_STBTilePool");
+		const TCHAR* MatWat  = TEXT("/Game/Umgebung/M_STBWasser.M_STBWasser");
+		// Warme Zedernholz-Deckenbalken, Holz-Wandvertäfelung & sanfte Spa-Säulen (Tavern-Legends-Alpen-Spa!)
+		for (const float BX : { -240.f, 0.f, 240.f })
+		{
+			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(BX, 0, 326), FVector(22, 748, 22), Wood, false), MatHolz);
+		}
+		for (const float WY : { -368.f, 368.f })
+		{
+			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(0, WY, 58), FVector(840, 10, 116), Wood, false), MatHolz);
+		}
+		// Zweites warmes Wellness-Licht über dem Becken
+		if (APointLight* SpaLight = World->SpawnActor<APointLight>(At + FVector(-140.f, -120.f, 290.f), FRotator::ZeroRotator))
+		{
+			SpaLight->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			SpaLight->PointLightComponent->SetIntensity(5200.f);
+			SpaLight->PointLightComponent->SetAttenuationRadius(1100.f);
+			SpaLight->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.88f, 0.66f));
+			SpaLight->PointLightComponent->SetCastShadows(false);
+		}
+		// 1. Großes gefliestes Innen-Thermalbecken mit Einstiegstreppe, Chrom-Geländer & Wasserfall-Säule!
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(20, 10, 12), FVector(430, 370, 24), White, false), MatTile);
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(20, 10, 22), FVector(385, 325, 16), FLinearColor(0.08f, 0.72f, 0.86f), false), MatWat);
+		// Einstiegstufen & Chrom-Handlauf links am Becken
+		for (int32 st = 0; st < 3; ++st)
+		{
+			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-160.f + st * 24.f, 10.f, 18.f - st * 4.f), FVector(24, 96, 12), White, false), MatTile);
+		}
+		Cyl(-178, -32, 48, FVector(6, 6, 72), Steel);
+		Cyl(-178,  52, 48, FVector(6, 6, 72), Steel);
+		// Sprudelnder Spa-Wasserfall am Beckenrand
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(215, 10, 74), FVector(34, 92, 130), White, false), MatTile);
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(196, 10, 62), FVector(16, 64, 92), FLinearColor(0.28f, 0.86f, 0.96f), false), MatWat);
+
+		// 2. Große begehbare Alpen-Holzsauna (links) mit Glasfront, 2 Bänken, heißem Ofen & Dampfwolken!
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-180, -312, 130), FVector(270, 125, 255), LightWood, false), MatHolz);
+		Box(-180, -248, 130, FVector(210, 6, 210), Glass); // Sauna-Glasfront
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-175, -335, 42), FVector(220, 56, 16), LightWood, false), MatHolz);
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-175, -350, 84), FVector(220, 44, 16), LightWood, false), MatHolz);
+		Box(-270, -300, 44, FVector(54, 54, 78), FLinearColor(0.18f, 0.18f, 0.20f)); // Sauna-Ofen
+		Box(-270, -300, 86, FVector(46, 46, 18), FLinearColor(0.98f, 0.32f, 0.04f)); // Glühende Steine
+		STBShapes::Sphere(World, At + FVector(-270.f, -300.f, 132.f), FVector(48, 48, 44), FLinearColor(0.95f, 0.97f, 1.0f), false);
+		STBShapes::Sphere(World, At + FVector(-248.f, -288.f, 174.f), FVector(62, 58, 50), FLinearColor(0.95f, 0.97f, 1.0f), false);
+
+		// 3. Sprudel-Whirlpool (hinten links!)
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(245, -245, 26), FVector(210, 210, 52), White, false), MatTile);
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(245, -245, 48), FVector(176, 176, 14), FLinearColor(0.24f, 0.84f, 0.95f), false), MatWat);
+		for (int32 b = 0; b < 5; ++b)
+		{
+			const float Ang = b * 1.25f;
+			STBShapes::Sphere(World, At + FVector(245.f + FMath::Cos(Ang) * 48.f, -245.f + FMath::Sin(Ang) * 48.f, 58.f), FVector(26, 26, 16), FLinearColor(0.92f, 0.98f, 1.0f), false);
+		}
+
+		// 4. Wellness-Massage-Liege + 2 gemütliche Holz-Ruheliegen mit weißen Handtüchern (rechts!)
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(190, 285, 40), FVector(195, 86, 22), LightWood, false), MatHolz);
+		Box(190, 285, 56, FVector(184, 78, 14), FLinearColor(0.92f, 0.90f, 0.84f)); // Massage-Auflage
+		Box(258, 285, 68, FVector(34, 62, 12), FLinearColor(0.14f, 0.62f, 0.68f));  // Handtuchrolle
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-20, 285, 26), FVector(175, 72, 16), LightWood, false), MatHolz);
+		Box(-20, 285, 38, FVector(165, 64, 10), White);
+
+		// 5. Therme-WC & Spa-Pflanzen + entspannter Thermen-Gast!
+		Box(-240, 315, 42, FVector(70, 56, 72), White);
+		for (const FVector& Pl : { FVector(360.f, -310.f, 0.f), FVector(360.f, 310.f, 0.f), FVector(-340.f, 290.f, 0.f) })
+		{
+			Cyl(Pl.X, Pl.Y, 26, FVector(46, 46, 52), FLinearColor(0.56f, 0.30f, 0.14f));
+			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, At + Pl + FVector(0, 0, 86), FVector(86, 86, 94), FLinearColor(0.14f, 0.48f, 0.14f), false), TEXT("/Game/Umgebung/M_STBLaub.M_STBLaub"), FLinearColor(0.14f, 0.48f, 0.14f));
+		}
+		SpawnExtraCharacter(TEXT("fahrgast"), At + FVector(-20.f, 285.f, 18.f), -90.f, 170.f, TEXT("Sit"));
 	}
 	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
 	{
@@ -996,15 +1048,17 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		else if (Store == 17)
 		{
-			if (FVector::Dist2D(Here, FVector(40.f, 0.f, 0.f)) < 245.f)
+			if (FVector::Dist2D(Here, FVector(20.f, 10.f, 0.f)) < 240.f)
 			{
 				StationId = 1;
 				StationPrompt = Walker->bSwimming
 					? TEXT("Du schwimmst im warmen Thermalwasser!  WASD: Schwimmen  |  E: Aus dem Becken steigen")
 					: TEXT("E: Ins warme Innen-Thermalbecken springen & echt schwimmen! (+Energie & Ruf)");
 			}
-			else if (FVector::Dist2D(Here, FVector(-160.f, -260.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: In die heiße Holz-Sauna — Aufguss genießen! (Energie 100 %, topfit & Ruf +2)"); }
-			else if (FVector::Dist2D(Here, FVector(-210.f, 290.f, 0.f)) < 200.f) { StationId = 3; StationPrompt = TEXT("Therme-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
+			else if (FVector::Dist2D(Here, FVector(-180.f, -260.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: In die heiße Alpen-Holzsauna — Aufguss & Dampf! (Energie 100 %, topfit & Ruf +2)"); }
+			else if (FVector::Dist2D(Here, FVector(-240.f, 290.f, 0.f)) < 190.f)  { StationId = 3; StationPrompt = TEXT("Therme-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
+			else if (FVector::Dist2D(Here, FVector(245.f, -245.f, 0.f)) < 200.f) { StationId = 4; StationPrompt = TEXT("E: Im heißen Sprudel-Whirlpool entspannen! (Energie 100 % & Ruf +2)"); }
+			else if (FVector::Dist2D(Here, FVector(190.f, 285.f, 0.f)) < 200.f)  { StationId = 5; StationPrompt = TEXT("E: Alpen-Aroma-Massage & Wellness genießen (35 € -> Energie 100 %, Sprint-Boost & Ruf +4!)"); }
 		}
 		else if (Store == 18 && FVector::Dist2D(Here, FVector(320.f, 0.f, 0.f)) < 240.f)
 		{
@@ -1180,6 +1234,21 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 				Tell(TEXT("Heißer Latschenkiefer-Aufguss in der Holz-Sauna! Energie 100 %, Ausdauer-Boost & Ruf +2!"), FColor::Green);
 			}
 			else if (Store == 17 && StationId == 3) { UseToilet(false, Walker); }
+			else if (Store == 17 && StationId == 4)
+			{
+				NeedEnergy = 100.f; bFit = true; Walker->WalkSpeed = 540.f; Walker->bFastRecovery = true;
+				if (!DailyDone(DailyCode)) { MarkDaily(DailyCode); AddRuf(2); SaveGame(); }
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.55f); }
+				Tell(TEXT("Herrliches Sprudelbad im warmen Whirlpool! Energie 100 % & komplett entspannt (+2 Ruf)!"), FColor::Cyan);
+			}
+			else if (Store == 17 && StationId == 5)
+			{
+				if (Account < 35) { Tell(TEXT("Für die Wellness-Massage brauchst du 35 Euro!"), FColor::Red); return; }
+				Account -= 35; NeedEnergy = 100.f; bFit = true; Walker->WalkSpeed = 560.f; Walker->bFastRecovery = true;
+				AddRuf(4); SaveGame();
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
+				Tell(TEXT("Alpen-Aroma-Massage genossen! (-35 €, Energie 100 %, schneller Sprint & Ruf +4!)"), FColor::Green);
+			}
 			else if (Store == 18)
 			{
 				if (DailyDone(DailyCode)) { Tell(TEXT("Du hast Lukas & Lina heute schon eine Verkehrsstunde gegeben!"), FColor::Yellow); return; }
