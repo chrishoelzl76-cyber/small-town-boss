@@ -307,12 +307,17 @@ public:
 	void GetGarageHudInfo(FString& OutSummary, FString& OutLifts, float& OutWorkPct, FString& OutWorkName, int32& OutTowSeconds) const;
 
 	bool IsInStore() const { return Phase == 0 && Store >= 0 && !bInn && !bGarage && !bJail; }
+	bool IsStoreBrowsing() const { return bStoreBrowse; }
 	void GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName, FString& OutExtraInfo, TArray<FString>& OutItems, TArray<bool>& OutOwned) const;
 
-	// Privat-Autos (bei Autohaus Mario gekauft) & Baugründe in Bad Radau
+	// Privat-Autos (bei Autohaus Mario gekauft), Baugründe & eigenes Wohnen (Miet-Haus / Selbstbau!)
 	static constexpr int32 PlotCount = 6;
 	bool IsDrivingPrivateCar() const { return Phase == 0 && bDrivingPrivateCar; }
-	bool IsPlotMenuOpen() const { return Phase == 0 && ActivePlotMenu >= 0 && ActivePlotMenu < PlotCount; }
+	bool IsPlotMenuOpen() const { return Phase == 0 && ActivePlotMenu >= 0 && (ActivePlotMenu < PlotCount || ActivePlotMenu == 100); }
+	bool IsInsideOwnHouse() const { return Phase == 0 && InsideOwnHouseSlot >= 0; }
+	bool HasRentedHouse() const { return bRentedHouse; }
+	int32 GetHomeSlot() const { return HomeSlot; }
+	FString GetActiveHomeName() const;
 	void GetPlotHudInfo(FString& OutTitle, FString& OutStatus, FString& OutExtra, TArray<FString>& OutOptions, TArray<bool>& OutOwned) const;
 	void GetMinimapPlots(TArray<FVector2D>& OutPositions, TArray<int32>& OutStates) const;
 	FString GetCarName(int32 CarKind) const;
@@ -432,13 +437,26 @@ private:
 	void ExitPrivateCar(APlayerController* PC, ASTBBus* Bus);
 	void UpdatePrivateCarDrive(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
 
-	int32 PlotState[PlotCount] = {}; // 0 zu verkaufen, 1 gekauft (leer), 2 Ferienhaus, 3 Pension, 4 Chalet/Geschäft
-	int32 ActivePlotMenu = -1;
+	int32 PlotState[PlotCount] = {}; // 0 frei, 1 gekauft, 2..4 Vermiet-Haus, 10..14 Selbstbau-Wohnhaus (Stufen 1..5)
+	int32 ActivePlotMenu = -1;       // -1 aus, 0..5 Baugrund, 100 Miet-Haus
+	int32 HomeSlot = -1;             // -1 Elternhaus, 100 Miet-Haus, 0..5 Eigenes Haus auf Baugrund
+	bool bRentedHouse = false;       // Miet-Haus in Bad Radau gemietet (85 €/Tag)
+	int32 InsideOwnHouseSlot = -2;   // -2 draußen/Elternhaus, 100 Miet-Haus, 0..5 eigenes Haus betreten
+	bool bStoreBrowse = false;       // Im Laden/Gebäude frei herumlaufen & Einrichtung ansehen
 	TArray<TWeakObjectPtr<AActor>> PlotVisuals[PlotCount];
+	TArray<TWeakObjectPtr<AActor>> OwnHouseVisuals;
 	void RefreshAllPlots();
 	void RebuildPlotVisual(int32 PlotIndex);
 	void HandlePlotAction(int32 ActionIndex, ASTBWalker* Walker);
 	void UpdatePlotMenu(APlayerController* PC, ASTBWalker* Walker);
+	FVector GetActiveHomeDoor() const;
+	FVector GetPlotDoorPos(int32 Slot) const;
+	float GetPlotExitYaw(int32 Slot) const;
+	void RebuildOwnHouseInterior(int32 StageLevel, const FString& Title);
+	void EnterOwnHouse(int32 Slot, APlayerController* PC, ASTBWalker* Walker);
+	void LeaveOwnHouse(APlayerController* PC, ASTBWalker* Walker);
+	void UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void ToggleRentHouse();
 	int32 SavingsAccount = 0;
 	int32 LoanWeek = 0;
 	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt

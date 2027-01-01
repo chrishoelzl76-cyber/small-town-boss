@@ -1,4 +1,4 @@
-// Die Läden, Bank & Autohaus Mario: hineingehen, im HUD einkaufen & reden.
+// Alle 18 betretbaren Läden & Dorfgebäude in Bad Radau: vollwertig individuell eingerichtet, frei begehbar & interaktiv!
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBBus.h"
@@ -6,8 +6,12 @@
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -18,7 +22,14 @@ using namespace STBLines;
 
 namespace
 {
-	enum EEffect { Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap, PayDebt, SaveDeposit, SaveWithdraw, TakeLoan, BuyModernBus, OverhaulBus, CabrioRide, BuyCarAuto, BuyCarVan, BuyCarTractor, BuyCarLimo };
+	enum EEffect
+	{
+		Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap,
+		PayDebt, SaveDeposit, SaveWithdraw, TakeLoan,
+		BuyModernBus, OverhaulBus, CabrioRide,
+		BuyCarAuto, BuyCarVan, BuyCarTractor, BuyCarLimo,
+		DonateRuf, DonateHeart, FitAndRuf, RentHouseToggle, MoveParentsHome
+	};
 
 	struct FWare
 	{
@@ -40,10 +51,10 @@ namespace
 		FWare Wares[6];
 	};
 
-	// Reihenfolge wie die Schilder in der Stadt (Platz 1 = Wirtshaus, Platz 9 = Werkstatt, Platz 10 = Autohaus Mario)
+	// 0..10: Haupt-Läden (Reihenfolge wie Places[]), 11..18: alle 8 weiteren Dorfgebäude (Kirche, Gemeindeamt, Arzt, Polizei, Feuerwehr, Pfandleihe, Therme, Schule)
 	const FShop Shops[] =
 	{
-		{ TEXT("Bäckerei"), Leni, 5480.f, 5650.f, 0.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
+		{ TEXT("Bäckerei Leni"), Leni, 5480.f, 5650.f, 0.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
 			{ TEXT("Kipferl"), 2, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Häferlkaffee"), 3, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Torte für Mama"), 18, Mum, TEXT("Mama mag dich mehr") } } },
@@ -54,24 +65,24 @@ namespace
 			{ TEXT("Sparbuch: 1.000 Euro einzahlen"), 1000, SaveDeposit, TEXT("3 % Zinsen jeden Samstag") },
 			{ TEXT("Sparbuch: Guthaben abheben"), 0, SaveWithdraw, TEXT("Sparbuch komplett aufs Konto auszahlen") },
 			{ TEXT("Überbrückungskredit (+1.000 € bar)"), 0, TakeLoan, TEXT("Schuld +1.150 €, ab Ruf 35, 1x pro Woche") } } },
-		{ TEXT("Trafik"), Gerti, 6200.f, 7320.f, -90.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
+		{ TEXT("Trafik Gerti"), Gerti, 6200.f, 7320.f, -90.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
 			{ TEXT("Rubbellos"), 3, Scratch, TEXT("vielleicht gewinnst du") },
 			{ TEXT("Große Lose, zehn Stück"), 30, Scratch, TEXT("zehnmal Glück") } } },
-		{ TEXT("Friseur"), Nicole, 3600.f, -880.f, 90.f, FLinearColor(0.6f, 0.05f, 0.3f), 2, {
+		{ TEXT("Salon Nicole"), Nicole, 3600.f, -880.f, 90.f, FLinearColor(0.6f, 0.05f, 0.3f), 2, {
 			{ TEXT("Haarschnitt"), 22, Look, TEXT("Ruf +3, einmal am Tag") },
 			{ TEXT("Das volle Programm"), 60, Look, TEXT("Ruf +6, einmal am Tag") } } },
-		{ TEXT("Imbiss"), Mehmet, 7350.f, 2380.f, 90.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
+		{ TEXT("Mehmets Imbiss"), Mehmet, 7350.f, 2380.f, 90.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
 			{ TEXT("Leberkässemmel"), 5, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Kebab mit allem"), 8, Fit, TEXT("heute schneller zu Fuß") } } },
-		{ TEXT("Lebensmittel"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 3, {
+		{ TEXT("Greißlerei Alex"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 3, {
 			{ TEXT("Jause"), 6, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Blumen für Mama"), 12, Mum, TEXT("Mama mag dich mehr") },
 			{ TEXT("Speck für Papa"), 10, Dad, TEXT("Papa mag dich mehr") } } },
-		{ TEXT("Baumarkt"), Ferdl, 24200.f, 16860.f, -90.f, FLinearColor(0.7f, 0.3f, 0.0f), 3, {
+		{ TEXT("Baumarkt Walter"), Walter, 24200.f, 16860.f, -90.f, FLinearColor(0.7f, 0.3f, 0.0f), 3, {
 			{ TEXT("Großer Herd fürs Wirtshaus"), 400, Stove, TEXT("kocht ein Drittel schneller") },
 			{ TEXT("Gepolsterte Sessel"), 300, Chairs, TEXT("Gäste warten länger") },
 			{ TEXT("Neuer Zapfhahn"), 250, Tap, TEXT("Zapfen geht leichter") } } },
-		{ TEXT("Tankstelle"), Jessi, 19600.f, 900.f, -90.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
+		{ TEXT("Tankstelle Jessi"), Jessi, 19600.f, 900.f, -90.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
 			{ TEXT("Energiedrink"), 4, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Mitternachts-Toast"), 6, Fit, TEXT("heute schneller zu Fuß") } } },
 		{ TEXT("Werkstatt"), Toni, 23200.f, 880.f, -90.f, FLinearColor::White, 0, {} },
@@ -82,11 +93,37 @@ namespace
 			{ TEXT("Schwarze Chef-Limousine"), 9500, BuyCarLimo, TEXT("Wie die Bürgermeisterin – Top-Prestige, Ruf +10") },
 			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
 			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") } } },
+		// 11..18: Neu betretbare, vollwertig eingerichtete Dorf-Gebäude!
+		{ TEXT("Pfarrkirche Bad Radau"), Benedikt, 8975.f, 8680.f, -90.f, FLinearColor(0.55f, 0.08f, 0.08f), 2, {
+			{ TEXT("Kerze anzünden"), 5, DonateRuf, TEXT("Ruf +2, bringt inneren Frieden") },
+			{ TEXT("Spende für die Kirchturm-Uhr"), 35, DonateHeart, TEXT("Ruf +4, Pfarrer Benedikt mag dich mehr") } } },
+		{ TEXT("Gemeindeamt & Bauamt"), Moser, 8800.f, -900.f, 90.f, FLinearColor(0.14f, 0.24f, 0.38f), 3, {
+			{ TEXT("Dorf-Haus mieten / kündigen (85 €/Tag)"), 0, RentHouseToggle, TEXT("Sofort möbliert einziehen — eigenes Zuhause in Bad Radau!") },
+			{ TEXT("Wieder im Elternhaus wohnen (kostenlos)"), 0, MoveParentsHome, TEXT("Morgens wieder bei Mama & Papa aufwachen") },
+			{ TEXT("Spende für den Dorfplatz-Schmuck"), 100, DonateHeart, TEXT("Ruf +5, Bürgermeisterin Moser mag dich mehr") } } },
+		{ TEXT("Ordination Dr. Amara"), Amara, 11800.f, -900.f, 90.f, FLinearColor(0.08f, 0.45f, 0.42f), 2, {
+			{ TEXT("Vitamin-Aufbaukur"), 25, FitAndRuf, TEXT("Heute topfit & schneller zu Fuß, Ruf +1") },
+			{ TEXT("Gesundheits-Check"), 15, DonateHeart, TEXT("Ruf +2, Dr. Amara mag dich mehr") } } },
+		{ TEXT("Polizeiwache Bad Radau"), Hubert, 10850.f, 1540.f, -90.f, FLinearColor(0.05f, 0.18f, 0.48f), 2, {
+			{ TEXT("Kaffee & Krapfen für Hubert & Hannes"), 12, DonateHeart, TEXT("Ruf +2, Inspektor Hubert mag dich mehr") },
+			{ TEXT("Verkehrssicherheits-Kurs"), 60, DonateRuf, TEXT("Ruf +4, Vorbild im Dorfverkehr") } } },
+		{ TEXT("Feuerwehrhaus Bad Radau"), Ferdl, 13800.f, 940.f, -90.f, FLinearColor(0.68f, 0.06f, 0.05f), 2, {
+			{ TEXT("Spende für die Freiwillige Feuerwehr"), 50, DonateHeart, TEXT("Ruf +4, Kommandant Ferdl mag dich mehr") },
+			{ TEXT("Rauchmelder-Set fürs Haus"), 30, DonateRuf, TEXT("Ruf +2, vorbildlicher Brandschutz") } } },
+		{ TEXT("Pfandleihe Ziegler"), Ziegler, 5800.f, -900.f, 90.f, FLinearColor(0.38f, 0.24f, 0.08f), 2, {
+			{ TEXT("Goldene Kette für Mama"), 45, Mum, TEXT("Mama +1 Herz & große Freude") },
+			{ TEXT("Antike Taschenuhr"), 85, DonateRuf, TEXT("Ruf +4, edles Sammlerstück") } } },
+		{ TEXT("Therme Bad Radau"), Lisa, 20200.f, 8220.f, -90.f, FLinearColor(0.08f, 0.56f, 0.68f), 2, {
+			{ TEXT("Thermalbad & Sauna (Tageskarte)"), 35, FitAndRuf, TEXT("Ruf +3 & heute topfit zu Fuß") },
+			{ TEXT("VIP-Wellness & Massage"), 90, FitAndRuf, TEXT("Ruf +5 & maximale Erholung") } } },
+		{ TEXT("Volksschule Bad Radau"), Sabine, 19600.f, 30080.f, 90.f, FLinearColor(0.68f, 0.48f, 0.10f), 2, {
+			{ TEXT("Spende für neue Schulbücher"), 40, DonateHeart, TEXT("Ruf +3, Lehrerin Sabine mag dich mehr") },
+			{ TEXT("Schulbus-Sicherheitstag sponsern"), 75, DonateRuf, TEXT("Ruf +5, alle Eltern sind begeistert") } } },
 	};
 
 	FVector StoreAt(int32 Which)
 	{
-		return FVector(-7000.f, 9000.f + Which * 1100.f, 0.f);
+		return FVector(-7000.f, 9000.f + Which * 1250.f, 0.f);
 	}
 }
 
@@ -108,9 +145,13 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 		const FString CarInfo = ActiveCarKind > 0 ? GetCarName(ActiveCarKind) : FString(TEXT("Noch keines"));
 		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Privatauto: %s   |   Bus: %s (%d %%)"), Account, *CarInfo, bModernBus ? TEXT("Reisebus") : TEXT("Postbus"), BusHealth);
 	}
+	else if (Store == 12)
+	{
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Aktuelles Zuhause: %s   |   Baugründe: %d/%d"), Account, *GetActiveHomeName(), OwnedPlotCount(), PlotCount);
+	}
 	else
 	{
-		OutExtraInfo = FString::Printf(TEXT("Konto: %d €"), Account);
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Tipp: Taste R um den Raum frei zu erkunden!"), Account);
 	}
 
 	for (int32 i = 0; i < Shop.Count; ++i)
@@ -119,9 +160,22 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 		const int32 Bit = W.Effect == Stove ? 1 : W.Effect == Chairs ? 2 : W.Effect == Tap ? 4 : 0;
 		const int32 CarKind = W.Effect == BuyCarAuto ? 1 : W.Effect == BuyCarVan ? 2 : W.Effect == BuyCarTractor ? 3 : W.Effect == BuyCarLimo ? 4 : 0;
 		const bool bCarOwned = CarKind > 0 && (OwnedCars & (1 << (CarKind - 1))) != 0;
-		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus) || bCarOwned;
+		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus) || bCarOwned
+			|| (W.Effect == RentHouseToggle && bRentedHouse) || (W.Effect == MoveParentsHome && HomeSlot == -1);
 		OutOwned.Add(bOwned);
-		if (bCarOwned)
+		if (W.Effect == RentHouseToggle)
+		{
+			OutItems.Add(bRentedHouse
+				? FString::Printf(TEXT("%d   Miet-Haus Hauptstraße: GEMIETET (85 €/Tag) — Klick zum Kündigen"), i + 1)
+				: FString::Printf(TEXT("%d   Miet-Haus Hauptstraße mieten: 85 €/Tag (sofort möbliert einziehen!)"), i + 1));
+		}
+		else if (W.Effect == MoveParentsHome)
+		{
+			OutItems.Add(HomeSlot == -1
+				? FString::Printf(TEXT("%d   Elternhaus (Daheim)  —  AKTUELLES ZUHAUSE"), i + 1)
+				: FString::Printf(TEXT("%d   Wieder bei Mama & Papa im Elternhaus wohnen (kostenlos)"), i + 1));
+		}
+		else if (bCarOwned)
 		{
 			OutItems.Add(ActiveCarKind == CarKind
 				? FString::Printf(TEXT("%d   %s  —  AKTIV VOR DER TÜR"), i + 1, W.Name)
@@ -151,38 +205,265 @@ void ASTBGameMode::BuildStore(int32 Which)
 	{
 		STBShapes::Box(World, At + FVector(X, Y, Z), Size, Color, false);
 	};
-	const FLinearColor Wood(0.22f, 0.1f, 0.03f);
-	const FLinearColor Wall(0.6f, 0.56f, 0.45f);
-
-	Box(0, 0, 0, FVector(720, 720, 6), FLinearColor(0.25f, 0.22f, 0.18f));
-	Box(355, 0, 160, FVector(10, 720, 320), Wall);
-	Box(0, -355, 160, FVector(720, 10, 320), Wall);
-	Box(0, 355, 160, FVector(720, 10, 320), Wall);
-	Box(-355, 0, 160, FVector(10, 720, 320), Wall);
-	Box(-348, 0, 110, FVector(6, 120, 220), FLinearColor(0.08f, 0.04f, 0.01f));
-	Box(140, 0, 52, FVector(70, 340, 100), Shop.Color);
-	Box(140, 0, 107, FVector(90, 360, 10), Wood);
-
-	const FLinearColor Stuff[] = { Shop.Color, FLinearColor(0.7f, 0.55f, 0.2f), FLinearColor(0.75f, 0.75f, 0.72f), FLinearColor(0.1f, 0.25f, 0.5f) };
-	for (const float Z : { 110.f, 180.f, 250.f })
+	auto Cyl = [World, &At](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 	{
-		Box(335, 0, Z, FVector(30, 600, 6), Wood);
-		for (int32 i = 0; i < 9; ++i)
+		STBShapes::Cylinder(World, At + FVector(X, Y, Z), Size, Color, false);
+	};
+
+	const FLinearColor Wood(0.24f, 0.12f, 0.04f);
+	const FLinearColor LightWood(0.55f, 0.38f, 0.18f);
+	const FLinearColor White(0.86f, 0.86f, 0.84f);
+	const FLinearColor Steel(0.42f, 0.45f, 0.50f);
+	const FLinearColor Glass(0.42f, 0.72f, 0.88f);
+	const FLinearColor Gold(0.88f, 0.68f, 0.14f);
+
+	// Individuelle Boden-, Wand- & Deckenfarben je Gebäude
+	FLinearColor FloorCol(0.32f, 0.24f, 0.16f);
+	FLinearColor WallCol(0.76f, 0.72f, 0.62f);
+	if (Which == 2 || Which == 10 || Which == 13)      { FloorCol = FLinearColor(0.74f, 0.75f, 0.77f); WallCol = FLinearColor(0.88f, 0.89f, 0.90f); } // Bank, Autohaus, Arzt
+	else if (Which == 4)                               { FloorCol = FLinearColor(0.72f, 0.62f, 0.66f); WallCol = FLinearColor(0.90f, 0.82f, 0.85f); } // Friseur
+	else if (Which == 11)                              { FloorCol = FLinearColor(0.45f, 0.42f, 0.38f); WallCol = FLinearColor(0.88f, 0.86f, 0.80f); } // Kirche
+	else if (Which == 15)                              { FloorCol = FLinearColor(0.32f, 0.14f, 0.12f); WallCol = FLinearColor(0.78f, 0.76f, 0.74f); } // Feuerwehr
+	else if (Which == 16)                              { FloorCol = FLinearColor(0.20f, 0.12f, 0.06f); WallCol = FLinearColor(0.36f, 0.26f, 0.16f); } // Pfandleihe
+	else if (Which == 17)                              { FloorCol = FLinearColor(0.68f, 0.76f, 0.78f); WallCol = FLinearColor(0.78f, 0.88f, 0.90f); } // Therme
+
+	// Großzügiger heller Raum (860 x 760 cm) mit Decke, Fenstern & warmer Innenbeleuchtung
+	Box(0, 0, 0, FVector(860, 760, 6), FloorCol);
+	Box(0, 0, 340, FVector(860, 760, 8), FLinearColor(0.86f, 0.84f, 0.78f));
+	Box(425, 0, 170, FVector(10, 760, 340), WallCol);
+	Box(0, -375, 170, FVector(860, 10, 340), WallCol);
+	Box(0, 375, 170, FVector(860, 10, 340), WallCol);
+	Box(-425, 0, 170, FVector(10, 760, 340), WallCol);
+	// Eingangstür hinten + Fenster links & rechts
+	Box(-418, 0, 115, FVector(8, 125, 225), Wood);
+	Box(-412, 46, 108, FVector(8, 10, 12), Gold);
+	for (const float WY : { -368.f, 368.f })
+	{
+		Box(-100, WY, 185, FVector(210, 6, 130), Glass);
+		Box(-100, WY, 185, FVector(8, 10, 130), Wood);
+		Box(160, WY, 185, FVector(210, 6, 130), Glass);
+	}
+	// Warme helle Deckenbeleuchtung (echtes PointLight!)
+	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 305.f), FRotator::ZeroRotator))
+	{
+		Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
+		Lamp->PointLightComponent->SetIntensity(6500.f);
+		Lamp->PointLightComponent->SetAttenuationRadius(1250.f);
+		Lamp->PointLightComponent->SetLightColor(Which == 17 ? FLinearColor(0.85f, 0.96f, 1.f) : FLinearColor(1.f, 0.94f, 0.82f));
+		Lamp->PointLightComponent->SetCastShadows(false);
+	}
+	Box(20, 0, 330, FVector(90, 90, 12), FLinearColor(1.f, 0.95f, 0.75f));
+
+	// Individuelle thematische Einrichtung für JEDES einzelne Dorfgebäude!
+	if (Which == 0) // BÄCKEREI LENI: Glas-Kuchenvitrine, Holzbackofen, Semmeln & Torten!
+	{
+		Box(150, 0, 48, FVector(85, 420, 96), LightWood);
+		Box(150, 0, 120, FVector(78, 400, 52), Glass); // Glasvitrine
+		for (int32 i = 0; i < 6; ++i)
 		{
-			Box(332, -260 + i * 65.f, Z + 24, FVector(22, 36, 36), Stuff[(i + static_cast<int32>(Z)) % 4]);
+			Cyl(150, -155 + i * 62.f, 102, FVector(34, 34, 16), i % 2 == 0 ? FLinearColor(0.78f, 0.50f, 0.16f) : FLinearColor(0.92f, 0.82f, 0.65f));
+		}
+		Box(380, -120, 110, FVector(75, 220, 220), FLinearColor(0.52f, 0.18f, 0.08f)); // Holzbackofen
+		Box(340, -120, 95, FVector(12, 110, 75), FLinearColor(0.95f, 0.45f, 0.05f));   // Ofenglut
+		Box(385, 160, 145, FVector(50, 240, 220), Wood); // Brotregal
+		Cyl(-140, -240, 48, FVector(90, 90, 92), LightWood); // Kaffee-Stehtisch
+	}
+	else if (Which == 2) // RAIFFEISEN-BANK: Panzerglas-Schalter & riesiger Stahltresor!
+	{
+		Box(150, 0, 54, FVector(85, 480, 108), FLinearColor(0.04f, 0.14f, 0.42f));
+		Box(150, 0, 152, FVector(10, 460, 90), Glass); // Schalterglas
+		Box(150, 0, 112, FVector(95, 500, 10), Gold);
+		Box(385, 140, 125, FVector(70, 210, 240), Steel); // Stahltresor
+		Cyl(346, 140, 125, FVector(75, 75, 14), Gold);    // Tresor-Rad
+		Box(-160, -280, 38, FVector(170, 80, 76), FLinearColor(0.08f, 0.20f, 0.45f)); // Wartecouch
+	}
+	else if (Which == 3) // TRAFIK GERTI: Zeitungsständer & Lotto-Tafel
+	{
+		Box(150, 0, 52, FVector(80, 380, 104), FLinearColor(0.06f, 0.34f, 0.10f));
+		Box(390, 0, 165, FVector(45, 540, 240), Wood);
+		for (int32 i = 0; i < 8; ++i)
+		{
+			Box(365, -230 + i * 64.f, 165, FVector(12, 46, 62), i % 2 == 0 ? FLinearColor(0.92f, 0.78f, 0.10f) : FLinearColor(0.82f, 0.18f, 0.12f));
+		}
+		Box(-110, 310, 160, FVector(220, 16, 130), FLinearColor(0.95f, 0.80f, 0.08f)); // Lotto-Tafel
+	}
+	else if (Which == 4) // SALON NICOLE: 2 große Wandspiegel, Frisierstühle & Wartecouch!
+	{
+		Box(160, 0, 52, FVector(75, 320, 104), FLinearColor(0.68f, 0.12f, 0.38f));
+		for (const float SY : { -220.f, 220.f })
+		{
+			Box(395, SY, 165, FVector(12, 160, 190), Glass); // Spiegel
+			Box(385, SY, 68, FVector(55, 165, 14), White);   // Ablage
+			Cyl(280, SY, 42, FVector(65, 65, 72), FLinearColor(0.55f, 0.06f, 0.28f)); // Frisierstuhl
+		}
+		Box(-150, -280, 36, FVector(210, 85, 70), FLinearColor(0.72f, 0.20f, 0.45f));
+	}
+	else if (Which == 5) // MEHMETS IMBISS: Döner-Spieß, Grill & Stehtische!
+	{
+		Box(150, 0, 52, FVector(85, 420, 104), FLinearColor(0.74f, 0.14f, 0.05f));
+		Box(150, 0, 108, FVector(95, 430, 10), Steel);
+		Cyl(355, -80, 130, FVector(48, 48, 120), FLinearColor(0.45f, 0.22f, 0.08f)); // Döner-Spieß
+		Box(380, 110, 85, FVector(75, 220, 100), Steel); // Grillplatte
+		for (const float TY : { -220.f, 220.f })
+		{
+			Cyl(-140, TY, 52, FVector(85, 85, 104), FLinearColor(0.80f, 0.18f, 0.08f));
 		}
 	}
-	for (const float SideY : { -320.f, 320.f })
+	else if (Which == 6) // GREISSLEREI ALEX: Supermarkt-Regale, Obstkisten & Kühltruhe
 	{
-		Box(-60, SideY, 80, FVector(340, 50, 8), Wood);
+		Box(155, -120, 52, FVector(80, 260, 104), FLinearColor(0.04f, 0.30f, 0.22f));
+		for (const float SY : { -315.f, 315.f })
+		{
+			Box(40, SY, 125, FVector(480, 65, 210), LightWood);
+			for (int32 i = 0; i < 6; ++i)
+			{
+				Box(-150 + i * 74.f, SY * 0.90f, 115, FVector(50, 35, 34), i % 3 == 0 ? FLinearColor(0.80f, 0.16f, 0.10f) : i % 3 == 1 ? FLinearColor(0.18f, 0.62f, 0.16f) : FLinearColor(0.92f, 0.78f, 0.14f));
+			}
+		}
+		Box(-130, 160, 48, FVector(220, 95, 92), White); // Kühltruhe
+	}
+	else if (Which == 7) // BAUMARKT WALTER: Holzstapel, Farbdosen & Werkbank
+	{
+		Box(155, 0, 52, FVector(85, 380, 104), FLinearColor(0.78f, 0.34f, 0.02f));
+		Box(-120, -295, 58, FVector(320, 95, 115), LightWood); // Holzbretter-Stapel
+		Box(385, 0, 155, FVector(55, 620, 250), FLinearColor(0.72f, 0.30f, 0.02f)); // Werkzeugwand
+		for (int32 i = 0; i < 6; ++i)
+		{
+			Cyl(-140 + i * 55.f, 295, 38, FVector(36, 36, 46), i % 2 == 0 ? FLinearColor(0.12f, 0.45f, 0.82f) : FLinearColor(0.92f, 0.72f, 0.08f)); // Farbdosen
+		}
+	}
+	else if (Which == 8) // TANKSTELLE JESSI: Getränke-Kühlschränke & Kaffeebar
+	{
+		Box(155, 0, 52, FVector(85, 380, 104), FLinearColor(0.04f, 0.22f, 0.62f));
 		for (int32 i = 0; i < 4; ++i)
 		{
-			Box(-180 + i * 80.f, SideY, 108, FVector(40, 36, 44), Stuff[(i + 1) % 4]);
+			Box(385, -225 + i * 150.f, 125, FVector(65, 120, 230), White);
+			Box(350, -225 + i * 150.f, 130, FVector(8, 100, 185), Glass); // Kühlschrank-Glastür
+		}
+		Box(-150, -295, 55, FVector(190, 80, 105), FLinearColor(0.12f, 0.12f, 0.14f)); // Kaffeebar
+	}
+	else if (Which == 10) // AUTOHAUS MARIO: Glas-Showroom + ECHTES 3D-AUSSTELLUNGSAUTO AUF PODEST!
+	{
+		Box(260, -220, 44, FVector(110, 190, 82), FLinearColor(0.04f, 0.26f, 0.36f)); // Beratungstisch
+		Cyl(-60, 40, 12, FVector(360, 360, 22), FLinearColor(0.14f, 0.16f, 0.20f));    // Rundes Showroom-Podest
+		Cyl(-60, 40, 24, FVector(370, 370, 4), FLinearColor(0.95f, 0.72f, 0.12f));    // Goldener Podest-Rand
+		if (ASTBBus* Bus = BusRef.Get())
+		{
+			if (UStaticMesh* ShowCar = Bus->GetPrivateCarMesh(4) ? Bus->GetPrivateCarMesh(4) : Bus->GetPrivateCarMesh(1))
+			{
+				const FBoxSphereBounds B = ShowCar->GetBounds();
+				const float MaxDim = FMath::Max(1.f, static_cast<float>(FMath::Max(B.BoxExtent.X, B.BoxExtent.Y) * 2.0));
+				const float Sc = 310.f / MaxDim;
+				const float MinZ = static_cast<float>(B.Origin.Z - B.BoxExtent.Z);
+				if (AStaticMeshActor* CarA = World->SpawnActor<AStaticMeshActor>(At + FVector(-60.f, 40.f, 24.f - MinZ * Sc), FRotator(0.f, 35.f, 0.f)))
+				{
+					CarA->GetStaticMeshComponent()->SetMobility(EComponentMobility::Movable);
+					CarA->GetStaticMeshComponent()->SetStaticMesh(ShowCar);
+					CarA->GetStaticMeshComponent()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+					CarA->SetActorScale3D(FVector(Sc));
+				}
+			}
 		}
 	}
-	SpawnPuppet(At + FVector(230.f, 0.f, -3.f), 180.f, Shop.Keeper, false);
-	ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At + FVector(225.f, 0.f, 225.f), FRotator(0.f, 180.f, 0.f));
-	if (Label)
+	else if (Which == 11) // KIRCHE BAD RADAU: Roter Teppich, 6 Kirchenbänke, Altar & goldenes Kreuz!
+	{
+		Box(0, 0, 5, FVector(740, 120, 3), FLinearColor(0.58f, 0.05f, 0.05f)); // Roter Teppich
+		for (int32 r = 0; r < 3; ++r)
+		{
+			const float RX = -230.f + r * 135.f;
+			Box(RX, -210, 32, FVector(65, 220, 54), Wood);
+			Box(RX,  210, 32, FVector(65, 220, 54), Wood);
+		}
+		Box(310, 0, 18, FVector(210, 480, 36), FLinearColor(0.62f, 0.58f, 0.52f)); // Altar-Stufe
+		Box(290, 0, 74, FVector(95, 240, 82), White); // Altar
+		Box(290, 0, 118, FVector(100, 246, 6), Gold);
+		Box(405, 0, 225, FVector(14, 18, 130), Gold); // Goldenes Kreuz
+		Box(405, 0, 250, FVector(14, 85, 18), Gold);
+	}
+	else if (Which == 12) // GEMEINDEAMT & BAUAMT: Bürgermeister-Schreibtisch, Fahne & Dorf-Landkarte!
+	{
+		Box(170, 0, 44, FVector(110, 260, 84), Wood);
+		Box(170, 0, 89, FVector(120, 270, 8), LightWood);
+		Box(408, 0, 185, FVector(10, 340, 190), FLinearColor(0.28f, 0.55f, 0.28f)); // Dorf-Landkarte
+		Box(408, -260, 190, FVector(10, 95, 36), FLinearColor(0.82f, 0.08f, 0.08f)); // Österreich-Fahne
+		Box(408, -260, 154, FVector(10, 95, 36), White);
+		Box(408, -260, 118, FVector(10, 95, 36), FLinearColor(0.82f, 0.08f, 0.08f));
+		Box(380, 250, 115, FVector(65, 160, 220), Wood); // Aktenschrank
+	}
+	else if (Which == 13) // ORDINATION DR. AMARA: Empfang, Behandlungsliege & Medizinschrank!
+	{
+		Box(140, -140, 50, FVector(80, 240, 98), White);
+		Box(140, -140, 102, FVector(88, 250, 8), FLinearColor(0.08f, 0.56f, 0.52f));
+		Box(180, 210, 42, FVector(210, 90, 28), FLinearColor(0.18f, 0.62f, 0.58f)); // Behandlungsliege
+		Box(385, 0, 145, FVector(55, 220, 230), White); // Medizinschrank
+		Box(355, 0, 195, FVector(8, 24, 72), FLinearColor(0.85f, 0.08f, 0.08f)); // Rotes Kreuz
+		Box(355, 0, 195, FVector(8, 72, 24), FLinearColor(0.85f, 0.08f, 0.08f));
+	}
+	else if (Which == 14) // POLIZEIWACHE: Dienst-Schreibtisch, Inspektor Hannes & vergitterte Zelle!
+	{
+		Box(150, -110, 48, FVector(95, 280, 92), FLinearColor(0.05f, 0.18f, 0.48f));
+		Box(150, -110, 98, FVector(105, 290, 8), LightWood);
+		// Vergitterte Arrestzelle rechts hinten
+		Box(250, 255, 130, FVector(250, 10, 250), Steel);
+		for (int32 b = 0; b < 6; ++b)
+		{
+			Box(135, 145 + b * 40.f, 130, FVector(10, 10, 250), Steel); // Gitterstäbe
+		}
+		Box(310, 290, 32, FVector(170, 75, 44), FLinearColor(0.32f, 0.34f, 0.38f)); // Pritsche
+		SpawnExtraCharacter(TEXT("Hannes"), At + FVector(255.f, -210.f, 0.f), 170.f, 178.f, TEXT("Idle"));
+	}
+	else if (Which == 15) // FEUERWEHRHAUS: Spinde, rote Helme, Einsatz-Tafel & Tisch!
+	{
+		Box(155, -140, 46, FVector(90, 260, 88), FLinearColor(0.68f, 0.08f, 0.06f));
+		for (int32 s = 0; s < 5; ++s)
+		{
+			Box(385, -240 + s * 120.f, 120, FVector(65, 95, 230), FLinearColor(0.74f, 0.10f, 0.08f)); // Feuerwehr-Spinde
+			Cyl(345, -240 + s * 120.f, 195, FVector(32, 32, 24), FLinearColor(0.95f, 0.85f, 0.12f)); // Feuerwehr-Helme
+		}
+		Box(-130, 240, 42, FVector(210, 110, 82), LightWood); // Mannschaftstisch
+	}
+	else if (Which == 16) // PFANDLEIHE ZIEGLER: Glas-Vitrinen voller Gold & Antiquitäten!
+	{
+		Box(155, 0, 52, FVector(85, 400, 104), Wood);
+		Box(155, 0, 122, FVector(78, 380, 48), Glass);
+		for (int32 g = 0; g < 6; ++g)
+		{
+			Cyl(155, -150 + g * 60.f, 104, FVector(26, 26, 14), Gold); // Goldene Uhren & Schmuck
+		}
+		Box(405, 0, 185, FVector(12, 220, 150), Gold); // Bilderrahmen
+		Box(398, 0, 185, FVector(10, 190, 122), FLinearColor(0.14f, 0.28f, 0.45f));
+	}
+	else if (Which == 17) // THERME BAD RADAU: Türkises Innen-Thermalbecken & Ruheliegen!
+	{
+		Box(40, 0, 10, FVector(430, 380, 20), White); // Beckenrand
+		Box(40, 0, 16, FVector(390, 340, 16), FLinearColor(0.08f, 0.72f, 0.86f)); // Glitzerndes Thermalwasser!
+		for (const float LY : { -285.f, 285.f })
+		{
+			Box(-120, LY, 26, FVector(180, 75, 22), White); // Ruheliegen
+			Box(140, LY, 26, FVector(180, 75, 22), White);
+		}
+		Cyl(350, -290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f)); // Zimmerpalme
+		Cyl(350,  290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f));
+	}
+	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
+	{
+		Box(410, 0, 180, FVector(12, 380, 150), FLinearColor(0.06f, 0.28f, 0.12f)); // Grüne Schultafel
+		Box(210, 0, 46, FVector(90, 200, 88), LightWood); // Lehrerpult
+		for (int32 r = 0; r < 2; ++r)
+		{
+			for (int32 c = 0; c < 3; ++c)
+			{
+				Box(-180 + r * 140.f, -210 + c * 210.f, 38, FVector(75, 130, 72), LightWood); // Schulbänke
+			}
+		}
+		SpawnExtraCharacter(TEXT("Schulkind"), At + FVector(-140.f, -210.f, 0.f), 0.f, 135.f, TEXT("Sit"));
+		SpawnExtraCharacter(TEXT("Schulkindweiblich"), At + FVector(-140.f, 210.f, 0.f), 0.f, 132.f, TEXT("Sit"));
+	}
+
+	// Ansprechpartner-3D-Figur im Raum platzieren
+	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(325.f, 0.f, 0.f) : FVector(265.f, 0.f, 0.f);
+	SpawnPuppet(At + KeeperPos, 180.f, Shop.Keeper, false);
+	if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At + KeeperPos + FVector(-5.f, 0.f, 225.f), FRotator(0.f, 180.f, 0.f)))
 	{
 		UTextRenderComponent* Render = Label->GetTextRender();
 		Render->SetText(FText::FromString(Figures[Shop.Keeper].Name));
@@ -208,20 +489,19 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 		BuildStore(Which);
 	}
 	Store = Which;
+	bStoreBrowse = false;
 	bOutside = false;
 	ChatWith = -1;
 	const FVector At = StoreAt(Which);
 	const float Ox = static_cast<float>(At.X);
 	const float Oy = static_cast<float>(At.Y);
-	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 340.f, Oy - 340.f, Ox + 340.f, Oy + 340.f } };
+	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 405.f, Oy - 355.f, Ox + 395.f, Oy + 355.f } };
 	const TArray<FSTBRect> Furniture = {
-		FSTBRect{ Ox + 85.f, Oy - 200.f, Ox + 340.f, Oy + 200.f },
-		FSTBRect{ Ox - 240.f, Oy - 340.f, Ox + 120.f, Oy - 285.f },
-		FSTBRect{ Ox - 240.f, Oy + 285.f, Ox + 120.f, Oy + 340.f },
+		FSTBRect{ Ox + 230.f, Oy - 120.f, Ox + 410.f, Oy + 120.f },
 	};
 	Walker->SetHome(Floor, Furniture);
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
-	Walker->SetActorLocationAndRotation(At + FVector(-240.f, 0.f, 90.f), FRotator::ZeroRotator);
+	Walker->SetActorLocationAndRotation(At + FVector(-310.f, 0.f, 90.f), FRotator::ZeroRotator);
 	SetCursor(PC, true);
 	Walker->bNoLook = true;
 
@@ -238,14 +518,29 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 {
 	const FWare& Ware = Shops[Store].Wares[Item];
 	const int32 Keeper = Shops[Store].Keeper;
-	const int32 Id = Store * 5 + Item;
+	const int32 Id = Store * 6 + Item;
 	if (BoughtDay != Day)
 	{
 		BoughtDay = Day;
 		BoughtToday.Reset();
 	}
+	if (Ware.Effect == RentHouseToggle)
+	{
+		ToggleRentHouse();
+		return;
+	}
+	if (Ware.Effect == MoveParentsHome)
+	{
+		HomeSlot = -1;
+		ParkCarAtHome();
+		SaveGame();
+		Tell(TEXT("Du wohnst wieder im Elternhaus bei Mama & Papa!"), FColor::Green);
+		return;
+	}
+
 	const int32 Bit = Ware.Effect == Stove ? 1 : Ware.Effect == Chairs ? 2 : Ware.Effect == Tap ? 4 : 0;
-	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102 : Ware.Effect == CabrioRide ? 103 : -1;
+	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102
+		: Ware.Effect == CabrioRide ? 103 : Ware.Effect == DonateRuf ? 200 + Id : Ware.Effect == DonateHeart ? 250 + Id : Ware.Effect == FitAndRuf ? 300 + Id : -1;
 	const int32 CarKind = Ware.Effect == BuyCarAuto ? 1 : Ware.Effect == BuyCarVan ? 2 : Ware.Effect == BuyCarTractor ? 3 : Ware.Effect == BuyCarLimo ? 4 : 0;
 	if (CarKind > 0 && (OwnedCars & (1 << (CarKind - 1))) != 0)
 	{
@@ -316,8 +611,21 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		bFit = true;
 		Walker->WalkSpeed = 520.f;
 		break;
+	case FitAndRuf:
+		bFit = true;
+		Walker->WalkSpeed = 540.f;
+		AddRuf(Price >= 80 ? 5 : Price >= 35 ? 3 : 1);
+		break;
+	case DonateRuf:
+		AddRuf(Price >= 70 ? 5 : Price >= 50 ? 4 : 2);
+		break;
+	case DonateHeart:
+		AddRuf(Price >= 80 ? 5 : Price >= 35 ? 4 : 2);
+		Hearts[Keeper] = FMath::Min(5, Hearts[Keeper] + 1);
+		break;
 	case Mum:
 		Hearts[Monika] = FMath::Min(5, Hearts[Monika] + 1);
+		AddRuf(1);
 		break;
 	case Dad:
 		Hearts[Josef] = FMath::Min(5, Hearts[Josef] + 1);
@@ -389,7 +697,7 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Hearts[Mario] = FMath::Min(5, Hearts[Mario] + 1);
 		AddRuf(5);
 		AddXP(100);
-		Done = TEXT("Moderner Reisebus (14 Sitze) gekauft! Steht bereit vor dem Haus.");
+		Done = TEXT("Moderner Reisebus (14 Sitze) gekauft! Steht bereit im Busdepot.");
 		break;
 	case OverhaulBus:
 		BusHealth = 100;
@@ -423,12 +731,51 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		return;
 	}
 
+	const FVector Here = Walker->GetActorLocation() - StoreAt(Store);
+	const bool bAtDoor = Here.X < -345.f && FMath::Abs(Here.Y) < 130.f;
+
+	if (bStoreBrowse)
+	{
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
+		SetPrompt(FString::Printf(TEXT("%s  |  WASD Umschauen  |  R: Menü öffnen  |  E: mit %s reden  |  ESC: Hinausgehen"), Shop.Name, Figures[Shop.Keeper].Name));
+		if (PC->WasInputKeyJustPressed(EKeys::R))
+		{
+			bStoreBrowse = false;
+			return;
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::E))
+		{
+			StartChat(Shop.Keeper, Walker->GetActorLocation());
+			return;
+		}
+		if (bAtDoor || PC->WasInputKeyJustPressed(EKeys::Escape))
+		{
+			const float DoorX = Shop.DoorX;
+			const float DoorY = Shop.DoorY;
+			const float ExitYaw = Shop.ExitYaw;
+			Store = -1;
+			bStoreBrowse = false;
+			GoOutside(Walker);
+			Walker->SetActorLocationAndRotation(FVector(DoorX, DoorY, 90.f), FRotator(0.f, ExitYaw, 0.f));
+		}
+		return;
+	}
+
 	SetCursor(PC, true);
 	Walker->bNoLook = true;
 	float MouseX = 0.f;
 	float MouseY = 0.f;
 	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
 	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+	if (PC->WasInputKeyJustPressed(EKeys::R) || Code == ASTBHud::StoreButton + 11)
+	{
+		bStoreBrowse = true;
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
+		return;
+	}
 
 	int32 Item = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : PC->WasInputKeyJustPressed(EKeys::Six) ? 5 : -1;
 	if (Code >= ASTBHud::StoreButton && Code < ASTBHud::StoreButton + Shop.Count)
@@ -447,14 +794,13 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		return;
 	}
 
-	const FVector Here = Walker->GetActorLocation() - StoreAt(Store);
-	const bool bAtDoor = Here.X < -250.f && FMath::Abs(Here.Y) < 130.f;
 	if (bAtDoor || Code == ASTBHud::BackButton || PC->WasInputKeyJustPressed(EKeys::Escape))
 	{
 		const float DoorX = Shop.DoorX;
 		const float DoorY = Shop.DoorY;
 		const float ExitYaw = Shop.ExitYaw;
 		Store = -1;
+		bStoreBrowse = false;
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
 		GoOutside(Walker);
