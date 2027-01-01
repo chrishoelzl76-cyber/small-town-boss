@@ -1,0 +1,77 @@
+# Small Town Boss (Bad Radau) — Offizielle Entwicklungs- & Steam-Roadmap
+
+> **Vision:** Der charmanteste, lustigste und lebendigste österreichische Kleinstadt- & Dorf-Simulator auf Steam (*Bus & Taxi + Dorfleben + Immobilien-Imperium + echte österreichische Kult-Details*).
+
+---
+
+## Bereits fertig & im Spiel eingebaut ✅
+- [x] Große 320 × 320 m Alpen-Welt **Bad Radau** mit über 105 Häusern, 5 Dorfgassen, großem See, Fluss, Steinbrüchen, Sägewerk, Therme, Schule, Feuerwehr, Polizei & 48 m hoher Alpen-Serpentine
+- [x] **26 eigene 3D-Gebäude** & **12 3D-Deko-Objekte** mit Glas-Spiegelung, warmem Abend-Fensterlicht & Regen-Glanz
+- [x] **38 animierte 3D-Figuren** (alle Dorfbewohner inkl. Inspektor Hannes, Schulbub Lukas, Schulmädl Lina & Feuerwehr-Blasmusikanten) + **8 animierte 3D-Tiere** mit echter Bein- & Kopfbewegung
+- [x] **10 eigene 3D-Fahrzeuge** mit durchsichtigen Scheiben & sichtbaren Fahrern (inkl. Bürgermeisterin Moser in ihrer schwarzen Limousine & Bauer Sepp mit seiner Goaß auf dem Traktor)
+- [x] **Tag-Nacht-Zyklus**, wechselndes Tageswetter (Sonne, Regen, Schnee) & alle 4 Jahreszeiten
+- [x] **Autohaus Mario:** 4 Privat-Autos (PKW, Lieferwagen, Steyr-Traktor, Schwarze Chef-Limousine) kaufen & selbst durch Bad Radau fahren + Moderner Reisebus
+- [x] **6 Baugründe in Bad Radau:** Kaufen, selbst in 5 Stufen bebauen oder schlüsselfertig vermieten + tägliche Mieteinnahmen + **Miet-Haus** zum Einziehen
+- [x] **Alle 18 Haupt- & Dorfgebäude** frei begehbar, individuell vollwertig eingerichtet & mit interaktiven Stationen
+
+---
+
+## Etappe 1 — Dorf-Leben, Einsätze, Charakter-Editor & Bedürfnisse (NÄCHSTER SCHRITT 🚀)
+- [ ] **Third-Person-Ansicht zu Fuß (`C`/`V`)** + **Sprinten mit `Shift` & Ausdauer-Anzeige**
+- [ ] **3D-Charakter-Editor** (am Spielstart & jederzeit in **Salon Nicole** + Kleiderschrank daheim): Eigener Name, Figur, Outfit & Farben, Haarfarbe, Bart, Brille & Kopfbedeckung
+- [ ] **Radauer Dorfbank** *(rechtssicher umbenannt statt Raiffeisen!)* + **3 echte Kredite** (2.500 € Kleinkredit, 5.000 € Autokredit, 15.000 € Baukredit)
+- [ ] **Samstag-12-Uhr Sirenen-Probealarm** (klassischer österreichischer 15-Sekunden-Ton)
+- [ ] **4 echte Feuerwehr- & Dorf-Einsätze** mit Kommandant Ferdl (Feuerwehrauto, Blaulicht & Folgetonhorn):
+  1. Umgestürzter Baum auf der Straße (mit Kettensäge aus Baumarkt Walter doppelt so schnell!)
+  2. Heuballen- / Mülltonnenbrand löschen
+  3. Entlaufene Katze / Bauer Sepps Goaß einfangen
+  4. Überschwemmte Straße nach Starkregen auspumpen
+- [ ] **Tägliche Kirchenglocken** (morgens, 12:00 & 18:00 Uhr) + **Sonntagsmesse** (1× pro Woche mit Dorfbewohnern in der Pfarrkirche)
+- [ ] **Therme Bad Radau:** Echt im Innen-Thermalbecken **schwimmen** + begehbare **Holz-Sauna mit heißem Dampf**
+- [ ] **Bedürfnis-System (im Pausenmenü per 1 Klick AN/AUS):**
+  - 3 dezente, angenehm langsame Balken: **Hunger**, **Schlaf/Energie**, **WC**
+  - **WC-Aktionen:** Pinkeln oder **Kacken + Zeitung lesen** (eigenes Bad, Elternhaus, Wirtshaus, Tankstelle, Therme) + **Wildpinkeln** (mit 35 € Strafe bei Inspektor Hubert/Hannes!)
+  - **Schlafen im eigenen Bett** beendet den Tag sauber & startet frisch ausgeschlafen
+- [ ] **Echter Einkaufszweck für alle Läden:**
+  - **Trafik Gerti:** Zigaretten-Packerl (Taste `Z` zum Rauchen inkl. Rauch-Animation) & **„Radauer Dorfbote“** (Zeitung mit wöchentlichen Schlagzeilen über den Spieler!)
+  - **Pfandleihe Ziegler:** Echter **An- & Verkauf** von Fundstücken & Raritäten mit wechselnden Tageskursen
+  - **Greißlerei Alex:** Wocheneinkauf für den eigenen Kühlschrank daheim
+  - **Bäckerei Leni & Mehmets Imbiss:** Snacks & warmes Essen (scharfer Kebab treibt WC-Balken schneller hoch!)
+  - **Salon Nicole:** Umstylen + 2 Tage **+20 % Trinkgeld-Bonus**
+  - **Baumarkt Walter:** Kettensäge & Werkzeug-Set kaufen
+
+---
+
+## Etappe 2 — Komfort, Nebenjobs, Technik & Tiefe
+- [ ] **Kleiner Rucksack / Inventar-Leiste (1–5)** für Snacks, Zigaretten, Zeitung, Kettensäge, Angel & Fundstücke
+- [ ] **Große Dorf-Karte auf Taste `M`** mit Klick-Navi (grüner Kompass führt direkt hin)
+- [ ] **Dein eigenes Handy (`P`):** SMS-Feuerwehr-Alarm von Ferdl, Nachrichten von Mama & Dorfbewohnern, Wetterbericht für morgen, Immobilien- & Auto-Übersicht
+- [ ] **Angeln am Bad-Radau-See:** Angel bei Walter kaufen → am Holzsteg Forellen & Karpfen angeln → daheim braten oder an Hanni verkaufen
+- [ ] **Tanken & Winterreifen:** Echte Tankanzeige (tanken & Auto waschen bei Tankstelle Jessi) + Winterreifen bei Toni
+- [ ] **Blitzer-Radar & Alkomat-Kontrolle** durch Inspektor Hubert & Hannes + Strafzettel auf der Polizeiwache bezahlen
+- [ ] **Nebenjobs für deine eigenen Fahrzeuge:** Paketdienst mit dem Lieferwagen & Winterdienst-Schneeräumen mit dem Steyr-Traktor
+- [ ] **Eigenes Haustier (Hofhund oder Katze)** fürs eigene Haus & zum Mitnehmen
+- [ ] **Wunschkennzeichen** (z. B. `BR-BOSS 1`) & **Auto-Lackierung** + **echte Blinker & Warnblinker**
+
+---
+
+## Etappe 3 — Grafik-Krönung, Bräuche & Endgame
+- [ ] **Echte hochauflösende Boden- & Umwelt-Texturen:** Asphalt mit Markierungen, Kopfsteinpflaster, saftige Wiesen/Schnee & glitzerndes Wasser (See & Fluss)
+- [ ] **Echte Tagesabläufe der Dorfbewohner** (morgens Schule/Bäcker, mittags Gastgarten, nachmittags Therme, abends Wirtshaus)
+- [ ] **Österreichische Jahres-Bräuche:** Samstag-Wochenmarkt am Dorfplatz, Maibaum-Wache, Almabtrieb quer durch die Hauptstraße, Krampus-/Perchtenlauf & Silvester-Feuerwerk über dem See
+- [ ] **„Radio Bad Radau“** im Bus & Privatauto (lustiger Dorf-Verkehrsfunk, Wetter & eigene MP3-Playlist)
+- [ ] **Berggasthof ganz oben auf der Alpen-Serpentine** mit Kaiserschmarrn & Panoramablick
+- [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes + **Foto-Aufträge** für Reporterin Lisa + **Scheunenfund-Oldtimer** zum Restaurieren
+- [ ] **Wirtshaus-Minispiele** (Schnapsen & Dart am Stammtisch) + **10 versteckte goldene Brezeln** in Bad Radau
+- [ ] **Dorf-Abzeichen (Steam Achievements)**, **Lebenslauf-Statistiken**, **Foto-Modus (`F9`)** & **Schwierigkeitsgrade** (Gemütlich / Normal / Hardcore)
+- [ ] **Endgame — Bürgermeister-Wahl:** Gegen Bürgermeisterin Moser antreten & selbst Chef von Bad Radau werden!
+
+---
+
+## Etappe 4 — Steam-Bestseller-Strategie (Publisher-Checkliste 🏆)
+- [ ] **2–4 Spieler Online-Koop** *(einer fährt Bus, einer führt Wirtshaus, einer schraubt in der Werkstatt / hilft bei der Feuerwehr → 3×–5× höhere Steam-Verkäufe!)*
+- [ ] **Zweisprachig: Österreichisches Deutsch + Englisch** *(weltweiter Steam-Markt: „Austrian Alpine Village Bus & Life Sim“)*
+- [ ] **Kostenlose Steam-Demo („Die ersten 5 Tage in Bad Radau“)** fürs **Steam Next Fest** inkl. Speicherstand-Übernahme
+- [ ] **Steam Achievements, Steam Cloud Saves, Controller-Support & Steam Deck Verified** *(läuft flüssig auf 4 GB VRAM!)*
+- [ ] **Sattes Sounddesign** (Laden-Türglocken, eigene Motorengeräusche pro Fahrzeug, Schrittgeräusche je Untergrund, Kirchenglocken, Sirene, Magenknurren)
+- [ ] **Trailer & Streamer-Keys:** 60-Sekunden-Trailer voll mit den lustigsten Kult-Momenten (Goaß im Bus, Samstag-Sirene, schwarze Limousine, Wildpinkeln vor Hubert, eigenes Haus bauen)
