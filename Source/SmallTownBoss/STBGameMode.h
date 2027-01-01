@@ -147,7 +147,9 @@ struct FSTBTable
 	int32 Shoves = 0;    // wie oft schon gepackt
 	float Left = 0.f;    // Geduld bzw. Essenszeit in Sekunden
 	bool bSecond = false;
-	bool bSeated = false;            // sitzt am Tisch (sonst unterwegs oder an der Schank)
+	bool bSeated = false;            // sitzt am Tisch (sonst noch unterwegs)
+	int32 Seen = 0;                  // letzter Zustand, den Hanni gesehen hat
+	float Wait = 0.f;                // wie lange er in diesem Zustand schon wartet
 	FVector2D Pos = FVector2D::ZeroVector; // wo der Gast gerade ist
 	TArray<FVector2D> Path;          // Weg, den er noch geht
 };
@@ -927,8 +929,11 @@ private:
 	int32 WalkingGuest = -1;                          // immer nur einer ist unterwegs (3 = Wirtin Hanni)
 	TArray<FVector2D> HanniPath;
 	FVector2D HanniPos = FVector2D(350.f, 40.f);
-	int32 HanniTable = -1;                            // Tisch, zu dem sie gerade geht
-	bool bHanniCarries = false;                       // bringt sie etwas oder holt sie die Bestellung
+	int32 HanniTable = -1;                            // worum sie sich kümmert: Tisch 0 bis 2, 3 = Stammtisch
+	int32 HanniJob = 0;                               // 0 Bestellung, 1 bringen, 2 kassieren, 3 hinauswerfen, 4 Stammtisch
+	int32 HanniPhase = 0;                             // 0 frei, 1 zur Schank/zum Herd, 2 richtet her, 3 wartet, 4 hin, 5 zurück
+	float HanniBusy = 0.f;
+	float RoundWait = 0.f;
 	TArray<int32> Tray;                    // was du gerade trägst
 	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
 	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist

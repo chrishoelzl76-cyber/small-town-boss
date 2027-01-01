@@ -8,6 +8,7 @@
 #include "STBProps.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
+#include "Algo/Reverse.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
@@ -936,6 +937,7 @@ void ASTBGameMode::ClearInn()
 	AnimateHanni(false);
 	HanniPath.Reset();
 	HanniTable = -1;
+	HanniPhase = 0;
 	WalkingGuest = -1;
 	bInn = false;
 	bInnOpen = false;
@@ -1110,98 +1112,184 @@ void ASTBGameMode::AnimateHanni(bool bWalk)
 	}
 }
 
-// Wirtin Hanni trägt fertige Bestellungen vom Tablett zum Tisch und geht wieder hinter die Theke
+// Wirtin Hanni: Wenn du nichts tust, macht sie alles selbst. Was schon am Tablett ist, trägt sie sofort hin.
 void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 {
 	const FVector2D Home(350.f, 40.f);
-	const bool bFree = WalkingGuest < 0 || (WalkingGuest < 3 && Tables[WalkingGuest].Path.Num() == 0);
-	if (HanniPath.Num() == 0)
+	const FVector2D Gap(150.f, 50.f); // zwischen Theke und Herd hinaus
+	const FVector2D Aisle(70.f, 50.f);
+	auto Out = [&](int32 Where)
 	{
-		if (!bInnOpen || !bFree)
+		TArray<FVector2D> Path = { Gap, Aisle };
+		if (Where < 2)
 		{
-			return;
+			const float Side = Where == 0 ? -165.f : 165.f;
+			Path.Append({ FVector2D(70.f, Side), FVector2D(TableAt[Where].X, Side) });
 		}
-		// zuerst Fertiges bringen, sonst bei einem neuen Gast die Bestellung holen
-		int32 Serve = -1;
-		int32 Ask = -1;
-		for (int32 i = 0; i < 3; ++i)
+		else if (Where == 2)
 		{
-			if (Tables[i].Path.Num() > 0 || !Tables[i].bSeated)
-			{
-				continue;
-			}
-			if (Serve < 0 && Tables[i].State == 2 && Tray.Contains(Tables[i].Order)) { Serve = i; }
-			if (Ask < 0 && Tables[i].State == 1) { Ask = i; }
-		}
-		const int32 i = Serve >= 0 ? Serve : Ask;
-		if (i >= 0)
-		{
-			if (Serve >= 0)
-			{
-				Tray.RemoveSingle(Tables[i].Order);
-			}
-			bHanniCarries = Serve >= 0;
-			HanniTable = i;
-			const FVector2D Gap(150.f, 50.f);  // zwischen Theke und Herd hinaus
-			const FVector2D Aisle(70.f, 50.f);
-			if (i < 2)
-			{
-				const float Side = i == 0 ? -165.f : 165.f;
-				HanniPath = { Gap, Aisle, FVector2D(70.f, Side), FVector2D(TableAt[i].X, Side) };
-			}
-			else
-			{
-				HanniPath = { Gap, Aisle, FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), FVector2D(TableAt[i].X, 165.f) };
-			}
-			WalkingGuest = 3;
-			AnimateHanni(true);
-		}
-		return;
-	}
-	const FVector2D To = HanniPath[0] - HanniPos;
-	const float Distance = static_cast<float>(To.Size());
-	const float Step = FMath::Min(220.f * DeltaSeconds, Distance);
-	if (Distance > 1.f)
-	{
-		MoveHanni(To / Distance * Step, static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X))));
-	}
-	if (Distance - Step > 1.f)
-	{
-		return;
-	}
-	HanniPath.RemoveAt(0);
-	if (HanniPath.Num() > 0)
-	{
-		return;
-	}
-	if (HanniTable >= 0) // am Tisch: abstellen und zurück
-	{
-		const int32 i = HanniTable;
-		HanniTable = -1;
-		if (bHanniCarries && Tables[i].State == 2)
-		{
-			ServeTable(i);
-		}
-		else if (!bHanniCarries && Tables[i].State == 1)
-		{
-			TakeOrder(i);
-		}
-		if (i < 2)
-		{
-			const float Side = i == 0 ? -165.f : 165.f;
-			HanniPath = { FVector2D(70.f, Side), FVector2D(70.f, 50.f), FVector2D(150.f, 50.f), Home };
+			Path.Append({ FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), FVector2D(TableAt[2].X, 165.f) });
 		}
 		else
 		{
-			HanniPath = { FVector2D(-220.f, 0.f), FVector2D(70.f, 0.f), FVector2D(70.f, 50.f), FVector2D(150.f, 50.f), Home };
+			Path.Append({ FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), FVector2D(RoundAt.X, -100.f) });
 		}
-		return;
-	}
-	MoveHanni(FVector2D::ZeroVector, 180.f); // daheim: wieder zum Gastraum schauen
-	AnimateHanni(false);
-	WalkingGuest = -1;
-}
+		return Path;
+	};
 
+	RoundWait = RoundOrder >= 0 ? RoundWait + DeltaSeconds : 0.f;
+	for (FSTBTable& T : Tables)
+	{
+		T.Wait = T.State == T.Seen ? T.Wait + DeltaSeconds : 0.f;
+		T.Seen = T.State;
+	}
+
+	if (HanniPhase == 0) // frei: was ist am dringendsten?
+	{
+		if (!bInnOpen)
+		{
+			return;
+		}
+		auto Find = [this](int32 State, float MinWait)
+		{
+			for (int32 i = 0; i < 3; ++i)
+			{
+				if (Tables[i].State == State && Tables[i].bSeated && Tables[i].Path.Num() == 0 && Tables[i].Wait >= MinWait && PayTable != i)
+				{
+					return i;
+				}
+			}
+			return -1;
+		};
+		int32 Ready = -1;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Tables[i].State == 2 && Tables[i].bSeated && Tray.Contains(Tables[i].Order)) { Ready = i; break; }
+		}
+		int32 i = -1;
+		if ((i = Find(5, 2.f)) >= 0) { HanniJob = 3; }
+		else if (Ready >= 0) { i = Ready; HanniJob = 1; Tray.RemoveSingle(Tables[i].Order); }
+		else if ((i = Find(1, 1.f)) >= 0) { HanniJob = 0; }
+		else if ((i = Find(4, 6.f)) >= 0) { HanniJob = 2; }
+		else if (RoundOrder >= 0 && RoundWait > 25.f) { i = 3; HanniJob = 4; } // Stammtisch nicht vergessen
+		else if ((i = Find(2, 7.f)) >= 0) // selbst zapfen oder kochen
+		{
+			HanniJob = 1;
+			HanniTable = i;
+			const bool bFood = Tables[i].Order >= 3;
+			HanniPath = { FVector2D(350.f, bFood ? 200.f : -230.f) };
+			HanniBusy = bFood ? 7.f : 3.f;
+			HanniPhase = 1;
+			AnimateHanni(true);
+			return;
+		}
+		else if (RoundOrder >= 0 && RoundWait > 10.f) { i = 3; HanniJob = 4; }
+		else
+		{
+			return;
+		}
+		HanniTable = i;
+		HanniPhase = 3;
+	}
+
+	if (HanniPhase == 2) // richtet die Bestellung her
+	{
+		HanniBusy -= DeltaSeconds;
+		if (HanniBusy > 0.f)
+		{
+			return;
+		}
+		HanniPhase = 3;
+	}
+
+	if (HanniPhase == 3) // wartet, bis der Weg frei ist
+	{
+		if (WalkingGuest >= 0 && WalkingGuest < 3 && Tables[WalkingGuest].Path.Num() > 0)
+		{
+			return;
+		}
+		WalkingGuest = 3;
+		HanniPath = Out(HanniTable);
+		if (HanniPos.X > 300.f && FMath::Abs(HanniPos.Y - Home.Y) > 5.f)
+		{
+			HanniPath.Insert(Home, 0);
+		}
+		HanniPhase = 4;
+		AnimateHanni(true);
+	}
+
+	if (HanniPath.Num() > 0)
+	{
+		const FVector2D To = HanniPath[0] - HanniPos;
+		const float Distance = static_cast<float>(To.Size());
+		const float Step = FMath::Min(220.f * DeltaSeconds, Distance);
+		if (Distance > 1.f)
+		{
+			MoveHanni(To / Distance * Step, static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X))));
+		}
+		if (Distance - Step <= 1.f)
+		{
+			HanniPath.RemoveAt(0);
+		}
+		if (HanniPath.Num() > 0)
+		{
+			return;
+		}
+	}
+
+	if (HanniPhase == 1) // an Zapfhahn oder Herd
+	{
+		MoveHanni(FVector2D::ZeroVector, 180.f);
+		AnimateHanni(false);
+		HanniPhase = 2;
+	}
+	else if (HanniPhase == 4) // angekommen: erledigen und zurück
+	{
+		const int32 i = HanniTable;
+		if (HanniJob == 0 && Tables[i].State == 1)
+		{
+			TakeOrder(i);
+		}
+		else if (HanniJob == 1 && Tables[i].State == 2)
+		{
+			ServeTable(i);
+		}
+		else if (HanniJob == 2 && Tables[i].State == 4 && PayTable != i)
+		{
+			Cash(Tables[i].Price);
+			++GuestsServed;
+			AddRuf(1);
+			Tell(FString::Printf(TEXT("Hanni hat Tisch %d kassiert."), i + 1), FColor::Green);
+			EmptyTable(i);
+		}
+		else if (HanniJob == 3 && Tables[i].State == 5)
+		{
+			Tell(TEXT("Hanni hat den Raufbold hinausgeworfen."), FColor::Green);
+			AddRuf(1);
+			EmptyTable(i);
+		}
+		else if (HanniJob == 4 && RoundOrder >= 0)
+		{
+			Cash(DrinkPrice[RoundOrder] * 3);
+			RoundOrder = -1;
+			RoundTime = FMath::FRandRange(45.f, 70.f);
+		}
+		UE_LOG(LogTemp, Display, TEXT("STB: Hanni erledigt Aufgabe %d bei %d (bedient %d)"), HanniJob, i, GuestsServed);
+		HanniPath = Out(i);
+		HanniPath.Pop();
+		Algo::Reverse(HanniPath);
+		HanniPath.Add(Home);
+		HanniPhase = 5;
+	}
+	else if (HanniPhase == 5) // daheim: wieder zum Gastraum schauen
+	{
+		MoveHanni(FVector2D::ZeroVector, 180.f);
+		AnimateHanni(false);
+		HanniPhase = 0;
+		HanniTable = -1;
+		WalkingGuest = -1;
+	}
+}
 void ASTBGameMode::ShowServed(int32 Index, int32 Kind)
 {
 	for (int32 k = 0; k < 5; ++k)
@@ -1378,7 +1466,7 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		}
 		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
 		const bool bWaits = T.State == 1 || T.State == 2 || T.State == 4;
-		T.Left -= DeltaSeconds * (bWaits && ((OwnedBranches & 2) != 0) && SkillLevel[2] >= 2 ? 0.7f : 1.f);
+		T.Left -= (HanniPhase > 0 && HanniTable == i ? 0.f : DeltaSeconds) * (bWaits && ((OwnedBranches & 2) != 0) && SkillLevel[2] >= 2 ? 0.7f : 1.f);
 		const bool bRowdy = T.Figure == Kevin || T.Figure == Mario || T.Figure == Dominik;
 		if (T.State == 3 && T.Left <= 0.f)
 		{
