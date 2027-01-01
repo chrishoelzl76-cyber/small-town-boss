@@ -36,7 +36,7 @@ namespace
 	const FVector2D TapAt(270.f, -230.f);        // Schank
 	const FVector2D StoveAt(270.f, 290.f);       // Herd
 	const FVector2D HostAt(270.f, 40.f);         // Wirtin Hanni
-	const FVector2D BarSpot[3] = { FVector2D(185.f, -435.f), FVector2D(185.f, -315.f), FVector2D(185.f, -95.f) }; // Gäste an der Schank
+	const FVector2D BarSpot[3] = { FVector2D(185.f, -445.f), FVector2D(185.f, -305.f), FVector2D(185.f, -90.f) }; // Gäste an der Schank
 	const FVector2D ExitAt(-590.f, 0.f);
 	const int32 Regulars[3] = { Sepp, Karl, Franzi };
 	const int32 Customers[] = { Resi, Gruber, Nicole, Toni, Leni, Kranz, Moser, Benedikt, Pichler, Hubert, Ziegler, Jessi, Amara, Walter, Gerti, Mehmet, Sabine, Ferdl, Lisa, Alex, Josef, Monika };
@@ -698,11 +698,6 @@ void ASTBGameMode::BuildInn()
 			RedCloth.RoundBox(FVector(At.X + DX, At.Y, 70), FVector(1.2f, 30, 17), 0.5f);
 		}
 		Candle(At.X + 4.f, At.Y + 4.f, 79);
-		Mug(At.X - 30.f, At.Y - 34.f, 78);
-		Mug(At.X + 28.f, At.Y + 36.f, 78);
-		Plate(At.X - 26.f, At.Y + 10.f, 79, false);
-		Plate(At.X + 24.f, At.Y - 18.f, 79, true);
-		Loaf(At.X - 14.f, At.Y + 38.f, 78);
 		for (const float DX : { -76.f, 74.f })
 		{
 			Bench(At.X + DX, At.Y);
@@ -796,6 +791,60 @@ void ASTBGameMode::BuildInn()
 	};
 	FlameOuter.Spawn(World, InnAt, Glow(FLinearColor(1.f, 0.22f, 0.015f), 5.f), false);
 	FlameInner.Spawn(World, InnAt, Glow(FLinearColor(1.f, 0.62f, 0.12f), 9.f), false);
+	// ---- Gedeck für die Gästetische: fertig vorbereitet, aber erst beim Servieren sichtbar
+	{
+		UMaterialInterface* StoneMat = Mat(TEXT("Putz"), FLinearColor(0.38f, 0.35f, 0.29f), 0.28f);
+		UMaterialInterface* BlueMat = Mat(TEXT("Putz"), FLinearColor(0.012f, 0.035f, 0.16f), 0.22f);
+		UMaterialInterface* FoamMat = Mat(TEXT("Putz"), FLinearColor(0.88f, 0.82f, 0.64f), 0.9f);
+		UMaterialInterface* PlateMat = Mat(TEXT("Putz"), FLinearColor(0.62f, 0.58f, 0.5f), 0.25f);
+		UMaterialInterface* CrustMat = Mat(TEXT("Putz"), FLinearColor(0.2f, 0.07f, 0.012f), 0.45f);
+		UMaterialInterface* BreadMat = Mat(TEXT("Putz"), FLinearColor(0.46f, 0.21f, 0.045f), 0.65f);
+		UMaterialInterface* SausageMat = Mat(TEXT("Putz"), FLinearColor(0.25f, 0.055f, 0.022f), 0.35f);
+		UMaterialInterface* LeafMat = Mat(TEXT("Putz"), Green * 1.3f, 0.6f);
+		UMaterialInterface* SpritzMat = Mat(TEXT("Putz"), FLinearColor(0.75f, 0.62f, 0.18f), 0.08f);
+		UMaterialInterface* AppleMat = Mat(TEXT("Putz"), FLinearColor(0.55f, 0.2f, 0.01f), 0.08f);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float X = static_cast<float>(TableAt[i].X);
+			const float Y = static_cast<float>(TableAt[i].Y);
+			for (int32 Kind = 0; Kind < 5; ++Kind)
+			{
+				Stone = BlueGlaze = FoamS = PorcelainS = CrustS = BreadS = SausageS = LeafS = FSTBShape();
+				FSTBShape Drink;
+				if (Kind == 0)
+				{
+					Mug(X + 30.f, Y + 28.f, 78);
+				}
+				else if (Kind < 3) // Glas mit Spritzer oder Apfelsaft
+				{
+					const FVector At(X + (Kind == 1 ? 30.f : 14.f), Y + (Kind == 1 ? 44.f : 38.f), 78.f);
+					Drink.Lathe(At, { {0, 0}, {4.2f, 0}, {4.6f, 1}, {5.4f, 15}, {0, 15} }, 16);
+					PorcelainS.Lathe(At, { {5.4f, 15}, {5.6f, 17.5f}, {5.2f, 17.6f}, {5, 15} }, 16);
+				}
+				else
+				{
+					Plate(X + (Kind == 3 ? 26.f : 22.f), Y + (Kind == 3 ? -10.f : -36.f), 79, Kind == 3);
+				}
+				auto Keep = [this, World, i, Kind](const FSTBShape& Shape, UMaterialInterface* Material)
+				{
+					if (AActor* Part = Shape.Spawn(World, InnAt, Material))
+					{
+						Part->SetActorHiddenInGame(true);
+						TableServed[i][Kind].Add(Part);
+					}
+				};
+				Keep(Stone, StoneMat);
+				Keep(BlueGlaze, BlueMat);
+				Keep(FoamS, FoamMat);
+				Keep(PorcelainS, PlateMat);
+				Keep(CrustS, CrustMat);
+				Keep(BreadS, BreadMat);
+				Keep(SausageS, SausageMat);
+				Keep(LeafS, LeafMat);
+				Keep(Drink, Kind == 1 ? SpritzMat : AppleMat);
+			}
+		}
+	}
 	// ---- Warme Abendstimmung nur in diesem Raum
 	if (AActor* Mood = World->SpawnActor<AActor>())
 	{
@@ -907,6 +956,7 @@ void ASTBGameMode::EmptyTable(int32 Index)
 		RemovePuppet(Tables[Index].Figure, OnFloor(Tables[Index].Pos, 130.f));
 	}
 	Tables[Index] = FSTBTable();
+	ShowServed(Index, -1);
 	if (PayTable == Index)
 	{
 		PayTable = -1;
@@ -977,6 +1027,7 @@ void ASTBGameMode::WalkGuest(int32 Index, float DeltaSeconds)
 	{
 		return;
 	}
+	WalkingGuest = -1;
 	if (T.State == 1) // an der Schank angekommen, Gesicht zur Theke
 	{
 		PlayGuest(Index, false);
@@ -1016,8 +1067,26 @@ void ASTBGameMode::TakeOrder(int32 Index)
 	if (!T.bSeated)
 	{
 		const FVector2D Seat = TableAt[Index] + FVector2D(72.f, 0.f);
-		T.Path = Index < 2 ? TArray<FVector2D>{ FVector2D(110.f, Seat.Y), Seat } : TArray<FVector2D>{ FVector2D(100.f, 0.f), FVector2D(-220.f, 0.f), Seat };
-		PlayGuest(Index, true);
+		const FVector2D Aisle(70.f, T.Pos.Y);
+		T.Path = Index < 2 ? TArray<FVector2D>{ Aisle, FVector2D(70.f, Seat.Y), Seat } : TArray<FVector2D>{ Aisle, FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), Seat };
+	}
+}
+
+void ASTBGameMode::ShowServed(int32 Index, int32 Kind)
+{
+	for (int32 k = 0; k < 5; ++k)
+	{
+		if (Kind >= 0 && k != Kind)
+		{
+			continue;
+		}
+		for (const TWeakObjectPtr<AActor>& Part : TableServed[Index][k])
+		{
+			if (Part.IsValid())
+			{
+				Part->SetActorHiddenInGame(Kind < 0);
+			}
+		}
 	}
 }
 
@@ -1114,7 +1183,9 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 {
 	// Neuer Gast auf einen freien Tisch
 	NextGuest -= DeltaSeconds;
-	if (NextGuest <= 0.f && GuestsCome < GuestsTotal)
+	// neuer Gast erst, wenn gerade niemand unterwegs ist
+	const bool bBusy = Tables[0].Path.Num() + Tables[1].Path.Num() + Tables[2].Path.Num() > 0;
+	if (NextGuest <= 0.f && GuestsCome < GuestsTotal && !bBusy)
 	{
 		TArray<int32> Free;
 		for (int32 i = 0; i < 3; ++i)
@@ -1144,10 +1215,9 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 			const FVector2D Door(-540.f, 0.f);
 			T.Pos = Door;
 			T.bSeated = false;
-			T.Path = { FVector2D(100.f, 0.f), BarSpot[i] };
+			T.Path = { FVector2D(70.f, 0.f), FVector2D(70.f, BarSpot[i].Y), BarSpot[i] };
 			SpawnPuppet(OnFloor(Door, -3.f), 0.f, Figure, false);
 			Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Door, 190.f), Figures[Figure].Name, 16.f);
-			PlayGuest(i, true);
 			++GuestsCome;
 			if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.25f); }
 		}
@@ -1163,7 +1233,16 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		}
 		if (T.Path.Num() > 0)
 		{
-			WalkGuest(i, DeltaSeconds); // unterwegs läuft keine Wartezeit
+			// unterwegs läuft keine Wartezeit; die anderen warten, bis der Weg frei ist
+			if (WalkingGuest < 0 || Tables[WalkingGuest].Path.Num() == 0)
+			{
+				WalkingGuest = i;
+				PlayGuest(i, true);
+			}
+			if (WalkingGuest == i)
+			{
+				WalkGuest(i, DeltaSeconds);
+			}
 			continue;
 		}
 		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
@@ -1633,6 +1712,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 				return;
 			}
 			Tray.RemoveSingle(T.Order);
+			ShowServed(Target, T.Order);
 			T.Price += T.Order < 3 ? DrinkPrice[T.Order] : WeekMenus[WeekMenuId].Price[T.Order - 3];
 			T.State = 3;
 			T.Left = FMath::FRandRange(8.f, 14.f);

@@ -923,6 +923,8 @@ private:
 	bool bInnOpen = false;                 // Schicht läuft
 	bool bInnBuilt = false;
 	FSTBTable Tables[3];
+	TArray<TWeakObjectPtr<AActor>> TableServed[3][5]; // Gedeck je Tisch und Bestellung, sichtbar erst nach dem Servieren
+	int32 WalkingGuest = -1;                          // immer nur ein Gast ist unterwegs
 	TArray<int32> Tray;                    // was du gerade trägst
 	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
 	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist
@@ -956,6 +958,7 @@ private:
 	void PlayGuest(int32 Index, bool bWalk);
 	void WalkGuest(int32 Index, float DeltaSeconds);
 	void TakeOrder(int32 Index);
+	void ShowServed(int32 Index, int32 Kind); // Kind -1: alles abräumen
 	void EndInnDay(APlayerController* PC, ASTBBus* Bus);
 	void FinishDay(APlayerController* PC, ASTBBus* Bus);
 	void UpdateSetup(APlayerController* PC);

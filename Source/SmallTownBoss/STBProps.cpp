@@ -152,12 +152,12 @@ void FSTBShape::Blob(const FVector& Center, const FVector& Radii, const FRotator
 	Lathe(Center, Profile, 16, Radii, Rot);
 }
 
-void FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* Material, bool bShadow) const
+AActor* FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* Material, bool bShadow) const
 {
-	AActor* Actor = World ? World->SpawnActor<AActor>() : nullptr;
-	if (!Actor || Verts.Num() == 0)
+	AActor* Actor = World && Verts.Num() > 0 ? World->SpawnActor<AActor>() : nullptr;
+	if (!Actor)
 	{
-		return;
+		return nullptr;
 	}
 	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Actor);
 	Actor->SetRootComponent(Mesh);
@@ -167,4 +167,5 @@ void FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* 
 	Mesh->SetMaterial(0, Material);
 	Mesh->SetCastShadow(bShadow);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	return Actor;
 }

@@ -844,6 +844,13 @@ void ASTBGameMode::STBFoto(const FString& What)
 			if (Tables[i].State == 1 && Tables[i].Path.Num() == 0) { TakeOrder(i); }
 		}
 	}
+	else if (What == TEXT("serviert"))
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Tables[i].State == 2 && Tables[i].Path.Num() == 0) { Tables[i].State = 3; Tables[i].Left = 60.f; ShowServed(i, Tables[i].Order); }
+		}
+	}
 	else if (What == TEXT("werkstatt") && Walker)
 	{
 		EnterGarage(PC, Walker);
