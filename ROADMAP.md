@@ -66,11 +66,13 @@
 - [ ] **Sonderfahrten (Charter-Bus):** Winter-Skibus, Hochzeits-Shuttle, Feuerwehr-Ausflug + **Inkognito-Verkehrsprüfer & VIP-Fahrgäste**
 - [ ] **Großer Preis von Bad Radau:** Urkomisches **Traktor- & Oldtimer-Rennen** gegen Sepp, Mario & Dominik Kranz!
 - [ ] **Sperrmüll- & Flohmarkt-Tag**, **Waschstraße bei Tankstelle Jessi** (dreckige Fahrzeuge waschen), **Samstag-Lottoziehung live im Wohnzimmer-TV** & **Gewitter-Stromausfall-Nacht („Blackout“)**
-- [ ] **5-Sterne-Gästebuch** für deine Ferienhäuser & Pensionen + **eigene Wunsch-Namen für deine Immobilien** + **Garten-Anbau** & **Einweihungs-Party** + **„Wall of Fame“**
+- [ ] **5-Sterne-Gästebuch** für deine Ferienhäuser & Pensionen + **eigene Wunsch-Namen für deine Immobilien** + **Wunsch-Möbel & Deko fürs eigene Haus** *(Kuckucksuhr, Hirschgeweih, Aquarium, Billardtisch, Retro-Jukebox von Walter & Ziegler)* + **Garten-Anbau** & **Einweihungs-Party** + **„Wall of Fame“**
+- [ ] **Geheime Schotter- & Wald-Abkürzungen** rund um See & Bauernhof *(perfekt für Steyr-Traktor & Dorf-PKW!)*
+- [ ] **Spontane „Film-Notfälle“ auf der Straße** *(verzweifelte Dorfbewohner schnell zu Dr. Amara oder zum Bergpass bringen → Riesen-Dank & Ruf!)*
 - [ ] **Angestellter Fahrer (Walter) fährt wirklich mit deinem 2. Bus durch Bad Radau** und hupt dir zu!
 - [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes, **Foto-Aufträge** für Reporterin Lisa, **Scheunenfund-Oldtimer**, **Dorf-Mysterien** (Bad-Radau-Seeungeheuer & geheime Almhütte!)
 - [ ] **Spielzeug-Details & Minispiele:** Schnapsen & Dart im Wirtshaus, Bierkrug-Stemmen & Hau-den-Lukas am Kirtag, echter Fußball zum Kicken, Schneebälle werfen, Glücksmünze im Brunnen, Jukebox & 10 versteckte goldene Brezeln
-- [ ] **Endgame — Bürgermeister-Wahl:** Gegen Bürgermeisterin Moser antreten & selbst Chef von Bad Radau werden!
+- [ ] **Endgame — Bürgermeister-Wahl & eigene goldene Statue am Dorfplatz:** Gegen Bürgermeisterin Moser antreten, Chef von Bad Radau werden & eine **goldene Statue mit deinem Charakter & Namen** mitten auf dem Dorfplatz bekommen!
 
 ---
 
