@@ -166,6 +166,12 @@ private:
 	TArray<UStaticMeshComponent*> CockpitParts;
 
 	UPROPERTY()
+	TArray<UStaticMeshComponent*> CarInteriorParts;
+
+	UPROPERTY()
+	UStaticMeshComponent* CarSteeringWheel = nullptr;
+
+	UPROPERTY()
 	TArray<UStaticMeshComponent*> Smoke;
 
 	UPROPERTY()

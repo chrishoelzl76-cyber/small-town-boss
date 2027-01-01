@@ -24,6 +24,7 @@ void ASTBGameMode::LoadSettings()
 {
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Lautstaerke"), VolumeStep, GGameUserSettingsIni);
 	GConfig->GetInt(TEXT("SmallTownBoss"), TEXT("Maus"), MouseStep, GGameUserSettingsIni);
+	GConfig->GetBool(TEXT("SmallTownBoss"), TEXT("Beduerfnisse"), bNeedsEnabled, GGameUserSettingsIni);
 	VolumeStep = FMath::Clamp(VolumeStep, 0, 5);
 	MouseStep = FMath::Clamp(MouseStep, 0, 4);
 	ASTBWalker::MouseFactor = MouseFactors[MouseStep];
@@ -74,7 +75,7 @@ FString ASTBGameMode::MenuNote() const
 	}
 	if (MenuPage == 3)
 	{
-		return TEXT("WASD gehen und fahren\nMaus umsehen\nE benutzen, reden, einsteigen\nLeertaste bremsen und weiter\nC Kamera wechseln\nG im Bus aufstehen\nH hupen\nUmschalt+F Fähigkeitenbaum\nF1 Tutorial ein-/ausblenden\nX zweite Person am selben PC\nBeim Reden: 6 Geschenk, 7 Liebe, 8 Bitte\nZu Fuß: B schimpfen, M Finger (nicht vor Hubert)\nHaus bauen: Tafel BAUGRUND nach Norden\nTab dieses Menü");
+		return TEXT("WASD gehen und fahren\nShift sprinten (Ausdauer)\nV oder C Kamera / Third-Person\nMaus umsehen\nE benutzen, reden, einsteigen\nZ Zigarette rauchen  |  U Wildpinkeln\nLeertaste bremsen und weiter\nG im Bus aufstehen / plaudern\nH hupen  |  F6 Wetter  |  F7 +2h Zeit\nUmschalt+F Fähigkeitenbaum\nF1 Tutorial ein-/ausblenden\nTab dieses Menü");
 	}
 	if (MenuPage == 6)
 	{
@@ -153,6 +154,7 @@ void ASTBGameMode::MenuEntries(TArray<int32>& Actions, TArray<FString>& Labels) 
 		Add(MenuQuality, FString::Printf(TEXT("Grafik: %s"), Quality >= 0 ? QualityNames[FMath::Min(Quality, 3)] : TEXT("eigene")));
 		Add(MenuFrames, Limit > 0.f ? FString::Printf(TEXT("Bilder pro Sekunde: höchstens %d"), FMath::RoundToInt(Limit)) : FString(TEXT("Bilder pro Sekunde: unbegrenzt")));
 		Add(MenuWindow, Settings && Settings->GetFullscreenMode() != EWindowMode::Windowed ? TEXT("Vollbild: ja") : TEXT("Vollbild: nein"));
+		Add(MenuNeeds, bNeedsEnabled ? TEXT("Bedürfnisse (Hunger, Schlaf, WC): AN") : TEXT("Bedürfnisse (Hunger, Schlaf, WC): AUS"));
 	}
 	Add(MenuBack, TEXT("Zurück"));
 }
@@ -320,6 +322,11 @@ bool ASTBGameMode::UpdateMenu(APlayerController* PC, ASTBBus* Bus)
 			Settings->SetFullscreenMode(Settings->GetFullscreenMode() == EWindowMode::Windowed ? EWindowMode::WindowedFullscreen : EWindowMode::Windowed);
 			Settings->ApplySettings(false);
 		}
+		break;
+	case MenuNeeds:
+		bNeedsEnabled = !bNeedsEnabled;
+		GConfig->SetBool(TEXT("SmallTownBoss"), TEXT("Beduerfnisse"), bNeedsEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
 		break;
 	default:
 		break;

@@ -16,24 +16,24 @@
 
 ---
 
-## Etappe 1 — Dorf-Leben, Einsätze, Charakter-Editor & Bedürfnisse (NÄCHSTER SCHRITT 🚀)
-- [ ] **Third-Person-Ansicht zu Fuß (`C`/`V`)** + **Sprinten mit `Shift` & Ausdauer-Anzeige**
-- [ ] **3D-Charakter-Editor** (am Spielstart & jederzeit in **Salon Nicole** + Kleiderschrank daheim): Eigener Name, Figur, Outfit & Farben, Haarfarbe, Bart, Brille & Kopfbedeckung
-- [ ] **Radauer Dorfbank** *(rechtssicher umbenannt statt Raiffeisen!)* + **3 echte Kredite** (2.500 € Kleinkredit, 5.000 € Autokredit, 15.000 € Baukredit)
-- [ ] **Samstag-12-Uhr Sirenen-Probealarm** (klassischer österreichischer 15-Sekunden-Ton)
-- [ ] **4 echte Feuerwehr- & Dorf-Einsätze** mit Kommandant Ferdl (Feuerwehrauto, Blaulicht & Folgetonhorn):
+## Etappe 1 — Dorf-Leben, Einsätze, Charakter-Editor & Bedürfnisse ✅
+- [x] **Third-Person-Ansicht zu Fuß (`C`/`V`)** + **Sprinten mit `Shift` & Ausdauer-Anzeige**
+- [x] **3D-Charakter-Editor** (jederzeit in **Salon Nicole**): Outfit & Farben, Haarfarbe, Brille & Kopfbedeckung live am 3D-Spieler
+- [x] **Radauer Dorfbank** *(rechtssicher umbenannt statt Raiffeisen!)* + **3 echte Kredite** (2.500 € Kleinkredit, 5.000 € Autokredit, 15.000 € Baukredit)
+- [x] **Samstag-12-Uhr Sirenen-Probealarm** (klassischer österreichischer 15-Sekunden-Ton, auch jederzeit mit `F5` testbar)
+- [x] **4 echte Feuerwehr- & Dorf-Einsätze** mit Kommandant Ferdl (Feuerwehrauto, Blaulicht & Folgetonhorn):
   1. Umgestürzter Baum auf der Straße (mit Kettensäge aus Baumarkt Walter doppelt so schnell!)
   2. Heuballen- / Mülltonnenbrand löschen
   3. Entlaufene Katze / Bauer Sepps Goaß einfangen
   4. Überschwemmte Straße nach Starkregen auspumpen
-- [ ] **Tägliche Kirchenglocken** (morgens, 12:00 & 18:00 Uhr) + **Sonntagsmesse** (1× pro Woche mit Dorfbewohnern in der Pfarrkirche)
-- [ ] **Therme Bad Radau:** Echt im Innen-Thermalbecken **schwimmen** + begehbare **Holz-Sauna mit heißem Dampf**
-- [ ] **Bedürfnis-System (im Pausenmenü per 1 Klick AN/AUS):**
+- [x] **Tägliche Kirchenglocken** (08:00, 12:00 & 18:00 Uhr) + **Sonntagsmesse** (1× pro Woche in der Pfarrkirche)
+- [x] **Therme Bad Radau:** Echt im Innen-Thermalbecken **schwimmen** + begehbare **Holz-Sauna mit heißem Dampf** + **Therme-WC**
+- [x] **Bedürfnis-System (im Pausenmenü per 1 Klick AN/AUS):**
   - 3 dezente, angenehm langsame Balken: **Hunger**, **Schlaf/Energie**, **WC**
-  - **WC-Aktionen:** Pinkeln oder **Kacken + Zeitung lesen** (eigenes Bad, Elternhaus, Wirtshaus, Tankstelle, Therme) + **Wildpinkeln** (mit 35 € Strafe bei Inspektor Hubert/Hannes!)
+  - **WC-Aktionen:** Pinkeln (`E`) oder **Kacken + Zeitung lesen** (`G`) (eigenes Bad, Elternhaus, Tankstelle, Therme) + **Wildpinkeln (`U`)** (mit 35 € Strafe bei Inspektor Hubert/Hannes!)
   - **Schlafen im eigenen Bett** beendet den Tag sauber & startet frisch ausgeschlafen
-- [ ] **Echter Einkaufszweck für alle Läden:**
-  - **Trafik Gerti:** Zigaretten-Packerl (Taste `Z` zum Rauchen inkl. Rauch-Animation) & **„Radauer Dorfbote“** (Zeitung mit wöchentlichen Schlagzeilen über den Spieler!)
+- [x] **Echter Einkaufszweck für alle Läden:**
+  - **Trafik Gerti:** Zigaretten-Packerl (Taste `Z` zum Rauchen inkl. 3D-Rauchwolken) & **„Radauer Dorfbote“** (Zeitung mit aktuellen Schlagzeilen über den Spieler!)
   - **Pfandleihe Ziegler:** Echter **An- & Verkauf** von Fundstücken & Raritäten mit wechselnden Tageskursen
   - **Greißlerei Alex:** Wocheneinkauf für den eigenen Kühlschrank daheim
   - **Bäckerei Leni & Mehmets Imbiss:** Snacks & warmes Essen (scharfer Kebab treibt WC-Balken schneller hoch!)
@@ -46,7 +46,7 @@
 - [ ] **Kleiner Rucksack / Inventar-Leiste (1–5)** für Snacks, Zigaretten, Zeitung, Kettensäge, Angel & Fundstücke
 - [ ] **Große Dorf-Karte auf Taste `M`** mit Klick-Navi (grüner Kompass führt direkt hin)
 - [ ] **Dein eigenes Handy (`P`):** SMS-Feuerwehr-Alarm von Ferdl, Nachrichten von Mama & Dorfbewohnern, Wetterbericht für morgen, Immobilien- & Auto-Übersicht
-- [ ] **Angeln am Bad-Radau-See:** Angel bei Walter kaufen → am Holzsteg Forellen & Karpfen angeln → daheim braten oder an Hanni verkaufen
+- [ ] **Angeln & Ruderboot am Bad-Radau-See:** Angel bei Walter kaufen → am Holzsteg Forellen & Karpfen angeln **oder** direkt ins **3D-Ruderboot (`E`) einsteigen, über den See rudern** & mitten am See die größten Forellen fangen → daheim braten oder an Hanni verkaufen!
 - [ ] **Tanken & Winterreifen:** Echte Tankanzeige (tanken & Auto waschen bei Tankstelle Jessi) + Winterreifen bei Toni
 - [ ] **Blitzer-Radar & Alkomat-Kontrolle** durch Inspektor Hubert & Hannes + Strafzettel auf der Polizeiwache bezahlen
 - [ ] **Nebenjobs für deine eigenen Fahrzeuge:** Paketdienst mit dem Lieferwagen & Winterdienst-Schneeräumen mit dem Steyr-Traktor
@@ -72,7 +72,16 @@
 - [ ] **Angestellter Fahrer (Walter) fährt wirklich mit deinem 2. Bus durch Bad Radau** und hupt dir zu!
 - [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes, **Foto-Aufträge** für Reporterin Lisa, **Scheunenfund-Oldtimer**, **Dorf-Mysterien** (Bad-Radau-Seeungeheuer & geheime Almhütte!)
 - [ ] **Spielzeug-Details & Minispiele:** Schnapsen & Dart im Wirtshaus, Bierkrug-Stemmen & Hau-den-Lukas am Kirtag, echter Fußball zum Kicken, Schneebälle werfen, Glücksmünze im Brunnen, Jukebox & 10 versteckte goldene Brezeln
+- [ ] **Dorf-Heimatmuseum im Gemeindeamt:** Seltene Fundstücke bei Ziegler verkaufen **oder** dem Dorf stiften → echte Vitrine mit deinem Namen (*„Gestiftet von [Dein Name]“*)!
+- [ ] **Aushilfs-Jobs bei Bauer Sepp & am Sägewerk Radau:** Heuballen mit dem Traktor einfahren, Kühe/Schafe füttern & Holzstämme am Sägewerk abtransportieren!
+- [ ] **Dorf-Projekte zum Mitbestimmen (Bad Radau verändert sich!):** Alle paar Wochen über neue 3D-Dorfprojekte abstimmen (*Spielplatz am See, Laternen am Bergpass, große Blumenbeete am Dorfplatz*) – das Gewinner-Projekt wird wirklich gebaut!
+- [ ] **Magische Natur & Wetter-Highlights:** **Regenbogen** nach Regenschauern über See & Alpen, wehendes **Herbstlaub**, **Vogelgezwitscher** am Morgen, Glühwürmchen über dem Bad-Radau-See im Sommer, Eulen & Grillen, **Sternschnuppen** am Bergpass (Glücks-Bonus!) & **eigene Schneemänner** mit Karottennase vor deinem Haus bauen (schmelzen im Frühling!)
+- [ ] **Musik- & Mitsing-Abend mit Franzi & der Feuerwehr-Blasmusik:** Kurzes Takt-Mitklatschen-Minispiel abends im Wirtshaus & am Kirtag → doppeltes Trinkgeld & jubelnde Gaststube!
 - [ ] **Endgame — Bürgermeister-Wahl & eigene goldene Statue am Dorfplatz:** Gegen Bürgermeisterin Moser antreten, Chef von Bad Radau werden & eine **goldene Statue mit deinem Charakter & Namen** mitten auf dem Dorfplatz bekommen!
+- [ ] **Echtes Bus- & Firmen-Imperium:** Mehrere Busse kaufen, eigene Linien eröffnen (*Express Dorfplatz ↔ Therme*, *See-Touristen-Linie*), Fahrpreise anpassen & Dorfbewohner als echte sichtbare Fahrer einstellen!
+- [ ] **Lebendige Dorf-Wirtschaft:** Mehr Touristen durch deine Immobilien & hohen Ruf → vollere Busse, höhere Ferienhaus-Mieten & wechselnde **Tages-Angebote** in den Läden (*-30 % Baustoffe bei Walter, günstiger Diesel bei Jessi*)!
+- [ ] **5 klare Story-Kapitel als roter Faden:** *1. Den Betrieb retten → 2. Auf eigenen Beinen → 3. Held von Bad Radau → 4. Das Imperium → 5. Small Town Boss*
+- [ ] **Top-Spielkomfort:** Voller **Controller-Support** (Analog-Lenkung & Gaspedal), **Auto-Speichern**, **frei belegbare Tasten** & jederzeit zuschaltbare Ziel-Navigation!
 
 ---
 

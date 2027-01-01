@@ -1,15 +1,20 @@
 ﻿#include "STBWalker.h"
 #include "STBGameMode.h"
 #include "STBShapes.h"
+#include "Animation/AnimSequence.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Camera/CameraComponent.h"
 #include "Components/SceneComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "InputCoreTypes.h"
+#include "Modules/ModuleManager.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -53,12 +58,35 @@ ASTBWalker::ASTBWalker()
 	AddPart(TEXT("WrenchJawA"), Shoulder, FVector(71, 0, -14), FVector(12, 5, 5), Steel, Cube.Object);
 	AddPart(TEXT("WrenchJawB"), Shoulder, FVector(71, 0, -26), FVector(12, 5, 5), Steel, Cube.Object);
 
+	// Echter animierter 3D-Spielercharakter für Third-Person-Ansicht & Charakter-Editor!
+	PlayerMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("PlayerMesh"));
+	PlayerMesh->SetupAttachment(Root);
+	PlayerMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PlayerMesh->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Cylinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	HatPart = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HatPart"));
+	HatPart->SetupAttachment(Root);
+	HatPart->SetStaticMesh(Cylinder.Object);
+	HatPart->SetRelativeLocation(FVector(0.f, 0.f, 102.f));
+	HatPart->SetRelativeScale3D(FVector(0.36f, 0.36f, 0.16f));
+	HatPart->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HatPart->SetVisibility(false);
+
+	GlassesPart = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GlassesPart"));
+	GlassesPart->SetupAttachment(Root);
+	GlassesPart->SetStaticMesh(Cube.Object);
+	GlassesPart->SetRelativeLocation(FVector(16.f, 0.f, 84.f));
+	GlassesPart->SetRelativeScale3D(FVector(0.06f, 0.28f, 0.08f));
+	GlassesPart->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GlassesPart->SetVisibility(false);
+
 	USpringArmComponent* Arm = CreateDefaultSubobject<USpringArmComponent>(TEXT("Arm"));
 	CameraArm = Arm;
 	Arm->SetupAttachment(Root);
-	Arm->TargetArmLength = 450.f;
-	Arm->SetRelativeLocation(FVector(0.f, 0.f, 80.f));
-	Arm->SetRelativeRotation(FRotator(-18.f, 0.f, 0.f));
+	Arm->TargetArmLength = 340.f;
+	Arm->SetRelativeLocation(FVector(0.f, 0.f, 75.f));
+	Arm->SetRelativeRotation(FRotator(-16.f, 0.f, 0.f));
 	Arm->bDoCollisionTest = false;
 
 	FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
@@ -93,15 +121,163 @@ void ASTBWalker::SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect
 {
 	bHome = true;
 	bTruck = false;
+	bSwimming = false;
 	TruckSpeed = 0.f;
 	Floor = NewFloor;
 	Furniture = NewFurniture;
-	FollowCamera->SetActive(false);
-	EyeCamera->SetActive(true);
-	for (UStaticMeshComponent* Part : Parts)
+	if (CameraArm)
 	{
-		Part->SetVisibility(bShared);
+		// In Innenräumen etwas näher dran, damit die Kamera nie hinter Möbeln/Wänden landet
+		const bool bSmallRoom = (NewFloor.Num() > 0 && (NewFloor[0].X1 - NewFloor[0].X0) < 3500.f);
+		CameraArm->TargetArmLength = bSmallRoom ? 210.f : 320.f;
 	}
+	bThirdPerson = bPreferredThirdPerson;
+	ApplyCameraMode();
+}
+
+void ASTBWalker::SetThirdPerson(bool bOn)
+{
+	bThirdPerson = bOn;
+	bPreferredThirdPerson = bOn;
+	ApplyCameraMode();
+}
+
+void ASTBWalker::ApplyCameraMode()
+{
+	if (bInside || bTruck)
+	{
+		FollowCamera->SetActive(false);
+		EyeCamera->SetActive(true);
+		if (PlayerMesh) { PlayerMesh->SetVisibility(false); }
+		if (HatPart) { HatPart->SetVisibility(false); }
+		if (GlassesPart) { GlassesPart->SetVisibility(false); }
+		for (UStaticMeshComponent* Part : Parts) { Part->SetVisibility(false); }
+		return;
+	}
+	const bool bShowBody = bThirdPerson || bShared;
+	FollowCamera->SetActive(bThirdPerson);
+	EyeCamera->SetActive(!bThirdPerson);
+	const bool bHasSkel = PlayerMesh && PlayerMesh->GetSkeletalMeshAsset() != nullptr;
+	if (PlayerMesh) { PlayerMesh->SetVisibility(bShowBody && bHasSkel); }
+	for (UStaticMeshComponent* Part : Parts) { Part->SetVisibility(bShowBody && !bHasSkel); }
+	if (HatPart) { HatPart->SetVisibility(bShowBody && HatPart->GetRelativeScale3D().Z > 0.01f); }
+	if (GlassesPart) { GlassesPart->SetVisibility(bShowBody && GlassesPart->GetRelativeScale3D().Y > 0.01f); }
+}
+
+void ASTBWalker::ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, int32 HatIdx, bool bGlasses)
+{
+	static const FLinearColor OutfitColors[5] = {
+		FLinearColor(0.14f, 0.24f, 0.42f), // 0 Alltag (Jeans-Blau)
+		FLinearColor(0.05f, 0.14f, 0.36f), // 1 Busfahrer-Uniform (Dunkelblau)
+		FLinearColor(0.10f, 0.34f, 0.14f), // 2 Trachten-Janker (Tannengrün)
+		FLinearColor(0.72f, 0.08f, 0.06f), // 3 Feuerwehr-Jacke (Signalrot)
+		FLinearColor(0.04f, 0.04f, 0.05f), // 4 Boss-Anzug (Edelschwarz)
+	};
+	static const FLinearColor HairColors[5] = {
+		FLinearColor(0.14f, 0.08f, 0.03f), // 0 Braun
+		FLinearColor(0.78f, 0.62f, 0.22f), // 1 Blond
+		FLinearColor(0.03f, 0.03f, 0.04f), // 2 Schwarz
+		FLinearColor(0.58f, 0.18f, 0.06f), // 3 Rotbraun
+		FLinearColor(0.64f, 0.66f, 0.68f), // 4 Silbergrau
+	};
+	static const FLinearColor HatColors[5] = {
+		FLinearColor::Black,
+		FLinearColor(0.04f, 0.12f, 0.34f), // 1 Busfahrer-Kappe
+		FLinearColor(0.32f, 0.20f, 0.08f), // 2 Bauernhut
+		FLinearColor(0.12f, 0.36f, 0.14f), // 3 Trachtenhut
+		FLinearColor(0.95f, 0.84f, 0.10f), // 4 Feuerwehr-Helm
+	};
+
+	const int32 SafeOut = FMath::Clamp(OutfitIdx, 0, 4);
+	const int32 SafeHair = FMath::Clamp(HairIdx, 0, 4);
+	const int32 SafeHat = FMath::Clamp(HatIdx, 0, 4);
+	DressUp(OutfitColors[SafeOut]);
+	if (Parts.IsValidIndex(4) && Parts[4])
+	{
+		STBShapes::Paint(Parts[4], HairColors[SafeHair]);
+	}
+
+	// Passendes geriggtes 3D-Charaktermodell + Mixamo-Animationen (Idle/Walk/Run) aus /Game/Figuren laden!
+	if (PlayerMesh)
+	{
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPath(FName(TEXT("/Game/Figuren")), Assets, true);
+		const TCHAR* WantedToken = (Gender == 0)
+			? (SafeOut == 1 ? TEXT("jessi") : SafeOut == 2 ? TEXT("leni") : SafeOut == 3 ? TEXT("nicole") : SafeOut == 4 ? TEXT("moser") : TEXT("charakter_sie"))
+			: (SafeOut == 1 ? TEXT("walter") : SafeOut == 2 ? TEXT("sepp") : SafeOut == 3 ? TEXT("ferdl") : SafeOut == 4 ? TEXT("mario") : TEXT("charakter_er"));
+		USkeletalMesh* FoundMesh = nullptr;
+		FString BestIdleName;
+		for (const FAssetData& Data : Assets)
+		{
+			const FName Cls = Data.AssetClassPath.GetAssetName();
+			if (Cls == FName(TEXT("SkeletalMesh")) && !FoundMesh)
+			{
+				const FString Path = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
+				if (Path.Contains(WantedToken))
+				{
+					FoundMesh = Cast<USkeletalMesh>(Data.GetAsset());
+				}
+			}
+			else if (Cls == FName(TEXT("AnimSequence")))
+			{
+				const FString AName = Data.AssetName.ToString();
+				const FString Low = AName.ToLower();
+				if (Low.Contains(TEXT("idle")) && (!AnimIdle || AName.Len() < BestIdleName.Len()))
+				{
+					AnimIdle = Cast<UAnimSequence>(Data.GetAsset());
+					BestIdleName = AName;
+				}
+				else if (!AnimWalk && Low.Contains(TEXT("walk"))) { AnimWalk = Cast<UAnimSequence>(Data.GetAsset()); }
+				else if (!AnimRun && Low.Contains(TEXT("run")))   { AnimRun = Cast<UAnimSequence>(Data.GetAsset()); }
+			}
+		}
+		if (FoundMesh)
+		{
+			PlayerMesh->SetSkeletalMeshAsset(FoundMesh);
+			const FBoxSphereBounds B = FoundMesh->GetBounds();
+			const float Low = static_cast<float>(B.Origin.Z - B.BoxExtent.Z);
+			const float High = static_cast<float>(B.Origin.Z + B.BoxExtent.Z);
+			const float Scale = (High - Low > 0.01f) ? (176.f / (High - Low)) : 1.f;
+			PlayerMesh->SetRelativeScale3D(FVector(Scale));
+			PlayerMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f - Low * Scale));
+			PlayerMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+			PlayingAnim = -1;
+			if (AnimIdle)
+			{
+				PlayerMesh->PlayAnimation(AnimIdle, true);
+				PlayingAnim = 0;
+			}
+		}
+	}
+
+	if (HatPart)
+	{
+		if (SafeHat > 0)
+		{
+			HatPart->SetRelativeLocation(FVector(0.f, 0.f, 92.f));
+			HatPart->SetRelativeScale3D(SafeHat == 2 || SafeHat == 3 ? FVector(0.46f, 0.46f, 0.14f) : FVector(0.32f, 0.32f, 0.16f));
+			STBShapes::Paint(HatPart, HatColors[SafeHat]);
+		}
+		else
+		{
+			HatPart->SetRelativeScale3D(FVector(0.001f));
+		}
+	}
+	if (GlassesPart)
+	{
+		if (bGlasses)
+		{
+			GlassesPart->SetRelativeLocation(FVector(15.f, 0.f, 76.f));
+			GlassesPart->SetRelativeScale3D(FVector(0.05f, 0.26f, 0.07f));
+			STBShapes::Paint(GlassesPart, FLinearColor(0.02f, 0.02f, 0.03f));
+		}
+		else
+		{
+			GlassesPart->SetRelativeScale3D(FVector(0.001f));
+		}
+	}
+	ApplyCameraMode();
 }
 
 void ASTBWalker::SetShared(bool bOn)
@@ -347,7 +523,13 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		return;
 	}
 
-	// Maus: umsehen. W/S gehen, A/D zur Seite.
+	// V oder C wechselt zu Fuß jederzeit zwischen Ego-Sicht & Third-Person-Ansicht!
+	if (bHome && !bInside && !bNoLook && (PC->WasInputKeyJustPressed(EKeys::V) || PC->WasInputKeyJustPressed(EKeys::C)))
+	{
+		SetThirdPerson(!bThirdPerson);
+	}
+
+	// Maus: umsehen. W/S gehen, A/D zur Seite, Shift sprinten mit Ausdauer!
 	float MouseX = 0.f;
 	float MouseY = 0.f;
 	if (!bCloseUp && !bNoLook)
@@ -357,14 +539,32 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	AddActorWorldRotation(FRotator(0.f, MouseX * 2.5f * ASTBWalker::MouseFactor, 0.f));
 	LookPitch = FMath::Clamp(LookPitch + MouseY * 2.5f * ASTBWalker::MouseFactor, -55.f, 45.f);
 	EyeCamera->SetRelativeRotation(FRotator(-10.f + LookPitch, 0.f, 0.f));
-	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-18.f + LookPitch, -60.f, 10.f), 0.f, 0.f));
+	CameraArm->SetRelativeRotation(FRotator(FMath::Clamp(-16.f + LookPitch, -55.f, 15.f), 0.f, 0.f));
 
 	const float Side = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
 	const float Walk = (PC->IsInputKeyDown(EKeys::W) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::S) ? 1.f : 0.f);
+	const bool bMoving = (Walk != 0.f || Side != 0.f);
 
-	if (Walk != 0.f || Side != 0.f)
+	const bool bWantsSprint = bMoving && !bSwimming && !bInside && PC->IsInputKeyDown(EKeys::LeftShift);
+	if (bWantsSprint && !bExhausted && Stamina > 1.f)
 	{
-		FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * WalkSpeed * DeltaSeconds;
+		bSprinting = true;
+		Stamina = FMath::Max(0.f, Stamina - 22.f * DeltaSeconds);
+		if (Stamina <= 0.5f) { bExhausted = true; bSprinting = false; }
+	}
+	else
+	{
+		bSprinting = false;
+		const float Regen = bFastRecovery ? 26.f : 16.f;
+		Stamina = FMath::Min(100.f, Stamina + Regen * DeltaSeconds);
+		if (Stamina >= 22.f) { bExhausted = false; }
+	}
+
+	const float MoveSpeed = WalkSpeed * (bSwimming ? 0.62f : bSprinting ? 1.62f : 1.0f);
+
+	if (bMoving)
+	{
+		FVector Next = GetActorLocation() + (GetActorForwardVector() * Walk + GetActorRightVector() * Side) * MoveSpeed * DeltaSeconds;
 		if (bHome && !bInside)
 		{
 			float WalkRoadZ = 0.f;
@@ -404,11 +604,29 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		{
 			SetActorLocation(Next);
 		}
-		Step += DeltaSeconds * 8.f;
+		Step += DeltaSeconds * (bSprinting ? 13.f : 8.f);
 	}
-	const float Leg = Walk != 0.f || Side != 0.f ? FMath::Sin(Step) * 30.f : 0.f;
+	if (bSwimming)
+	{
+		SwimClock += DeltaSeconds;
+		const FVector Cur = GetActorLocation();
+		SetActorLocation(FVector(Cur.X, Cur.Y, 54.f + FMath::Sin(SwimClock * 3.4f) * 5.f));
+	}
+	const float Leg = bMoving ? FMath::Sin(Step) * (bSprinting ? 44.f : 30.f) : 0.f;
 	HipL->SetRelativeRotation(FRotator(Leg, 0.f, 0.f));
 	HipR->SetRelativeRotation(FRotator(-Leg, 0.f, 0.f));
+
+	// Mixamo-Animation auf dem echten 3D-Spielercharakter flüssig umschalten (Idle / Walk / Run!)
+	if (PlayerMesh && PlayerMesh->GetSkeletalMeshAsset())
+	{
+		const int32 WantedAnim = !bMoving ? 0 : bSprinting ? 2 : 1;
+		if (WantedAnim != PlayingAnim)
+		{
+			PlayingAnim = WantedAnim;
+			UAnimSequence* Clip = (WantedAnim == 2 && AnimRun) ? AnimRun : (WantedAnim >= 1 && AnimWalk) ? AnimWalk : AnimIdle;
+			if (Clip) { PlayerMesh->PlayAnimation(Clip, true); }
+		}
+	}
 
 	SwingTime = FMath::Max(0.f, SwingTime - DeltaSeconds);
 	Shoulder->SetRelativeRotation(FRotator(SwingTime > 0.f ? FMath::Sin(SwingTime / 0.3f * PI) * 40.f : 0.f, 0.f, 0.f));

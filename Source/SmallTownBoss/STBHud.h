@@ -64,6 +64,7 @@ private:
 	void DrawGarage(const class ASTBGameMode& Game);
 	void DrawJail(const class ASTBGameMode& Game);
 	void DrawStatusBar(const class ASTBGameMode& Game);
+	void DrawNeedsAndStamina(const class ASTBGameMode& Game);
 	void DrawCompass(const class ASTBGameMode& Game);
 	void DrawTutorial(const class ASTBGameMode& Game);
 	void DrawPrompt(const class ASTBGameMode& Game);

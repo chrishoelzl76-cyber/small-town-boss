@@ -252,7 +252,7 @@ namespace
 		{ TEXT("BAUMARKT"),    24200.f, 17500.f, 24200.f, 16920.f, -90.f, 860.f, 1300.f, FLinearColor(0.78f, 0.34f, 0.02f), FLinearColor(0.84f, 0.80f, 0.74f) },
 		{ TEXT("TANKSTELLE"),  19600.f,  1500.f, 19600.f,   940.f, -90.f, 780.f, 1120.f, FLinearColor(0.04f, 0.22f, 0.62f), FLinearColor(0.92f, 0.93f, 0.95f) },
 		{ TEXT("WERKSTATT"),   23200.f,  1500.f, 23200.f,   920.f, -90.f, 840.f, 1240.f, FLinearColor(0.14f, 0.16f, 0.20f), FLinearColor(0.80f, 0.81f, 0.83f) },
-		{ TEXT("AUTOHAUS"),    23200.f, -1450.f, 23200.f,  -900.f,  90.f, 800.f, 1200.f, FLinearColor(0.03f, 0.28f, 0.38f), FLinearColor(0.86f, 0.89f, 0.92f) },
+		{ TEXT("AUTOHAUS"),    23200.f, -1810.f, 23200.f, -1260.f,  90.f, 800.f, 1200.f, FLinearColor(0.03f, 0.28f, 0.38f), FLinearColor(0.86f, 0.89f, 0.92f) },
 	};
 
 	struct FTownPerson
@@ -272,7 +272,7 @@ namespace
 		{ Walter, 3600.f, 720.f }, { Gerti, 6400.f, 7050.f }, { Alex, 11400.f, 4100.f },
 		{ Mehmet, 7350.f, 2650.f }, { Jessi, 19600.f, 720.f }, { Hubert, 10850.f, 1520.f },
 		{ Kevin, 6900.f, 4500.f }, { Mia, 8150.f, 3500.f }, { Tobi, 9050.f, 3500.f },
-		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -700.f },
+		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -1220.f },
 		{ Amara, 18200.f, 6200.f }, { Sabine, 19600.f, 28300.f }, { Ferdl, 24200.f, 16720.f },
 		{ Lisa, 8100.f, 5750.f }, { Dominik, 21400.f, -720.f }, { Guest, 19800.f, 6000.f },
 	};
@@ -311,17 +311,22 @@ namespace
 		return Label;
 	}
 
-	// Schönes österreichisches 3D-Ladenschild auf Holzständer direkt neben dem Eingang (verdeckt niemals Balkone oder Fenster!)
+	// Edles, kompaktes österreichisches Schmiedeeisen-Auslegerschild seitlich am Eingang (verdeckt nie das Schaufenster!)
 	AActor* SpawnShopPlaque(UWorld* World, const FVector& At, float FaceYaw, const TCHAR* Title, const FLinearColor& AccentColor)
 	{
 		const FRotator Rot(0.f, FaceYaw, 0.f);
-		const FLinearColor WoodDark(0.22f, 0.11f, 0.04f);
-		const FLinearColor CreamPlate(0.95f, 0.92f, 0.84f);
-		const FLinearColor GoldTrim(0.80f, 0.62f, 0.16f);
+		const FLinearColor IronDark(0.08f, 0.08f, 0.09f);
+		const FLinearColor GoldBrass(0.76f, 0.58f, 0.16f);
+		// Tiefe, edle Emaille-Grundfarbe passend zum Laden (nie grell, nie billiges Riesen-Weiß!)
+		const FLinearColor BoardBg(
+			FMath::Clamp(AccentColor.R * 0.36f + 0.05f, 0.05f, 0.34f),
+			FMath::Clamp(AccentColor.G * 0.36f + 0.05f, 0.05f, 0.32f),
+			FMath::Clamp(AccentColor.B * 0.36f + 0.06f, 0.06f, 0.34f));
 
 		const int32 Len = FCString::Strlen(Title);
-		const float BoardW = FMath::Clamp(155.f + Len * 10.f, 195.f, 340.f);
-		const float TextSz = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
+		const float BoardW = FMath::Clamp(92.f + Len * 8.2f, 132.f, 218.f);
+		const float TextSz = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
+		const float PostY = -(BoardW * 0.5f + 16.f);
 
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator)
 		{
@@ -329,28 +334,31 @@ namespace
 			STBShapes::BoxRot(World, At + Rot.RotateVector(Off), Sz, Q.Rotator(), Col, false);
 		};
 
-		// Zwei dunkle Holzpfosten + kleines alpenländisches Satteldach über der Tafel
-		const float HalfW = BoardW * 0.5f;
-		Put(FVector(0.f, -HalfW - 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
-		Put(FVector(0.f,  HalfW + 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
-		Put(FVector( 12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator(-24.f, 0.f, 0.f));
-		Put(FVector(-12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator( 24.f, 0.f, 0.f));
+		// Ein schlanker Schmiedeeisen-Mast links + eleganter Querausleger + Messing-Zierkugel + 2 Aufhängeringe
+		Put(FVector(0.f, PostY, 118.f), FVector(7.f, 7.f, 236.f), IronDark);
+		Put(FVector(0.f, PostY, 8.f), FVector(16.f, 16.f, 16.f), IronDark); // Kleiner Gusseisen-Sockel
+		STBShapes::Sphere(World, At + Rot.RotateVector(FVector(0.f, PostY, 240.f)), FVector(13.f, 13.f, 13.f), GoldBrass, false);
+		Put(FVector(0.f, 4.f, 224.f), FVector(6.f, BoardW + 38.f, 6.f), IronDark); // Horizontaler Auslegerarm
+		// Kurze diagonale Schmiedeeisen-Strebe am Eck
+		Put(FVector(0.f, PostY + 22.f, 206.f), FVector(5.f, 44.f, 5.f), IronDark, FRotator(0.f, 0.f, -40.f));
+		// Zwei zarte Hängeösen zum Schild
+		Put(FVector(0.f, -BoardW * 0.34f, 214.f), FVector(4.f, 4.f, 16.f), IronDark);
+		Put(FVector(0.f,  BoardW * 0.34f, 214.f), FVector(4.f, 4.f, 16.f), IronDark);
 
-		// Farbig gerahmte Emaille-Tafel mit feiner Gold-Kante + cremeweißem Hintergrund
-		Put(FVector(0.f, 0.f, 196.f), FVector(10.f, BoardW + 10.f, 64.f), AccentColor);
-		Put(FVector(0.f, 0.f, 196.f), FVector(12.f, BoardW + 2.f, 56.f), GoldTrim);
-		Put(FVector(0.f, 0.f, 196.f), FVector(14.f, BoardW - 8.f, 48.f), CreamPlate);
+		// Sauber gestufte kompakte Emaille-Tafel (null Z-Fighting!): Messing-Außenrahmen + tiefes Emaille-Schildfeld
+		Put(FVector(0.f, 0.f, 186.f), FVector(5.f, BoardW + 8.f, 42.f), GoldBrass);
+		Put(FVector(0.f, 0.f, 186.f), FVector(7.f, BoardW,       34.f), BoardBg);
 
-		// Gestochen scharfe dunkle Schrift vorne (+X lokal) und hinten (-X lokal)
-		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(9.f, 0.f, 185.f)), FaceYaw, Title, TextSz);
+		// Gestochen scharfe warm-cremeweiße Schrift vorne (+X) und hinten (-X)
+		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(5.2f, 0.f, 178.f)), FaceYaw, Title, TextSz);
 		if (ATextRenderActor* F = Cast<ATextRenderActor>(FrontLbl))
 		{
-			F->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+			F->GetTextRender()->SetTextRenderColor(FColor(250, 242, 218));
 		}
-		AActor* BackLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-9.f, 0.f, 185.f)), FaceYaw + 180.f, Title, TextSz);
+		AActor* BackLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-5.2f, 0.f, 178.f)), FaceYaw + 180.f, Title, TextSz);
 		if (ATextRenderActor* B = Cast<ATextRenderActor>(BackLbl))
 		{
-			B->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+			B->GetTextRender()->SetTextRenderColor(FColor(250, 242, 218));
 		}
 		return FrontLbl;
 	}
@@ -972,6 +980,16 @@ void ASTBGameMode::SaveGame() const
 	GConfig->SetInt(*Sec, TEXT("AktivesAuto"), ActiveCarKind, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("ZuhauseSlot"), HomeSlot, GGameUserSettingsIni);
 	GConfig->SetBool(*Sec, TEXT("MietHaus"), bRentedHouse, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("CharOutfit"), CharOutfit, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("CharHair"), CharHair, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("CharHat"), CharHat, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("CharGlasses"), bCharGlasses, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("FriseurBonus"), HaircutBonusDays, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Zigaretten"), Cigarettes, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("Zeitung"), bHasNewspaper, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Kuehlschrank"), FridgeMeals, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("Kettensaege"), bHasChainsaw, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("Raritaeten"), PawnItems, GGameUserSettingsIni);
 	for (int32 p = 0; p < PlotCount; ++p)
 	{
 		GConfig->SetInt(*Sec, *FString::Printf(TEXT("Baugrund%d"), p), PlotState[p], GGameUserSettingsIni);
@@ -1073,10 +1091,10 @@ void ASTBGameMode::RefreshCompanySigns()
 			}
 			else
 			{
-				// Wirtshaus-Plakette am Eingang: stets sauber lesbar und live umbenennbar!
-				const float SignSize = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
+				// Wirtshaus-Auslegerschild am Eingang: warm-cremeweiß auf dunkler Tafel!
+				const float SignSize = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
 				Render->SetWorldSize(SignSize);
-				Render->SetTextRenderColor(FColor(26, 22, 18));
+				Render->SetTextRenderColor(FColor(250, 242, 218));
 				LabelActor->SetActorHiddenInGame(false);
 			}
 		}
@@ -1175,6 +1193,19 @@ void ASTBGameMode::LoadGame()
 	bRentedHouse = false;
 	GConfig->GetInt(*Sec, TEXT("ZuhauseSlot"), HomeSlot, GGameUserSettingsIni);
 	GConfig->GetBool(*Sec, TEXT("MietHaus"), bRentedHouse, GGameUserSettingsIni);
+	CharOutfit = 0; CharHair = 0; CharHat = 0; bCharGlasses = false; HaircutBonusDays = 0;
+	Cigarettes = 0; bHasNewspaper = false; FridgeMeals = 2; bHasChainsaw = false; PawnItems = 0;
+	GConfig->GetInt(*Sec, TEXT("CharOutfit"), CharOutfit, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("CharHair"), CharHair, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("CharHat"), CharHat, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("CharGlasses"), bCharGlasses, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("FriseurBonus"), HaircutBonusDays, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Zigaretten"), Cigarettes, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("Zeitung"), bHasNewspaper, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Kuehlschrank"), FridgeMeals, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("Kettensaege"), bHasChainsaw, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("Raritaeten"), PawnItems, GGameUserSettingsIni);
+	PawnRatePct = FMath::RandRange(74, 136);
 	for (int32 p = 0; p < PlotCount; ++p)
 	{
 		PlotState[p] = 0;
@@ -1327,6 +1358,12 @@ void ASTBGameMode::NewGame()
 	HomeSlot = -1;
 	bRentedHouse = false;
 	InsideOwnHouseSlot = -2;
+	CharOutfit = 0; CharHair = 0; CharHat = 0; bCharGlasses = false; HaircutBonusDays = 0;
+	NeedHunger = 92.f; NeedEnergy = 95.f; NeedBladder = 12.f;
+	Cigarettes = 0; bHasNewspaper = false; FridgeMeals = 2; bHasChainsaw = false; PawnItems = 0;
+	PawnRatePct = FMath::RandRange(78, 128);
+	LastHeadline.Reset();
+	ClearFireCall();
 	for (int32 p = 0; p < PlotCount; ++p)
 	{
 		PlotState[p] = 0;
@@ -1405,8 +1442,9 @@ void ASTBGameMode::BuildStreetLife()
 		const float FrontX = Place.Depth * 0.5f;
 
 		// Werkstatt (i == 9) nutzt dasselbe 3D-Gebäude-Motiv wie das Busdepot!
+		// Bei Tankstelle Jessi (i == 8) keine Block-Kollision unterm Tankdach, damit Bus & Autos echt zum Tanken drunterfahren können!
 		const TCHAR* MeshKey = (i == 9) ? TEXT("Busdepot") : Place.Sign;
-		const bool bHasMesh = SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true);
+		const bool bHasMesh = SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, i != 8);
 		if (!bHasMesh)
 		{
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
@@ -1513,7 +1551,7 @@ void ASTBGameMode::BuildStreetLife()
 		}
 		else if (i == 2)
 		{
-			// Raiffeisen-Bank (Alpenhaus rechts oben am Foto): langer Blumen-Holzbalkon + 4 Säulen
+			// Radauer Dorfbank (Alpenhaus rechts oben am Foto): langer Blumen-Holzbalkon + 4 Säulen
 			Put(FVector(FrontX + 58.f, 0.f, 395.f), FVector(115.f, 920.f, 16.f), TimberWood);
 			Put(FVector(FrontX + 112.f, 0.f, 436.f), FVector(12.f, 920.f, 72.f), TimberWood);
 			Put(FVector(FrontX + 118.f, 0.f, 474.f), FVector(24.f, 820.f, 22.f), FLinearColor(0.84f, 0.12f, 0.14f));
@@ -1572,13 +1610,35 @@ void ASTBGameMode::BuildStreetLife()
 		}
 		}
 
-		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt 100+ cm frei!)
+		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt frei; bei Tankstelle Jessi NUR ums Kassenhäuschen rechts, Tankdach-Spur 100 % frei zum Durchfahren!)
 		const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Place.FaceYaw))) > 0.5f;
 		const float HalfX = (bSwap ? Place.Width : Place.Depth) * 0.5f + 30.f;
 		const float HalfY = (bSwap ? Place.Depth : Place.Width) * 0.5f + 30.f;
-		Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+		if (i == 8)
+		{
+			// Nur Kassenhäuschen (Ost-Hälfte) blockieren; Zapfsäulen-Durchfahrt & großer Asphalt-Tankhof komplett frei!
+			Solids.Add(FSTBRect{ Place.CX + 20.f, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+			STBShapes::Box(World, FVector(Place.CX, Place.CY - 320.f, -2.5f), FVector(1680.f, 1520.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
+		}
+		else
+		{
+			Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+			if (i == 9) // Sauberer Asphalt-Vorplatz vor der Werkstatt
+			{
+				STBShapes::Box(World, FVector(Place.CX, Place.CY - 460.f, -2.5f), FVector(1420.f, 1200.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
+			}
+			else if (i == 10)
+			{
+				// Autohaus Mario hat bereits den großen 23 m Verkaufsplatz aus STBGameMode.cpp!
+			}
+			else if (i == 4 || i == 7)
+			{
+				// Salon Nicole (4) & Baumarkt Walter (7): eigener gepflasterter Vorplatz bis zur Straße (nie nackt in der Wiese!)
+				STBShapes::BoxRot(World, Base + Rot.RotateVector(FVector(210.f, 0.f, -2.2f)), FVector(Place.Depth + 520.f, Place.Width + 240.f, 4.f), Rot, FLinearColor(0.54f, 0.51f, 0.45f), false);
+			}
+		}
 
-		// Schönes österreichisches 3D-Ladenschild mit eigenem Namen direkt neben dem Eingang (verdeckt weder Balkon noch Fenster!)
+		// Schönes österreichisches 3D-Ladenschild mit eigenem Namen direkt neben dem Eingang (verdeckt weder Balkon noch Fenster noch Einfahrten!)
 		static const TCHAR* const ShopTitles[11] = {
 			TEXT("BÄCKEREI LENI"),
 			TEXT("WIRTSHAUS"),
@@ -1592,8 +1652,8 @@ void ASTBGameMode::BuildStreetLife()
 			TEXT("WERKSTATT"),
 			TEXT("AUTOHAUS MARIO")
 		};
-		const float PlaqueSideY = (i == 9) ? -340.f : 260.f;
-		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 68.f, PlaqueSideY, 0.f));
+		const float PlaqueSideY = (i == 8) ? -540.f : (i == 9) ? -420.f : (i == 10) ? -520.f : 345.f;
+		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 52.f, PlaqueSideY, 0.f));
 		AActor* PlaqueSign = SpawnShopPlaque(World, PlaqueAt, Place.FaceYaw, ShopTitles[i], Place.Color);
 		if (i == 1)
 		{
@@ -1607,8 +1667,7 @@ void ASTBGameMode::BuildStreetLife()
 		}
 	}
 
-	// Schöne österreichische 3D-Schilder für die übrigen Dorf-Einrichtungen & das Elternhaus
-	SpawnShopPlaque(World, FVector(13520.f,  1020.f, 0.f), -90.f, TEXT("FF BAD RADAU"),         FLinearColor(0.72f, 0.08f, 0.06f));
+	// Schöne österreichische 3D-Schilder für die übrigen Dorf-Einrichtungen & das Elternhaus (Feuerwehrhaus hat bereits "FEUERWEHR" direkt an der Fassade!)
 	SpawnShopPlaque(World, FVector( 6120.f, -1040.f, 0.f),  90.f, TEXT("PFANDLEIHE ZIEGLER"),   FLinearColor(0.42f, 0.24f, 0.08f));
 	SpawnShopPlaque(World, FVector( 9180.f, -1040.f, 0.f),  90.f, TEXT("GEMEINDEAMT"),          FLinearColor(0.10f, 0.24f, 0.48f));
 	SpawnShopPlaque(World, FVector(12120.f, -1040.f, 0.f),  90.f, TEXT("ORDINATION DR. AMARA"), FLinearColor(0.08f, 0.42f, 0.36f));
@@ -1663,8 +1722,9 @@ void ASTBGameMode::BuildStreetLife()
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
-	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus (ohne störende Riesenschrift vor dem Balkon!)
+	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit eigenem gepflasterten Hof & Zugangsweg bis zum Gehsteig!
 	const FVector HomeBase(1100.f, 1450.f, 0.f);
+	STBShapes::Box(World, FVector(1100.f, 1210.f, -2.2f), FVector(1140.f, 1260.f, 4.f), FLinearColor(0.54f, 0.51f, 0.45f), false);
 	const bool bHasHomeMesh = SpawnTownMesh(TEXT("Elternhaus"), HomeBase, -90.f, 740.f, 760.f, 700.f, 0, true);
 	if (!bHasHomeMesh)
 	{
@@ -1959,10 +2019,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const bool bToWork = PlannedRoute >= 0;
 	const FVector InnDoor(Places[1].DoorX, Places[1].DoorY, 90.f);
 	const FVector GarageDoor(Places[9].DoorX, Places[9].DoorY, 90.f);
-	const FVector Goal = Branch == 1 ? InnDoor : Branch == 2 ? GarageDoor : bToWork ? BusSpot : HomeDoor;
+	const FVector Goal = ActiveFireCall >= 0 ? FireCallPos : Branch == 1 ? InnDoor : Branch == 2 ? GarageDoor : bToWork ? BusSpot : HomeDoor;
 	bHasGoal = true;
 	ActiveGoal = Goal;
-	ActiveGoalName = Branch == 1 ? GetCompanyName(1) : Branch == 2 ? GetCompanyName(2) : bToWork ? GetCompanyName(0) : FString(TEXT("Daheim"));
+	ActiveGoalName = ActiveFireCall >= 0 ? FString(TEXT("FEUERWEHR-EINSATZ!")) : Branch == 1 ? GetCompanyName(1) : Branch == 2 ? GetCompanyName(2) : bToWork ? GetCompanyName(0) : FString(TEXT("Daheim"));
 	if (Marker)
 	{
 		Marker->SetActorLocation(FVector(Goal.X, Goal.Y, 3.f));
@@ -1974,6 +2034,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	int32 ExtraBuilding = INDEX_NONE;
 	int32 NearPlot = INDEX_NONE;
 	const bool bAtPrivateCar = ActiveCarKind > 0 && ParkedCarActor.IsValid() && FVector::Dist2D(Here, ParkedCarLoc) < 340.f;
+	const bool bAtFireCall = ActiveFireCall >= 0 && FVector::Dist2D(Here, FireCallPos) < 420.f;
 	const bool bAtRentHouse = FVector::Dist2D(Here, RentHouseDoor) < 260.f;
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 620.f;
 	if (bAtBus != Bus->IsDoorOpen())
@@ -2016,7 +2077,17 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	{
 		Person = INDEX_NONE;
 	}
-	if (bAtPrivateCar)
+	if (bAtFireCall)
+	{
+		static const TCHAR* FirePrompts[4] = {
+			TEXT("E: FEUERWEHR-EINSATZ — Kommandant Ferdl beim Baum-Wegräumen helfen!"),
+			TEXT("E: FEUERWEHR-EINSATZ — Brand gemeinsam mit Ferdl löschen!"),
+			TEXT("E: FEUERWEHR-EINSATZ — Entlaufene Goaß sicher einfangen!"),
+			TEXT("E: FEUERWEHR-EINSATZ — Pumpe aufstellen & Straße abpumpen!")
+		};
+		Prompt = FirePrompts[FMath::Clamp(ActiveFireCall, 0, 3)];
+	}
+	else if (bAtPrivateCar)
 	{
 		int32 CarCount = 0;
 		for (int32 k = 0; k < 4; ++k) { if ((OwnedCars & (1 << k)) != 0) { ++CarCount; } }
@@ -2087,7 +2158,11 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	{
 		return;
 	}
-	if (bAtPrivateCar)
+	if (bAtFireCall)
+	{
+		CompleteFireCall();
+	}
+	else if (bAtPrivateCar)
 	{
 		EnterPrivateCar(PC, Walker, Bus);
 	}
@@ -2148,6 +2223,11 @@ void ASTBGameMode::BuildRoom()
 	const FLinearColor Black(0.01f, 0.01f, 0.01f);
 
 	Box(-300, 0, 0, FVector(1200, 640, 6), Wood);
+	Box(-300, 0, 302, FVector(1220, 660, 10), FLinearColor(0.86f, 0.82f, 0.74f)); // Gemütliche Zimmerdecke (kein offener Himmel mehr!)
+	for (const float BeamX : { -740.f, -460.f, -140.f, 140.f })
+	{
+		Box(BeamX, 0, 292, FVector(18, 636, 16), Wood); // Rustikale Holz-Deckenbalken
+	}
 	Box(300, 0, 150, FVector(10, 640, 300), Wall);
 	Box(-300, -320, 150, FVector(1200, 10, 300), Wall);
 	Box(-300, 320, 150, FVector(1200, 10, 300), Wall);
@@ -2394,6 +2474,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 	}
 	HomeWalker = Walker;
 	PC->Possess(Walker);
+	SyncPlayerAppearance();
 	auto Rect = [](float X0, float Y0, float X1, float Y1)
 	{
 		const float Ox = static_cast<float>(RoomAt.X);
@@ -2714,6 +2795,15 @@ void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 
 	++Day;
 	bFit = false;
+	if (HaircutBonusDays > 0) { --HaircutBonusDays; }
+	NeedEnergy = 100.f;
+	NeedHunger = FMath::Max(NeedHunger, 75.f);
+	NeedBladder = 15.f;
+	bProbealarmDoneToday = false;
+	bMassDoneToday = false;
+	LastBellSlot = -1;
+	PawnRatePct = FMath::RandRange(72, 138);
+	ClearFireCall();
 	RollDayEvent();
 	ParkCarAtHome();
 	SaveGame();
@@ -3011,7 +3101,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	}
 	else if (Target == 3)
 	{
-		Tell(Story(StoryId, Day), FColor::Cyan);
+		SleepToNextDay(PC, Bus);
 	}
 	else if (Visit >= 0)
 	{
@@ -3193,6 +3283,7 @@ void ASTBGameMode::ExitPrivateCar(APlayerController* PC, ASTBBus* Bus)
 		SetTownWalls(Walker);
 		Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
 		PC->Possess(Walker);
+		SyncPlayerAppearance();
 	}
 	RefreshParkedPrivateCar();
 	if (Audio)
@@ -3605,9 +3696,10 @@ void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Titl
 		Box(525, 305, 84, FVector(45, 72, 16), White);
 		Box(655, 250, 115, FVector(72, 240, 225), LightWood);                        // Großer Kleiderschrank
 
-		// BADEZIMMER (hinten Mitte-Links: Fliesenboden, verglaste Dusche & Waschbecken + Spiegel!)
+		// BADEZIMMER (hinten Mitte-Links: Fliesenboden, verglaste Dusche, WC & Waschbecken + Spiegel!)
 		Box(410, -355, 4, FVector(520, 230, 4), TileFloor);
 		Box(595, -390, 110, FVector(135, 135, 220), Glass);                          // Glas-Dusche
+		Box(460, -430, 34, FVector(58, 66, 62), White);                              // Eigenes WC!
 		Box(380, -435, 82, FVector(95, 58, 24), White);                              // Waschbecken
 		Box(380, -465, 155, FVector(88, 6, 95), Glass);                              // Bad-Spiegel
 
@@ -3683,8 +3775,8 @@ void ASTBGameMode::UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, AST
 	const FVector Here = Walker->GetActorLocation() - OwnHouseAt;
 	const bool bHasPCAndBed = (InsideOwnHouseSlot == 100) || (InsideOwnHouseSlot >= 0 && InsideOwnHouseSlot < PlotCount && (PlotState[InsideOwnHouseSlot] <= 4 || PlotState[InsideOwnHouseSlot] >= 13));
 
-	FString Prompt = TEXT("Dein eigenes Haus  |  WASD umschauen  |  H: Zurück nach draußen");
-	int32 Action = 0; // 1 = Tür, 2 = PC, 3 = Kaffeemaschine, 4 = Bett
+	FString Prompt = TEXT("Dein eigenes Haus  |  WASD (Shift Sprint, V Third-Person)  |  H: Nach draußen");
+	int32 Action = 0; // 1 = Tür, 2 = PC, 3 = Küche/Kühlschrank, 4 = Bett, 5 = Bad-WC
 	if (FVector::Dist2D(Here, FVector(-640.f, 0.f, 0.f)) < 210.f)
 	{
 		Prompt = TEXT("E: Haustür öffnen (hinaus nach Bad Radau)");
@@ -3695,21 +3787,46 @@ void ASTBGameMode::UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, AST
 		Prompt = TEXT("E: An deinen eigenen Firmen-PC (Routen, Notizbuch, Dorf-Register & Imperium)");
 		Action = 2;
 	}
-	else if (FVector::Dist2D(Here, FVector(-200.f, 380.f, 0.f)) < 220.f)
+	else if (FVector::Dist2D(Here, FVector(-260.f, 380.f, 0.f)) < 260.f)
 	{
-		Prompt = TEXT("E: Frischen Kaffee kochen (heute schneller zu Fuß!)");
+		Prompt = FString::Printf(TEXT("Küche:  E: Aus Kühlschrank essen (Vorrat: %d)  |  G: Frischen Kaffee kochen"), FridgeMeals);
 		Action = 3;
 	}
 	else if (bHasPCAndBed && FVector::Dist2D(Here, FVector(440.f, 250.f, 0.f)) < 230.f)
 	{
-		Prompt = TEXT("E: Ins eigene Doppelbett (ausruhen & nachdenken)");
+		Prompt = TEXT("E: Im eigenen Bett schlafen (neuer Tag, Energie 100 %!)  |  G: Nachdenken");
 		Action = 4;
+	}
+	else if (bHasPCAndBed && FVector::Dist2D(Here, FVector(460.f, -380.f, 0.f)) < 220.f)
+	{
+		Prompt = TEXT("Eigenes Bad-WC:  E: Pinkeln  |  G: Kacken (+ Radauer Dorfbote lesen!)");
+		Action = 5;
 	}
 	SetPrompt(Prompt);
 
 	if (PC->WasInputKeyJustPressed(EKeys::H) || (Action == 1 && PC->WasInputKeyJustPressed(EKeys::E)))
 	{
 		LeaveOwnHouse(PC, Walker);
+		return;
+	}
+	if (Action == 3 && PC->WasInputKeyJustPressed(EKeys::G))
+	{
+		bFit = true;
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + 30.f);
+		NeedBladder = FMath::Min(100.f, NeedBladder + 12.f);
+		Walker->WalkSpeed = 520.f;
+		Walker->bFastRecovery = true;
+		Tell(TEXT("Frischer Kaffee aus deiner eigenen Küche! +30 Energie & schneller zu Fuß."), FColor::Green);
+		return;
+	}
+	if (Action == 4 && PC->WasInputKeyJustPressed(EKeys::G))
+	{
+		Tell(Story(StoryId, Day), FColor::Cyan);
+		return;
+	}
+	if (Action == 5 && PC->WasInputKeyJustPressed(EKeys::G))
+	{
+		UseToilet(true, Walker);
 		return;
 	}
 	if (!PC->WasInputKeyJustPressed(EKeys::E))
@@ -3728,13 +3845,26 @@ void ASTBGameMode::UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, AST
 	}
 	else if (Action == 3)
 	{
-		bFit = true;
-		Walker->WalkSpeed = 520.f;
-		Tell(TEXT("Frischer Kaffee aus deiner eigenen Küche! Du bist heute topfit & schneller zu Fuß."), FColor::Green);
+		if (FridgeMeals > 0)
+		{
+			--FridgeMeals;
+			NeedHunger = 100.f;
+			NeedEnergy = FMath::Min(100.f, NeedEnergy + 15.f);
+			SaveGame();
+			Tell(FString::Printf(TEXT("Lecker aus dem eigenen Kühlschrank gegessen! Hunger 100 %% voll (noch %d Mahlzeiten übrig)."), FridgeMeals), FColor::Green);
+		}
+		else
+		{
+			Tell(TEXT("Dein Kühlschrank ist leer! Hol dir bei Greißlerei Alex einen neuen Wocheneinkauf (35 €)."), FColor::Yellow);
+		}
 	}
 	else if (Action == 4)
 	{
-		Tell(Story(StoryId, Day), FColor::Cyan);
+		SleepToNextDay(PC, Bus);
+	}
+	else if (Action == 5)
+	{
+		UseToilet(false, Walker);
 	}
 }
 
@@ -3980,5 +4110,431 @@ void ASTBGameMode::UpdatePlotMenu(APlayerController* PC, ASTBWalker* Walker)
 	if (Action >= 0)
 	{
 		HandlePlotAction(Action, Walker);
+	}
+}
+
+// ------------------------------------------------------------------ Etappe 1: Charakter-Editor, Bedürfnisse (Hunger/Schlaf/WC), Zigaretten, Kirchenglocken, Probealarm & 4 Feuerwehr-Einsätze!
+
+void ASTBGameMode::SyncPlayerAppearance()
+{
+	if (ASTBWalker* W = HomeWalker.Get())
+	{
+		W->ApplyAppearance(bFahrerin ? 0 : 1, CharOutfit, CharHair, CharHat, bCharGlasses);
+	}
+}
+
+FString ASTBGameMode::GetAppearanceSummary() const
+{
+	static const TCHAR* Outfits[5] = { TEXT("Alltag"), TEXT("Bus-Uniform"), TEXT("Trachten-Janker"), TEXT("Feuerwehr-Jacke"), TEXT("Boss-Anzug") };
+	static const TCHAR* Hairs[5]   = { TEXT("Braun"), TEXT("Blond"), TEXT("Schwarz"), TEXT("Rotbraun"), TEXT("Grau") };
+	static const TCHAR* Hats[5]    = { TEXT("Kein Hut"), TEXT("Bus-Kappe"), TEXT("Bauernhut"), TEXT("Trachtenhut"), TEXT("Feuerwehr-Helm") };
+	return FString::Printf(TEXT("%s | %s | Haare: %s | %s%s"),
+		bFahrerin ? TEXT("Weiblich") : TEXT("Männlich"),
+		Outfits[FMath::Clamp(CharOutfit, 0, 4)],
+		Hairs[FMath::Clamp(CharHair, 0, 4)],
+		Hats[FMath::Clamp(CharHat, 0, 4)],
+		bCharGlasses ? TEXT(" | Sonnenbrille") : TEXT(""));
+}
+
+FString ASTBGameMode::GetDorfboteHeadline() const
+{
+	if (!LastHeadline.IsEmpty())
+	{
+		return LastHeadline;
+	}
+	if ((OwnedCars & 8) != 0)
+	{
+		return TEXT("SENSATION: Buschef fährt jetzt schwarze Limousine — Bürgermeisterin Moser schaut neidisch!");
+	}
+	if (BuiltPlotCount() >= 2)
+	{
+		return TEXT("IMMOBILIEN-BOOM: Neue Alpenhäuser prägen das Ortsbild von Bad Radau!");
+	}
+	if (Day % 6 == 0)
+	{
+		return TEXT("SAMSTAG 12:00 UHR: Vergessen Sie nicht auf den Zivilschutz-Sirenenprobealarm!");
+	}
+	return TEXT("RADAUER DORFBOTE: Bauer Sepps Goaß erneut am Dorfplatz gesichtet — Feuerwehr in Bereitschaft!");
+}
+
+void ASTBGameMode::GetNeedsHudInfo(float& OutHunger, float& OutEnergy, float& OutBladder, float& OutStamina, bool& bOutShowStamina, int32& OutCigs, int32& OutFridge, int32& OutPawn) const
+{
+	OutHunger = NeedHunger;
+	OutEnergy = NeedEnergy;
+	OutBladder = NeedBladder;
+	OutCigs = Cigarettes;
+	OutFridge = FridgeMeals;
+	OutPawn = PawnItems;
+	OutStamina = 100.f;
+	bOutShowStamina = false;
+	if (const ASTBWalker* W = HomeWalker.Get())
+	{
+		OutStamina = W->GetStamina();
+		bOutShowStamina = W->IsSprinting() || OutStamina < 98.f;
+	}
+}
+
+bool ASTBGameMode::GetActiveFireCallHud(FString& OutTitle, FVector2D& OutPos) const
+{
+	if (ActiveFireCall < 0)
+	{
+		return false;
+	}
+	static const TCHAR* Titles[4] = {
+		TEXT("FEUERWEHR: Umgestürzter Baum!"),
+		TEXT("FEUERWEHR: Heuballen-Brand!"),
+		TEXT("FEUERWEHR: Entlaufene Goaß!"),
+		TEXT("FEUERWEHR: Straße überschwemmt!")
+	};
+	OutTitle = Titles[FMath::Clamp(ActiveFireCall, 0, 3)];
+	OutPos = FVector2D(static_cast<float>(FireCallPos.X), static_cast<float>(FireCallPos.Y));
+	return true;
+}
+
+bool ASTBGameMode::GetPendingFireCallHud(FString& OutTitle, int32& OutSecondsLeft) const
+{
+	if (PendingFireCall < 0)
+	{
+		return false;
+	}
+	static const TCHAR* Names[4] = {
+		TEXT("Umgestürzter Baum auf der Hauptstraße"),
+		TEXT("Heuballen-Brand an der Kirchstraße"),
+		TEXT("Entlaufene Goaß am Dorfplatz"),
+		TEXT("Überschwemmte Seestraße auspumpen")
+	};
+	OutTitle = Names[FMath::Clamp(PendingFireCall, 0, 3)];
+	OutSecondsLeft = FMath::Max(1, FMath::CeilToInt(PendingFireTimer));
+	return true;
+}
+
+void ASTBGameMode::UseToilet(bool bPoop, ASTBWalker* Walker)
+{
+	NeedBladder = 0.f;
+	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("klo"), 0.55f); }
+	if (bPoop)
+	{
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + 12.f);
+		if (bHasNewspaper)
+		{
+			NeedEnergy = FMath::Min(100.f, NeedEnergy + 10.f);
+			Tell(FString::Printf(TEXT("Erleichtert am Häusl mit dem Radauer Dorfboten: \"%s\" (+22 Energie!)"), *GetDorfboteHeadline()), FColor::Green);
+		}
+		else
+		{
+			Tell(TEXT("Großes Geschäft erledigt — herrlich erleichtert! (Tipp: Kauf dir bei Trafik Gerti die Zeitung fürs WC!)"), FColor::Green);
+		}
+	}
+	else
+	{
+		Tell(TEXT("Kurz gepinkelt — Blase wieder komplett leer!"), FColor::Green);
+	}
+}
+
+void ASTBGameMode::TryWildPee(ASTBWalker* Walker)
+{
+	if (!Walker || !bOutside || bDrivingPrivateCar)
+	{
+		Tell(TEXT("Wildpinkeln geht nur draußen im Freien (im Haus/Laden such dir lieber ein WC!)."), FColor::Yellow);
+		return;
+	}
+	if (NeedBladder < 30.f && bNeedsEnabled)
+	{
+		Tell(TEXT("Du musst gerade gar nicht aufs WC!"), FColor::Yellow);
+		return;
+	}
+	NeedBladder = 0.f;
+	const FVector Pos = Walker->GetActorLocation();
+	bool bCaught = FVector::Dist2D(Pos, FVector(10850.f, 1520.f, 0.f)) < 2600.f; // Nähe Polizeiwache / Hubert!
+	for (const FSTBTrafficCar& Car : TrafficCars)
+	{
+		if (Car.Figure == Hubert && FVector::Dist2D(Pos, Car.Pos) < 2400.f)
+		{
+			bCaught = true;
+			break;
+		}
+	}
+	if (bCaught)
+	{
+		Account = FMath::Max(0, Account - 35);
+		Ruf = FMath::Max(0, Ruf - 3);
+		++Offences;
+		LastHeadline = TEXT("SKANDAL AM DORFPLATZ: Wildpinkler von Inspektor Hubert & Hannes auf frischer Tat ertappt!");
+		if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("martinshorn"), 0.45f); }
+		SaveGame();
+		Tell(TEXT("ERWISCHT! Inspektor Hubert & Hannes haben dich beim Wildpinkeln gesehen! (-35 € Strafe, Ruf -3)"), FColor::Red);
+	}
+	else
+	{
+		Tell(TEXT("Schnell hinterm Busch erleichtert — zum Glück hat dich niemand gesehen!"), FColor::Green);
+	}
+}
+
+void ASTBGameMode::SmokeCigarette(ASTBWalker* Walker)
+{
+	if (Cigarettes <= 0)
+	{
+		Tell(TEXT("Keine Zigaretten mehr! Hol dir ein Packerl bei Trafik Gerti (8 €)."), FColor::Yellow);
+		return;
+	}
+	--Cigarettes;
+	PlayerSmokeLeft = 8.f;
+	NeedEnergy = FMath::Min(100.f, NeedEnergy + 8.f);
+	if (Phase == 1 && Riders.Num() > 0)
+	{
+		Ruf = FMath::Max(0, Ruf - 2);
+		Tell(FString::Printf(TEXT("Im vollen Bus geraucht! Die Fahrgäste husten & meckern! (Ruf -2, noch %d Zigaretten)"), Cigarettes), FColor::Orange);
+	}
+	else
+	{
+		Tell(FString::Printf(TEXT("Gemütliche Zigarettenpause! (noch %d Zigaretten im Packerl)"), Cigarettes), FColor::Cyan);
+	}
+	SaveGame();
+}
+
+void ASTBGameMode::SleepToNextDay(APlayerController* PC, ASTBBus* Bus)
+{
+	if (!PC || !Bus) { return; }
+	NeedEnergy = 100.f;
+	NeedBladder = 15.f;
+	LastProfit = 0;
+	Report = FString::Printf(TEXT("GUT GESCHLAFEN, Tag %d (%s)\n\nDu hast dich in deinem Bett richtig ausgeschlafen (Energie 100 %%)."), Day, *GetActiveHomeName());
+	FinishDay(PC, Bus);
+}
+
+void ASTBGameMode::UpdateNeedsAndLife(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker)
+{
+	if (!PC || MenuPage >= 0 || Phase == 3 || Phase == 6 || Phase == 7 || Phase == 2)
+	{
+		return;
+	}
+	// Z = Zigarette rauchen (jederzeit!), U = Wildpinkeln draußen!
+	if (PC->WasInputKeyJustPressed(EKeys::Z))
+	{
+		SmokeCigarette(Walker);
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::U) && Phase == 0 && bOutside && !bDrivingPrivateCar && ActivePlotMenu < 0 && Store < 0)
+	{
+		TryWildPee(Walker);
+	}
+
+	// Zigaretten-Rauchwölkchen in 3D
+	if (PlayerSmokeLeft > 0.f)
+	{
+		PlayerSmokeLeft -= DeltaSeconds;
+		SmokePuffCooldown -= DeltaSeconds;
+		if (SmokePuffCooldown <= 0.f && GetWorld())
+		{
+			SmokePuffCooldown = 0.7f;
+			if (const APawn* P = PC->GetPawn())
+			{
+				const FVector PuffAt = P->GetActorLocation() + P->GetActorForwardVector() * 55.f + FVector(0.f, 0.f, 65.f);
+				if (AActor* Puff = STBShapes::Sphere(GetWorld(), PuffAt, FVector(16.f, 16.f, 16.f), FLinearColor(0.75f, 0.77f, 0.80f), false))
+				{
+					Puff->SetLifeSpan(1.4f);
+				}
+			}
+		}
+	}
+
+	if (!bNeedsEnabled)
+	{
+		return;
+	}
+
+	// Angenehm langsamer, realistischer Ablauf (nie nervig!)
+	NeedHunger  = FMath::Max(0.f, NeedHunger  - 0.24f * DeltaSeconds);
+	NeedEnergy  = FMath::Max(0.f, NeedEnergy  - 0.18f * DeltaSeconds);
+	NeedBladder = FMath::Min(100.f, NeedBladder + 0.28f * DeltaSeconds);
+
+	if (Walker)
+	{
+		Walker->bFastRecovery = bFit || NeedEnergy > 75.f;
+		if (NeedHunger < 15.f || NeedEnergy < 15.f)
+		{
+			Walker->WalkSpeed = FMath::Min(Walker->WalkSpeed, 340.f);
+		}
+	}
+}
+
+void ASTBGameMode::OfferFireCall(int32 Kind)
+{
+	if (ActiveFireCall >= 0) { return; }
+	PendingFireCall = FMath::Clamp(Kind, 0, 3);
+	PendingFireTimer = 25.f;
+	if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("martinshorn"), 0.45f); }
+}
+
+void ASTBGameMode::ClearFireCall()
+{
+	for (const TWeakObjectPtr<AActor>& A : FireCallVisuals)
+	{
+		if (A.IsValid()) { A->Destroy(); }
+	}
+	FireCallVisuals.Reset();
+	ActiveFireCall = -1;
+	PendingFireCall = -1;
+	PendingFireTimer = 0.f;
+}
+
+void ASTBGameMode::TriggerFireCall(int32 Kind)
+{
+	ClearFireCall();
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+
+	ActiveFireCall = FMath::Clamp(Kind, 0, 3);
+	const FVector Spots[4] = {
+		FVector( 6400.f,   420.f, 0.f), // 0 Umgestürzter Baum auf Hauptstraße West
+		FVector(16420.f,  5200.f, 0.f), // 1 Heuballen-Brand an Kirchstraße
+		FVector( 8600.f,  2600.f, 0.f), // 2 Entlaufene Goaß am Dorfplatz!
+		FVector(19200.f, 15580.f, 0.f), // 3 Überschwemmte Seestraße bei der Brücke!
+	};
+	FireCallPos = Spots[ActiveFireCall];
+	FireSirenTimer = 2.f;
+
+	auto Track = [&](AActor* A) { if (A) { FireCallVisuals.Add(A); } };
+
+	// Kommandant Ferdl + echtes 3D-Feuerwehrauto mit Blaulicht direkt am Einsatzort!
+	TArray<TWeakObjectPtr<AActor>> FParts;
+	TArray<FVector> FOffs;
+	TArray<float> FYaws;
+	if (SpawnVehicleMesh(TEXT("Feuerwehr"), FParts, FOffs, FYaws, 520.f, 190.f, 235.f, 0) && FParts.Num() > 0 && FParts[0].IsValid())
+	{
+		const FVector TruckAt = FireCallPos + FVector(-460.f, 120.f, 0.f);
+		FParts[0]->SetActorLocationAndRotation(TruckAt + FOffs[0], FRotator(0.f, FYaws[0], 0.f));
+		Track(FParts[0].Get());
+		// Leuchtendes Blaulicht auf dem Dach!
+		Track(STBShapes::Sphere(World, TruckAt + FVector(120.f, 0.f, 245.f), FVector(38, 38, 38), FLinearColor(0.08f, 0.45f, 1.f), false));
+	}
+	Track(SpawnExtraCharacter(TEXT("Ferdl"), FireCallPos + FVector(-220.f, 180.f, 0.f), -25.f, 178.f, TEXT("Wave")));
+
+	// 3D-Gefahrenstelle je nach Einsatzart!
+	if (ActiveFireCall == 0) // Umgestürzter Baum quer über die Straße
+	{
+		Track(STBShapes::Cylinder(World, FireCallPos + FVector(0.f, 0.f, 38.f), FVector(78, 78, 620), FLinearColor(0.28f, 0.14f, 0.05f), false, FRotator(0.f, 15.f, 90.f)));
+		Track(STBShapes::Sphere(World, FireCallPos + FVector(80.f, 220.f, 95.f), FVector(240, 240, 175), FLinearColor(0.08f, 0.34f, 0.08f), false));
+	}
+	else if (ActiveFireCall == 1) // Brennender Heuballen mit Flammen & Rauch
+	{
+		Track(STBShapes::Cylinder(World, FireCallPos + FVector(0.f, 0.f, 65.f), FVector(145, 145, 150), FLinearColor(0.76f, 0.58f, 0.18f), false, FRotator(90.f, 0.f, 0.f)));
+		Track(STBShapes::Sphere(World, FireCallPos + FVector(0.f, 0.f, 155.f), FVector(110, 110, 155), FLinearColor(0.98f, 0.36f, 0.04f), false));
+		Track(STBShapes::Sphere(World, FireCallPos + FVector(20.f, 0.f, 275.f), FVector(145, 145, 125), FLinearColor(0.18f, 0.18f, 0.20f), false));
+	}
+	else if (ActiveFireCall == 2) // Entlaufene Goaß!
+	{
+		Track(SpawnPropActor(TEXT("Goass"), FireCallPos, 40.f, 96.f, 0));
+		Track(STBShapes::Box(World, FireCallPos + FVector(0.f, 0.f, 120.f), FVector(18, 18, 18), FLinearColor(1.f, 0.85f, 0.05f), false));
+	}
+	else // Überschwemmte Straße + orangene Feuerwehr-Pumpe!
+	{
+		Track(STBShapes::Cylinder(World, FireCallPos + FVector(0.f, 0.f, 4.f), FVector(580, 420, 8), FLinearColor(0.10f, 0.48f, 0.82f), false));
+		Track(STBShapes::Box(World, FireCallPos + FVector(-140.f, -150.f, 45.f), FVector(85, 65, 85), FLinearColor(0.92f, 0.34f, 0.04f), false));
+	}
+
+	if (Audio)
+	{
+		Audio->Play(ASTBAudio::Horn, TEXT("martinshorn"), 0.65f);
+	}
+	static const TCHAR* Alerts[4] = {
+		TEXT("FEUERWEHR-EINSATZ! Umgestürzter Baum auf der Hauptstraße — hilf Kommandant Ferdl (Roter Blinkpunkt)!"),
+		TEXT("FEUERWEHR-EINSATZ! Heuballen-Brand an der Kirchstraße — hilf Kommandant Ferdl beim Löschen!"),
+		TEXT("FEUERWEHR-EINSATZ! Bauer Sepps Goaß ist am Dorfplatz ausgebüxt — hilf beim Einfangen!"),
+		TEXT("FEUERWEHR-EINSATZ! Seestraße überschwemmt — hilf Ferdl beim Abpumpen!")
+	};
+	Tell(Alerts[ActiveFireCall], FColor::Red);
+}
+
+void ASTBGameMode::CompleteFireCall()
+{
+	if (ActiveFireCall < 0) { return; }
+	const int32 Kind = ActiveFireCall;
+	int32 Pay = (Kind == 0 && bHasChainsaw) ? 95 : 55 + Kind * 6;
+	const int32 RufAdd = (Kind == 0 && bHasChainsaw) ? 5 : 4;
+	Account += Pay;
+	AddRuf(RufAdd);
+	AddXP(65);
+	Hearts[Ferdl] = FMath::Min(5, Hearts[Ferdl] + 1);
+	LastHeadline = Kind == 0 ? TEXT("HELD VON BAD RADAU: Buschef räumt mit Kommandant Ferdl Sturm-Baum von der Straße!")
+		: Kind == 1 ? TEXT("FEUER GELÖSCHT: Mutige Hilfe bei Brand an der Kirchstraße!")
+		: Kind == 2 ? TEXT("GOASS GERETTET: Entlaufene Ziege sicher vom Dorfplatz eingefangen!")
+		: TEXT("PUMP-EINSATZ GEGLÜCKT: Seestraße wieder frei dank tatkräftiger Dorf-Hilfe!");
+	if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.65f); }
+	ClearFireCall();
+	FireAutoCooldown = 140.f;
+	SaveGame();
+	Tell(FString::Printf(TEXT("EINSATZ ERFOLGREICH! Kommandant Ferdl dankt dir: +%d € Einsatz-Dank, Ruf +%d & Ferdl +1 Herz!"), Pay, RufAdd), FColor::Green);
+}
+
+void ASTBGameMode::UpdateClockEventsAndFire(float DeltaSeconds, APlayerController* PC)
+{
+	if (MenuPage >= 0 || Phase == 3 || Phase == 6 || Phase == 7 || Phase == 2)
+	{
+		return;
+	}
+
+	// Schnell-Testtaste F5: Löst sofort den Samstag-12-Uhr-Probealarm & eine freiwillige Feuerwehr-Anfrage (J/N) aus!
+	if (PC && PC->WasInputKeyJustPressed(EKeys::F5))
+	{
+		if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("sirene"), 0.65f); }
+		Tell(TEXT("SAMSTAG 12:00 UHR — ZIVILSCHUTZ-SIRENENPROBEALARM IN BAD RADAU!"), FColor::Orange);
+		if (ActiveFireCall < 0 && PendingFireCall < 0)
+		{
+			OfferFireCall(FMath::RandRange(0, 3));
+		}
+		return;
+	}
+
+	// Offene Feuerwehr-Anfrage: Spieler entscheidet völlig frei mit [J] Annehmen oder [N] Ablehnen!
+	if (PendingFireCall >= 0)
+	{
+		PendingFireTimer -= DeltaSeconds;
+		if (PC && PC->WasInputKeyJustPressed(EKeys::J))
+		{
+			const int32 Accepted = PendingFireCall;
+			PendingFireCall = -1;
+			PendingFireTimer = 0.f;
+			TriggerFireCall(Accepted);
+			return;
+		}
+		if ((PC && PC->WasInputKeyJustPressed(EKeys::N)) || PendingFireTimer <= 0.f)
+		{
+			PendingFireCall = -1;
+			PendingFireTimer = 0.f;
+			FireAutoCooldown = 180.f;
+			Tell(TEXT("Kommandant Ferdl: \"Kein Problem, die Feuerwehr erledigt das allein – gute Fahrt!\""), FColor::Silver);
+			return;
+		}
+	}
+
+	// Tägliche Kirchenglocken um 08:00, 12:00 & 18:00 Uhr!
+	const int32 BellSlot = (WorldClockHours >= 18.f && WorldClockHours < 18.4f) ? 2
+		: (WorldClockHours >= 12.f && WorldClockHours < 12.4f) ? 1
+		: (WorldClockHours >= 8.f  && WorldClockHours < 8.4f)  ? 0 : -1;
+	if (BellSlot >= 0 && BellSlot != LastBellSlot)
+	{
+		LastBellSlot = BellSlot;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("glocken"), 0.45f); }
+		if (BellSlot == 1 && (Day % 6 == 0) && !bProbealarmDoneToday)
+		{
+			bProbealarmDoneToday = true;
+			if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("sirene"), 0.65f); }
+			Tell(TEXT("SAMSTAG 12:00 UHR — ZIVILSCHUTZ-SIRENENPROBEALARM IN BAD RADAU!"), FColor::Orange);
+		}
+		else if (BellSlot == 0 && IsSundayMassDay() && !bMassDoneToday)
+		{
+			Tell(TEXT("Die Kirchenglocken läuten! Heute findet in der Pfarrkirche die festliche Messe statt (+5 Ruf)!"), FColor::Cyan);
+		}
+	}
+
+	// Automatische freiwillige Feuerwehr-Anfrage (Spieler wählt mit J/N ob er mitmachen will!)
+	if (Phase == 0 && bOutside && ActiveFireCall < 0 && PendingFireCall < 0)
+	{
+		FireAutoCooldown -= DeltaSeconds;
+		if (FireAutoCooldown <= 0.f)
+		{
+			FireAutoCooldown = 200.f;
+			OfferFireCall(FMath::RandRange(0, 3));
+		}
 	}
 }

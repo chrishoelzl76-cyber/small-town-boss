@@ -25,10 +25,13 @@ namespace
 	enum EEffect
 	{
 		Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap,
-		PayDebt, SaveDeposit, SaveWithdraw, TakeLoan,
+		PayDebt, SaveDeposit, SaveWithdraw, TakeLoanSmall, TakeLoanCar, TakeLoanBuild,
 		BuyModernBus, OverhaulBus, CabrioRide,
 		BuyCarAuto, BuyCarVan, BuyCarTractor, BuyCarLimo,
-		DonateRuf, DonateHeart, FitAndRuf, RentHouseToggle, MoveParentsHome
+		DonateRuf, DonateHeart, FitAndRuf, RentHouseToggle, MoveParentsHome,
+		BuyCigs, BuyNewspaper, EatSnack, EatMeal, EatSpicy, BuyFridgePack, BuyChainsaw,
+		StyleOutfit, StyleHair, StyleHat, StyleGlasses, StyleGender,
+		PawnBuy, PawnSell, AttendMass, StartFireDispatch
 	};
 
 	struct FWare
@@ -55,38 +58,47 @@ namespace
 	const FShop Shops[] =
 	{
 		{ TEXT("Bäckerei Leni"), Leni, 5480.f, 5650.f, 0.f, FLinearColor(0.8f, 0.45f, 0.1f), 3, {
-			{ TEXT("Kipferl"), 2, Fit, TEXT("heute schneller zu Fuß") },
-			{ TEXT("Häferlkaffee"), 3, Fit, TEXT("heute schneller zu Fuß") },
+			{ TEXT("Kipferl & Semmel"), 2, EatSnack, TEXT("+35 Hunger & heute schneller zu Fuß") },
+			{ TEXT("Häferlkaffee"), 3, Fit, TEXT("+28 Energie/Wachheit & schneller zu Fuß") },
 			{ TEXT("Torte für Mama"), 18, Mum, TEXT("Mama mag dich mehr") } } },
 		{ TEXT("Wirtshaus"), Hanni, 5480.f, 3250.f, 0.f, FLinearColor::White, 0, {} },
-		{ TEXT("Raiffeisen-Bank Bad Radau"), Pichler, 11620.f, 6200.f, 180.f, FLinearColor(0.02f, 0.1f, 0.4f), 5, {
-			{ TEXT("Sondertilgung: 500 Euro zurückzahlen"), 500, PayDebt, TEXT("Restschuld direkt senken, Ruf +1") },
-			{ TEXT("Große Sondertilgung: 2.500 Euro"), 2500, PayDebt, TEXT("oder komplette Restschuld tilgen, Ruf +3") },
-			{ TEXT("Sparbuch: 1.000 Euro einzahlen"), 1000, SaveDeposit, TEXT("3 % Zinsen jeden Samstag") },
-			{ TEXT("Sparbuch: Guthaben abheben"), 0, SaveWithdraw, TEXT("Sparbuch komplett aufs Konto auszahlen") },
-			{ TEXT("Überbrückungskredit (+1.000 € bar)"), 0, TakeLoan, TEXT("Schuld +1.150 €, ab Ruf 35, 1x pro Woche") } } },
-		{ TEXT("Trafik Gerti"), Gerti, 6200.f, 7320.f, -90.f, FLinearColor(0.05f, 0.3f, 0.08f), 2, {
-			{ TEXT("Rubbellos"), 3, Scratch, TEXT("vielleicht gewinnst du") },
+		{ TEXT("Radauer Dorfbank"), Pichler, 11620.f, 6200.f, 180.f, FLinearColor(0.02f, 0.1f, 0.4f), 6, {
+			{ TEXT("Sondertilgung: 500 € zurückzahlen"), 500, PayDebt, TEXT("Restschuld direkt senken, Ruf +1") },
+			{ TEXT("Große Sondertilgung: 2.500 €"), 2500, PayDebt, TEXT("oder komplette Restschuld tilgen, Ruf +3") },
+			{ TEXT("Sparbuch: +1.000 € einzahlen / abheben"), 1000, SaveDeposit, TEXT("3 % Zinsen jeden Samstag (abheben per Tresor/Klick)") },
+			{ TEXT("Kleinkredit: +2.500 € bar aufs Konto"), 0, TakeLoanSmall, TEXT("Schuld +2.800 € — sofort verfügbar!") },
+			{ TEXT("Autokredit: +5.000 € bar aufs Konto"), 0, TakeLoanCar, TEXT("Schuld +5.600 € — perfekt fürs erste Privatauto!") },
+			{ TEXT("Baukredit: +15.000 € bar aufs Konto"), 0, TakeLoanBuild, TEXT("Schuld +16.800 € — für deinen Baugrund & Hausbau!") } } },
+		{ TEXT("Trafik Gerti"), Gerti, 6200.f, 7320.f, -90.f, FLinearColor(0.05f, 0.3f, 0.08f), 4, {
+			{ TEXT("Zigaretten-Packerl (10 Stück)"), 8, BuyCigs, TEXT("Jederzeit mit Taste Z rauchen (mit Rauch-Effekt!)") },
+			{ TEXT("Radauer Dorfbote (Dorf-Zeitung)"), 3, BuyNewspaper, TEXT("Aktuelle Schlagzeile über dich & fürs WC lesen!") },
+			{ TEXT("Rubbellos"), 3, Scratch, TEXT("vielleicht gewinnst du bis 100 €") },
 			{ TEXT("Große Lose, zehn Stück"), 30, Scratch, TEXT("zehnmal Glück") } } },
-		{ TEXT("Salon Nicole"), Nicole, 3600.f, -880.f, 90.f, FLinearColor(0.6f, 0.05f, 0.3f), 2, {
-			{ TEXT("Haarschnitt"), 22, Look, TEXT("Ruf +3, einmal am Tag") },
-			{ TEXT("Das volle Programm"), 60, Look, TEXT("Ruf +6, einmal am Tag") } } },
+		{ TEXT("Salon Nicole (Charakter-Editor)"), Nicole, 3600.f, -880.f, 90.f, FLinearColor(0.6f, 0.05f, 0.3f), 6, {
+			{ TEXT("Haarschnitt & Styling"), 22, Look, TEXT("Ruf +3 & 2 Tage +20 % Trinkgeld-Bonus!") },
+			{ TEXT("Outfit wechseln (Alltag / Bus / Tracht / Feuerwehr / Boss)"), 0, StyleOutfit, TEXT("Live in Third-Person (V/C) sichtbar!") },
+			{ TEXT("Haarfarbe wechseln"), 0, StyleHair, TEXT("Braun / Blond / Schwarz / Rotbraun / Grau") },
+			{ TEXT("Kopfbedeckung (Keine / Kappe / Bauernhut / Tracht / Helm)"), 0, StyleHat, TEXT("Sofort auf deinem 3D-Charakter!") },
+			{ TEXT("Sonnenbrille auf- / absetzen"), 0, StyleGlasses, TEXT("Cooler Look durch Bad Radau") },
+			{ TEXT("Figur wechseln (Weiblich / Männlich)"), 0, StyleGender, TEXT("3D-Charakter sofort umstellen") } } },
 		{ TEXT("Mehmets Imbiss"), Mehmet, 7350.f, 2380.f, 90.f, FLinearColor(0.7f, 0.1f, 0.02f), 2, {
-			{ TEXT("Leberkässemmel"), 5, Fit, TEXT("heute schneller zu Fuß") },
-			{ TEXT("Kebab mit allem"), 8, Fit, TEXT("heute schneller zu Fuß") } } },
-		{ TEXT("Greißlerei Alex"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 3, {
-			{ TEXT("Jause"), 6, Fit, TEXT("heute schneller zu Fuß") },
+			{ TEXT("Leberkässemmel"), 5, EatMeal, TEXT("+70 Hunger & heute fit") },
+			{ TEXT("Scharfer Kebab mit allem"), 8, EatSpicy, TEXT("+100 % Hunger voll — aber danach bald aufs WC!") } } },
+		{ TEXT("Greißlerei Alex"), Alex, 11920.f, 4100.f, 180.f, FLinearColor(0.02f, 0.25f, 0.2f), 4, {
+			{ TEXT("Wocheneinkauf für deinen Kühlschrank (+6 Mahlzeiten)"), 35, BuyFridgePack, TEXT("Jederzeit daheim in deiner Küche gratis satt essen!") },
+			{ TEXT("Frische Jause für unterwegs"), 6, EatMeal, TEXT("+65 Hunger & fit") },
 			{ TEXT("Blumen für Mama"), 12, Mum, TEXT("Mama mag dich mehr") },
 			{ TEXT("Speck für Papa"), 10, Dad, TEXT("Papa mag dich mehr") } } },
-		{ TEXT("Baumarkt Walter"), Walter, 24200.f, 16860.f, -90.f, FLinearColor(0.7f, 0.3f, 0.0f), 3, {
+		{ TEXT("Baumarkt Walter"), Walter, 24200.f, 16860.f, -90.f, FLinearColor(0.7f, 0.3f, 0.0f), 4, {
+			{ TEXT("Kettensäge & Einsatz-Werkzeug"), 320, BuyChainsaw, TEXT("Doppelter Bonus bei Feuerwehr-Baumeinsätzen!") },
 			{ TEXT("Großer Herd fürs Wirtshaus"), 400, Stove, TEXT("kocht ein Drittel schneller") },
 			{ TEXT("Gepolsterte Sessel"), 300, Chairs, TEXT("Gäste warten länger") },
 			{ TEXT("Neuer Zapfhahn"), 250, Tap, TEXT("Zapfen geht leichter") } } },
 		{ TEXT("Tankstelle Jessi"), Jessi, 19600.f, 900.f, -90.f, FLinearColor(0.02f, 0.18f, 0.5f), 2, {
-			{ TEXT("Energiedrink"), 4, Fit, TEXT("heute schneller zu Fuß") },
-			{ TEXT("Mitternachts-Toast"), 6, Fit, TEXT("heute schneller zu Fuß") } } },
+			{ TEXT("Energiedrink"), 4, Fit, TEXT("+45 Schlaf/Energie & sofort schneller (+15 WC-Drang)") },
+			{ TEXT("Mitternachts-Toast"), 6, EatSnack, TEXT("+45 Hunger & +20 Energie") } } },
 		{ TEXT("Werkstatt"), Toni, 23200.f, 880.f, -90.f, FLinearColor::White, 0, {} },
-		{ TEXT("Autohaus Mario"), Mario, 23200.f, -860.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
+		{ TEXT("Autohaus Mario"), Mario, 23200.f, -1240.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
 			{ TEXT("Dorf-PKW (Privatauto zum Selberfahren)"), 2800, BuyCarAuto, TEXT("Wendig & flott durch Bad Radau, Ruf +3") },
 			{ TEXT("Lieferwagen (Privat-Transporter)"), 4500, BuyCarVan, TEXT("Robust & geräumig, Ruf +4") },
 			{ TEXT("Steyr-Traktor (Kult-Traktor)"), 6500, BuyCarTractor, TEXT("Wie Bauer Sepp – Dorf-Respekt +6 Ruf") },
@@ -94,7 +106,8 @@ namespace
 			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
 			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") } } },
 		// 11..18: Neu betretbare, vollwertig eingerichtete Dorf-Gebäude!
-		{ TEXT("Pfarrkirche Bad Radau"), Benedikt, 8975.f, 8680.f, -90.f, FLinearColor(0.55f, 0.08f, 0.08f), 2, {
+		{ TEXT("Pfarrkirche Bad Radau"), Benedikt, 8975.f, 8680.f, -90.f, FLinearColor(0.55f, 0.08f, 0.08f), 3, {
+			{ TEXT("Sonntagsmesse besuchen (jeden Samstag/Sonntag)"), 0, AttendMass, TEXT("Ruf +5, Energie voll & Dorf-Sympathie!") },
 			{ TEXT("Kerze anzünden"), 5, DonateRuf, TEXT("Ruf +2, bringt inneren Frieden") },
 			{ TEXT("Spende für die Kirchturm-Uhr"), 35, DonateHeart, TEXT("Ruf +4, Pfarrer Benedikt mag dich mehr") } } },
 		{ TEXT("Gemeindeamt & Bauamt"), Moser, 8800.f, -900.f, 90.f, FLinearColor(0.14f, 0.24f, 0.38f), 3, {
@@ -102,15 +115,18 @@ namespace
 			{ TEXT("Wieder im Elternhaus wohnen (kostenlos)"), 0, MoveParentsHome, TEXT("Morgens wieder bei Mama & Papa aufwachen") },
 			{ TEXT("Spende für den Dorfplatz-Schmuck"), 100, DonateHeart, TEXT("Ruf +5, Bürgermeisterin Moser mag dich mehr") } } },
 		{ TEXT("Ordination Dr. Amara"), Amara, 11800.f, -900.f, 90.f, FLinearColor(0.08f, 0.45f, 0.42f), 2, {
-			{ TEXT("Vitamin-Aufbaukur"), 25, FitAndRuf, TEXT("Heute topfit & schneller zu Fuß, Ruf +1") },
+			{ TEXT("Vitamin-Aufbaukur"), 25, FitAndRuf, TEXT("Energie 100 %, heute topfit, Ruf +1") },
 			{ TEXT("Gesundheits-Check"), 15, DonateHeart, TEXT("Ruf +2, Dr. Amara mag dich mehr") } } },
 		{ TEXT("Polizeiwache Bad Radau"), Hubert, 10850.f, 1540.f, -90.f, FLinearColor(0.05f, 0.18f, 0.48f), 2, {
 			{ TEXT("Kaffee & Krapfen für Hubert & Hannes"), 12, DonateHeart, TEXT("Ruf +2, Inspektor Hubert mag dich mehr") },
 			{ TEXT("Verkehrssicherheits-Kurs"), 60, DonateRuf, TEXT("Ruf +4, Vorbild im Dorfverkehr") } } },
-		{ TEXT("Feuerwehrhaus Bad Radau"), Ferdl, 13800.f, 940.f, -90.f, FLinearColor(0.68f, 0.06f, 0.05f), 2, {
+		{ TEXT("Feuerwehrhaus Bad Radau"), Ferdl, 13800.f, 940.f, -90.f, FLinearColor(0.68f, 0.06f, 0.05f), 3, {
+			{ TEXT("Zum nächsten Feuerwehr-Einsatz ausrücken!"), 0, StartFireDispatch, TEXT("Baum, Brand, Tier oder Hochwasser mit Ferdl (+45–70 €, Ruf +4)!") },
 			{ TEXT("Spende für die Freiwillige Feuerwehr"), 50, DonateHeart, TEXT("Ruf +4, Kommandant Ferdl mag dich mehr") },
 			{ TEXT("Rauchmelder-Set fürs Haus"), 30, DonateRuf, TEXT("Ruf +2, vorbildlicher Brandschutz") } } },
-		{ TEXT("Pfandleihe Ziegler"), Ziegler, 5800.f, -900.f, 90.f, FLinearColor(0.38f, 0.24f, 0.08f), 2, {
+		{ TEXT("Pfandleihe Ziegler (An- & Verkauf)"), Ziegler, 5800.f, -900.f, 90.f, FLinearColor(0.38f, 0.24f, 0.08f), 4, {
+			{ TEXT("Rarität ankaufen (Tageskurs)"), 0, PawnBuy, TEXT("Günstig kaufen & an gutem Tag teurer verkaufen!") },
+			{ TEXT("1 Rarität verkaufen (Tageskurs)"), 0, PawnSell, TEXT("Dein Bestand bringt heute bares Geld!") },
 			{ TEXT("Goldene Kette für Mama"), 45, Mum, TEXT("Mama +1 Herz & große Freude") },
 			{ TEXT("Antike Taschenuhr"), 85, DonateRuf, TEXT("Ruf +4, edles Sammlerstück") } } },
 		{ TEXT("Therme Bad Radau"), Lisa, 20200.f, 8220.f, -90.f, FLinearColor(0.08f, 0.56f, 0.68f), 2, {
@@ -145,6 +161,16 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 		const FString CarInfo = ActiveCarKind > 0 ? GetCarName(ActiveCarKind) : FString(TEXT("Noch keines"));
 		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Privatauto: %s   |   Bus: %s (%d %%)"), Account, *CarInfo, bModernBus ? TEXT("Reisebus") : TEXT("Postbus"), BusHealth);
 	}
+	else if (Store == 4)
+	{
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Dein Look: %s   |   Taste V: Third-Person!"), Account, *GetAppearanceSummary());
+	}
+	else if (Store == 16)
+	{
+		const int32 BuyP = FMath::RoundToInt(40.f * PawnRatePct / 100.f);
+		const int32 SellP = FMath::RoundToInt(48.f * PawnRatePct / 100.f);
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Deine Raritäten: %d   |   Tageskurs: %d %% (Ankauf %d € / Verkauf %d €)"), Account, PawnItems, PawnRatePct, BuyP, SellP);
+	}
 	else if (Store == 12)
 	{
 		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Aktuelles Zuhause: %s   |   Baugründe: %d/%d"), Account, *GetActiveHomeName(), OwnedPlotCount(), PlotCount);
@@ -161,9 +187,20 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 		const int32 CarKind = W.Effect == BuyCarAuto ? 1 : W.Effect == BuyCarVan ? 2 : W.Effect == BuyCarTractor ? 3 : W.Effect == BuyCarLimo ? 4 : 0;
 		const bool bCarOwned = CarKind > 0 && (OwnedCars & (1 << (CarKind - 1))) != 0;
 		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus) || bCarOwned
-			|| (W.Effect == RentHouseToggle && bRentedHouse) || (W.Effect == MoveParentsHome && HomeSlot == -1);
+			|| (W.Effect == RentHouseToggle && bRentedHouse) || (W.Effect == MoveParentsHome && HomeSlot == -1)
+			|| (W.Effect == BuyChainsaw && bHasChainsaw);
 		OutOwned.Add(bOwned);
-		if (W.Effect == RentHouseToggle)
+		if (W.Effect == PawnBuy)
+		{
+			const int32 BuyP = FMath::RoundToInt(40.f * PawnRatePct / 100.f);
+			OutItems.Add(FString::Printf(TEXT("%d   Rarität ankaufen: %d Euro  (Tageskurs %d %%, günstig < 95 %%)"), i + 1, BuyP, PawnRatePct));
+		}
+		else if (W.Effect == PawnSell)
+		{
+			const int32 SellP = FMath::RoundToInt(48.f * PawnRatePct / 100.f);
+			OutItems.Add(FString::Printf(TEXT("%d   1 Rarität verkaufen: +%d Euro  (Du hast %d Stück)"), i + 1, SellP, PawnItems));
+		}
+		else if (W.Effect == RentHouseToggle)
 		{
 			OutItems.Add(bRentedHouse
 				? FString::Printf(TEXT("%d   Miet-Haus Hauptstraße: GEMIETET (85 €/Tag) — Klick zum Kündigen"), i + 1)
@@ -209,17 +246,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 	{
 		STBShapes::Cylinder(World, At + FVector(X, Y, Z), Size, Color, false);
 	};
-	auto StationSign = [World, &At](float X, float Y, float Z, float Yaw, const TCHAR* Text)
-	{
-		if (ATextRenderActor* S = World->SpawnActor<ATextRenderActor>(At + FVector(X, Y, Z), FRotator(0.f, Yaw, 0.f)))
-		{
-			UTextRenderComponent* R = S->GetTextRender();
-			R->SetText(FText::FromString(Text));
-			R->SetWorldSize(18.f);
-			R->SetHorizontalAlignment(EHTA_Center);
-			R->SetTextRenderColor(FColor(255, 225, 95));
-		}
-	};
+	// Keine schwebenden gelben 3D-Texte mitten im Raum — saubere Einblendung erscheint nur unten am Bildschirm, wenn du davorstehst!
+	auto StationSign = [](float, float, float, float, const TCHAR*) {};
 
 	const FLinearColor Wood(0.24f, 0.12f, 0.04f);
 	const FLinearColor LightWood(0.55f, 0.38f, 0.18f);
@@ -281,7 +309,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 		StationSign(330, -120, 225, 180.f, TEXT("HOLZBACKOFEN\nE: Aushelfen (+18 €)"));
 		StationSign(-140, -240, 140, 90.f, TEXT("KAFFEE-TISCH\nE: Kaffee & Kipferl"));
 	}
-	else if (Which == 2) // RAIFFEISEN-BANK: Panzerglas-Schalter & riesiger Stahltresor!
+	else if (Which == 2) // RADAUER DORFBANK: Panzerglas-Schalter & riesiger Stahltresor!
 	{
 		Box(150, 0, 54, FVector(85, 480, 108), FLinearColor(0.04f, 0.14f, 0.42f));
 		Box(150, 0, 152, FVector(10, 460, 90), Glass); // Schalterglas
@@ -360,7 +388,9 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Box(350, -225 + i * 150.f, 130, FVector(8, 100, 185), Glass); // Kühlschrank-Glastür
 		}
 		Box(-150, -295, 55, FVector(190, 80, 105), FLinearColor(0.12f, 0.12f, 0.14f)); // Kaffeebar
-		StationSign(-150, -280, 160, 90.f, TEXT("KAFFEEBAR\nE: Kaffee & Energiedrink (4 €)"));
+		Box(-210, 315, 42, FVector(70, 56, 72), White); // Öffentliches Tankstellen-WC!
+		StationSign(-150, -280, 160, 90.f, TEXT("KAFFEEBAR\nE: Energiedrink (4 €)"));
+		StationSign(-210, 300, 130, -90.f, TEXT("TANKSTELLEN-WC\nE: Pinkeln | G: Kacken"));
 	}
 	else if (Which == 10) // AUTOHAUS MARIO: Glas-Showroom + ECHTES 3D-AUSSTELLUNGSAUTO AUF PODEST!
 	{
@@ -447,7 +477,9 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Cyl(345, -240 + s * 120.f, 195, FVector(32, 32, 24), FLinearColor(0.95f, 0.85f, 0.12f)); // Feuerwehr-Helme
 		}
 		Box(-130, 240, 42, FVector(210, 110, 82), LightWood); // Mannschaftstisch
+		Box(-320, -340, 175, FVector(12, 220, 145), FLinearColor(0.12f, 0.14f, 0.18f)); // Einsatz-Tafel!
 		StationSign(-130, 240, 145, -90.f, TEXT("FEUERWEHR-ÜBUNG\nE: Mithelfen (+25 €, Ruf +2)"));
+		StationSign(-260, -290, 235, 90.f, TEXT("EINSATZ-TAFEL\nE: Einsatz ausrücken!"));
 	}
 	else if (Which == 16) // PFANDLEIHE ZIEGLER: Glas-Vitrinen voller Gold & Antiquitäten!
 	{
@@ -461,19 +493,25 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Box(398, 0, 185, FVector(10, 190, 122), FLinearColor(0.14f, 0.28f, 0.45f));
 		StationSign(115, -150, 185, 180.f, TEXT("SCHATZ-VITRINE\nE: Schatzkiste (15 €)"));
 	}
-	else if (Which == 17) // THERME BAD RADAU: Türkises Innen-Thermalbecken & Ruheliegen!
+	else if (Which == 17) // THERME BAD RADAU: Begehbares Innen-Thermalbecken, HOLZ-SAUNA MIT DAMPF & Therme-WC!
 	{
 		Box(40, 0, 10, FVector(430, 380, 20), White); // Beckenrand
 		Box(40, 0, 16, FVector(390, 340, 16), FLinearColor(0.08f, 0.72f, 0.86f)); // Glitzerndes Thermalwasser!
-		for (const float LY : { -285.f, 285.f })
-		{
-			Box(-120, LY, 26, FVector(180, 75, 22), White); // Ruheliegen
-			Box(140, LY, 26, FVector(180, 75, 22), White);
-		}
-		Cyl(350, -290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f)); // Zimmerpalme
+		// Echte Holz-Sauna-Kabine (links an der Wand) mit Bänken, heißem Saunaofen & weißen Dampfwolken!
+		Box(-160, -310, 130, FVector(240, 120, 250), FLinearColor(0.62f, 0.42f, 0.18f)); // Sauna-Holzverkleidung
+		Box(-160, -325, 38, FVector(200, 62, 18), LightWood); // Sauna-Sitzbank
+		Box(-230, -305, 42, FVector(52, 52, 72), FLinearColor(0.22f, 0.22f, 0.24f)); // Sauna-Ofen
+		Box(-230, -305, 82, FVector(42, 42, 16), FLinearColor(0.96f, 0.34f, 0.06f)); // Glühende Saunasteine!
+		STBShapes::Sphere(World, At + FVector(-230.f, -305.f, 125.f), FVector(45, 45, 45), FLinearColor(0.94f, 0.96f, 0.98f), false);
+		STBShapes::Sphere(World, At + FVector(-210.f, -295.f, 165.f), FVector(58, 58, 52), FLinearColor(0.94f, 0.96f, 0.98f), false);
+		// Ruheliegen + Therme-WC rechts
+		Box(140, 285, 26, FVector(180, 75, 22), White);
+		Box(-210, 315, 42, FVector(70, 56, 72), White); // Therme-WC!
+		Cyl(350, -290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f));
 		Cyl(350,  290, 75, FVector(42, 42, 150), FLinearColor(0.12f, 0.48f, 0.14f));
-		StationSign(40, 0, 130, 180.f, TEXT("THERMALBECKEN\nE: Baden & Sauna (35 €)"));
-		StationSign(-120, -285, 115, 90.f, TEXT("RUHELIEGE\nE: Entspannen (gratis)"));
+		StationSign(40, 0, 130, 180.f, TEXT("THERMALBECKEN\nE: Echt schwimmen!"));
+		StationSign(-160, -260, 210, 90.f, TEXT("HOLZ-SAUNA\nE: Aufguss & Dampf!"));
+		StationSign(-210, 300, 130, -90.f, TEXT("THERME-WC\nE: Pinkeln | G: Kacken"));
 	}
 	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
 	{
@@ -566,6 +604,69 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Tell(TEXT("Du wohnst wieder im Elternhaus bei Mama & Papa!"), FColor::Green);
 		return;
 	}
+	if (Ware.Effect == StyleOutfit || Ware.Effect == StyleHair || Ware.Effect == StyleHat || Ware.Effect == StyleGlasses || Ware.Effect == StyleGender)
+	{
+		if (Ware.Effect == StyleOutfit)       { CharOutfit = (CharOutfit + 1) % 5; }
+		else if (Ware.Effect == StyleHair)    { CharHair = (CharHair + 1) % 5; }
+		else if (Ware.Effect == StyleHat)     { CharHat = (CharHat + 1) % 5; }
+		else if (Ware.Effect == StyleGlasses) { bCharGlasses = !bCharGlasses; }
+		else if (Ware.Effect == StyleGender)  { bFahrerin = !bFahrerin; GConfig->SetBool(TEXT("SmallTownBoss"), TEXT("Fahrerin"), bFahrerin, GGameUserSettingsIni); }
+		SyncPlayerAppearance();
+		if (Walker) { Walker->SetThirdPerson(true); }
+		SaveGame();
+		Tell(FString::Printf(TEXT("Neuer Look aktiv: %s (Taste V/C für Ego / Third-Person!)"), *GetAppearanceSummary()), FColor::Green);
+		return;
+	}
+	if (Ware.Effect == StartFireDispatch)
+	{
+		if (ActiveFireCall >= 0)
+		{
+			Tell(TEXT("Es läuft bereits ein Feuerwehr-Einsatz in Bad Radau — folge dem roten Blinkpunkt auf der Minimap!"), FColor::Yellow);
+			return;
+		}
+		TriggerFireCall(FMath::RandRange(0, 3));
+		return;
+	}
+	if (Ware.Effect == AttendMass)
+	{
+		if (bMassDoneToday)
+		{
+			Tell(TEXT("Du warst heute schon in der Messe — Pfarrer Benedikt freut sich nächste Woche wieder!"), FColor::Yellow);
+			return;
+		}
+		bMassDoneToday = true;
+		AddRuf(5);
+		NeedEnergy = 100.f;
+		bFit = true;
+		Hearts[Benedikt] = FMath::Min(5, Hearts[Benedikt] + 1);
+		LastHeadline = TEXT("VORBILDLICH: Buschef besucht feierliche Messe in Bad Radau!");
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("glocken"), 0.55f); }
+		SaveGame();
+		Tell(TEXT("Besinnliche Messe mit Pfarrer Benedikt & dem halben Dorf! (+5 Ruf, Energie 100 %, Benedikt +1 Herz)"), FColor::Green);
+		return;
+	}
+	if (Ware.Effect == PawnBuy)
+	{
+		const int32 BuyP = FMath::RoundToInt(40.f * PawnRatePct / 100.f);
+		if (Account < BuyP) { Tell(TEXT("Dafür reicht dein Konto nicht!"), FColor::Red); return; }
+		Account -= BuyP;
+		++PawnItems;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
+		SaveGame();
+		Tell(FString::Printf(TEXT("Rarität für %d € angekauft (Bestand: %d). Verkaufe sie an einem Tag mit hohem Kurs (>110 %%)!"), BuyP, PawnItems), FColor::Green);
+		return;
+	}
+	if (Ware.Effect == PawnSell)
+	{
+		if (PawnItems <= 0) { Tell(TEXT("Du hast aktuell keine Raritäten zum Verkaufen (findest du in Schatzkisten oder kaufst sie günstig an)!"), FColor::Yellow); return; }
+		const int32 SellP = FMath::RoundToInt(48.f * PawnRatePct / 100.f);
+		--PawnItems;
+		Account += SellP;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		SaveGame();
+		Tell(FString::Printf(TEXT("Rarität bei Ziegler verkauft: +%d € (Kurs %d %%, Rest: %d)!"), SellP, PawnRatePct, PawnItems), FColor::Green);
+		return;
+	}
 
 	const int32 Bit = Ware.Effect == Stove ? 1 : Ware.Effect == Chairs ? 2 : Ware.Effect == Tap ? 4 : 0;
 	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102
@@ -581,7 +682,7 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Tell(FString::Printf(TEXT("Ausgewählt: Dein %s steht draußen vor Autohaus Mario bereit — einfach mit E einsteigen!"), *GetCarName(CarKind)), FColor::Green);
 		return;
 	}
-	if ((Bit != 0 && (Goods & Bit) != 0) || (Ware.Effect == BuyModernBus && bModernBus))
+	if ((Bit != 0 && (Goods & Bit) != 0) || (Ware.Effect == BuyModernBus && bModernBus) || (Ware.Effect == BuyChainsaw && bHasChainsaw))
 	{
 		Tell(TEXT("Das besitzt du bereits."), FColor::Yellow);
 		return;
@@ -601,25 +702,15 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Tell(TEXT("Auf deinem Sparbuch liegt aktuell kein Geld."), FColor::Yellow);
 		return;
 	}
-	if (Ware.Effect == TakeLoan)
+	if (Ware.Effect == TakeLoanSmall || Ware.Effect == TakeLoanCar || Ware.Effect == TakeLoanBuild)
 	{
-		const int32 Week = (Day - 1) / 6 + 1;
-		if (Ruf < 35)
-		{
-			Tell(TEXT("Frau Pichler: Ohne mindestens 35 Ruf gibt es keinen Kredit!"), FColor::Red);
-			return;
-		}
-		if (LoanWeek == Week)
-		{
-			Tell(TEXT("Frau Pichler: Diese Woche haben Sie schon einen Kredit aufgenommen."), FColor::Yellow);
-			return;
-		}
-		LoanWeek = Week;
-		Account += 1000;
-		Debt += 1150;
-		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		const int32 Cash = Ware.Effect == TakeLoanSmall ? 2500 : Ware.Effect == TakeLoanCar ? 5000 : 15000;
+		const int32 AddDebt = Ware.Effect == TakeLoanSmall ? 2800 : Ware.Effect == TakeLoanCar ? 5600 : 16800;
+		Account += Cash;
+		Debt += AddDebt;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.65f); }
 		SaveGame();
-		Tell(TEXT("Überbrückungskredit genehmigt: +1.000 Euro aufs Konto (Schuld +1.150 Euro)."), FColor::Green);
+		Tell(FString::Printf(TEXT("Radauer Dorfbank Kredit genehmigt: +%d € aufs Konto (Restschuld jetzt %d €)!"), Cash, Debt), FColor::Green);
 		return;
 	}
 
@@ -638,11 +729,52 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	{
 	case Fit:
 		bFit = true;
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + (Price >= 4 ? 45.f : 28.f));
+		NeedBladder = FMath::Min(100.f, NeedBladder + 14.f);
 		Walker->WalkSpeed = 520.f;
+		Walker->bFastRecovery = true;
+		break;
+	case EatSnack:
+		bFit = true;
+		NeedHunger = FMath::Min(100.f, NeedHunger + 40.f);
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + 18.f);
+		Walker->WalkSpeed = 520.f;
+		break;
+	case EatMeal:
+		bFit = true;
+		NeedHunger = FMath::Min(100.f, NeedHunger + 72.f);
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + 12.f);
+		Walker->WalkSpeed = 520.f;
+		break;
+	case EatSpicy:
+		bFit = true;
+		NeedHunger = 100.f;
+		NeedBladder = FMath::Min(100.f, NeedBladder + 28.f);
+		Walker->WalkSpeed = 530.f;
+		Done = TEXT("Scharfer Kebab verputzt! Hunger 100 % voll — aber bald ein WC suchen!");
+		break;
+	case BuyFridgePack:
+		FridgeMeals += 6;
+		Done = FString::Printf(TEXT("Wocheneinkauf erledigt! Du hast jetzt %d Mahlzeiten im Kühlschrank daheim."), FridgeMeals);
+		break;
+	case BuyChainsaw:
+		bHasChainsaw = true;
+		AddRuf(2);
+		Done = TEXT("Kettensäge gekauft! Bei Feuerwehr-Baumeinsätzen räumst du jetzt doppelt so stark ab!");
+		break;
+	case BuyCigs:
+		Cigarettes += 10;
+		Done = FString::Printf(TEXT("Zigaretten-Packerl gekauft! Du hast %d Stück — drück Taste Z zum Rauchen!"), Cigarettes);
+		break;
+	case BuyNewspaper:
+		bHasNewspaper = true;
+		Done = FString::Printf(TEXT("RADAUER DORFBOTE: \"%s\" (Auch perfekt zum Lesen am WC!)"), *GetDorfboteHeadline());
 		break;
 	case FitAndRuf:
 		bFit = true;
+		NeedEnergy = 100.f;
 		Walker->WalkSpeed = 540.f;
+		Walker->bFastRecovery = true;
 		AddRuf(Price >= 80 ? 5 : Price >= 35 ? 3 : 1);
 		break;
 	case DonateRuf:
@@ -661,6 +793,8 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		break;
 	case Look:
 		AddRuf(Ware.Price > 30 ? 6 : 3);
+		HaircutBonusDays = 2;
+		Done = TEXT("Frischer Haarschnitt bei Nicole! Ruf +3 & 2 Tage lang +20 % mehr Trinkgeld!");
 		break;
 	case Scratch:
 	{
@@ -811,9 +945,10 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		{
 			StationId = 1; StationPrompt = TEXT("E: Walter beim Holzzuschnitt aushelfen (+22 € & Ruf +1, 1x/Tag)");
 		}
-		else if (Store == 8 && FVector::Dist2D(Here, FVector(-150.f, -270.f, 0.f)) < 220.f)
+		else if (Store == 8)
 		{
-			StationId = 1; StationPrompt = TEXT("E: Kalten Energiedrink an der Kaffeebar ziehen (4 € -> sofort schneller!)");
+			if (FVector::Dist2D(Here, FVector(-150.f, -270.f, 0.f)) < 210.f) { StationId = 1; StationPrompt = TEXT("E: Kalten Energiedrink an der Kaffeebar ziehen (4 € -> +45 Energie!)"); }
+			else if (FVector::Dist2D(Here, FVector(-210.f, 290.f, 0.f)) < 200.f) { StationId = 2; StationPrompt = TEXT("Tankstellen-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
 		}
 		else if (Store == 10 && FVector::Dist2D(Here, FVector(-60.f, 40.f, 0.f)) < 245.f)
 		{
@@ -821,7 +956,13 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		else if (Store == 11)
 		{
-			if (FVector::Dist2D(Here, FVector(260.f, 0.f, 0.f)) < 210.f) { StationId = 1; StationPrompt = TEXT("E: Am Altar eine Kerze anzünden (5 € -> Ruf +2)"); }
+			if (FVector::Dist2D(Here, FVector(260.f, 0.f, 0.f)) < 210.f)
+			{
+				StationId = 1;
+				StationPrompt = !bMassDoneToday
+					? TEXT("E: Messe am Altar besuchen (+5 Ruf & Energie voll!)  |  R: Spenden")
+					: TEXT("E: Am Altar eine Kerze anzünden (5 € -> Ruf +2)");
+			}
 			else if (FVector::Dist2D(Here, FVector(-95.f, -210.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: In der Kirchenbank kurz innehalten (gratis -> Ruf +1 & Kraft, 1x/Tag)"); }
 		}
 		else if (Store == 12 && FVector::Dist2D(Here, FVector(340.f, 230.f, 0.f)) < 220.f)
@@ -830,24 +971,32 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		else if (Store == 13 && FVector::Dist2D(Here, FVector(180.f, 210.f, 0.f)) < 220.f)
 		{
-			StationId = 1; StationPrompt = TEXT("E: Auf der Behandlungsliege Vitamin-Aufbaukur holen (25 € -> fit & Ruf +1)");
+			StationId = 1; StationPrompt = TEXT("E: Auf der Behandlungsliege Vitamin-Aufbaukur holen (25 € -> Energie 100 % & Ruf +1)");
 		}
 		else if (Store == 14 && FVector::Dist2D(Here, FVector(140.f, 240.f, 0.f)) < 230.f)
 		{
 			StationId = 1; StationPrompt = TEXT("E: An der Arrestzelle dein Strafregister prüfen (0 Delikte -> +15 € Vorbild-Lob!)");
 		}
-		else if (Store == 15 && FVector::Dist2D(Here, FVector(-130.f, 240.f, 0.f)) < 220.f)
+		else if (Store == 15)
 		{
-			StationId = 1; StationPrompt = TEXT("E: Bei der Feuerwehr-Übung mithelfen (+25 €, Ruf +2 & Ferdl +1 Herz, 1x/Tag)");
+			if (FVector::Dist2D(Here, FVector(-130.f, 240.f, 0.f)) < 210.f) { StationId = 1; StationPrompt = TEXT("E: Bei der Feuerwehr-Übung mithelfen (+25 €, Ruf +2 & Ferdl +1 Herz, 1x/Tag)"); }
+			else if (FVector::Dist2D(Here, FVector(-260.f, -280.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: Einsatz-Tafel — Sofort zum nächsten Feuerwehr-Einsatz ausrücken!"); }
 		}
 		else if (Store == 16 && FVector::Dist2D(Here, FVector(115.f, -150.f, 0.f)) < 210.f)
 		{
-			StationId = 1; StationPrompt = TEXT("E: Überraschungs-Schatzkiste bei Ziegler öffnen (15 € -> Chance bis 90 €!)");
+			StationId = 1; StationPrompt = TEXT("E: Überraschungs-Schatzkiste bei Ziegler öffnen (15 € -> Chance bis 90 € oder Rarität!)");
 		}
 		else if (Store == 17)
 		{
-			if (FVector::Dist2D(Here, FVector(40.f, 0.f, 0.f)) < 245.f) { StationId = 1; StationPrompt = TEXT("E: Ins warme Thermalbecken eintauchen (35 € -> Ruf +3 & topfit!)"); }
-			else if (FVector::Dist2D(Here, FVector(-120.f, -270.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: Auf der Ruheliege entspannen (gratis -> heute schneller zu Fuß!)"); }
+			if (FVector::Dist2D(Here, FVector(40.f, 0.f, 0.f)) < 245.f)
+			{
+				StationId = 1;
+				StationPrompt = Walker->bSwimming
+					? TEXT("Du schwimmst im warmen Thermalwasser!  WASD: Schwimmen  |  E: Aus dem Becken steigen")
+					: TEXT("E: Ins warme Innen-Thermalbecken springen & echt schwimmen! (+Energie & Ruf)");
+			}
+			else if (FVector::Dist2D(Here, FVector(-160.f, -260.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: In die heiße Holz-Sauna — Aufguss genießen! (Energie 100 %, topfit & Ruf +2)"); }
+			else if (FVector::Dist2D(Here, FVector(-210.f, 290.f, 0.f)) < 200.f) { StationId = 3; StationPrompt = TEXT("Therme-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
 		}
 		else if (Store == 18 && FVector::Dist2D(Here, FVector(320.f, 0.f, 0.f)) < 240.f)
 		{
@@ -868,12 +1017,17 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		else
 		{
-			SetPrompt(FString::Printf(TEXT("%s  |  WASD Frei bewegen  |  Geh zu den gelben Stationen oder %s (E)  |  R: Menü  |  ESC: Raus"), Shop.Name, Figures[Shop.Keeper].Name));
+			SetPrompt(FString::Printf(TEXT("%s  |  WASD Frei bewegen (Shift Sprint, V Third-Person)  |  Stationen oder %s (E)  |  R: Menü  |  ESC: Raus"), Shop.Name, Figures[Shop.Keeper].Name));
 		}
 
 		if (PC->WasInputKeyJustPressed(EKeys::R))
 		{
 			bStoreBrowse = false;
+			return;
+		}
+		if (((Store == 8 && StationId == 2) || (Store == 17 && StationId == 3)) && PC->WasInputKeyJustPressed(EKeys::G))
+		{
+			UseToilet(true, Walker);
 			return;
 		}
 		if (bAtKeeper && PC->WasInputKeyJustPressed(EKeys::G))
@@ -885,6 +1039,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		{
 			const float DoorX = Shop.DoorX;
 			const float DoorY = Shop.DoorY;
+			Walker->bSwimming = false;
 			const float ExitYaw = Shop.ExitYaw;
 			Store = -1;
 			bStoreBrowse = false;
@@ -923,14 +1078,15 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
 				SaveGame(); Tell(TEXT("Sauber gesägt! Walter gibt dir +22 € Aushilfs-Lohn (Ruf +1)."), FColor::Green);
 			}
-			else if (Store == 8) { BuyItem(0, Walker); }
+			else if (Store == 8 && StationId == 1) { BuyItem(0, Walker); }
+			else if (Store == 8 && StationId == 2) { UseToilet(false, Walker); }
 			else if (Store == 10) { bStoreBrowse = false; }
-			else if (Store == 11 && StationId == 1) { BuyItem(0, Walker); }
+			else if (Store == 11 && StationId == 1) { BuyItem(bMassDoneToday ? 1 : 0, Walker); }
 			else if (Store == 11 && StationId == 2)
 			{
 				if (DailyDone(DailyCode)) { Tell(TEXT("Du hast heute schon in Ruhe Kraft geschöpft."), FColor::Yellow); return; }
-				MarkDaily(DailyCode); AddRuf(1); bFit = true; Walker->WalkSpeed = 520.f;
-				SaveGame(); Tell(TEXT("Stille Minute in der Kirche — du fühlst dich erholt & stark! (Ruf +1)"), FColor::Green);
+				MarkDaily(DailyCode); AddRuf(1); NeedEnergy = FMath::Min(100.f, NeedEnergy + 20.f); bFit = true; Walker->WalkSpeed = 520.f;
+				SaveGame(); Tell(TEXT("Stille Minute in der Kirche — du fühlst dich erholt & stark! (Ruf +1, +20 Energie)"), FColor::Green);
 			}
 			else if (Store == 12)
 			{
@@ -955,32 +1111,67 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 					SaveGame(); Tell(TEXT("0 Delikte! Hubert & Hannes loben dich als Vorbild-Fahrer (+15 € Bonus, Ruf +1)!"), FColor::Green);
 				}
 			}
-			else if (Store == 15)
+			else if (Store == 15 && StationId == 1)
 			{
 				if (DailyDone(DailyCode)) { Tell(TEXT("Du hast heute schon bei der Feuerwehr-Übung mitgeholfen!"), FColor::Yellow); return; }
 				MarkDaily(DailyCode); Account += 25; AddRuf(2); Hearts[Ferdl] = FMath::Min(5, Hearts[Ferdl] + 1); AddXP(35);
 				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
 				SaveGame(); Tell(TEXT("Schlauch gerollt & Pumpe geprüft! Ferdl dankt dir (+25 €, Ruf +2, Ferdl +1 Herz)!"), FColor::Green);
 			}
+			else if (Store == 15 && StationId == 2)
+			{
+				if (ActiveFireCall >= 0) { Tell(TEXT("Ein Einsatz läuft schon draußen — raus aus dem Feuerwehrhaus & dem roten Punkt folgen!"), FColor::Yellow); }
+				else { TriggerFireCall(FMath::RandRange(0, 3)); }
+			}
 			else if (Store == 16)
 			{
 				if (Account < 15) { Tell(TEXT("Für die Schatzkiste brauchst du 15 Euro!"), FColor::Red); return; }
 				Account -= 15;
 				const float Roll = FMath::FRand();
-				const int32 Found = Roll < 0.08f ? 90 : Roll < 0.28f ? 35 : Roll < 0.60f ? 15 : 0;
-				Account += Found;
-				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
-				SaveGame();
-				Tell(Found >= 90 ? TEXT("JACKPOT! Eine echte Goldmünze aus 1898 (+90 Euro)!")
-					: Found > 0 ? FString::Printf(TEXT("In der Schatzkiste lag ein schönes Stück (+%d Euro)!"), Found)
-					: TEXT("Nur ein alter kaputter Knopf — nächstes Mal klappt's! (-15 €)"), Found > 15 ? FColor::Green : FColor::Yellow);
+				if (Roll < 0.35f)
+				{
+					++PawnItems;
+					if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+					SaveGame();
+					Tell(FString::Printf(TEXT("SCHATZFUND! Du hast eine echte Rarität gefunden (Bestand: %d — verkaufe sie bei Ziegler zu gutem Kurs)!"), PawnItems), FColor::Green);
+				}
+				else
+				{
+					const int32 Found = Roll < 0.45f ? 90 : Roll < 0.72f ? 30 : 0;
+					Account += Found;
+					if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
+					SaveGame();
+					Tell(Found >= 90 ? TEXT("JACKPOT! Eine echte Goldmünze aus 1898 (+90 Euro)!")
+						: Found > 0 ? FString::Printf(TEXT("In der Schatzkiste lag ein schönes Stück (+%d Euro)!"), Found)
+						: TEXT("Nur ein alter kaputter Knopf — nächstes Mal klappt's! (-15 €)"), Found > 15 ? FColor::Green : FColor::Yellow);
+				}
 			}
-			else if (Store == 17 && StationId == 1) { BuyItem(0, Walker); }
+			else if (Store == 17 && StationId == 1)
+			{
+				Walker->bSwimming = !Walker->bSwimming;
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.6f); }
+				if (Walker->bSwimming)
+				{
+					Walker->SetActorLocation(StoreAt(17) + FVector(40.f, 0.f, 54.f));
+					NeedEnergy = 100.f;
+					bFit = true;
+					if (!DailyDone(DailyCode)) { MarkDaily(DailyCode); AddRuf(3); SaveGame(); }
+					Tell(TEXT("Herrlich! Du schwimmst im warmen Thermalbecken von Bad Radau! (WASD schwimmen, E aussteigen)"), FColor::Cyan);
+				}
+				else
+				{
+					Walker->SetActorLocation(StoreAt(17) + FVector(-200.f, 0.f, 90.f));
+					Tell(TEXT("Frisch abgetrocknet aus dem Thermalbecken gestiegen!"), FColor::Green);
+				}
+			}
 			else if (Store == 17 && StationId == 2)
 			{
-				bFit = true; Walker->WalkSpeed = 520.f;
-				Tell(TEXT("10 Minuten auf der warmen Ruheliege — du bist wieder topfit & schneller zu Fuß!"), FColor::Green);
+				NeedEnergy = 100.f; bFit = true; Walker->WalkSpeed = 540.f; Walker->bFastRecovery = true;
+				if (!DailyDone(DailyCode)) { MarkDaily(DailyCode); AddRuf(2); SaveGame(); }
+				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.45f); }
+				Tell(TEXT("Heißer Latschenkiefer-Aufguss in der Holz-Sauna! Energie 100 %, Ausdauer-Boost & Ruf +2!"), FColor::Green);
 			}
+			else if (Store == 17 && StationId == 3) { UseToilet(false, Walker); }
 			else if (Store == 18)
 			{
 				if (DailyDone(DailyCode)) { Tell(TEXT("Du hast Lukas & Lina heute schon eine Verkehrsstunde gegeben!"), FColor::Yellow); return; }

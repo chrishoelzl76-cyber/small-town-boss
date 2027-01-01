@@ -184,6 +184,7 @@ struct FSTBTrafficCar
 	float MaxY = 19790.f;
 	float HonkCooldown = 0.f;
 	float HitCooldown = 0.f;
+	float StuckTime = 0.f;
 };
 
 UCLASS()
@@ -195,7 +196,7 @@ public:
 	// Startbildschirm und Pausenmenü (Tab), gezeichnet in STBHud
 	enum ESTBMenuAction {
 		MenuContinue, MenuLoad, MenuNew, MenuNewYes, MenuSettings, MenuKeys, MenuTutorial, MenuTutorialToggle, MenuBack, MenuQuit,
-		MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuFilmPreview,
+		MenuVolume, MenuMouse, MenuQuality, MenuFrames, MenuWindow, MenuNeeds, MenuFilmPreview,
 		MenuRegister, MenuSlotLoad0, MenuSlotLoad1, MenuSlotLoad2, MenuSlotNew0, MenuSlotNew1, MenuSlotNew2
 	};
 	bool IsMenu() const { return MenuPage >= 0; }
@@ -324,6 +325,15 @@ public:
 	int32 DailyPlotIncome() const;
 	int32 OwnedPlotCount() const;
 	int32 BuiltPlotCount() const;
+
+	// Etappe 1: Bedürfnisse (Hunger/Schlaf/WC), Ausdauer, Charakter-Editor, Zigaretten, Pfandleihe & Feuerwehr-Einsätze!
+	bool AreNeedsEnabled() const { return bNeedsEnabled; }
+	void GetNeedsHudInfo(float& OutHunger, float& OutEnergy, float& OutBladder, float& OutStamina, bool& bOutShowStamina, int32& OutCigs, int32& OutFridge, int32& OutPawn) const;
+	bool GetActiveFireCallHud(FString& OutTitle, FVector2D& OutPos) const;
+	bool GetPendingFireCallHud(FString& OutTitle, int32& OutSecondsLeft) const;
+	bool IsSundayMassDay() const { return (Day % 6) == 0; }
+	FString GetAppearanceSummary() const;
+	FString GetDorfboteHeadline() const;
 
 	bool IsVisitOpen() const { return Phase == 0 && bVisitOpen && Visit >= 0; }
 	void GetVisitHudInfo(FString& OutVisitorName, FString& OutText, bool& bOutChoice, FString& OutYes, FString& OutNo) const;
@@ -457,6 +467,51 @@ private:
 	void LeaveOwnHouse(APlayerController* PC, ASTBWalker* Walker);
 	void UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
 	void ToggleRentHouse();
+
+	// Charakter-Aussehen (Salon Nicole / Start / Third-Person)
+	int32 CharOutfit = 0;         // 0 Alltag, 1 Bus-Uniform, 2 Tracht, 3 Feuerwehr, 4 Boss-Anzug
+	int32 CharHair = 0;           // 0 Braun, 1 Blond, 2 Schwarz, 3 Rotbraun, 4 Silbergrau
+	int32 CharHat = 0;            // 0 Keine, 1 Bus-Kappe, 2 Bauernhut, 3 Trachtenhut, 4 Feuerwehr-Helm
+	bool bCharGlasses = false;
+	int32 HaircutBonusDays = 0;   // +20 % Trinkgeld für 2 Tage nach Besuch bei Salon Nicole!
+	void SyncPlayerAppearance();
+
+	// Bedürfnisse (Hunger, Energie/Schlaf, WC), Trafik, Kühlschrank, Kettensäge & Pfandleihe-Handel
+	bool bNeedsEnabled = true;
+	float NeedHunger = 92.f;
+	float NeedEnergy = 95.f;
+	float NeedBladder = 12.f;
+	int32 Cigarettes = 0;
+	bool bHasNewspaper = false;
+	int32 FridgeMeals = 2;
+	bool bHasChainsaw = false;
+	int32 PawnItems = 0;
+	int32 PawnRatePct = 100;
+	float PlayerSmokeLeft = 0.f;
+	float SmokePuffCooldown = 0.f;
+	FString LastHeadline;
+	void UpdateNeedsAndLife(float DeltaSeconds, APlayerController* PC, ASTBWalker* Walker);
+	void UseToilet(bool bPoop, ASTBWalker* Walker);
+	void TryWildPee(ASTBWalker* Walker);
+	void SmokeCigarette(ASTBWalker* Walker);
+	void SleepToNextDay(APlayerController* PC, ASTBBus* Bus);
+
+	// Samstag-12-Uhr-Probealarm, tägliche Kirchenglocken, Sonntagsmesse & 4 Feuerwehr-Einsätze
+	int32 LastBellSlot = -1;
+	bool bProbealarmDoneToday = false;
+	bool bMassDoneToday = false;
+	int32 ActiveFireCall = -1; // -1 keiner, 0 Baum, 1 Brand, 2 Entlaufenes Tier, 3 Hochwasser-Pumpe
+	int32 PendingFireCall = -1; // -1 keine Anfrage; sonst wartet auf J (Annehmen) oder N (Ablehnen)
+	float PendingFireTimer = 0.f;
+	FVector FireCallPos = FVector::ZeroVector;
+	float FireSirenTimer = 0.f;
+	float FireAutoCooldown = 35.f;
+	TArray<TWeakObjectPtr<AActor>> FireCallVisuals;
+	void OfferFireCall(int32 Kind);
+	void TriggerFireCall(int32 Kind);
+	void ClearFireCall();
+	void CompleteFireCall();
+	void UpdateClockEventsAndFire(float DeltaSeconds, APlayerController* PC);
 	int32 SavingsAccount = 0;
 	int32 LoanWeek = 0;
 	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt
