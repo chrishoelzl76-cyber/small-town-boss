@@ -125,6 +125,12 @@ void ASTBWalker::SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect
 	TruckSpeed = 0.f;
 	Floor = NewFloor;
 	Furniture = NewFurniture;
+	if (CameraArm)
+	{
+		// In Innenräumen etwas näher dran, damit die Kamera nie hinter Möbeln/Wänden landet
+		const bool bSmallRoom = (NewFloor.Num() > 0 && (NewFloor[0].X1 - NewFloor[0].X0) < 3500.f);
+		CameraArm->TargetArmLength = bSmallRoom ? 210.f : 320.f;
+	}
 	bThirdPerson = bPreferredThirdPerson;
 	ApplyCameraMode();
 }
@@ -198,23 +204,32 @@ void ASTBWalker::ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, i
 		TArray<FAssetData> Assets;
 		Registry.GetAssetsByPath(FName(TEXT("/Game/Figuren")), Assets, true);
 		const TCHAR* WantedToken = (Gender == 0)
-			? (SafeOut == 2 ? TEXT("leni") : SafeOut == 4 ? TEXT("moser") : TEXT("lisa"))
-			: (SafeOut == 1 ? TEXT("walter") : SafeOut == 2 ? TEXT("sepp") : SafeOut == 3 ? TEXT("ferdl") : SafeOut == 4 ? TEXT("mario") : TEXT("dominik"));
+			? (SafeOut == 1 ? TEXT("jessi") : SafeOut == 2 ? TEXT("leni") : SafeOut == 3 ? TEXT("nicole") : SafeOut == 4 ? TEXT("moser") : TEXT("charakter_sie"))
+			: (SafeOut == 1 ? TEXT("walter") : SafeOut == 2 ? TEXT("sepp") : SafeOut == 3 ? TEXT("ferdl") : SafeOut == 4 ? TEXT("mario") : TEXT("charakter_er"));
 		USkeletalMesh* FoundMesh = nullptr;
+		FString BestIdleName;
 		for (const FAssetData& Data : Assets)
 		{
-			const FString Path = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
-			if (Data.AssetClassPath.GetAssetName() == FName(TEXT("SkeletalMesh")) && Path.Contains(WantedToken))
+			const FName Cls = Data.AssetClassPath.GetAssetName();
+			if (Cls == FName(TEXT("SkeletalMesh")) && !FoundMesh)
 			{
-				FoundMesh = Cast<USkeletalMesh>(Data.GetAsset());
-				if (FoundMesh) { break; }
+				const FString Path = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
+				if (Path.Contains(WantedToken))
+				{
+					FoundMesh = Cast<USkeletalMesh>(Data.GetAsset());
+				}
 			}
-			else if (Data.AssetClassPath.GetAssetName() == FName(TEXT("AnimSequence")))
+			else if (Cls == FName(TEXT("AnimSequence")))
 			{
-				const FString AName = Data.AssetName.ToString().ToLower();
-				if (!AnimIdle && AName.Contains(TEXT("idle")))      { AnimIdle = Cast<UAnimSequence>(Data.GetAsset()); }
-				else if (!AnimWalk && AName.Contains(TEXT("walk"))) { AnimWalk = Cast<UAnimSequence>(Data.GetAsset()); }
-				else if (!AnimRun && AName.Contains(TEXT("run")))   { AnimRun = Cast<UAnimSequence>(Data.GetAsset()); }
+				const FString AName = Data.AssetName.ToString();
+				const FString Low = AName.ToLower();
+				if (Low.Contains(TEXT("idle")) && (!AnimIdle || AName.Len() < BestIdleName.Len()))
+				{
+					AnimIdle = Cast<UAnimSequence>(Data.GetAsset());
+					BestIdleName = AName;
+				}
+				else if (!AnimWalk && Low.Contains(TEXT("walk"))) { AnimWalk = Cast<UAnimSequence>(Data.GetAsset()); }
+				else if (!AnimRun && Low.Contains(TEXT("run")))   { AnimRun = Cast<UAnimSequence>(Data.GetAsset()); }
 			}
 		}
 		if (FoundMesh)
@@ -228,6 +243,11 @@ void ASTBWalker::ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, i
 			PlayerMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f - Low * Scale));
 			PlayerMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 			PlayingAnim = -1;
+			if (AnimIdle)
+			{
+				PlayerMesh->PlayAnimation(AnimIdle, true);
+				PlayingAnim = 0;
+			}
 		}
 	}
 

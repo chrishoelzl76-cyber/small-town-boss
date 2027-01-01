@@ -92,6 +92,42 @@ ASTBBus::ASTBBus()
 	Spoke->SetRelativeScale3D(FVector(0.12f, 0.9f, 0.3f));
 	CockpitParts.Add(Spoke);
 
+	// Echter 3D-Innenraum für alle 4 Privatautos (Armaturenbrett, drehbares Lenkrad, 2 Vordersitze, Rückbank & Mittelkonsole — durch Scheiben & in Cockpit-Sicht sichtbar!)
+	const FLinearColor CarDashCol(0.10f, 0.10f, 0.11f);
+	const FLinearColor CarSeatCol(0.26f, 0.15f, 0.08f);
+	const FLinearColor CarFloorCol(0.08f, 0.07f, 0.06f);
+	auto CarIn = [&](const TCHAR* Name, const FVector& Off, const FVector& Sz, const FLinearColor& Col, UStaticMesh* Shape) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* P = AddPart(Name, Chassis, Off, Sz, Col, Shape);
+		P->SetCastShadow(false);
+		P->SetVisibility(false);
+		CarInteriorParts.Add(P);
+		return P;
+	};
+	CarIn(TEXT("CarFloor"),     FVector(-5,   0, -118), FVector(190, 128,   8), CarFloorCol, Cube.Object);
+	CarIn(TEXT("CarDash"),      FVector( 68,  0,  -66), FVector( 34, 128,  26), CarDashCol,  Cube.Object);
+	CarIn(TEXT("CarCluster"),   FVector( 72, -32, -52), FVector( 10,  34,  12), FLinearColor(0.08f, 0.24f, 0.32f), Cube.Object);
+	CarIn(TEXT("CarConsole"),   FVector( 15,   0, -95), FVector(110,  20,  36), CarDashCol,  Cube.Object);
+	CarIn(TEXT("CarShifter"),   FVector( 34,   0, -72), FVector(  4,   4,  24), Grey,        Cylinder.Object);
+	// Fahrer- & Beifahrersitz + Kopfstützen
+	for (const float SY : { -32.f, 32.f })
+	{
+		const bool bL = SY < 0.f;
+		CarIn(bL ? TEXT("CarSeatFL") : TEXT("CarSeatFR"),   FVector(  6, SY, -100), FVector(46, 44, 14), CarSeatCol, Cube.Object);
+		CarIn(bL ? TEXT("CarBackFL") : TEXT("CarBackFR"),   FVector(-16, SY,  -72), FVector(12, 44, 54), CarSeatCol, Cube.Object);
+		CarIn(bL ? TEXT("CarHeadFL") : TEXT("CarHeadFR"),   FVector(-18, SY,  -39), FVector(10, 22, 16), CarSeatCol, Cube.Object);
+	}
+	// Rückbank (für PKW & Chef-Limousine)
+	CarIn(TEXT("CarRearSeat"),  FVector(-68,  0, -100), FVector(46, 118, 14), CarSeatCol, Cube.Object);
+	CarIn(TEXT("CarRearBack"),  FVector(-90,  0,  -72), FVector(12, 118, 52), CarSeatCol, Cube.Object);
+	// Drehbares Auto-Lenkrad
+	CarSteeringWheel = CarIn(TEXT("CarSteer"), FVector(46, -32, -54), FVector(34, 34, 4), Black, Cylinder.Object);
+	CarSteeringWheel->SetRelativeRotation(FRotator(68.f, 0.f, 0.f));
+	UStaticMeshComponent* CarSpoke = AddPart(TEXT("CarSteerSpoke"), CarSteeringWheel, FVector(0, 0, 50), FVector(100, 100, 100), Cream, Cube.Object);
+	CarSpoke->SetRelativeScale3D(FVector(0.14f, 0.88f, 0.32f));
+	CarSpoke->SetVisibility(false);
+	CarInteriorParts.Add(CarSpoke);
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Sphere(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 
 	// Motorraum am Heck mit vier Schrauben, nur beim Reparieren sichtbar
@@ -589,8 +625,9 @@ void ASTBBus::RefreshCustomBodyMesh()
 	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
+	// Alle Meshy-3D-Fahrzeuge (Bus, Reisebus, PKW, Lieferwagen, Traktor, Limo) schauen entlang -Y -> +90° dreht die Front exakt nach vorne (+X)!
 	const bool bLongIsY = SizeY > SizeX * 1.05f;
-	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float YawOffset = bLongIsY ? 90.f : 180.f;
 	const float LongAxis = bLongIsY ? SizeY : SizeX;
 	const float ShortAxis = bLongIsY ? SizeX : SizeY;
 
@@ -1065,12 +1102,14 @@ void ASTBBus::ApplyView()
 		for (UStaticMeshComponent* Part : SeatMeshes)          { if (Part) { Part->SetVisibility(false); } }
 		for (UStaticMeshComponent* Part : HeadlightMeshes)     { if (Part) { Part->SetVisibility(false); } }
 		for (UStaticMeshComponent* Part : TaillightMeshes)     { if (Part) { Part->SetVisibility(false); } }
+		for (UStaticMeshComponent* Part : CarInteriorParts)    { if (Part) { Part->SetVisibility(true); } }
 		for (FSTBPerson& P : People)
 		{
 			for (UStaticMeshComponent* Part : P.All) { Part->SetVisibility(false); }
 		}
 		return;
 	}
+	for (UStaticMeshComponent* Part : CarInteriorParts) { if (Part) { Part->SetVisibility(false); } }
 	const bool bShowExterior = !bDriverView && !bInterior;
 	if (CustomBodyMesh)
 	{
@@ -1095,6 +1134,22 @@ void ASTBBus::ApplyView()
 	for (UStaticMeshComponent* Part : HeadlightMeshes) { if (Part) { Part->SetVisibility(!bHasCustom && bShowExterior); } }
 	for (UStaticMeshComponent* Part : TaillightMeshes) { if (Part) { Part->SetVisibility(!bHasCustom && bShowExterior); } }
 	UpdateSeatLayout();
+	// Sitze im 3D-Bus auch von außen durch die klaren Scheiben sichtbar halten!
+	if (bHasCustom && bShowExterior)
+	{
+		const int32 Active = ActiveSeatCount();
+		for (int32 Seat = 0; Seat < Active; ++Seat)
+		{
+			for (int32 m = 0; m < 5; ++m)
+			{
+				const int32 Idx = Seat * 5 + m;
+				if (SeatMeshes.IsValidIndex(Idx) && SeatMeshes[Idx])
+				{
+					SeatMeshes[Idx]->SetVisibility(true);
+				}
+			}
+		}
+	}
 	RefreshPassengersVisibility();
 }
 
@@ -1285,4 +1340,8 @@ void ASTBBus::Tick(float DeltaSeconds)
 	Chassis->SetRelativeRotation(FRotator(Pitch, 0.f, Roll));
 
 	SteeringWheel->SetRelativeRotation(FRotator(25.f, 0.f, 0.f).Quaternion() * FRotator(0.f, SteerAngle * 6.f, 0.f).Quaternion());
+	if (CarSteeringWheel)
+	{
+		CarSteeringWheel->SetRelativeRotation(FRotator(68.f, 0.f, 0.f).Quaternion() * FRotator(0.f, SteerAngle * 6.f, 0.f).Quaternion());
+	}
 }

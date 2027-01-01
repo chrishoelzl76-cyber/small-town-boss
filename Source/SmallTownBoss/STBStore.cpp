@@ -98,7 +98,7 @@ namespace
 			{ TEXT("Energiedrink"), 4, Fit, TEXT("+45 Schlaf/Energie & sofort schneller (+15 WC-Drang)") },
 			{ TEXT("Mitternachts-Toast"), 6, EatSnack, TEXT("+45 Hunger & +20 Energie") } } },
 		{ TEXT("Werkstatt"), Toni, 23200.f, 880.f, -90.f, FLinearColor::White, 0, {} },
-		{ TEXT("Autohaus Mario"), Mario, 23200.f, -860.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
+		{ TEXT("Autohaus Mario"), Mario, 23200.f, -1240.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
 			{ TEXT("Dorf-PKW (Privatauto zum Selberfahren)"), 2800, BuyCarAuto, TEXT("Wendig & flott durch Bad Radau, Ruf +3") },
 			{ TEXT("Lieferwagen (Privat-Transporter)"), 4500, BuyCarVan, TEXT("Robust & geräumig, Ruf +4") },
 			{ TEXT("Steyr-Traktor (Kult-Traktor)"), 6500, BuyCarTractor, TEXT("Wie Bauer Sepp – Dorf-Respekt +6 Ruf") },
@@ -246,17 +246,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 	{
 		STBShapes::Cylinder(World, At + FVector(X, Y, Z), Size, Color, false);
 	};
-	auto StationSign = [World, &At](float X, float Y, float Z, float Yaw, const TCHAR* Text)
-	{
-		if (ATextRenderActor* S = World->SpawnActor<ATextRenderActor>(At + FVector(X, Y, Z), FRotator(0.f, Yaw, 0.f)))
-		{
-			UTextRenderComponent* R = S->GetTextRender();
-			R->SetText(FText::FromString(Text));
-			R->SetWorldSize(18.f);
-			R->SetHorizontalAlignment(EHTA_Center);
-			R->SetTextRenderColor(FColor(255, 225, 95));
-		}
-	};
+	// Keine schwebenden gelben 3D-Texte mitten im Raum — saubere Einblendung erscheint nur unten am Bildschirm, wenn du davorstehst!
+	auto StationSign = [](float, float, float, float, const TCHAR*) {};
 
 	const FLinearColor Wood(0.24f, 0.12f, 0.04f);
 	const FLinearColor LightWood(0.55f, 0.38f, 0.18f);

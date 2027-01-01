@@ -639,16 +639,10 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
-	// Meshy-Gebäude schauen nach +Y; wir richten die breitere Seite sauber entlang der Fassade (Width) aus
-	float ExtraYaw = -90.f;
-	float FootprintDepth = SizeY;
-	float FootprintWidth = SizeX;
-	if ((TargetWidth > TargetDepth * 1.15f && SizeY > SizeX * 1.15f) || (TargetDepth > TargetWidth * 1.15f && SizeX > SizeY * 1.15f))
-	{
-		ExtraYaw = 0.f;
-		FootprintDepth = SizeX;
-		FootprintWidth = SizeY;
-	}
+	// Alle Meshy-Gebäude haben ihre Vorderseite (Tür/Schaufenster) entlang +Y -> -90° richtet sie IMMER exakt nach FaceYaw zur Straße aus!
+	const float ExtraYaw = -90.f;
+	const float FootprintDepth = SizeY;
+	const float FootprintWidth = SizeX;
 
 	const float ScaleD = TargetDepth / FootprintDepth;
 	const float ScaleW = TargetWidth / FootprintWidth;
@@ -703,8 +697,9 @@ bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AAct
 	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
+	// Alle 10 Meshy-3D-Fahrzeuge schauen im Rohmodell entlang -Y (bzw. -X) -> +90° (bzw. +180°) dreht die Front exakt nach vorne (+X)!
 	const bool bLongIsY = SizeY > SizeX * 1.05f;
-	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float YawOffset = bLongIsY ? 90.f : 180.f;
 	const float LongAxis = bLongIsY ? SizeY : SizeX;
 	const float ShortAxis = bLongIsY ? SizeX : SizeY;
 

@@ -453,6 +453,21 @@ void ASTBHud::DrawNeedsAndStamina(const ASTBGameMode& Game)
 	}
 	const FString Pocket = FString::Printf(TEXT("Z: %d Zig. | K: %d | R: %d"), Cigs, Fridge, Pawn);
 	Label(Pocket, FLinearColor(0.82f, 0.85f, 0.90f), BX + 12.f * S, Y + 4.f * S, 0.82f * S);
+
+	// Freiwillige Nebenmission: Feuerwehr-Anfrage mit klarer Auswahl [J] Annehmen | [N] Ablehnen!
+	FString OfferTitle;
+	int32 OfferSecs = 0;
+	if (Game.GetPendingFireCallHud(OfferTitle, OfferSecs))
+	{
+		const float OW = 620.f * S;
+		const float OH = 88.f * S;
+		const float OX = (W - OW) * 0.5f;
+		const float OY = 64.f * S;
+		DrawRect(FLinearColor(0.08f, 0.02f, 0.02f, 0.93f), OX, OY, OW, OH);
+		DrawRect(FLinearColor(0.95f, 0.22f, 0.12f, 1.0f), OX, OY, OW, 4.f * S);
+		Label(FString::Printf(TEXT("FEUERWEHR-ANFRAGE (%ds): %s"), OfferSecs, *OfferTitle), FLinearColor(1.f, 0.92f, 0.45f), OX + 18.f * S, OY + 14.f * S, 1.08f * S);
+		Label(TEXT("[J] Mithelfen (Annehmen)    |    [N] Ablehnen (FF übernimmt allein)"), FLinearColor::White, OX + 18.f * S, OY + 48.f * S, 0.98f * S);
+	}
 }
 
 void ASTBHud::DrawTutorial(const ASTBGameMode& Game)

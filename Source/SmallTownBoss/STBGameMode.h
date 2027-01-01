@@ -184,6 +184,7 @@ struct FSTBTrafficCar
 	float MaxY = 19790.f;
 	float HonkCooldown = 0.f;
 	float HitCooldown = 0.f;
+	float StuckTime = 0.f;
 };
 
 UCLASS()
@@ -329,6 +330,7 @@ public:
 	bool AreNeedsEnabled() const { return bNeedsEnabled; }
 	void GetNeedsHudInfo(float& OutHunger, float& OutEnergy, float& OutBladder, float& OutStamina, bool& bOutShowStamina, int32& OutCigs, int32& OutFridge, int32& OutPawn) const;
 	bool GetActiveFireCallHud(FString& OutTitle, FVector2D& OutPos) const;
+	bool GetPendingFireCallHud(FString& OutTitle, int32& OutSecondsLeft) const;
 	bool IsSundayMassDay() const { return (Day % 6) == 0; }
 	FString GetAppearanceSummary() const;
 	FString GetDorfboteHeadline() const;
@@ -499,10 +501,13 @@ private:
 	bool bProbealarmDoneToday = false;
 	bool bMassDoneToday = false;
 	int32 ActiveFireCall = -1; // -1 keiner, 0 Baum, 1 Brand, 2 Entlaufenes Tier, 3 Hochwasser-Pumpe
+	int32 PendingFireCall = -1; // -1 keine Anfrage; sonst wartet auf J (Annehmen) oder N (Ablehnen)
+	float PendingFireTimer = 0.f;
 	FVector FireCallPos = FVector::ZeroVector;
 	float FireSirenTimer = 0.f;
 	float FireAutoCooldown = 35.f;
 	TArray<TWeakObjectPtr<AActor>> FireCallVisuals;
+	void OfferFireCall(int32 Kind);
 	void TriggerFireCall(int32 Kind);
 	void ClearFireCall();
 	void CompleteFireCall();

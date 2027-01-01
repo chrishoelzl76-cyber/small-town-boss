@@ -252,7 +252,7 @@ namespace
 		{ TEXT("BAUMARKT"),    24200.f, 17500.f, 24200.f, 16920.f, -90.f, 860.f, 1300.f, FLinearColor(0.78f, 0.34f, 0.02f), FLinearColor(0.84f, 0.80f, 0.74f) },
 		{ TEXT("TANKSTELLE"),  19600.f,  1500.f, 19600.f,   940.f, -90.f, 780.f, 1120.f, FLinearColor(0.04f, 0.22f, 0.62f), FLinearColor(0.92f, 0.93f, 0.95f) },
 		{ TEXT("WERKSTATT"),   23200.f,  1500.f, 23200.f,   920.f, -90.f, 840.f, 1240.f, FLinearColor(0.14f, 0.16f, 0.20f), FLinearColor(0.80f, 0.81f, 0.83f) },
-		{ TEXT("AUTOHAUS"),    23200.f, -1450.f, 23200.f,  -900.f,  90.f, 800.f, 1200.f, FLinearColor(0.03f, 0.28f, 0.38f), FLinearColor(0.86f, 0.89f, 0.92f) },
+		{ TEXT("AUTOHAUS"),    23200.f, -1810.f, 23200.f, -1260.f,  90.f, 800.f, 1200.f, FLinearColor(0.03f, 0.28f, 0.38f), FLinearColor(0.86f, 0.89f, 0.92f) },
 	};
 
 	struct FTownPerson
@@ -272,7 +272,7 @@ namespace
 		{ Walter, 3600.f, 720.f }, { Gerti, 6400.f, 7050.f }, { Alex, 11400.f, 4100.f },
 		{ Mehmet, 7350.f, 2650.f }, { Jessi, 19600.f, 720.f }, { Hubert, 10850.f, 1520.f },
 		{ Kevin, 6900.f, 4500.f }, { Mia, 8150.f, 3500.f }, { Tobi, 9050.f, 3500.f },
-		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -700.f },
+		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -1220.f },
 		{ Amara, 18200.f, 6200.f }, { Sabine, 19600.f, 28300.f }, { Ferdl, 24200.f, 16720.f },
 		{ Lisa, 8100.f, 5750.f }, { Dominik, 21400.f, -720.f }, { Guest, 19800.f, 6000.f },
 	};
@@ -311,17 +311,22 @@ namespace
 		return Label;
 	}
 
-	// Schönes österreichisches 3D-Ladenschild auf Holzständer direkt neben dem Eingang (verdeckt niemals Balkone oder Fenster!)
+	// Edles, kompaktes österreichisches Schmiedeeisen-Auslegerschild seitlich am Eingang (verdeckt nie das Schaufenster!)
 	AActor* SpawnShopPlaque(UWorld* World, const FVector& At, float FaceYaw, const TCHAR* Title, const FLinearColor& AccentColor)
 	{
 		const FRotator Rot(0.f, FaceYaw, 0.f);
-		const FLinearColor WoodDark(0.22f, 0.11f, 0.04f);
-		const FLinearColor CreamPlate(0.95f, 0.92f, 0.84f);
-		const FLinearColor GoldTrim(0.80f, 0.62f, 0.16f);
+		const FLinearColor IronDark(0.08f, 0.08f, 0.09f);
+		const FLinearColor GoldBrass(0.76f, 0.58f, 0.16f);
+		// Tiefe, edle Emaille-Grundfarbe passend zum Laden (nie grell, nie billiges Riesen-Weiß!)
+		const FLinearColor BoardBg(
+			FMath::Clamp(AccentColor.R * 0.36f + 0.05f, 0.05f, 0.34f),
+			FMath::Clamp(AccentColor.G * 0.36f + 0.05f, 0.05f, 0.32f),
+			FMath::Clamp(AccentColor.B * 0.36f + 0.06f, 0.06f, 0.34f));
 
 		const int32 Len = FCString::Strlen(Title);
-		const float BoardW = FMath::Clamp(155.f + Len * 10.f, 195.f, 340.f);
-		const float TextSz = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
+		const float BoardW = FMath::Clamp(92.f + Len * 8.2f, 132.f, 218.f);
+		const float TextSz = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
+		const float PostY = -(BoardW * 0.5f + 16.f);
 
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator)
 		{
@@ -329,28 +334,31 @@ namespace
 			STBShapes::BoxRot(World, At + Rot.RotateVector(Off), Sz, Q.Rotator(), Col, false);
 		};
 
-		// Zwei dunkle Holzpfosten + kleines alpenländisches Satteldach über der Tafel
-		const float HalfW = BoardW * 0.5f;
-		Put(FVector(0.f, -HalfW - 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
-		Put(FVector(0.f,  HalfW + 4.f, 118.f), FVector(12.f, 12.f, 236.f), WoodDark);
-		Put(FVector( 12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator(-24.f, 0.f, 0.f));
-		Put(FVector(-12.f, 0.f, 240.f), FVector(34.f, BoardW + 38.f, 7.f), WoodDark, FRotator( 24.f, 0.f, 0.f));
+		// Ein schlanker Schmiedeeisen-Mast links + eleganter Querausleger + Messing-Zierkugel + 2 Aufhängeringe
+		Put(FVector(0.f, PostY, 118.f), FVector(7.f, 7.f, 236.f), IronDark);
+		Put(FVector(0.f, PostY, 8.f), FVector(16.f, 16.f, 16.f), IronDark); // Kleiner Gusseisen-Sockel
+		STBShapes::Sphere(World, At + Rot.RotateVector(FVector(0.f, PostY, 240.f)), FVector(13.f, 13.f, 13.f), GoldBrass, false);
+		Put(FVector(0.f, 4.f, 224.f), FVector(6.f, BoardW + 38.f, 6.f), IronDark); // Horizontaler Auslegerarm
+		// Kurze diagonale Schmiedeeisen-Strebe am Eck
+		Put(FVector(0.f, PostY + 22.f, 206.f), FVector(5.f, 44.f, 5.f), IronDark, FRotator(0.f, 0.f, -40.f));
+		// Zwei zarte Hängeösen zum Schild
+		Put(FVector(0.f, -BoardW * 0.34f, 214.f), FVector(4.f, 4.f, 16.f), IronDark);
+		Put(FVector(0.f,  BoardW * 0.34f, 214.f), FVector(4.f, 4.f, 16.f), IronDark);
 
-		// Farbig gerahmte Emaille-Tafel mit feiner Gold-Kante + cremeweißem Hintergrund
-		Put(FVector(0.f, 0.f, 196.f), FVector(10.f, BoardW + 10.f, 64.f), AccentColor);
-		Put(FVector(0.f, 0.f, 196.f), FVector(12.f, BoardW + 2.f, 56.f), GoldTrim);
-		Put(FVector(0.f, 0.f, 196.f), FVector(14.f, BoardW - 8.f, 48.f), CreamPlate);
+		// Sauber gestufte kompakte Emaille-Tafel (null Z-Fighting!): Messing-Außenrahmen + tiefes Emaille-Schildfeld
+		Put(FVector(0.f, 0.f, 186.f), FVector(5.f, BoardW + 8.f, 42.f), GoldBrass);
+		Put(FVector(0.f, 0.f, 186.f), FVector(7.f, BoardW,       34.f), BoardBg);
 
-		// Gestochen scharfe dunkle Schrift vorne (+X lokal) und hinten (-X lokal)
-		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(9.f, 0.f, 185.f)), FaceYaw, Title, TextSz);
+		// Gestochen scharfe warm-cremeweiße Schrift vorne (+X) und hinten (-X)
+		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(5.2f, 0.f, 178.f)), FaceYaw, Title, TextSz);
 		if (ATextRenderActor* F = Cast<ATextRenderActor>(FrontLbl))
 		{
-			F->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+			F->GetTextRender()->SetTextRenderColor(FColor(250, 242, 218));
 		}
-		AActor* BackLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-9.f, 0.f, 185.f)), FaceYaw + 180.f, Title, TextSz);
+		AActor* BackLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-5.2f, 0.f, 178.f)), FaceYaw + 180.f, Title, TextSz);
 		if (ATextRenderActor* B = Cast<ATextRenderActor>(BackLbl))
 		{
-			B->GetTextRender()->SetTextRenderColor(FColor(26, 22, 18));
+			B->GetTextRender()->SetTextRenderColor(FColor(250, 242, 218));
 		}
 		return FrontLbl;
 	}
@@ -1083,10 +1091,10 @@ void ASTBGameMode::RefreshCompanySigns()
 			}
 			else
 			{
-				// Wirtshaus-Plakette am Eingang: stets sauber lesbar und live umbenennbar!
-				const float SignSize = Len > 18 ? 14.5f : Len > 14 ? 16.5f : 19.f;
+				// Wirtshaus-Auslegerschild am Eingang: warm-cremeweiß auf dunkler Tafel!
+				const float SignSize = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
 				Render->SetWorldSize(SignSize);
-				Render->SetTextRenderColor(FColor(26, 22, 18));
+				Render->SetTextRenderColor(FColor(250, 242, 218));
 				LabelActor->SetActorHiddenInGame(false);
 			}
 		}
@@ -1434,8 +1442,9 @@ void ASTBGameMode::BuildStreetLife()
 		const float FrontX = Place.Depth * 0.5f;
 
 		// Werkstatt (i == 9) nutzt dasselbe 3D-Gebäude-Motiv wie das Busdepot!
+		// Bei Tankstelle Jessi (i == 8) keine Block-Kollision unterm Tankdach, damit Bus & Autos echt zum Tanken drunterfahren können!
 		const TCHAR* MeshKey = (i == 9) ? TEXT("Busdepot") : Place.Sign;
-		const bool bHasMesh = SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, true);
+		const bool bHasMesh = SpawnTownMesh(MeshKey, Base, Place.FaceYaw, Place.Depth, Place.Width, H + 260.f, i, i != 8);
 		if (!bHasMesh)
 		{
 		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C, bool bSol = false, const FRotator& LocalRot = FRotator::ZeroRotator)
@@ -1601,13 +1610,35 @@ void ASTBGameMode::BuildStreetLife()
 		}
 		}
 
-		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt 100+ cm frei!)
+		// Kollisions-Box exakt um das Gebäude (Eingangstür bleibt frei; bei Tankstelle Jessi NUR ums Kassenhäuschen rechts, Tankdach-Spur 100 % frei zum Durchfahren!)
 		const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(Place.FaceYaw))) > 0.5f;
 		const float HalfX = (bSwap ? Place.Width : Place.Depth) * 0.5f + 30.f;
 		const float HalfY = (bSwap ? Place.Depth : Place.Width) * 0.5f + 30.f;
-		Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+		if (i == 8)
+		{
+			// Nur Kassenhäuschen (Ost-Hälfte) blockieren; Zapfsäulen-Durchfahrt & großer Asphalt-Tankhof komplett frei!
+			Solids.Add(FSTBRect{ Place.CX + 20.f, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+			STBShapes::Box(World, FVector(Place.CX, Place.CY - 320.f, -2.5f), FVector(1680.f, 1520.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
+		}
+		else
+		{
+			Solids.Add(FSTBRect{ Place.CX - HalfX, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
+			if (i == 9) // Sauberer Asphalt-Vorplatz vor der Werkstatt
+			{
+				STBShapes::Box(World, FVector(Place.CX, Place.CY - 460.f, -2.5f), FVector(1420.f, 1200.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
+			}
+			else if (i == 10)
+			{
+				// Autohaus Mario hat bereits den großen 23 m Verkaufsplatz aus STBGameMode.cpp!
+			}
+			else if (i == 4 || i == 7)
+			{
+				// Salon Nicole (4) & Baumarkt Walter (7): eigener gepflasterter Vorplatz bis zur Straße (nie nackt in der Wiese!)
+				STBShapes::BoxRot(World, Base + Rot.RotateVector(FVector(210.f, 0.f, -2.2f)), FVector(Place.Depth + 520.f, Place.Width + 240.f, 4.f), Rot, FLinearColor(0.54f, 0.51f, 0.45f), false);
+			}
+		}
 
-		// Schönes österreichisches 3D-Ladenschild mit eigenem Namen direkt neben dem Eingang (verdeckt weder Balkon noch Fenster!)
+		// Schönes österreichisches 3D-Ladenschild mit eigenem Namen direkt neben dem Eingang (verdeckt weder Balkon noch Fenster noch Einfahrten!)
 		static const TCHAR* const ShopTitles[11] = {
 			TEXT("BÄCKEREI LENI"),
 			TEXT("WIRTSHAUS"),
@@ -1621,8 +1652,8 @@ void ASTBGameMode::BuildStreetLife()
 			TEXT("WERKSTATT"),
 			TEXT("AUTOHAUS MARIO")
 		};
-		const float PlaqueSideY = (i == 9) ? -340.f : 260.f;
-		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 68.f, PlaqueSideY, 0.f));
+		const float PlaqueSideY = (i == 8) ? -540.f : (i == 9) ? -420.f : (i == 10) ? -520.f : 345.f;
+		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 52.f, PlaqueSideY, 0.f));
 		AActor* PlaqueSign = SpawnShopPlaque(World, PlaqueAt, Place.FaceYaw, ShopTitles[i], Place.Color);
 		if (i == 1)
 		{
@@ -1636,8 +1667,7 @@ void ASTBGameMode::BuildStreetLife()
 		}
 	}
 
-	// Schöne österreichische 3D-Schilder für die übrigen Dorf-Einrichtungen & das Elternhaus
-	SpawnShopPlaque(World, FVector(13520.f,  1020.f, 0.f), -90.f, TEXT("FF BAD RADAU"),         FLinearColor(0.72f, 0.08f, 0.06f));
+	// Schöne österreichische 3D-Schilder für die übrigen Dorf-Einrichtungen & das Elternhaus (Feuerwehrhaus hat bereits "FEUERWEHR" direkt an der Fassade!)
 	SpawnShopPlaque(World, FVector( 6120.f, -1040.f, 0.f),  90.f, TEXT("PFANDLEIHE ZIEGLER"),   FLinearColor(0.42f, 0.24f, 0.08f));
 	SpawnShopPlaque(World, FVector( 9180.f, -1040.f, 0.f),  90.f, TEXT("GEMEINDEAMT"),          FLinearColor(0.10f, 0.24f, 0.48f));
 	SpawnShopPlaque(World, FVector(12120.f, -1040.f, 0.f),  90.f, TEXT("ORDINATION DR. AMARA"), FLinearColor(0.08f, 0.42f, 0.36f));
@@ -1692,8 +1722,9 @@ void ASTBGameMode::BuildStreetLife()
 
 	SpawnLabel(World, FVector(2680.f, 2428.f, 200.f), -90.f, TEXT("BAUGRUND"), 50.f);
 
-	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus (ohne störende Riesenschrift vor dem Balkon!)
+	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit eigenem gepflasterten Hof & Zugangsweg bis zum Gehsteig!
 	const FVector HomeBase(1100.f, 1450.f, 0.f);
+	STBShapes::Box(World, FVector(1100.f, 1210.f, -2.2f), FVector(1140.f, 1260.f, 4.f), FLinearColor(0.54f, 0.51f, 0.45f), false);
 	const bool bHasHomeMesh = SpawnTownMesh(TEXT("Elternhaus"), HomeBase, -90.f, 740.f, 760.f, 700.f, 0, true);
 	if (!bHasHomeMesh)
 	{
@@ -2192,6 +2223,11 @@ void ASTBGameMode::BuildRoom()
 	const FLinearColor Black(0.01f, 0.01f, 0.01f);
 
 	Box(-300, 0, 0, FVector(1200, 640, 6), Wood);
+	Box(-300, 0, 302, FVector(1220, 660, 10), FLinearColor(0.86f, 0.82f, 0.74f)); // Gemütliche Zimmerdecke (kein offener Himmel mehr!)
+	for (const float BeamX : { -740.f, -460.f, -140.f, 140.f })
+	{
+		Box(BeamX, 0, 292, FVector(18, 636, 16), Wood); // Rustikale Holz-Deckenbalken
+	}
 	Box(300, 0, 150, FVector(10, 640, 300), Wall);
 	Box(-300, -320, 150, FVector(1200, 10, 300), Wall);
 	Box(-300, 320, 150, FVector(1200, 10, 300), Wall);
@@ -3247,6 +3283,7 @@ void ASTBGameMode::ExitPrivateCar(APlayerController* PC, ASTBBus* Bus)
 		SetTownWalls(Walker);
 		Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
 		PC->Possess(Walker);
+		SyncPlayerAppearance();
 	}
 	RefreshParkedPrivateCar();
 	if (Audio)
@@ -4154,6 +4191,23 @@ bool ASTBGameMode::GetActiveFireCallHud(FString& OutTitle, FVector2D& OutPos) co
 	return true;
 }
 
+bool ASTBGameMode::GetPendingFireCallHud(FString& OutTitle, int32& OutSecondsLeft) const
+{
+	if (PendingFireCall < 0)
+	{
+		return false;
+	}
+	static const TCHAR* Names[4] = {
+		TEXT("Umgestürzter Baum auf der Hauptstraße"),
+		TEXT("Heuballen-Brand an der Kirchstraße"),
+		TEXT("Entlaufene Goaß am Dorfplatz"),
+		TEXT("Überschwemmte Seestraße auspumpen")
+	};
+	OutTitle = Names[FMath::Clamp(PendingFireCall, 0, 3)];
+	OutSecondsLeft = FMath::Max(1, FMath::CeilToInt(PendingFireTimer));
+	return true;
+}
+
 void ASTBGameMode::UseToilet(bool bPoop, ASTBWalker* Walker)
 {
 	NeedBladder = 0.f;
@@ -4303,6 +4357,14 @@ void ASTBGameMode::UpdateNeedsAndLife(float DeltaSeconds, APlayerController* PC,
 	}
 }
 
+void ASTBGameMode::OfferFireCall(int32 Kind)
+{
+	if (ActiveFireCall >= 0) { return; }
+	PendingFireCall = FMath::Clamp(Kind, 0, 3);
+	PendingFireTimer = 25.f;
+	if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("martinshorn"), 0.45f); }
+}
+
 void ASTBGameMode::ClearFireCall()
 {
 	for (const TWeakObjectPtr<AActor>& A : FireCallVisuals)
@@ -4311,6 +4373,8 @@ void ASTBGameMode::ClearFireCall()
 	}
 	FireCallVisuals.Reset();
 	ActiveFireCall = -1;
+	PendingFireCall = -1;
+	PendingFireTimer = 0.f;
 }
 
 void ASTBGameMode::TriggerFireCall(int32 Kind)
@@ -4409,16 +4473,38 @@ void ASTBGameMode::UpdateClockEventsAndFire(float DeltaSeconds, APlayerControlle
 		return;
 	}
 
-	// Schnell-Testtaste F5: Löst sofort den Samstag-12-Uhr-Probealarm & einen Feuerwehr-Einsatz aus!
+	// Schnell-Testtaste F5: Löst sofort den Samstag-12-Uhr-Probealarm & eine freiwillige Feuerwehr-Anfrage (J/N) aus!
 	if (PC && PC->WasInputKeyJustPressed(EKeys::F5))
 	{
 		if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("sirene"), 0.65f); }
 		Tell(TEXT("SAMSTAG 12:00 UHR — ZIVILSCHUTZ-SIRENENPROBEALARM IN BAD RADAU!"), FColor::Orange);
-		if (ActiveFireCall < 0)
+		if (ActiveFireCall < 0 && PendingFireCall < 0)
 		{
-			TriggerFireCall(FMath::RandRange(0, 3));
+			OfferFireCall(FMath::RandRange(0, 3));
 		}
 		return;
+	}
+
+	// Offene Feuerwehr-Anfrage: Spieler entscheidet völlig frei mit [J] Annehmen oder [N] Ablehnen!
+	if (PendingFireCall >= 0)
+	{
+		PendingFireTimer -= DeltaSeconds;
+		if (PC && PC->WasInputKeyJustPressed(EKeys::J))
+		{
+			const int32 Accepted = PendingFireCall;
+			PendingFireCall = -1;
+			PendingFireTimer = 0.f;
+			TriggerFireCall(Accepted);
+			return;
+		}
+		if ((PC && PC->WasInputKeyJustPressed(EKeys::N)) || PendingFireTimer <= 0.f)
+		{
+			PendingFireCall = -1;
+			PendingFireTimer = 0.f;
+			FireAutoCooldown = 180.f;
+			Tell(TEXT("Kommandant Ferdl: \"Kein Problem, die Feuerwehr erledigt das allein – gute Fahrt!\""), FColor::Silver);
+			return;
+		}
 	}
 
 	// Tägliche Kirchenglocken um 08:00, 12:00 & 18:00 Uhr!
@@ -4441,14 +4527,14 @@ void ASTBGameMode::UpdateClockEventsAndFire(float DeltaSeconds, APlayerControlle
 		}
 	}
 
-	// Automatischer Feuerwehr-Einsatz während du draußen in Bad Radau unterwegs bist!
-	if (Phase == 0 && bOutside && ActiveFireCall < 0)
+	// Automatische freiwillige Feuerwehr-Anfrage (Spieler wählt mit J/N ob er mitmachen will!)
+	if (Phase == 0 && bOutside && ActiveFireCall < 0 && PendingFireCall < 0)
 	{
 		FireAutoCooldown -= DeltaSeconds;
 		if (FireAutoCooldown <= 0.f)
 		{
-			FireAutoCooldown = 180.f;
-			TriggerFireCall(FMath::RandRange(0, 3));
+			FireAutoCooldown = 200.f;
+			OfferFireCall(FMath::RandRange(0, 3));
 		}
 	}
 }
