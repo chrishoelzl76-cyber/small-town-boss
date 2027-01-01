@@ -927,7 +927,8 @@ private:
 	int32 WalkingGuest = -1;                          // immer nur einer ist unterwegs (3 = Wirtin Hanni)
 	TArray<FVector2D> HanniPath;
 	FVector2D HanniPos = FVector2D(350.f, 40.f);
-	int32 HanniTable = -1;                            // Tisch, zu dem sie gerade etwas trägt
+	int32 HanniTable = -1;                            // Tisch, zu dem sie gerade geht
+	bool bHanniCarries = false;                       // bringt sie etwas oder holt sie die Bestellung
 	TArray<int32> Tray;                    // was du gerade trägst
 	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
 	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist

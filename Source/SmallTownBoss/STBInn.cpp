@@ -36,7 +36,6 @@ namespace
 	const FVector2D TapAt(270.f, -230.f);        // Schank
 	const FVector2D StoveAt(270.f, 290.f);       // Herd
 	const FVector2D HostAt(270.f, 40.f);         // Wirtin Hanni
-	const FVector2D BarSpot[3] = { FVector2D(185.f, -445.f), FVector2D(185.f, -305.f), FVector2D(185.f, -90.f) }; // Gäste an der Schank
 	const FVector2D ExitAt(-590.f, 0.f);
 	const int32 Regulars[3] = { Sepp, Karl, Franzi };
 	const int32 Customers[] = { Resi, Gruber, Nicole, Toni, Leni, Kranz, Moser, Benedikt, Pichler, Hubert, Ziegler, Jessi, Amara, Walter, Gerti, Mehmet, Sabine, Ferdl, Lisa, Alex, Josef, Monika };
@@ -1034,25 +1033,6 @@ void ASTBGameMode::WalkGuest(int32 Index, float DeltaSeconds)
 		return;
 	}
 	WalkingGuest = -1;
-	if (T.State == 1) // an der Schank angekommen, Gesicht zur Theke
-	{
-		PlayGuest(Index, false);
-		for (const FSTBPuppet& Puppet : Puppets)
-		{
-			if (Puppet.Figure == T.Figure && Puppet.Mouth.IsValid() && FVector::Dist2D(Puppet.Mouth->GetActorLocation(), OnFloor(T.Pos, 0.f)) < 60.f)
-			{
-				for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
-				{
-					if (ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Part.Get()))
-					{
-						Body->SetActorRotation(FRotator(0.f, -90.f, 0.f));
-					}
-				}
-			}
-		}
-		Tell(TEXT("Ein Gast wartet an der Schank auf dich."), FColor::Yellow);
-		return;
-	}
 	// beim Tisch: hinsetzen
 	const FVector2D Seat = TableAt[Index] + FVector2D(72.f, 0.f);
 	RemovePuppet(T.Figure, OnFloor(T.Pos, 130.f));
@@ -1062,7 +1042,7 @@ void ASTBGameMode::WalkGuest(int32 Index, float DeltaSeconds)
 	Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Seat, 190.f), Figures[T.Figure].Name, 16.f);
 }
 
-// Bestellung aufnehmen; wer noch an der Schank steht, geht danach zu seinem Tisch
+// Bestellung aufnehmen (Hanni oder du am Tisch)
 void ASTBGameMode::TakeOrder(int32 Index)
 {
 	FSTBTable& T = Tables[Index];
@@ -1070,12 +1050,6 @@ void ASTBGameMode::TakeOrder(int32 Index)
 	T.Left = (T.Order < 3 ? 60.f : 80.f) + ((Goods & 2) != 0 ? 20.f : 0.f);
 	GuestSays(T.Figure, Greet[T.Figure].Lines[FMath::RandRange(0, Greet[T.Figure].Num - 1)]);
 	Tell(FString::Printf(TEXT("Tisch %d bestellt: %s"), Index + 1, ItemName(T.Order, WeekMenuId)), FColor::Yellow);
-	if (!T.bSeated)
-	{
-		const FVector2D Seat = TableAt[Index] + FVector2D(72.f, 0.f);
-		const FVector2D Aisle(70.f, T.Pos.Y);
-		T.Path = Index < 2 ? TArray<FVector2D>{ Aisle, FVector2D(70.f, Seat.Y), Seat } : TArray<FVector2D>{ Aisle, FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), Seat };
-	}
 }
 
 void ASTBGameMode::ServeTable(int32 Index)
@@ -1147,13 +1121,26 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 		{
 			return;
 		}
+		// zuerst Fertiges bringen, sonst bei einem neuen Gast die Bestellung holen
+		int32 Serve = -1;
+		int32 Ask = -1;
 		for (int32 i = 0; i < 3; ++i)
 		{
-			if (Tables[i].State != 2 || Tables[i].Path.Num() > 0 || !Tray.Contains(Tables[i].Order))
+			if (Tables[i].Path.Num() > 0 || !Tables[i].bSeated)
 			{
 				continue;
 			}
-			Tray.RemoveSingle(Tables[i].Order);
+			if (Serve < 0 && Tables[i].State == 2 && Tray.Contains(Tables[i].Order)) { Serve = i; }
+			if (Ask < 0 && Tables[i].State == 1) { Ask = i; }
+		}
+		const int32 i = Serve >= 0 ? Serve : Ask;
+		if (i >= 0)
+		{
+			if (Serve >= 0)
+			{
+				Tray.RemoveSingle(Tables[i].Order);
+			}
+			bHanniCarries = Serve >= 0;
 			HanniTable = i;
 			const FVector2D Gap(150.f, 50.f);  // zwischen Theke und Herd hinaus
 			const FVector2D Aisle(70.f, 50.f);
@@ -1168,7 +1155,6 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 			}
 			WalkingGuest = 3;
 			AnimateHanni(true);
-			break;
 		}
 		return;
 	}
@@ -1192,9 +1178,13 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 	{
 		const int32 i = HanniTable;
 		HanniTable = -1;
-		if (Tables[i].State == 2)
+		if (bHanniCarries && Tables[i].State == 2)
 		{
 			ServeTable(i);
+		}
+		else if (!bHanniCarries && Tables[i].State == 1)
+		{
+			TakeOrder(i);
 		}
 		if (i < 2)
 		{
@@ -1351,11 +1341,12 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 			T.State = 1;
 			T.Order = FMath::FRand() < 0.5f ? FMath::RandRange(0, 2) : FMath::RandRange(3, 4);
 			T.Left = (Goods & 2) != 0 ? 60.f : 45.f;
-			// kommt bei der Tür herein und stellt sich an die Schank
+			// kommt bei der Tür herein und setzt sich an seinen Tisch
 			const FVector2D Door(-540.f, 0.f);
 			T.Pos = Door;
 			T.bSeated = false;
-			T.Path = { FVector2D(70.f, 0.f), FVector2D(70.f, BarSpot[i].Y), BarSpot[i] };
+			const FVector2D Seat = TableAt[i] + FVector2D(72.f, 0.f);
+			T.Path = i < 2 ? TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(70.f, Seat.Y), Seat } : TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), Seat };
 			SpawnPuppet(OnFloor(Door, -3.f), 0.f, Figure, false);
 			Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Door, 190.f), Figures[Figure].Name, 16.f);
 			++GuestsCome;
@@ -1528,14 +1519,6 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	// Was ist vor mir? 0-2 Tische, 3 Schank, 4 Herd, 5 Stammtisch, 6 Hanni, 7 Tür
 	FVector2D Spots[] = { TableAt[0], TableAt[1], TableAt[2], TapAt, StoveAt, RoundAt, HostAt, ExitAt };
 	Spots[6] = HanniPos; // Hanni ist anzureden, wo sie gerade ist
-	for (int32 i = 0; i < 3; ++i)
-	{
-		// bestellt wird dort, wo der Gast steht
-		if (Tables[i].State == 1 && !Tables[i].bSeated && Tables[i].Path.Num() == 0)
-		{
-			Spots[i] = Tables[i].Pos;
-		}
-	}
 	int32 Target = INDEX_NONE;
 	float Best = 1000.f;
 	for (int32 i = 0; i < 8; ++i)
@@ -1659,7 +1642,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			const FSTBTable& T = Tables[i];
 			const int32 Sec = FMath::Max(0, FMath::CeilToInt(T.Left));
 			const FString What = T.State == 0 ? FString(TEXT("frei"))
-				: T.State == 1 ? (T.bSeated ? FString::Printf(TEXT("will bestellen (%d s)"), Sec) : FString::Printf(TEXT("bestellt an der Schank (%d s)"), Sec))
+				: T.State == 1 ? FString::Printf(TEXT("will bestellen (%d s)"), Sec)
 				: T.State == 2 ? FString::Printf(TEXT("wartet auf %s (%d s)"), ItemName(T.Order, WeekMenuId), Sec)
 				: T.State == 3 ? FString(TEXT("genießt"))
 				: T.State == 4 ? FString::Printf(TEXT("will zahlen (%d s)"), Sec)
