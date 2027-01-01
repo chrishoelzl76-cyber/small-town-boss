@@ -753,6 +753,7 @@ bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AAct
 	OutParts.Add(Actor);
 	OutOffsets.Add(LocalOff);
 	OutYawOffsets.Add(YawOffset);
+	Wheels.Add({ Comp, Comp->GetComponentLocation(), 0.f });
 	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Fahrzeug [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
 	return true;
 }

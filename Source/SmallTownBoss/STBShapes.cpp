@@ -411,3 +411,21 @@ bool STBShapes::SampleRoadElevation(const FVector2D& Pos, float& OutZ, float Ext
 	}
 	return bFound;
 }
+
+void STBShapes::RollWheels(UStaticMeshComponent* Mesh, FVector& Last, float& Way)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	const FVector Now = Mesh->GetComponentLocation();
+	const FVector Delta(Now.X - Last.X, Now.Y - Last.Y, 0.f);
+	Last = Now;
+	if (Delta.SizeSquared() > FMath::Square(400.f))
+	{
+		return; // versetzt, nicht gefahren
+	}
+	// die Modelle schauen mit der Front nach -X
+	Way = FMath::Fmod(Way - static_cast<float>(FVector::DotProduct(Delta, Mesh->GetForwardVector())), 100000.f);
+	Mesh->SetCustomPrimitiveDataFloat(0, Way);
+}

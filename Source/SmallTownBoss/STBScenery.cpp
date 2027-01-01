@@ -270,6 +270,7 @@ namespace
 	{
 		TArray<FVector3f> Points;
 		TArray<float> Height;
+		TArray<FVector3f> Normal; // leer = nach oben (weiches Licht wie auf der Wiese)
 		UMaterialInterface* Mat = nullptr;
 		void Tri(const FVector3f& A, float Ha, const FVector3f& B, float Hb, const FVector3f& C, float Hc)
 		{
@@ -306,7 +307,7 @@ namespace
 					const FVertexID Vertex = Desc.CreateVertex();
 					Pos[Vertex] = Part.Points[t + k];
 					const FVertexInstanceID Corner = Desc.CreateVertexInstance(Vertex);
-					Normals[Corner] = FVector3f(0.f, 0.f, 1.f); // weiches Licht wie auf der Wiese
+					Normals[Corner] = Part.Normal.Num() > 0 ? Part.Normal[t + k] : FVector3f(0.f, 0.f, 1.f);
 					Tangents[Corner] = FVector3f(1.f, 0.f, 0.f);
 					Signs[Corner] = 1.f;
 					UVs.Set(Corner, 0, FVector2f(0.5f, Part.Height[t + k]));
@@ -565,6 +566,16 @@ void ASTBGameMode::BuildVegetation()
 			Plant(FVector2D(Solid.X1 + Rand.FRandRange(6.f, 35.f), Y), 0.22f);
 		}
 	}
+	// Blumentröge vor Polizei und Haltestelle dicht bepflanzen
+	for (const float BedX : { 8240.f, 9460.f })
+	{
+		for (int32 i = 0; i < 70; ++i)
+		{
+			const FVector At(BedX + Rand.FRandRange(-155.f, 155.f), 1080.f + Rand.FRandRange(-38.f, 38.f), Rand.FRandRange(44.f, 58.f));
+			const int32 Colour = i % 5 == 0 ? 1 : 2; // meist rot wie Geranien, etwas gelb
+			Flowers[Colour]->AddInstance(FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(Rand.FRandRange(1.1f, 1.5f))), true);
+		}
+	}
 	// 3) Lose Blumeninseln auf den Wiesen
 	for (int32 i = 0; i < 900; ++i)
 	{
@@ -577,6 +588,93 @@ void ASTBGameMode::BuildVegetation()
 	}
 	UE_LOG(LogTemp, Display, TEXT("STB: %d Grasbueschel und Blumen gepflanzt (%d Belagsflaechen)"), Planted, Flats.Num());
 	RefreshWinterProps();
+}
+
+// ------------------------------------------------------------------ Baumkronen aus vielen einzelnen Blättern
+bool ASTBGameMode::AddLeafCrown(const FVector& Base, float Scale, int32 ColorKind, bool bFir)
+{
+	const int32 Key = FMath::Clamp(ColorKind, 0, 3) * 2 + (bFir ? 1 : 0);
+	TObjectPtr<UHierarchicalInstancedStaticMeshComponent>& Comp = Crowns.FindOrAdd(Key);
+	if (!Comp)
+	{
+		UMaterialInterface* PlantMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBPflanze.M_STBPflanze"));
+		if (!PlantMat)
+		{
+			return false;
+		}
+		const FLinearColor Leaves[4] = {
+			FLinearColor(0.045f, 0.17f, 0.065f), FLinearColor(0.13f, 0.33f, 0.07f),
+			FLinearColor(0.60f, 0.31f, 0.045f), FLinearColor(0.44f, 0.13f, 0.045f)
+		};
+		const FLinearColor Col = Leaves[Key / 2];
+		FRandomStream Rand(900 + Key);
+		FSTBPlantPart Part[2]; // zwei Farbtöne
+		for (int32 p = 0; p < 2; ++p)
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(PlantMat, this);
+			const float Tone = p == 0 ? 0.85f : 1.2f;
+			Mid->SetVectorParameterValue(TEXT("ColorBase"), Col * (0.65f * Tone));
+			Mid->SetVectorParameterValue(TEXT("ColorTip"), Col * (1.25f * Tone));
+			LookAssets.Add(Mid);
+			Part[p].Mat = Mid;
+		}
+		auto Leaf = [&](const FVector3f& At, const FVector3f& Out, float Size)
+		{
+			FSTBPlantPart& P = Part[Rand.RandRange(0, 1)];
+			const FVector3f N = (Out + FVector3f(0.f, 0.f, 0.6f)).GetSafeNormal();
+			FVector3f A = FVector3f::CrossProduct(N, FVector3f(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f))).GetSafeNormal();
+			const FVector3f B = FVector3f::CrossProduct(N, A);
+			const float H = FMath::Clamp((At.Z - 180.f) / 280.f, 0.f, 1.f);
+			P.Tri(At + A * Size, H, At + B * (Size * 0.55f), H, At - A * Size, H);
+			P.Tri(At - A * Size, H, At - B * (Size * 0.55f), H, At + A * Size, H);
+			for (int32 k = 0; k < 12; ++k)
+			{
+				P.Normal.Add(N);
+			}
+		};
+		if (bFir)
+		{
+			for (int32 i = 0; i < 900; ++i) // Fichte: Zweige in Etagen, nach oben schmaler
+			{
+				const float T = Rand.FRand();
+				const float Tier = FMath::Frac(T * 5.f); // 5 Etagen
+				const float Radius = (1.f - T) * 112.f + 12.f + (1.f - Tier) * 24.f;
+				const float A = Rand.FRandRange(0.f, 2.f * PI);
+				const float D = Radius * FMath::Sqrt(Rand.FRandRange(0.35f, 1.f));
+				const FVector3f Out(FMath::Cos(A), FMath::Sin(A), 0.f);
+				Leaf(Out * D + FVector3f(0.f, 0.f, 150.f + T * 370.f - (D / Radius) * 18.f), Out, Rand.FRandRange(13.f, 22.f));
+			}
+		}
+		else
+		{
+			const FVector4f Blobs[6] = { // Mitte + Radius
+				{ 0.f, 0.f, 285.f, 88.f }, { 66.f, 38.f, 258.f, 62.f }, { -64.f, 34.f, 265.f, 60.f },
+				{ 24.f, -62.f, 272.f, 60.f }, { -44.f, -40.f, 310.f, 54.f }, { 10.f, 8.f, 356.f, 56.f } };
+			for (const FVector4f& Blob : Blobs)
+			{
+				for (int32 i = 0; i < 190; ++i)
+				{
+					const FVector3f Out = FVector3f(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f)).GetSafeNormal();
+					Leaf(FVector3f(Blob.X, Blob.Y, Blob.Z) + Out * (Blob.W * Rand.FRandRange(0.72f, 1.08f)), Out, Rand.FRandRange(11.f, 19.f));
+				}
+			}
+		}
+		AActor* Holder = GetWorld()->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+		if (!Holder)
+		{
+			return false;
+		}
+		UStaticMesh* Mesh = STBMakeMesh({ Part[0], Part[1] });
+		LookAssets.Add(Mesh);
+		Comp = NewObject<UHierarchicalInstancedStaticMeshComponent>(Holder);
+		Holder->SetRootComponent(Comp);
+		Comp->SetStaticMesh(Mesh);
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->RegisterComponent();
+	}
+	const float Turn = static_cast<float>(FMath::Fmod(FMath::Abs(Base.X + Base.Y), 360.0));
+	Comp->AddInstance(FTransform(FRotator(0.f, Turn, 0.f), Base, FVector(Scale)), true);
+	return true;
 }
 
 // ------------------------------------------------------------------ Dampf & Rauch

@@ -301,6 +301,10 @@ void ASTBGameMode::BuildTown()
 		};
 		const FLinearColor Col = Leaves[FMath::Clamp(ColorKind, 0, 3)];
 		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 110.f * Scale), FVector(34.f * Scale, 34.f * Scale, 220.f * Scale), Bark, false), MatBark);
+		if (AddLeafCrown(Base, Scale, ColorKind, ColorKind == 0 || (VarIdx % 3 == 0)))
+		{
+			return;
+		}
 		if (ColorKind == 0 || (VarIdx % 3 == 0))
 		{
 			// 4-stufige handgemalte Alpin-Fichte mit rauer Blatt-Struktur
@@ -557,8 +561,6 @@ void ASTBGameMode::BuildTown()
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX - 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX,        1080.f, 52.f), FVector(118.f, 92.f, 62.f), HedgeGreen, false), MatLeaves, FLinearColor(0.18f, 0.48f, 0.14f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX + 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
-		STBShapes::Sphere(World, FVector(BedX - 60.f, 1080.f, 76.f), FVector(28.f, 28.f, 20.f), FlowerRed, false);
-		STBShapes::Sphere(World, FVector(BedX + 45.f, 1080.f, 78.f), FVector(28.f, 28.f, 20.f), FLinearColor(0.96f, 0.78f, 0.10f), false);
 		AddSolid(FVector(BedX, 1080.f, 0.f), -175.f, -52.f, 175.f, 52.f);
 	}
 	AddSolid(MiniFountain, -115.f, -115.f, 115.f, 115.f);
@@ -1441,7 +1443,17 @@ void ASTBGameMode::BuildTown()
 		FVector(8600.f, 4950.f, 0.f), FVector(10850.f, 1550.f, 0.f) })
 	{
 		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 195.f), FVector(16.f, 16.f, 390.f), PoleColor, false);
-		AActor* BulbActor = STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(44.f, 44.f, 36.f), BulbOff, false);
+		// Altstadt-Laterne: Sockel, Ringe, Glaskasten mit Streben und spitzes Dach
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 30.f), FVector(44.f, 44.f, 60.f), PoleColor, false);
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 68.f), FVector(32.f, 32.f, 16.f), PoleColor, false);
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 372.f), FVector(54.f, 54.f, 8.f), PoleColor, false);
+		AActor* BulbActor = STBShapes::Box(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(34.f, 34.f, 48.f), BulbOff, false);
+		for (const FVector& Corner : { FVector(-19.f, -19.f, 400.f), FVector(19.f, -19.f, 400.f), FVector(-19.f, 19.f, 400.f), FVector(19.f, 19.f, 400.f) })
+		{
+			STBShapes::Box(World, PLamp + Corner, FVector(4.f, 4.f, 50.f), PoleColor, false);
+		}
+		STBShapes::Cone(World, PLamp + FVector(0.f, 0.f, 440.f), FVector(72.f, 72.f, 34.f), PoleColor, false);
+		STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 462.f), FVector(10.f, 10.f, 14.f), PoleColor, false);
 		StreetLampBulbs.Add(BulbActor);
 		if (BulbActor)
 		{
@@ -4955,6 +4967,10 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);
 	UpdatePuffs(DeltaSeconds);
+	for (FSTBWheels& Wheel : Wheels)
+	{
+		STBShapes::RollWheels(Wheel.Mesh.Get(), Wheel.Last, Wheel.Way);
+	}
 	UpdateClockEventsAndFire(DeltaSeconds, PC);
 	UpdateNeedsAndLife(DeltaSeconds, PC, Cast<ASTBWalker>(PC->GetPawn()));
 	AnimateMouths(DeltaSeconds);

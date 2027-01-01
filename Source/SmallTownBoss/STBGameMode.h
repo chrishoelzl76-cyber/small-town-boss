@@ -527,6 +527,16 @@ private:
 	TArray<FSTBPuff> Puffs;
 	TArray<FVector> ChimneyTops;
 	TWeakObjectPtr<AActor> Vegetation;
+	struct FSTBWheels
+	{
+		TWeakObjectPtr<class UStaticMeshComponent> Mesh;
+		FVector Last;
+		float Way;
+	};
+	TArray<FSTBWheels> Wheels;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<class UHierarchicalInstancedStaticMeshComponent>> Crowns;
+	bool AddLeafCrown(const FVector& Base, float Scale, int32 ColorKind, bool bFir);
 	void BuildMountains();
 	void AddMound(const FVector2D& Center, float Radius, float Height, bool bRock);
 	void BuildVegetation();
