@@ -639,10 +639,13 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
-	// Alle Meshy-Gebäude haben ihre Vorderseite (Tür/Schaufenster) entlang +Y -> -90° richtet sie IMMER exakt nach FaceYaw zur Straße aus!
-	const float ExtraYaw = -90.f;
-	const float FootprintDepth = SizeY;
-	const float FootprintWidth = SizeX;
+	// Die meisten Meshy-Gebäude haben ihre Fassade auf +Y (ExtraYaw = -90°);
+	// Feuerwehrhaus, Tankstelle & Kirche haben ihre Vorderseite/Tore im Rohmodell auf +X (ExtraYaw = 0°)!
+	const FString NormKey = NormalizeAssetKey(Key);
+	const bool bFrontIsPlusX = NormKey.Contains(TEXT("feuerwehr")) || NormKey.Contains(TEXT("tankstelle")) || NormKey.Contains(TEXT("kirche"));
+	const float ExtraYaw = bFrontIsPlusX ? 0.f : -90.f;
+	const float FootprintDepth = bFrontIsPlusX ? SizeX : SizeY;
+	const float FootprintWidth = bFrontIsPlusX ? SizeY : SizeX;
 
 	const float ScaleD = TargetDepth / FootprintDepth;
 	const float ScaleW = TargetWidth / FootprintWidth;
