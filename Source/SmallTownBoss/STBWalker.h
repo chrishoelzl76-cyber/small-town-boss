@@ -3,8 +3,10 @@
 #include "GameFramework/Pawn.h"
 #include "STBWalker.generated.h"
 
+class UAnimSequence;
 class UCameraComponent;
 class USceneComponent;
+class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -57,8 +59,16 @@ public:
 	void DressUp(const FLinearColor& Color); // andere Jacke
 	float TruckSpeed = 0.f;
 
-	// Daheim: Ich-Perspektive, frei durch die Räume
+	// Daheim: Ich-Perspektive oder Third-Person (V/C umschaltbar), Shift-Sprinten & Ausdauer, Charakter-Aussehen!
 	void SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture);
+	void SetThirdPerson(bool bOn);
+	bool IsThirdPerson() const { return bThirdPerson; }
+	static inline bool bPreferredThirdPerson = false;
+	float GetStamina() const { return Stamina; }
+	bool IsSprinting() const { return bSprinting; }
+	bool bSwimming = false;
+	bool bFastRecovery = false;
+	void ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, int32 HatIdx, bool bGlasses);
 
 	// Der Bus, durch den man nicht laufen soll
 	TWeakObjectPtr<AActor> Obstacle;
@@ -66,6 +76,32 @@ public:
 private:
 	UPROPERTY()
 	USceneComponent* Root;
+
+	UPROPERTY()
+	USkeletalMeshComponent* PlayerMesh = nullptr;
+
+	UPROPERTY()
+	UStaticMeshComponent* HatPart = nullptr;
+
+	UPROPERTY()
+	UStaticMeshComponent* GlassesPart = nullptr;
+
+	UPROPERTY()
+	UAnimSequence* AnimIdle = nullptr;
+
+	UPROPERTY()
+	UAnimSequence* AnimWalk = nullptr;
+
+	UPROPERTY()
+	UAnimSequence* AnimRun = nullptr;
+
+	int32 PlayingAnim = -1; // 0 Idle, 1 Walk, 2 Run
+	bool bThirdPerson = false;
+	float Stamina = 100.f;
+	bool bSprinting = false;
+	bool bExhausted = false;
+	float SwimClock = 0.f;
+	void ApplyCameraMode();
 
 	UPROPERTY()
 	USceneComponent* HipL;

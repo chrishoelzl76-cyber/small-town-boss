@@ -4454,6 +4454,8 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);
+	UpdateClockEventsAndFire(DeltaSeconds, PC);
+	UpdateNeedsAndLife(DeltaSeconds, PC, Cast<ASTBWalker>(PC->GetPawn()));
 	AnimateMouths(DeltaSeconds);
 	UpdateMatePlayer(PC);
 	if (Phase != 1)

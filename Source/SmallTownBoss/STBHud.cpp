@@ -158,10 +158,11 @@ void ASTBHud::DrawHUD()
 		return;
 	}
 
-	// Dauerhafte Statusleiste, Kompass & Minimap im aktiven Spiel
+	// Dauerhafte Statusleiste, Kompass, Minimap & Bedürfnisse/Ausdauer im aktiven Spiel
 	DrawStatusBar(*Game);
 	DrawCompass(*Game);
 	DrawMinimap(*Game);
+	DrawNeedsAndStamina(*Game);
 	DrawBanner(*Game);
 
 	if (Game->IsBusShift())
@@ -389,6 +390,69 @@ void ASTBHud::DrawPrompt(const ASTBGameMode& Game)
 	DrawRect(FLinearColor(0.02f, 0.02f, 0.03f, 0.86f), BoxX, BoxY, BoxW, BoxH);
 	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f), BoxX, BoxY, BoxW, 3.f * S);
 	Label(Prompt, FLinearColor::White, BoxX + 22.f * S, BoxY + 8.f * S, 1.2f * S);
+}
+
+void ASTBHud::DrawNeedsAndStamina(const ASTBGameMode& Game)
+{
+	if (Game.GetTill().bOpen || Game.IsInStore() && !Game.IsStoreBrowsing())
+	{
+		return;
+	}
+	float Hunger = 100.f, Energy = 100.f, Bladder = 0.f, Stamina = 100.f;
+	bool bShowStamina = false;
+	int32 Cigs = 0, Fridge = 0, Pawn = 0;
+	Game.GetNeedsHudInfo(Hunger, Energy, Bladder, Stamina, bShowStamina, Cigs, Fridge, Pawn);
+
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const bool bShowNeeds = Game.AreNeedsEnabled();
+
+	// Ausdauer-Balken direkt über dem Prompt wenn gesprintet wird
+	if (bShowStamina)
+	{
+		const float SW = 260.f * S;
+		const float SH = 18.f * S;
+		const float SX = (W - SW) * 0.5f;
+		const float SY = H - 90.f * S;
+		DrawRect(FLinearColor(0.02f, 0.03f, 0.04f, 0.85f), SX - 4.f * S, SY - 4.f * S, SW + 8.f * S, SH + 8.f * S);
+		DrawRect(FLinearColor(0.12f, 0.14f, 0.18f, 0.9f), SX, SY, SW, SH);
+		const FLinearColor SCol = Stamina < 25.f ? FLinearColor(0.95f, 0.35f, 0.1f) : FLinearColor(0.25f, 0.88f, 0.95f);
+		DrawRect(SCol, SX, SY, SW * FMath::Clamp(Stamina / 100.f, 0.f, 1.f), SH);
+		Label(FString::Printf(TEXT("AUSDAUER  %d %%"), FMath::RoundToInt(Stamina)), FLinearColor::White, SX + 8.f * S, SY + 1.f * S, 0.82f * S);
+	}
+
+	if (!bShowNeeds && Cigs <= 0 && Pawn <= 0)
+	{
+		return;
+	}
+
+	// Dezente kompakte Lebens-Box links unten (Hunger, Schlaf/Energie, WC + Zigaretten/Raritäten)
+	const float BX = 18.f * S;
+	const float BW = 232.f * S;
+	const float BH = (bShowNeeds ? 116.f : 36.f) * S;
+	const float BY = H - BH - 18.f * S;
+	DrawRect(FLinearColor(0.02f, 0.025f, 0.035f, 0.84f), BX, BY, BW, BH);
+	DrawRect(FLinearColor(0.95f, 0.65f, 0.05f, 0.85f), BX, BY, 4.f * S, BH);
+
+	float Y = BY + 8.f * S;
+	auto MiniBar = [&](const TCHAR* Name, float Val, const FLinearColor& Col)
+	{
+		Label(FString::Printf(TEXT("%s %d%%"), Name, FMath::RoundToInt(Val)), FLinearColor::White, BX + 12.f * S, Y, 0.82f * S);
+		const float BarX = BX + 102.f * S;
+		const float BarW = 118.f * S;
+		DrawRect(FLinearColor(0.14f, 0.15f, 0.18f, 0.9f), BarX, Y + 4.f * S, BarW, 10.f * S);
+		DrawRect(Col, BarX, Y + 4.f * S, BarW * FMath::Clamp(Val / 100.f, 0.f, 1.f), 10.f * S);
+		Y += 24.f * S;
+	};
+	if (bShowNeeds)
+	{
+		MiniBar(TEXT("Hunger"), Hunger, Hunger < 25.f ? FLinearColor(0.95f, 0.2f, 0.1f) : FLinearColor(0.30f, 0.82f, 0.22f));
+		MiniBar(TEXT("Schlaf"), Energy, Energy < 25.f ? FLinearColor(0.95f, 0.25f, 0.1f) : FLinearColor(0.25f, 0.68f, 0.96f));
+		MiniBar(TEXT("WC"),     Bladder, Bladder > 75.f ? FLinearColor(0.96f, 0.18f, 0.12f) : FLinearColor(0.92f, 0.78f, 0.18f));
+	}
+	const FString Pocket = FString::Printf(TEXT("Z: %d Zig. | K: %d | R: %d"), Cigs, Fridge, Pawn);
+	Label(Pocket, FLinearColor(0.82f, 0.85f, 0.90f), BX + 12.f * S, Y + 4.f * S, 0.82f * S);
 }
 
 void ASTBHud::DrawTutorial(const ASTBGameMode& Game)
@@ -1229,6 +1293,16 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 			: PlotStates[i] == 1 ? FLinearColor(0.45f, 0.95f, 1.f)
 			: FLinearColor(1.f, 0.85f, 0.15f);
 		DrawRect(PCol, PP.X - 3.5f * S, PP.Y - 3.5f * S, 7.f * S, 7.f * S);
+	}
+
+	// Aktiver Feuerwehr-Einsatz als blinkender Rot/Blau-Punkt auf der Minimap!
+	FString FireTitle;
+	FVector2D FirePos;
+	if (Game.GetActiveFireCallHud(FireTitle, FirePos))
+	{
+		const FVector2D FP = ToMap(FirePos.X, FirePos.Y);
+		const bool bBlink = FMath::Fmod(GetWorld()->GetTimeSeconds() * 4.f, 2.f) < 1.f;
+		DrawRect(bBlink ? FLinearColor(1.f, 0.12f, 0.08f) : FLinearColor(0.12f, 0.45f, 1.f), FP.X - 5.5f * S, FP.Y - 5.5f * S, 11.f * S, 11.f * S);
 	}
 
 	// KI-Gegenverkehr
