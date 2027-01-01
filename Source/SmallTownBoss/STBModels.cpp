@@ -485,11 +485,11 @@ namespace
 }
 
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
-bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
+bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure, bool bSitting)
 {
 	EnsureAssetCaches(this, LookAssets);
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
-	if (!Look)
+	if (!Look || (bSitting && !Look->Sit))
 	{
 		return false;
 	}
@@ -523,9 +523,9 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
 		// Stehende Dorfbewohner spielen IMMER ihre entspannte Steh-Animation (Idle), NIEMALS Sitzen in der Luft!
-		if (Look->Idle)
+		if (UAnimSequence* Start = bSitting ? Look->Sit : Look->Idle)
 		{
-			Body->PlayAnimation(Look->Idle, true);
+			Body->PlayAnimation(Start, true);
 		}
 		Puppet.Parts.Add(Actor);
 	}
@@ -537,6 +537,14 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	for (int32 g = 0; g < 5; ++g)
 	{
 		Puppet.Gestures[g] = Look->Gestures[g];
+	}
+	if (bSitting) // Sitzende bleiben sitzen, egal was sie gerade tun
+	{
+		Puppet.Idle = Puppet.Walk = Puppet.Wave = Puppet.Angry = Look->Sit;
+		for (int32 g = 0; g < 5; ++g)
+		{
+			Puppet.Gestures[g] = Look->Sit;
+		}
 	}
 	// Der Mund bleibt unsichtbar; er merkt sich nur, wo die Figur steht
 	AActor* Spot = STBShapes::Box(GetWorld(), Base + FVector(0.f, 0.f, 157.f), FVector(3, 3, 3), FLinearColor::Black, false);

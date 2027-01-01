@@ -815,7 +815,7 @@ private:
 	// Figuren: alle mit Mund, der sich beim Sprechen bewegt
 	TArray<FSTBPuppet> Puppets;
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
-	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
+	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure, bool bSitting = false); // STBModels.cpp
 	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
 	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true, AActor** OutSpawned = nullptr); // STBModels.cpp
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp

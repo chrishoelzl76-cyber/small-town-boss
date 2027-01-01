@@ -58,6 +58,8 @@ SHOTS = [
     look("32_gesicht", (6330, 3430, 180), (6160, 3618, 115)),
     look("33_polizeiautos", (10700, 380, 260), (10700, 1200, 60)),
     look("34_parkbank", (8100, 4650, 110), (7800, 4950, 65), "tag"),
+    look("35_stube", (-7560, 6960, 215), (-6700, 7010, 120), "wirtshaus"),
+    look("36_kamin", (-6850, 6640, 215), (-7180, 7500, 110), "wirtshaus"),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),

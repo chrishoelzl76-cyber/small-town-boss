@@ -7,14 +7,19 @@
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/TextRenderActor.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ConfigCacheIni.h"
 
 using namespace STBLines;
@@ -91,7 +96,7 @@ FSTBPuppet ASTBGameMode::SpawnPuppet(const FVector& Base, float Yaw, int32 Figur
 	Puppet.Figure = Figure;
 	Puppet.Base = Base;
 	Puppet.Yaw = Yaw;
-	if (!bSitting && SpawnModel(Puppet, Base, Yaw, Figure))
+	if (SpawnModel(Puppet, Base + FVector(0.f, 0.f, bSitting ? 5.f : 0.f), Yaw, Figure, bSitting))
 	{
 		Puppets.Add(Puppet);
 		return Puppet;
@@ -172,103 +177,445 @@ void ASTBGameMode::AnimateMouths(float DeltaSeconds)
 
 // ------------------------------------------------------------------ Aufbau
 
+// Gaststube im Stil des Grafik-Entwurfs: Dielen, Steinmauer, Fachwerk, Kamin, Fässer, Kerzen und warmes Licht
 void ASTBGameMode::BuildInn()
 {
 	bInnBuilt = true;
 	UWorld* World = GetWorld();
-	auto Box = [World](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
-	{
-		STBShapes::Box(World, InnAt + FVector(X, Y, Z), Size, Color, false);
-	};
-	const FLinearColor Wood(0.22f, 0.1f, 0.03f);
-	const FLinearColor DarkWood(0.08f, 0.03f, 0.01f);
-	const FLinearColor Wall(0.6f, 0.48f, 0.26f);
-	const FLinearColor Green(0.03f, 0.14f, 0.06f);
-	const FLinearColor Steel(0.3f, 0.32f, 0.35f);
-	const FLinearColor White(0.75f, 0.75f, 0.72f);
+	FRandomStream Rand(77);
 
-	// Gemütliche Tavern-Legends-Wirtshausstube: Eichendielen, handverputzte Wände, Holz-Deckenbalken & warmes Kronleuchter-Licht!
-	const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
-	const TCHAR* MatWand = TEXT("/Game/Umgebung/M_STBWand.M_STBWand");
-	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100, 0, 0), FVector(1020, 1020, 6), Wood, false), MatHolz);
-	Box(-100, 0, 322, FVector(1030, 1030, 8), FLinearColor(0.86f, 0.80f, 0.68f));
-	for (const float BX : { -420.f, -180.f, 60.f, 300.f })
+	// Gleiche Farbe + Oberfläche teilt sich ein Material
+	TMap<FString, UMaterialInterface*> Mats;
+	auto Surface = [this, &Mats](AActor* Actor, const TCHAR* Name, const FLinearColor& Color)
 	{
-		STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(BX, 0, 308), FVector(22, 1010, 22), DarkWood, false), MatHolz);
-	}
-	for (const FVector& Lp : { FVector(-220.f, -200.f, 285.f), FVector(-220.f, 200.f, 285.f), FVector(210.f, 0.f, 285.f) })
+		const FString Key = FString(Name) + Color.ToString();
+		UMaterialInterface*& Mat = Mats.FindOrAdd(Key);
+		if (!Mat)
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Umgebung/MI_STBFarbe_%s.MI_STBFarbe_%s"), Name, Name);
+			if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *Path))
+			{
+				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Parent, this);
+				Mid->SetVectorParameterValue(TEXT("Color"), Color);
+				LookAssets.Add(Mid);
+				Mat = Mid;
+			}
+		}
+		if (AStaticMeshActor* Mesh = Cast<AStaticMeshActor>(Actor); Mesh && Mat)
+		{
+			Mesh->GetStaticMeshComponent()->SetMaterial(0, Mat);
+		}
+	};
+
+	const FLinearColor Plank(0.20f, 0.085f, 0.028f);
+	const FLinearColor Beam(0.085f, 0.033f, 0.012f);
+	const FLinearColor Table(0.28f, 0.125f, 0.04f);
+	const FLinearColor Plaster(0.68f, 0.50f, 0.25f);
+	const FLinearColor Mortar(0.075f, 0.058f, 0.042f);
+	const FLinearColor Iron(0.025f, 0.022f, 0.02f);
+	const FLinearColor Clay(0.28f, 0.09f, 0.035f);
+	const FLinearColor Wax(0.85f, 0.74f, 0.50f);
+	const FLinearColor Brass(0.45f, 0.27f, 0.06f);
+	const FLinearColor Bread(0.42f, 0.19f, 0.04f);
+	const FLinearColor Green(0.035f, 0.12f, 0.03f);
+	const FLinearColor Red(0.28f, 0.015f, 0.01f);
+	const FLinearColor Steel(0.22f, 0.23f, 0.25f);
+
+	// ---- Bausteine
+	auto Box = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color, const TCHAR* Name = TEXT("Putz"))
 	{
-		if (APointLight* L = World->SpawnActor<APointLight>(InnAt + Lp, FRotator::ZeroRotator))
+		AActor* Actor = STBShapes::Box(World, InnAt + FVector(X, Y, Z), Size, Color, false);
+		Surface(Actor, Name, Color);
+		return Actor;
+	};
+	// Holz mit Maserung längs: Achse 0 = entlang X, 1 = entlang Y, 2 = senkrecht
+	auto Wood = [&](float X, float Y, float Z, float Length, float Width, float Height, int32 Axis, const FLinearColor& Color)
+	{
+		const FRotator Rot = Axis == 1 ? FRotator(0.f, 90.f, 0.f) : Axis == 2 ? FRotator(90.f, 0.f, 0.f) : FRotator::ZeroRotator;
+		const FVector Size = Axis == 2 ? FVector(Length, Width, Height) : FVector(Length, Width, Height);
+		AActor* Actor = STBShapes::BoxRot(World, InnAt + FVector(X, Y, Z), Size, Rot, Color, false);
+		Surface(Actor, TEXT("Maserung"), Color);
+	};
+	auto Round = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color, const TCHAR* Name = TEXT("Putz"))
+	{
+		AActor* Actor = STBShapes::Cylinder(World, InnAt + FVector(X, Y, Z), Size, Color, false);
+		Surface(Actor, Name, Color);
+	};
+	auto Ball = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	{
+		STBShapes::Sphere(World, InnAt + FVector(X, Y, Z), Size, Color, false);
+	};
+	auto Flame = [&](float X, float Y, float Z, const FVector& Size)
+	{
+		AActor* Actor = STBShapes::Sphere(World, InnAt + FVector(X, Y, Z), Size, FLinearColor(1.f, 0.4f, 0.06f), false);
+		if (AStaticMeshActor* Mesh = Cast<AStaticMeshActor>(Actor))
+		{
+			STBShapes::PaintGlow(Mesh->GetStaticMeshComponent(), FLinearColor(1.f, 0.36f, 0.05f), 5.f);
+			Mesh->GetStaticMeshComponent()->SetCastShadow(false);
+		}
+	};
+	auto Light = [&](float X, float Y, float Z, float Intensity, float Radius, const FLinearColor& Color)
+	{
+		if (APointLight* L = World->SpawnActor<APointLight>(InnAt + FVector(X, Y, Z), FRotator::ZeroRotator))
 		{
 			L->PointLightComponent->SetMobility(EComponentMobility::Movable);
-			L->PointLightComponent->SetIntensity(6800.f);
-			L->PointLightComponent->SetAttenuationRadius(1350.f);
-			L->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.88f, 0.66f));
+			L->PointLightComponent->SetIntensity(Intensity);
+			L->PointLightComponent->SetAttenuationRadius(Radius);
+			L->PointLightComponent->SetLightColor(Color);
 			L->PointLightComponent->SetCastShadows(false);
 		}
-		Box(Lp.X, Lp.Y, 314.f, FVector(60, 60, 10), FLinearColor(1.0f, 0.90f, 0.55f));
-	}
-	for (const TPair<FVector, FVector>& IW : {
-		TPair<FVector, FVector>(FVector( 405,    0, 160), FVector(10, 1020, 320)),
-		TPair<FVector, FVector>(FVector(-100, -505, 160), FVector(1020, 10, 320)),
-		TPair<FVector, FVector>(FVector(-100,  505, 160), FVector(1020, 10, 320)),
-		TPair<FVector, FVector>(FVector(-605,    0, 160), FVector(10, 1020, 320)) })
+	};
+	auto Candle = [&](float X, float Y, float Z)
 	{
-		STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + IW.Key, IW.Value, Wall, false), MatWand);
-	}
-	// Holzvertäfelung
-	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100, -498, 60), FVector(1000, 6, 120), DarkWood, false), MatHolz);
-	STBShapes::ApplyMaterial(STBShapes::Box(World, InnAt + FVector(-100,  498, 60), FVector(1000, 6, 120), DarkWood, false), MatHolz);
-	Box(-597, 0, 110, FVector(6, 120, 220), DarkWood);              // Tür
-	Box(-593, 40, 105, FVector(6, 10, 10), FLinearColor(0.8f, 0.6f, 0.1f));
+		Round(X, Y, Z + 1.5f, FVector(11, 11, 3), Brass);
+		Round(X, Y, Z + 13.f, FVector(4.5f, 4.5f, 20), Wax);
+		Flame(X, Y, Z + 27.f, FVector(3.5f, 3.5f, 8));
+	};
+	auto Mug = [&](float X, float Y, float Z)
+	{
+		Round(X, Y, Z + 8.f, FVector(12, 12, 16), Clay);
+		Ball(X, Y, Z + 17.f, FVector(11, 11, 5), FLinearColor(0.9f, 0.85f, 0.68f));
+		Box(X + 8.f, Y, Z + 8.f, FVector(5, 3, 9), Clay);
+	};
+	auto Jug = [&](float X, float Y, float Z, float S)
+	{
+		AActor* Body = STBShapes::Sphere(World, InnAt + FVector(X, Y, Z + 10.f * S), FVector(18, 18, 22) * S, Clay, false);
+		Surface(Body, TEXT("Putz"), Clay);
+		Round(X, Y, Z + 23.f * S, FVector(9, 9, 8) * S, Clay);
+	};
+	auto Loaf = [&](float X, float Y, float Z)
+	{
+		Ball(X, Y, Z + 6.f, FVector(24, 30, 15), Bread);
+	};
+	auto Barrel = [&](float X, float Y, float Z, float R, float H)
+	{
+		Round(X, Y, Z, FVector(R * 1.8f, R * 1.8f, H), Beam, TEXT("Maserung"));
+		Round(X, Y, Z, FVector(R * 2.f, R * 2.f, H * 0.55f), Table, TEXT("Maserung"));
+		for (const float T : { -0.38f, -0.2f, 0.2f, 0.38f })
+		{
+			Round(X, Y, Z + T * H, FVector(R * 2.04f, R * 2.04f, 4), Iron);
+		}
+	};
+	// Steinmauer aus einzelnen Quadern; AlongX: Wand läuft entlang X bei Y = At, sonst entlang Y bei X = At
+	auto Stones = [&](bool bAlongX, float At, float From, float To, float Height, float Inward)
+	{
+		for (float Z = 0.f; Z < Height - 5.f;)
+		{
+			const float H = FMath::Min(Rand.FRandRange(20.f, 29.f), Height - Z);
+			for (float U = From; U < To - 5.f;)
+			{
+				const float W = FMath::Min(Rand.FRandRange(30.f, 62.f), To - U);
+				const float Depth = Rand.FRandRange(8.f, 15.f);
+				const float Shade = Rand.FRandRange(0.75f, 1.25f);
+				const FLinearColor Stone = FLinearColor(0.23f, 0.17f, 0.11f) * (FMath::RoundToFloat(Shade * 8.f) / 8.f);
+				const float Off = At + Inward * Depth * 0.5f;
+				if (bAlongX)
+				{
+					Box(U + W * 0.5f, Off, Z + H * 0.5f, FVector(W - 3.f, Depth, H - 3.f), Stone, TEXT("Stein"));
+				}
+				else
+				{
+					Box(Off, U + W * 0.5f, Z + H * 0.5f, FVector(Depth, W - 3.f, H - 3.f), Stone, TEXT("Stein"));
+				}
+				U += W;
+			}
+			Z += H;
+		}
+	};
 
-	// Schank mit Zapfhahn und Flaschenregal
-	Box(270, -240, 52, FVector(75, 470, 100), DarkWood);
-	Box(270, -240, 107, FVector(95, 490, 10), Wood);
-	Box(265, -230, 140, FVector(14, 14, 56), Steel);
-	Box(245, -230, 160, FVector(30, 8, 8), Steel);
-	Box(245, -330, 124, FVector(16, 16, 26), FLinearColor(0.85f, 0.55f, 0.02f));
-	Box(245, -330, 141, FVector(18, 18, 8), White);
-	Box(395, -250, 175, FVector(14, 420, 8), Wood);
-	for (int32 i = 0; i < 9; ++i)
+	// ---- Boden: lange Dielen
+	for (float Y = -510.f; Y < 505.f;)
 	{
-		Box(392, -430 + i * 45.f, 200, FVector(12, 14, 40), i % 3 == 0 ? Green : i % 3 == 1 ? FLinearColor(0.35f, 0.03f, 0.02f) : FLinearColor(0.6f, 0.35f, 0.02f));
+		const float W = Rand.FRandRange(26.f, 38.f);
+		for (float X = -610.f - Rand.FRandRange(0.f, 200.f); X < 410.f;)
+		{
+			const float Len = Rand.FRandRange(190.f, 320.f);
+			const float X0 = FMath::Max(X, -610.f);
+			const float X1 = FMath::Min(X + Len, 410.f);
+			const float Shade = 0.75f + 0.125f * Rand.RandRange(0, 4);
+			Wood((X0 + X1) * 0.5f, Y + W * 0.5f, 0.f, X1 - X0 - 1.5f, W - 1.5f, 6.f, 0, Plank * Shade);
+			X += Len;
+		}
+		Y += W;
 	}
-	// Küche: Herd mit zwei Pfannen
-	Box(270, 285, 52, FVector(75, 390, 100), White);
-	Box(270, 290, 107, FVector(70, 180, 8), DarkWood);
-	Box(270, 250, 118, FVector(44, 44, 12), Steel);
-	Box(270, 335, 118, FVector(44, 44, 12), Steel);
-	Box(390, 290, 250, FVector(30, 200, 40), Steel);
+	Box(-100, 0, -5, FVector(1030, 1030, 4), Beam * 0.5f);
 
-	// Tische, Sessel
-	auto Table = [&Box, &Wood, &DarkWood, &White](float X, float Y, float Size, const FLinearColor& Cloth)
+	// ---- Wände: Putz, unten Stein; linke Wand ganz aus Stein
+	Box( 405,    0, 160, FVector(10, 1020, 320), Plaster);
+	Box(-100,  505, 160, FVector(1020, 10, 320), Plaster);
+	Box(-605,    0, 160, FVector(10, 1020, 320), Plaster);
+	Box(-100, -505, 160, FVector(1020, 10, 320), Mortar);
+	Stones(true, -500.f, -600.f, 400.f, 310.f, 1.f);
+	Stones(false, 400.f, -490.f, 490.f, 108.f, -1.f);
+	Stones(true, 500.f, -600.f, 400.f, 108.f, -1.f);
+	Stones(false, -600.f, -490.f, -70.f, 108.f, 1.f);
+	Stones(false, -600.f, 70.f, 490.f, 108.f, 1.f);
+
+	// ---- Fachwerk und Decke
+	for (const float Z : { 116.f, 245.f })
 	{
-		Box(X, Y, 74, FVector(Size, Size, 8), Wood);
-		Box(X, Y, 37, FVector(16, 16, 68), DarkWood);
-		Box(X, Y, 79, FVector(Size * 0.6f, Size * 0.6f, 2), Cloth);
-		Box(X + 14, Y - 14, 90, FVector(10, 10, 22), White);
+		Wood(392, 0, Z, 990, 10, 16, 1, Beam);
+		Wood(-100, 492, Z, 1000, 10, 16, 0, Beam);
+	}
+	for (const float Y : { -490.f, -165.f, 165.f, 490.f })
+	{
+		Wood(393, Y, 215, 200, 20, 10, 2, Beam);
+	}
+	for (const float X : { -590.f, -380.f, 80.f, 390.f })
+	{
+		Wood(X, 493, 215, 200, 20, 10, 2, Beam);
+	}
+	for (const float Y : { -330.f, 330.f })
+	{
+		Box(398, Y, 180, FVector(5, 12, 160), Beam)->SetActorRotation(FRotator(0.f, 0.f, Y > 0.f ? -38.f : 38.f));
+	}
+	Box(-100, 0, 322, FVector(1030, 1030, 8), Beam * 1.2f);
+	for (const float X : { -470.f, -240.f, -10.f, 220.f })
+	{
+		Wood(X, 0, 304, 1010, 26, 28, 1, Beam);
+	}
+
+	// ---- Tür und Fenster
+	Box(-597, 0, 110, FVector(6, 120, 220), Beam, TEXT("Maserung"));
+	for (const float Y : { -66.f, 66.f })
+	{
+		Wood(-592, Y, 112, 228, 12, 14, 2, Table);
+	}
+	Wood(-592, 0, 228, 144, 14, 12, 1, Table);
+	Ball(-591, 40, 105, FVector(9, 9, 9), Brass);
+	for (const float WX : { -300.f, 120.f })
+	{
+		Box(WX, -482, 180, FVector(112, 6, 92), FLinearColor(0.42f, 0.58f, 0.78f));
+		for (const float DX : { -58.f, 0.f, 58.f })
+		{
+			Wood(WX + DX, -478, 180, 104, 8, 8, 2, Beam);
+		}
+		for (const float DZ : { -49.f, 0.f, 49.f })
+		{
+			Wood(WX, -478, 180 + DZ, 124, 8, 8, 0, Beam);
+		}
+	}
+
+	// ---- Kamin mit Feuer an der rechten Wand
+	const float Fx = -150.f;
+	for (const float DX : { -82.f, 82.f })
+	{
+		for (int32 i = 0; i < 5; ++i)
+		{
+			Box(Fx + DX, 478, 14.f + i * 27.f, FVector(38.f + (i % 2) * 5.f, 46, 25), FLinearColor(0.24f, 0.19f, 0.13f), TEXT("Stein"));
+		}
+	}
+	Box(Fx, 496, 68, FVector(128, 6, 136), FLinearColor(0.004f, 0.003f, 0.002f));
+	Box(Fx, 470, 5, FVector(220, 66, 10), FLinearColor(0.2f, 0.16f, 0.11f), TEXT("Stein"));
+	Wood(Fx, 474, 146, 240, 58, 22, 0, Beam);
+	Box(Fx, 486, 240, FVector(170, 26, 165), Plaster);
+	for (const float DX : { -30.f, 0.f, 30.f })
+	{
+		Round(Fx + DX * 0.4f, 476, 16.f, FVector(13, 13, 13), Beam, TEXT("Maserung"));
+		Wood(Fx + DX * 0.5f, 478, 16.f, 90, 14, 14, 0, Beam);
+	}
+	for (int32 i = 0; i < 34; ++i)
+	{
+		const float DX = Rand.FRandRange(-40.f, 40.f);
+		const float Tall = Rand.FRandRange(12.f, 44.f) * (1.f - FMath::Abs(DX) / 60.f);
+		Flame(Fx + DX, Rand.FRandRange(470.f, 488.f), 22.f + Tall * 0.4f, FVector(9, 7, Tall));
+	}
+	Light(Fx, 430.f, 70.f, 2600.f, 620.f, FLinearColor(1.f, 0.42f, 0.12f));
+	for (const float DX : { -96.f, -68.f, 70.f, 97.f })
+	{
+		Jug(Fx + DX, 470, 157, Rand.FRandRange(0.9f, 1.25f));
+	}
+	Candle(Fx - 34.f, 466, 157);
+	Candle(Fx + 34.f, 466, 157);
+	for (int32 i = 0; i < 60; ++i) // Kranz
+	{
+		const float A = i * 2.f * PI / 60.f;
+		Ball(Fx + FMath::Cos(A) * 36.f, 470.f + Rand.FRandRange(-3.f, 3.f), 232.f + FMath::Sin(A) * 36.f, FVector(13, 7, 11), Green * Rand.FRandRange(0.8f, 1.6f));
+		if (i % 7 == 0)
+		{
+			Ball(Fx + FMath::Cos(A) * 36.f, 464.f, 232.f + FMath::Sin(A) * 36.f, FVector(8, 8, 8), Red);
+		}
+	}
+
+	// ---- Schank: senkrechte Bretter, dicke Platte, Zapfhahn, Regal mit Krügen und Flaschen
+	Box(272, -240, 52, FVector(68, 466, 100), Beam * 0.6f);
+	for (float Y = -462.f; Y <= -18.f; Y += 24.6f)
+	{
+		Wood(234, Y, 52, 98, 22, 5, 2, Table * (0.6f + 0.1f * Rand.RandRange(0, 2)));
+	}
+	Wood(270, -240, 107, 494, 100, 10, 1, Table);
+	Box(265, -230, 138, FVector(13, 13, 54), Brass);
+	Box(248, -230, 156, FVector(28, 6, 6), Brass);
+	Mug(250, -330, 112);
+	Mug(258, -370, 112);
+	Mug(255, -150, 112);
+	Loaf(262, -95, 112);
+	Loaf(285, -60, 112);
+	Candle(285, -440, 112);
+	Jug(290, -410, 112, 1.5f);
+	for (const float Z : { 162.f, 212.f })
+	{
+		Wood(386, -260, Z, 400, 30, 6, 1, Beam * 1.5f);
+		for (float Y = -440.f; Y < -75.f; Y += Rand.FRandRange(26.f, 40.f))
+		{
+			const int32 Kind = Rand.RandRange(0, 2);
+			if (Kind == 0) { Jug(383, Y, Z + 3.f, Rand.FRandRange(0.8f, 1.2f)); }
+			else if (Kind == 1) { Mug(383, Y, Z + 3.f); }
+			else
+			{
+				Round(383, Y, Z + 17.f, FVector(9, 9, 27), Rand.RandRange(0, 1) ? Green : FLinearColor(0.12f, 0.05f, 0.01f));
+				Round(383, Y, Z + 34.f, FVector(3.5f, 3.5f, 8), Iron);
+			}
+		}
+	}
+	// Würste und Kräuter hängen vom Balken
+	for (float Y = -440.f; Y < -60.f; Y += 22.f)
+	{
+		Box(222, Y, 281, FVector(1, 1, 20), Wax * 0.6f);
+		if (Rand.RandRange(0, 1))
+		{
+			Ball(222, Y, 258, FVector(9, 9, 30), FLinearColor(0.2f, 0.035f, 0.015f));
+		}
+		else
+		{
+			for (int32 k = 0; k < 5; ++k)
+			{
+				Ball(222 + Rand.FRandRange(-6.f, 6.f), Y + Rand.FRandRange(-6.f, 6.f), 262 + Rand.FRandRange(-12.f, 10.f), FVector(6, 5, 16), Green * Rand.FRandRange(1.f, 2.4f));
+			}
+		}
+	}
+
+	// ---- Küche: gemauerter Herd mit zwei Pfannen und Abzug
+	Box(272, 288, 50, FVector(72, 386, 96), Mortar);
+	Stones(false, 240.f, 95.f, 481.f, 96.f, -1.f);
+	Wood(270, 288, 101, 392, 80, 8, 1, Beam);
+	Box(270, 290, 108, FVector(62, 174, 6), Iron);
+	Round(270, 250, 116, FVector(44, 44, 10), Steel);
+	Round(270, 335, 116, FVector(44, 44, 10), Steel);
+	Box(378, 290, 262, FVector(48, 200, 50), Iron);
+
+	// ---- Wirtshausschild
+	Wood(397, 40, 262, 190, 8, 44, 1, Table * 0.7f);
+	if (ATextRenderActor* Sign = InnLabel(World, OnFloor(FVector2D(391.f, 40.f), 253.f), TEXT("ZUM RADAUWIRT"), 19.f))
+	{
+		Sign->GetTextRender()->SetTextRenderColor(FColor(255, 222, 150));
+	}
+
+	// ---- Fässer in der Ecke
+	Barrel(355, 458, 148, 30.f, 76.f);
+	Barrel(-555, -445, 43, 36.f, 86.f);
+	Barrel(-478, -455, 40, 33.f, 80.f);
+	Barrel(-548, -446, 116, 27.f, 58.f);
+	Barrel(-555, 445, 43, 36.f, 86.f);
+
+	// ---- Tische aus Brettern mit Bank, Bier, Brot und Kerze
+	auto Board = [&](float X, float Y, float SizeX, float SizeY)
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Wood(X - SizeX * 0.375f + i * SizeX * 0.25f, Y, 74, SizeY, SizeX * 0.25f - 1.f, 8, 1, Table * (0.9f + 0.1f * (i % 2)));
+		}
+		for (const float DY : { -0.34f, 0.34f })
+		{
+			Box(X, Y + DY * SizeY, 36, FVector(SizeX * 0.62f, 10, 68), Beam, TEXT("Maserung"));
+		}
 	};
 	for (const FVector2D& At : TableAt)
 	{
-		Table(At.X, At.Y, 100.f, FLinearColor(0.45f, 0.04f, 0.03f));
-		Box(At.X + 72, At.Y, 40, FVector(44, 44, 8), DarkWood);
-		Box(At.X + 94, At.Y, 80, FVector(8, 44, 80), DarkWood);
+		Board(At.X, At.Y, 100.f, 104.f);
+		Box(At.X, At.Y, 78.6f, FVector(96, 30, 1.2f), Red, TEXT("Stoff"));
+		Candle(At.X + 10.f, At.Y - 6.f, 79);
+		Mug(At.X - 28.f, At.Y - 30.f, 78);
+		Mug(At.X + 26.f, At.Y + 32.f, 78);
+		Loaf(At.X - 20.f, At.Y + 28.f, 78);
+		for (const float DX : { -76.f, 74.f })
+		{
+			Wood(At.X + DX, At.Y, 34, 110, 34, 8, 1, Table * 0.8f);
+			for (const float DY : { -42.f, 42.f })
+			{
+				Box(At.X + DX, At.Y + DY, 16, FVector(26, 9, 28), Beam, TEXT("Maserung"));
+			}
+		}
 	}
-	Table(RoundAt.X, RoundAt.Y, 150.f, Green);
-	InnLabel(World, OnFloor(RoundAt, 118.f), TEXT("STAMMTISCH"), 22.f);
+	Board(RoundAt.X, RoundAt.Y, 150.f, 150.f);
+	for (const FVector2D& Off : { FVector2D(100.f, 0.f), FVector2D(0.f, -100.f), FVector2D(0.f, 100.f) })
+	{
+		Round(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 34, FVector(42, 42, 8), Table * 0.8f, TEXT("Maserung"));
+		Round(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 16, FVector(14, 14, 30), Beam, TEXT("Maserung"));
+	}
+	Box(RoundAt.X, RoundAt.Y, 78.6f, FVector(90, 90, 1.2f), Green, TEXT("Stoff"));
+	Candle(RoundAt.X, RoundAt.Y, 79);
+	for (const FVector2D& Off : { FVector2D(45.f, 12.f), FVector2D(12.f, -45.f), FVector2D(-12.f, 45.f) })
+	{
+		Mug(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 78);
+	}
+
+	// ---- Kronleuchter und Wandkerzen
+	const float Lx = -170.f;
+	for (int32 i = 0; i < 28; ++i)
+	{
+		const float A = i * 2.f * PI / 28.f;
+		AActor* Rim = Box(Lx + FMath::Cos(A) * 62.f, FMath::Sin(A) * 62.f, 250, FVector(6, 16, 7), Iron);
+		Rim->SetActorRotation(FRotator(0.f, FMath::RadiansToDegrees(A), 0.f));
+	}
+	Box(Lx, 0, 250, FVector(124, 3, 3), Iron);
+	Box(Lx, 0, 250, FVector(3, 124, 3), Iron);
+	Box(Lx, 0, 284, FVector(2.5f, 2.5f, 68), Iron);
+	for (int32 i = 0; i < 6; ++i)
+	{
+		const float A = i * PI / 3.f + 0.3f;
+		Candle(Lx + FMath::Cos(A) * 62.f, FMath::Sin(A) * 62.f, 252);
+	}
+	for (const float Y : { -165.f, 165.f })
+	{
+		Box(389, Y, 184, FVector(18, 5, 5), Iron);
+		Candle(381, Y, 184);
+	}
+	Light(Lx, 0.f, 228.f, 2600.f, 760.f, FLinearColor(1.f, 0.68f, 0.36f));
+	Light(290.f, -250.f, 235.f, 1300.f, 520.f, FLinearColor(1.f, 0.62f, 0.28f));
+	Light(220.f, 230.f, 235.f, 1100.f, 520.f, FLinearColor(1.f, 0.66f, 0.32f));
+	Light(-380.f, -250.f, 200.f, 900.f, 460.f, FLinearColor(1.f, 0.6f, 0.26f));
+
+	// ---- Warme Abendstimmung nur in diesem Raum
+	if (AActor* Mood = World->SpawnActor<AActor>())
+	{
+		UBoxComponent* Bounds = NewObject<UBoxComponent>(Mood);
+		Mood->SetRootComponent(Bounds);
+		Bounds->SetBoxExtent(FVector(515.f, 515.f, 175.f));
+		// braucht eine Abfrage-Form, sonst wirkt die Stimmung nicht
+		Bounds->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Bounds->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Bounds->SetWorldLocation(InnAt + FVector(-100.f, 0.f, 160.f));
+		Bounds->RegisterComponent();
+		UPostProcessComponent* Post = NewObject<UPostProcessComponent>(Mood);
+		Post->SetupAttachment(Bounds);
+		Post->bUnbound = false;
+		Post->BlendRadius = 0.f;
+		Post->Settings.bOverride_ColorGain = true;
+		Post->Settings.ColorGain = FVector4(0.80, 0.62, 0.46, 1.0);
+		Post->Settings.bOverride_ColorContrast = true;
+		Post->Settings.ColorContrast = FVector4(1.12, 1.12, 1.12, 1.0);
+		Post->Settings.bOverride_VignetteIntensity = true;
+		Post->Settings.VignetteIntensity = 0.65f;
+		Post->Settings.bOverride_BloomIntensity = true;
+		Post->Settings.BloomIntensity = 1.1f;
+		Post->RegisterComponent();
+	}
+
+	// ---- Figuren und Beschriftungen
+	InnLabel(World, OnFloor(RoundAt, 118.f), TEXT("STAMMTISCH"), 18.f);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(100.f, 0.f), -3.f), 180.f, Regulars[0], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, -100.f), -3.f), 90.f, Regulars[1], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, 100.f), -3.f), -90.f, Regulars[2], true);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 22.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 22.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 22.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 18.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 18.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 18.f);
 
 	// Wirtin hinter der Theke
 	SpawnPuppet(OnFloor(FVector2D(350.f, 40.f), 0.f), 180.f, Hanni, false);
-	InnLabel(World, OnFloor(FVector2D(350.f, 40.f), 225.f), Figures[Hanni].Name, 24.f);
-	InnLabel(World, OnFloor(FVector2D(260.f, -230.f), 210.f), TEXT("SCHANK"), 36.f);
-	InnLabel(World, OnFloor(FVector2D(260.f, 290.f), 210.f), TEXT("KÜCHE"), 36.f);
+	InnLabel(World, OnFloor(FVector2D(350.f, 40.f), 200.f), Figures[Hanni].Name, 18.f);
+	InnLabel(World, OnFloor(FVector2D(260.f, -230.f), 183.f), TEXT("SCHANK"), 22.f);
+	InnLabel(World, OnFloor(FVector2D(260.f, 290.f), 183.f), TEXT("KÜCHE"), 22.f);
 }
 
 // ------------------------------------------------------------------ Kommen und Gehen
