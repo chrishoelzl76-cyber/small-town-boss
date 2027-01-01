@@ -545,8 +545,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-175, -350, 84), FVector(220, 44, 16), LightWood, false), MatHolz);
 		Box(-270, -300, 44, FVector(54, 54, 78), FLinearColor(0.18f, 0.18f, 0.20f)); // Sauna-Ofen
 		Box(-270, -300, 86, FVector(46, 46, 18), FLinearColor(0.98f, 0.32f, 0.04f)); // Glühende Steine
-		STBShapes::Sphere(World, At + FVector(-270.f, -300.f, 132.f), FVector(48, 48, 44), FLinearColor(0.95f, 0.97f, 1.0f), false);
-		STBShapes::Sphere(World, At + FVector(-248.f, -288.f, 174.f), FVector(62, 58, 50), FLinearColor(0.95f, 0.97f, 1.0f), false);
+		SpawnSoftPuff(At + FVector(-270.f, -300.f, 132.f), FVector(48, 48, 44), FLinearColor(0.80f, 0.82f, 0.85f), 0.22f);
+		SpawnSoftPuff(At + FVector(-248.f, -288.f, 174.f), FVector(62, 58, 50), FLinearColor(0.80f, 0.82f, 0.85f), 0.14f);
 
 		// 3. Sprudel-Whirlpool (hinten links!)
 		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(245, -245, 26), FVector(210, 210, 52), White, false), MatTile);
@@ -560,9 +560,10 @@ void ASTBGameMode::BuildStore(int32 Which)
 		// 4. Wellness-Massage-Liege + 2 gemütliche Holz-Ruheliegen mit weißen Handtüchern (rechts!)
 		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(190, 285, 40), FVector(195, 86, 22), LightWood, false), MatHolz);
 		Box(190, 285, 56, FVector(184, 78, 14), FLinearColor(0.92f, 0.90f, 0.84f)); // Massage-Auflage
-		Box(258, 285, 68, FVector(34, 62, 12), FLinearColor(0.14f, 0.62f, 0.68f));  // Handtuchrolle
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-20, 285, 26), FVector(175, 72, 16), LightWood, false), MatHolz);
-		Box(-20, 285, 38, FVector(165, 64, 10), White);
+		Box(266, 285, 66, FVector(30, 52, 8), FLinearColor(0.14f, 0.62f, 0.68f));  // Handtuch-Kissen
+		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-25, 285, 26), FVector(196, 72, 16), LightWood, false), MatHolz);
+		Box(-25, 285, 38, FVector(188, 64, 10), White);
+		Box(-98, 285, 46, FVector(32, 48, 7), FLinearColor(0.70f, 0.86f, 0.88f)); // Kissen
 
 		// 5. Therme-WC & Spa-Pflanzen + entspannter Thermen-Gast!
 		Box(-240, 315, 42, FVector(70, 56, 72), White);
@@ -571,7 +572,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Cyl(Pl.X, Pl.Y, 26, FVector(46, 46, 52), FLinearColor(0.56f, 0.30f, 0.14f));
 			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, At + Pl + FVector(0, 0, 86), FVector(86, 86, 94), FLinearColor(0.14f, 0.48f, 0.14f), false), TEXT("/Game/Umgebung/M_STBLaub.M_STBLaub"), FLinearColor(0.14f, 0.48f, 0.14f));
 		}
-		SpawnExtraCharacter(TEXT("fahrgast"), At + FVector(-20.f, 285.f, 18.f), -90.f, 170.f, TEXT("Sit"));
+		SpawnLyingCharacter(TEXT("fahrgast"), At + FVector(-25.f, 285.f, 43.f), FVector(-1.f, 0.f, 0.f), 168.f);
 	}
 	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
 	{
@@ -959,6 +960,10 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 
 	if (bStoreBrowse)
 	{
+		if (UpdateResting(PC, Walker))
+		{
+			return;
+		}
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
 
@@ -1248,6 +1253,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 				AddRuf(4); SaveGame();
 				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.55f); }
 				Tell(TEXT("Alpen-Aroma-Massage genossen! (-35 €, Energie 100 %, schneller Sprint & Ruf +4!)"), FColor::Green);
+				Walker->StartLie(StoreAt(17) + FVector(190.f, 285.f, 63.f), FVector(1.f, 0.f, 0.f));
 			}
 			else if (Store == 18)
 			{

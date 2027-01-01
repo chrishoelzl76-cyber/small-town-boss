@@ -1945,6 +1945,10 @@ void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 {
 	bOutside = true;
 	bPlayerSeated = false;
+	if (Walker)
+	{
+		Walker->StopRest();
+	}
 	bAtPC = false;
 	bShop = false;
 	bNotebook = false;
@@ -2042,8 +2046,22 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const FVector PoolB(20200.f + 960.f, 7800.f - 520.f, 0.f);
 	const bool bInPoolA = FVector::Dist2D(Here, PoolA) < 760.f;
 	const bool bInPoolB = FVector::Dist2D(Here, PoolB) < 520.f;
-	const bool bNearOutdoorPool = FVector::Dist2D(Here, PoolA) < 930.f || FVector::Dist2D(Here, PoolB) < 680.f;
-	const bool bAtOutdoorLounger = !bInPoolA && !bInPoolB && FMath::Abs(Here.Y - (7800.f - 1315.f)) < 240.f && Here.X > 18600.f && Here.X < 21700.f;
+	// Nächste freie Sonnenliege (auf den anderen liegen die Wellness-Gäste)
+	const float LoungerX[5] = { 20200.f - 1490.f, 20200.f - 1270.f, 20200.f - 630.f, 20200.f + 270.f, 20200.f + 1330.f };
+	FVector Lounger = FVector::ZeroVector;
+	float LoungerDist = 170.f;
+	for (const float LX : LoungerX)
+	{
+		const FVector Spot(LX, 7800.f - 1315.f, 38.f);
+		const float Dist = FVector::Dist2D(Here, Spot);
+		if (Dist < LoungerDist)
+		{
+			LoungerDist = Dist;
+			Lounger = Spot;
+		}
+	}
+	const bool bAtOutdoorLounger = !bInPoolA && !bInPoolB && LoungerDist < 170.f;
+	const bool bNearOutdoorPool = !bAtOutdoorLounger && (FVector::Dist2D(Here, PoolA) < 930.f || FVector::Dist2D(Here, PoolB) < 680.f);
 	if (Walker->bSwimming && !bInPoolA && !bInPoolB)
 	{
 		Walker->bSwimming = false;
@@ -2051,6 +2069,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 
 	// Sitzbare Biertische & Dorfplatz-Bänke (Spieler kann sich mit E wirklich hinsetzen, ausruhen & mit E/WASD wieder aufstehen!)
+	if (UpdateResting(PC, Walker))
+	{
+		return;
+	}
 	if (bPlayerSeated)
 	{
 		Walker->bFrozen = false;
@@ -2060,6 +2082,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		if (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::S))
 		{
 			bPlayerSeated = false;
+			Walker->StopRest();
 			Walker->SetActorLocation(SeatedReturnPos);
 		}
 		return;
@@ -2286,6 +2309,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		Walker->WalkSpeed = 540.f;
 		Walker->bFastRecovery = true;
 		Tell(TEXT("Herrliches Sonnenbaden auf der Therme-Liege! Energie 100 % & Ausdauer-Boost aktiv!"), FColor::Green);
+		Walker->StartLie(Lounger, FVector(0.f, -1.f, 0.f));
 	}
 	else if (NearSeatIdx != INDEX_NONE)
 	{
@@ -2294,6 +2318,8 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		SeatedPos = SeatSpots[NearSeatIdx].Pos;
 		SeatedYaw = SeatSpots[NearSeatIdx].Yaw;
 		Walker->SetActorLocationAndRotation(SeatedPos, FRotator(0.f, SeatedYaw, 0.f));
+		// Bänke am Dorfplatz sind etwas höher als die Bierbänke
+		Walker->StartSit(FVector(SeatedPos.X, SeatedPos.Y, NearSeatIdx >= 6 ? 18.f : 14.f), SeatedYaw);
 		Tell(FString::Printf(TEXT("Du sitzt gemütlich auf der %s — Energie lädt auf!"), SeatSpots[NearSeatIdx].Name), FColor::Green);
 	}
 	else if (Person != INDEX_NONE)
@@ -3634,7 +3660,12 @@ void ASTBGameMode::RebuildPlotVisual(int32 PlotIndex)
 	{
 		const FLinearColor PadCol = State == 10 ? FLinearColor(0.45f, 0.46f, 0.48f) : State == 1 ? FLinearColor(0.46f, 0.42f, 0.34f) : FLinearColor(0.22f, 0.34f, 0.14f);
 		const FLinearColor TapeCol = State == 0 ? FLinearColor(0.95f, 0.72f, 0.08f) : FLinearColor(0.15f, 0.75f, 0.35f);
-		Track(STBShapes::BoxRot(World, Center + FVector(0.f, 0.f, State == 10 ? 12.f : -2.f), FVector(920.f, 1080.f, State == 10 ? 28.f : 5.f), LotRot, PadCol, false));
+		AActor* Pad = STBShapes::BoxRot(World, Center + FVector(0.f, 0.f, State == 10 ? 12.f : -2.f), FVector(920.f, 1080.f, State == 10 ? 28.f : 5.f), LotRot, PadCol, false);
+		if (State == 0)
+		{
+			STBShapes::ApplyMaterial(Pad, TEXT("/Game/Umgebung/M_STBGras.M_STBGras")); // freier Baugrund ist Wiese, kein grüner Klotz
+		}
+		Track(Pad);
 		if (State == 10)
 		{
 			// Baustelle Stufe 1: Beton-Fundament + frische Holzstapel!

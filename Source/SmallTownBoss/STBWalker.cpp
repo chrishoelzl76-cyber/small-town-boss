@@ -1,4 +1,4 @@
-﻿#include "STBWalker.h"
+#include "STBWalker.h"
 #include "STBGameMode.h"
 #include "STBShapes.h"
 #include "Animation/AnimSequence.h"
@@ -143,6 +143,91 @@ void ASTBWalker::SetThirdPerson(bool bOn)
 	ApplyCameraMode();
 }
 
+void ASTBWalker::StartSit(const FVector& SeatBase, float Yaw)
+{
+	StopRest();
+	USkeletalMesh* Mesh = PlayerMesh ? PlayerMesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Mesh)
+	{
+		return;
+	}
+	RestKind = 1;
+	RestMeshHome = PlayerMesh->GetRelativeTransform();
+	const FBoxSphereBounds B = Mesh->GetBounds();
+	const float Low = static_cast<float>(B.Origin.Z - B.BoxExtent.Z);
+	const float Scale = RestMeshHome.GetScale3D().Z;
+	PlayerMesh->SetUsingAbsoluteLocation(true);
+	PlayerMesh->SetUsingAbsoluteRotation(true);
+	PlayerMesh->SetWorldLocationAndRotation(SeatBase + FVector(0.f, 0.f, 3.f - Low * Scale), FRotator(0.f, Yaw - 90.f, 0.f));
+	if (AnimSit)
+	{
+		PlayerMesh->PlayAnimation(AnimSit, true);
+	}
+}
+
+void ASTBWalker::StartLie(const FVector& PadTop, const FVector& HeadDir)
+{
+	StopRest();
+	USkeletalMesh* Mesh = PlayerMesh ? PlayerMesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Mesh)
+	{
+		return;
+	}
+	RestKind = 2;
+	RestReturn = GetActorLocation();
+	RestReturnRot = GetActorRotation();
+	RestMeshHome = PlayerMesh->GetRelativeTransform();
+	bRestWasThirdPerson = bThirdPerson;
+	bFrozen = true;
+	bThirdPerson = true;
+	// Kamera schaut von der Seite auf die Liege
+	SetActorLocationAndRotation(PadTop + FVector(0.f, 0.f, 50.f), FRotator(0.f, HeadDir.Rotation().Yaw + 90.f, 0.f));
+	ApplyCameraMode();
+	CameraArm->SetRelativeRotation(FRotator(-34.f, 0.f, 0.f));
+	CameraArm->TargetArmLength = 260.f;
+	for (UStaticMeshComponent* Part : Parts) { Part->SetVisibility(false); }
+	if (HatPart) { HatPart->SetVisibility(false); }
+	if (GlassesPart) { GlassesPart->SetVisibility(false); }
+	const FTransform Lie = STBShapes::LyingTransform(Mesh, 176.f, PadTop, HeadDir);
+	PlayerMesh->SetUsingAbsoluteLocation(true);
+	PlayerMesh->SetUsingAbsoluteRotation(true);
+	PlayerMesh->SetWorldLocationAndRotation(Lie.GetLocation(), Lie.GetRotation());
+	PlayerMesh->SetVisibility(true);
+	if (AnimIdle)
+	{
+		PlayerMesh->PlayAnimation(AnimIdle, true);
+		PlayerMesh->SetPlayRate(0.f);
+		PlayerMesh->SetPosition(0.5f, false);
+	}
+}
+
+void ASTBWalker::StopRest()
+{
+	if (RestKind == 0)
+	{
+		return;
+	}
+	const bool bWasLying = RestKind == 2;
+	RestKind = 0;
+	PlayerMesh->SetUsingAbsoluteLocation(false);
+	PlayerMesh->SetUsingAbsoluteRotation(false);
+	PlayerMesh->SetRelativeTransform(RestMeshHome);
+	PlayerMesh->SetPlayRate(1.f);
+	if (AnimIdle)
+	{
+		PlayerMesh->PlayAnimation(AnimIdle, true);
+	}
+	PlayingAnim = 0;
+	if (bWasLying)
+	{
+		bFrozen = false;
+		bThirdPerson = bRestWasThirdPerson;
+		CameraArm->TargetArmLength = 340.f;
+		SetActorLocationAndRotation(RestReturn, RestReturnRot);
+		ApplyCameraMode();
+	}
+}
+
 void ASTBWalker::ApplyCameraMode()
 {
 	if (bInside || bTruck)
@@ -224,7 +309,11 @@ void ASTBWalker::ApplyAppearance(int32 Gender, int32 OutfitIdx, int32 HairIdx, i
 			{
 				const FString AName = Data.AssetName.ToString();
 				const FString Low = AName.ToLower();
-				if (Low.Contains(TEXT("idle")) && (!AnimIdle || AName.Len() < BestIdleName.Len()))
+				if (Low.Contains(TEXT("sit")) && !Low.Contains(TEXT("talk")) && (!AnimSit || Data.PackagePath.ToString().Contains(TEXT("Animationen"))))
+				{
+					AnimSit = Cast<UAnimSequence>(Data.GetAsset());
+				}
+				else if (Low.Contains(TEXT("idle")) && (!AnimIdle || AName.Len() < BestIdleName.Len()))
 				{
 					AnimIdle = Cast<UAnimSequence>(Data.GetAsset());
 					BestIdleName = AName;
@@ -629,7 +718,7 @@ void ASTBWalker::Tick(float DeltaSeconds)
 	HipR->SetRelativeRotation(FRotator(-Leg, 0.f, 0.f));
 
 	// Mixamo-Animation auf dem echten 3D-Spielercharakter flüssig umschalten (Idle / Walk / Run!)
-	if (PlayerMesh && PlayerMesh->GetSkeletalMeshAsset())
+	if (PlayerMesh && PlayerMesh->GetSkeletalMeshAsset() && RestKind == 0)
 	{
 		const int32 WantedAnim = !bMoving ? 0 : bSprinting ? 2 : 1;
 		if (WantedAnim != PlayingAnim)

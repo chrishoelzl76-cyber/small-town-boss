@@ -1,0 +1,175 @@
+"""Macht Prüf-Bildschirmfotos aus dem laufenden Spiel (PIE).
+
+Aufruf:
+  UnrealEditor.exe SmallTownBoss.uproject -ResX=1280 -ResY=720 -Windowed -nosplash -unattended -nop4
+      -ExecCmds="py C:/Unreal/Github/small-town-boss/Tools/grafik_fotos.py"
+Ausgabe: Saved/GrafikFotos/*.png (Umgebungsvariable STB_FOTOS ändert den Ordner,
+STB_NUR="02,05" macht nur diese Bilder).
+"""
+import math
+import os
+import time
+import traceback
+
+import unreal
+
+OUT = os.environ.get("STB_FOTOS") or os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()), "GrafikFotos")
+NUR = [n for n in os.environ.get("STB_NUR", "").split(",") if n]
+os.makedirs(OUT, exist_ok=True)
+
+
+def look(name, cam, target, cmd=None):
+    """Bild: Kamera an cam, Blick auf target, davor optional STBFoto <cmd>."""
+    dx, dy, dz = (target[i] - cam[i] for i in range(3))
+    yaw = math.degrees(math.atan2(dy, dx))
+    pitch = math.degrees(math.atan2(dz, math.hypot(dx, dy)))
+    return (name, cam, pitch, yaw, cmd)
+
+
+SHOTS = [
+    look("01_dorfplatz", (8600, 900, 950), (8600, 5200, 100), "tag"),
+    look("02_berge", (8600, -2500, 1500), (8600, 30000, 3500)),
+    look("03_wiese", (3300, 150, 280), (4400, 1500, 0)),
+    look("04_therme_liegen", (20900, 5800, 420), (19900, 6600, 40)),
+    look("05_liege_nah", (19200, 6200, 200), (19640, 6500, 50)),
+    look("06_haltestelle", (8350, 1250, 260), (8900, 620, 100)),
+    look("07_biertische", (6650, 2560, 240), (6130, 2960, 60)),
+    look("08_fahrzeuge", (23200, -120, 420), (23200, -880, 80)),
+    look("09_verkehr", (5600, 500, 170), (5000, 200, 110)),
+    look("10_zimmer", (-7250, -7230, 260), (-6850, -6900, 60)),
+    look("11_spieler_liegt", (19300, 6230, 210), (19580, 6500, 45), "liege"),
+    look("12_spieler_sitzt", (6420, 2700, 170), (6180, 2900, 70), "sitz"),
+    look("13_abend_platz", (8600, 1700, 500), (8600, 5200, 200), "abend"),
+    look("14_abend_therme", (21200, 5600, 500), (20000, 7000, 100)),
+    look("15_wirtshaus", (-7300, 6760, 230), (-6900, 7100, 60), "wirtshaus"),
+    look("16_werkstatt", (-7350, 4750, 230), (-6900, 5100, 60), "werkstatt"),
+    look("17_laden0", (-7330, 8720, 300), (-6950, 9080, 60), "laden0"),
+    look("18_therme_innen", (-7330, 29970, 300), (-6950, 30300, 60), "laden17"),
+    look("19_tankstelle", (19000, 300, 380), (19600, 1600, 80), "tag"),
+    look("20_tiere", (-2500, -100, 550), (-3300, -1400, 0)),
+    look("21_kirche", (7600, 7600, 500), (8400, 9800, 250)),
+    look("22_bergpass", (27000, 12000, 2600), (39000, 30000, 2500)),
+    ("23_traktor", "Traktor", 0, 0, None),
+    ("24_limo", "Limo", 0, 0, None),
+    ("25_lieferwagen", "Lieferwagen", 0, 0, None),
+]
+
+
+def follow(w, key):
+    """Kamera neben ein fahrendes Fahrzeug (nicht die ausgestellten beim Autohaus)."""
+    for actor in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.Actor):
+        for comp in actor.get_components_by_class(unreal.StaticMeshComponent):
+            mesh = comp.static_mesh
+            if not mesh or "/Fahrzeuge/" not in mesh.get_path_name() or key not in mesh.get_path_name():
+                continue
+            loc = actor.get_actor_location()
+            if math.hypot(loc.x - 23200, loc.y + 870) < 1500:
+                continue
+            f, r = actor.get_actor_forward_vector(), actor.get_actor_right_vector()
+            cam = (loc.x + f.x * 260 + r.x * 420, loc.y + f.y * 260 + r.y * 420, loc.z + 250)
+            _, cam, pitch, yaw, _ = look(key, cam, (loc.x, loc.y, loc.z + 110))
+            return cam, pitch, yaw
+    return (8600, -600, 300), -10, 90
+
+state = {"phase": "init", "ticks": 0, "i": 0, "handle": None, "task": None, "t0": time.time()}
+shots = [s for s in SHOTS if not NUR or s[0][:2] in NUR]
+
+
+def world():
+    return unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_game_world()
+
+
+def level():
+    return unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+
+
+def console(w, cmd):
+    unreal.SystemLibrary.execute_console_command(w, cmd, unreal.GameplayStatics.get_player_controller(w, 0))
+
+
+def move(w, cam, pitch, yaw):
+    loc = unreal.Vector(*cam)
+    rot = unreal.Rotator(pitch=pitch, yaw=yaw, roll=0)
+    for dc in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.DebugCameraController):
+        for actor in (dc.get_spectator_pawn(), dc.get_view_target(), dc):
+            if actor:
+                actor.set_actor_location_and_rotation(loc, rot, False, True)
+        dc.set_control_rotation(rot)
+
+
+def finish():
+    unreal.unregister_slate_post_tick_callback(state["handle"])
+    unreal.log("STBFOTO: FERTIG " + OUT)
+    unreal.SystemLibrary.quit_editor()
+
+
+def goto(phase):
+    state["phase"] = phase
+    state["ticks"] = 0
+
+
+def on_tick(delta):
+    try:
+        if time.time() - state["t0"] > 900:
+            unreal.log_error("STBFOTO: Zeit abgelaufen")
+            finish()
+            return
+        state["ticks"] += 1
+        phase, ticks = state["phase"], state["ticks"]
+        if phase == "init":
+            if ticks >= 30:
+                level().editor_request_begin_play()
+                goto("pie")
+            return
+        w = world()
+        if not w:
+            if ticks > 900:
+                finish()
+            return
+        if phase == "pie":
+            if ticks == 40:
+                unreal.GameplayStatics.set_game_paused(w, False)
+                console(w, "STBFoto an")
+            if ticks == 80:
+                console(w, "STBFoto tag")
+            if ticks == 100:
+                console(w, "ToggleDebugCamera")
+            if ticks == 110:
+                console(w, "ShowHUD 0")
+                console(w, "DisableAllScreenMessages")
+            if ticks >= 200:
+                goto("place")
+            return
+        if state["i"] >= len(shots):
+            level().editor_request_end_play()
+            goto("end")
+            finish()
+            return
+        name, cam, pitch, yaw, cmd = shots[state["i"]]
+        path = os.path.join(OUT, name + ".png")
+        if isinstance(cam, str):
+            cam, pitch, yaw = follow(w, cam)
+        if phase == "place":
+            if ticks == 1:
+                if os.path.exists(path):
+                    os.remove(path)
+                if cmd:
+                    console(w, "STBFoto " + cmd)
+            move(w, cam, pitch, yaw)
+            # Licht, Schatten und Texturen brauchen ein paar Sekunden
+            if ticks >= 120:
+                state["task"] = unreal.AutomationLibrary.take_high_res_screenshot(1280, 720, path)
+                goto("capture")
+            return
+        if phase == "capture":
+            move(w, cam, pitch, yaw)
+            if (os.path.exists(path) and ticks >= 20) or ticks >= 200:
+                unreal.log("STBFOTO: %s %s" % (name, "ok" if os.path.exists(path) else "FEHLT"))
+                state["i"] += 1
+                goto("place")
+    except Exception as ex:
+        unreal.log_error("STBFOTO: %s\n%s" % (ex, traceback.format_exc()))
+        finish()
+
+
+state["handle"] = unreal.register_slate_post_tick_callback(on_tick)
