@@ -34,7 +34,7 @@ namespace
 	const FVector InnAt(-7000.f, 7000.f, 0.f);
 	const FVector2D TableAt[3] = { FVector2D(-60.f, -250.f), FVector2D(-60.f, 250.f), FVector2D(-360.f, 260.f) };
 	const FVector2D RoundAt(-350.f, -270.f);     // Stammtisch
-	const FVector2D TapAt(270.f, -230.f);        // Schank
+	const FVector2D TapAt(270.f, -110.f);        // Schank
 	const FVector2D StoveAt(270.f, 290.f);       // Herd
 	const FVector2D HostAt(270.f, 40.f);         // Wirtin Hanni
 	const FVector2D ExitAt(-590.f, 0.f);
@@ -574,10 +574,10 @@ void ASTBGameMode::BuildInn()
 		Wood(234, Y, 52, 98, 22, 5, 2, Table * (0.6f + 0.1f * Rand.RandRange(0, 2)));
 	}
 	Wood(270, -240, 107, 494, 100, 10, 1, Table);
-	// kleiner Zapfhahn auf dem Tresen
-	BrassS.Lathe(FVector(266, -230, 112), { {0, 0}, {9, 0}, {9, 2}, {4, 4}, {4, 30}, {6, 33}, {3, 37}, {0, 37} }, 16);
-	BrassS.Tube(Arc(FVector(263, -230, 138), FVector(248, -230, 140), FVector(248, -230, 130)), 1.8f);
-	BrassS.RoundBox(FVector(266, -230, 154), FVector(4, 13, 4), 1.5f);
+	// kleiner Zapfhahn auf dem Tresen, Auslauf zur Seite, damit man das Bier laufen sieht
+	BrassS.Lathe(FVector(266, -120, 112), { {0, 0}, {9, 0}, {9, 2}, {4, 4}, {4, 30}, {6, 33}, {3, 37}, {0, 37} }, 16);
+	BrassS.Tube(Arc(FVector(266, -117, 140), FVector(266, -95, 143), FVector(266, -95, 131)), 1.8f);
+	BrassS.RoundBox(FVector(266, -120, 154), FVector(13, 4, 4), 1.5f);
 	// große Fässer hinten an der Wand auf einem Gestell
 	for (const float KY : { -266.f, -198.f })
 	{
@@ -589,12 +589,12 @@ void ASTBGameMode::BuildInn()
 		Barrel(368, KY, 130, 27.f, 52.f, FRotator(90.f, 0.f, 0.f));
 		BrassS.Tube(Arc(FVector(343, KY, 122), FVector(332, KY, 122), FVector(332, KY, 113)), 2.f);
 	}
-	Plate(262, -130, 112, true);
+	Plate(262, -180, 112, true);
 	Mug(250, -330, 112);
 	Mug(258, -370, 112);
-	Mug(255, -150, 112);
-	Loaf(262, -95, 112);
-	Loaf(285, -60, 112);
+	Mug(255, -215, 112);
+	Loaf(262, -45, 112);
+	Loaf(285, -20, 112);
 	Candle(285, -440, 112);
 	Jug(290, -410, 112, 1.5f);
 	for (const float Z : { 162.f, 212.f })
@@ -937,6 +937,8 @@ void ASTBGameMode::ClearInn()
 	AnimateHanni(false);
 	HanniPath.Reset();
 	HanniTable = -1;
+	EndHanniWork();
+	CarryHanni(-1);
 	HanniPhase = 0;
 	WalkingGuest = -1;
 	bInn = false;
@@ -1188,34 +1190,49 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 		else if (Ready >= 0) { i = Ready; HanniJob = 1; Tray.RemoveSingle(Tables[i].Order); }
 		else if ((i = Find(1, 1.f)) >= 0) { HanniJob = 0; }
 		else if ((i = Find(4, 6.f)) >= 0) { HanniJob = 2; }
-		else if (RoundOrder >= 0 && RoundWait > 25.f) { i = 3; HanniJob = 4; } // Stammtisch nicht vergessen
-		else if ((i = Find(2, 7.f)) >= 0) // selbst zapfen oder kochen
+		else if ((i = Find(2, 2.f)) >= 0) // selbst zapfen oder kochen
 		{
 			HanniJob = 1;
 			HanniTable = i;
 			const bool bFood = Tables[i].Order >= 3;
-			HanniPath = { FVector2D(350.f, bFood ? 200.f : -230.f) };
-			HanniBusy = bFood ? 7.f : 3.f;
+			HanniPath = { bFood ? FVector2D(328.f, 250.f) : FVector2D(338.f, -96.f) };
+			HanniBusy = HanniBusyFull = bFood ? 8.f : 4.f;
 			HanniPhase = 1;
 			AnimateHanni(true);
 			return;
 		}
-		else if (RoundOrder >= 0 && RoundWait > 10.f) { i = 3; HanniJob = 4; }
+		else if (RoundOrder >= 0 && RoundWait > 5.f) { i = 3; HanniJob = 4; }
 		else
 		{
 			return;
 		}
 		HanniTable = i;
 		HanniPhase = 3;
+		if (HanniJob == 4) // Stammtisch: erst zapfen
+		{
+			HanniPath = { FVector2D(338.f, -96.f) };
+			HanniBusy = HanniBusyFull = 4.f;
+			HanniPhase = 1;
+			AnimateHanni(true);
+			return;
+		}
+		if (HanniJob == 1) // schon fertig am Tablett
+		{
+			CarryHanni(Tables[i].Order);
+		}
 	}
 
 	if (HanniPhase == 2) // richtet die Bestellung her
 	{
+		const bool bFood = HanniJob == 1 && Tables[HanniTable].Order >= 3;
 		HanniBusy -= DeltaSeconds;
+		AnimateHanniWork(DeltaSeconds, bFood, 1.f - FMath::Max(0.f, HanniBusy) / HanniBusyFull);
 		if (HanniBusy > 0.f)
 		{
 			return;
 		}
+		EndHanniWork();
+		CarryHanni(HanniJob == 4 ? 0 : Tables[HanniTable].Order);
 		HanniPhase = 3;
 	}
 
@@ -1259,10 +1276,12 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 		MoveHanni(FVector2D::ZeroVector, 180.f);
 		AnimateHanni(false);
 		HanniPhase = 2;
+		StartHanniWork(HanniJob == 1 && Tables[HanniTable].Order >= 3);
 	}
 	else if (HanniPhase == 4) // angekommen: erledigen und zurück
 	{
 		const int32 i = HanniTable;
+		CarryHanni(-1);
 		if (HanniJob == 0 && Tables[i].State == 1)
 		{
 			TakeOrder(i);
@@ -1772,6 +1791,8 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	}
 
 	UpdateHanni(DeltaSeconds);
+
+	MoveCarried();
 
 	// Beschriftungen drehen sich zum Spieler
 	for (const FSTBPuppet& Puppet : Puppets)

@@ -837,6 +837,33 @@ void ASTBGameMode::STBFoto(const FString& What)
 		StartInnShift();
 		NextGuest = 0.2f;
 	}
+	else if (What == TEXT("zapft") || What == TEXT("kocht")) // Hanni bei der Arbeit zeigen
+	{
+		const bool bFood = What == TEXT("kocht");
+		if (!bInnOpen) { StartInnShift(); }
+		NextGuest = 9999.f;
+		EndHanniWork();
+		HanniTable = 0;
+		Tables[0].Order = bFood ? 3 : 0;
+		Tables[0].State = 2;
+		Tables[0].Figure = 0; // Oma Resi
+		Tables[0].Left = 999.f;
+		Tables[0].bSeated = false;
+		HanniJob = 1;
+		HanniPhase = 1;
+		HanniPath = { bFood ? FVector2D(328.f, 250.f) : FVector2D(338.f, -96.f) };
+		HanniBusy = HanniBusyFull = 9.f;
+		AnimateHanni(true);
+	}
+	else if (What == TEXT("traegt") || What == TEXT("traegtessen")) // Hanni mit Bestellung mitten im Raum
+	{
+		EndHanniWork();
+		HanniPath.Reset();
+		HanniPhase = 0;
+		bInnOpen = false;
+		MoveHanni(FVector2D(60.f, -40.f) - HanniPos, 180.f);
+		CarryHanni(What == TEXT("traegt") ? 0 : 3);
+	}
 	else if (What == TEXT("bestellt"))
 	{
 		for (int32 i = 0; i < 3; ++i)

@@ -934,6 +934,17 @@ private:
 	int32 HanniPhase = 0;                             // 0 frei, 1 zur Schank/zum Herd, 2 richtet her, 3 wartet, 4 hin, 5 zurück
 	float HanniBusy = 0.f;
 	float RoundWait = 0.f;
+	float HanniBusyFull = 1.f;
+	float WorkClock = 0.f;
+	TWeakObjectPtr<AActor> HanniPose, HanniSpoon, HanniMug, HanniStream, HanniFoam;
+	TArray<TWeakObjectPtr<AActor>> HanniSteam, HanniCarried;
+	class ASkeletalMeshActor* HanniBody() const;
+	void StartHanniWork(bool bFood);
+	void AnimateHanniWork(float DeltaSeconds, bool bFood, float Progress);
+	void EndHanniWork();
+	void CarryHanni(int32 Kind);
+	void MoveCarried();
+	class UPoseableMeshComponent* MakeHanniPose();
 	TArray<int32> Tray;                    // was du gerade trägst
 	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
 	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist
