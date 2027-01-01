@@ -28,6 +28,11 @@ namespace
 		UAnimSequence* Walk = nullptr;
 		UAnimSequence* Wave = nullptr;
 		UAnimSequence* Angry = nullptr;
+		UAnimSequence* Sit = nullptr;
+		UAnimSequence* Talk = nullptr;
+		UAnimSequence* Dance = nullptr;
+		UAnimSequence* Clap = nullptr;
+		UAnimSequence* Run = nullptr;
 		UAnimSequence* Gestures[5] = {};
 	};
 
@@ -107,9 +112,57 @@ namespace
 		UStaticMesh* Mesh = nullptr;
 	};
 
+	struct FSTBAnimalEntry
+	{
+		FString FolderKey;
+		USkeletalMesh* Mesh = nullptr;
+	};
+
 	TArray<FSTBStaticEntry> CachedBuildings;
 	TArray<FSTBStaticEntry> CachedVehicles;
 	TArray<FSTBStaticEntry> CachedProps;
+	TArray<FSTBAnimalEntry> CachedAnimals;
+
+	void ScanAnimalsFolder(TArray<FSTBAnimalEntry>& OutEntries, TArray<UObject*>& KeepAlive)
+	{
+		IAssetRegistry& Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPath(FName(TEXT("/Game/Tiere")), Assets, true);
+		const FString RootStr(TEXT("/Game/Tiere"));
+		for (const FAssetData& Data : Assets)
+		{
+			if (Data.AssetClassPath.GetAssetName() != FName(TEXT("SkeletalMesh")))
+			{
+				continue;
+			}
+			USkeletalMesh* Mesh = Cast<USkeletalMesh>(Data.GetAsset());
+			if (!Mesh)
+			{
+				continue;
+			}
+			FString SubPath = Data.PackagePath.ToString();
+			if (SubPath.StartsWith(RootStr))
+			{
+				SubPath = SubPath.RightChop(RootStr.Len());
+			}
+			SubPath.RemoveFromStart(TEXT("/"));
+			FString FirstFolder = SubPath;
+			int32 Slash = INDEX_NONE;
+			if (FirstFolder.FindChar('/', Slash))
+			{
+				FirstFolder = FirstFolder.Left(Slash);
+			}
+			if (FirstFolder.IsEmpty())
+			{
+				FirstFolder = Data.AssetName.ToString();
+			}
+			FSTBAnimalEntry Entry;
+			Entry.FolderKey = NormalizeAssetKey(FirstFolder);
+			Entry.Mesh = Mesh;
+			OutEntries.Add(Entry);
+			KeepAlive.Add(Mesh);
+		}
+	}
 
 	void ScanStaticFolder(const TCHAR* RootPath, TArray<FSTBStaticEntry>& OutEntries, TArray<UObject*>& KeepAlive)
 	{
@@ -244,6 +297,26 @@ namespace
 				{
 					Looks[At].Angry = Sequence;
 				}
+				if (Name.Contains(TEXT("Sit")) && !Name.Contains(TEXT("Talk")))
+				{
+					Looks[At].Sit = Sequence;
+				}
+				if (Name.Contains(TEXT("Talk")) && !Name.Contains(TEXT("Sit")))
+				{
+					Looks[At].Talk = Sequence;
+				}
+				if (Name.Contains(TEXT("Dance")))
+				{
+					Looks[At].Dance = Sequence;
+				}
+				if (Name.Contains(TEXT("Clap")))
+				{
+					Looks[At].Clap = Sequence;
+				}
+				if (Name.Contains(TEXT("Run")))
+				{
+					Looks[At].Run = Sequence;
+				}
 				for (int32 g = 0; g < 5; ++g)
 				{
 					if (Name.Contains(GestureNames[g]))
@@ -330,6 +403,11 @@ namespace
 			if (!Look.Walk) { Look.Walk = Shared->Walk; }
 			if (!Look.Wave) { Look.Wave = Shared->Wave; }
 			if (!Look.Angry) { Look.Angry = Shared->Angry; }
+			if (!Look.Sit) { Look.Sit = Shared->Sit; }
+			if (!Look.Talk) { Look.Talk = Shared->Talk; }
+			if (!Look.Dance) { Look.Dance = Shared->Dance; }
+			if (!Look.Clap) { Look.Clap = Shared->Clap; }
+			if (!Look.Run) { Look.Run = Shared->Run; }
 			for (int32 g = 0; g < 5; ++g)
 			{
 				if (!Look.Gestures[g]) { Look.Gestures[g] = Shared->Gestures[g]; }
@@ -351,6 +429,7 @@ namespace
 		CachedBuildings.Reset();
 		CachedVehicles.Reset();
 		CachedProps.Reset();
+		CachedAnimals.Reset();
 		KeepAlive.Reset();
 
 		FindLooks(CachedLooks);
@@ -365,6 +444,11 @@ namespace
 			KeepAlive.Add(Found.Walk);
 			KeepAlive.Add(Found.Wave);
 			KeepAlive.Add(Found.Angry);
+			KeepAlive.Add(Found.Sit);
+			KeepAlive.Add(Found.Talk);
+			KeepAlive.Add(Found.Dance);
+			KeepAlive.Add(Found.Clap);
+			KeepAlive.Add(Found.Run);
 			for (int32 g = 0; g < 5; ++g)
 			{
 				KeepAlive.Add(Found.Gestures[g]);
@@ -373,8 +457,9 @@ namespace
 		ScanStaticFolder(TEXT("/Game/Gebaeude"), CachedBuildings, KeepAlive);
 		ScanStaticFolder(TEXT("/Game/Fahrzeuge"), CachedVehicles, KeepAlive);
 		ScanStaticFolder(TEXT("/Game/Deko"), CachedProps, KeepAlive);
-		UE_LOG(LogTemp, Display, TEXT("STB: Modelle gescannt -> Figuren=%d, Gebaeude=%d, Fahrzeuge=%d, Deko=%d"),
-			CachedLooks.Num(), CachedBuildings.Num(), CachedVehicles.Num(), CachedProps.Num());
+		ScanAnimalsFolder(CachedAnimals, KeepAlive);
+		UE_LOG(LogTemp, Display, TEXT("STB: Modelle gescannt -> Figuren=%d, Gebaeude=%d, Fahrzeuge=%d, Deko=%d, Tiere=%d"),
+			CachedLooks.Num(), CachedBuildings.Num(), CachedVehicles.Num(), CachedProps.Num(), CachedAnimals.Num());
 	}
 }
 
@@ -416,9 +501,9 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
-		if (Look->Idle)
+		if (UAnimSequence* DriveAnim = Look->Sit ? Look->Sit : Look->Idle)
 		{
-			Body->PlayAnimation(Look->Idle, true);
+			Body->PlayAnimation(DriveAnim, true);
 		}
 		Puppet.Parts.Add(Actor);
 	}
@@ -475,9 +560,9 @@ bool ASTBGameMode::SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>
 		Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
-		if (Look->Idle)
+		if (UAnimSequence* DriveAnim = Look->Sit ? Look->Sit : Look->Idle)
 		{
-			Body->PlayAnimation(Look->Idle, true);
+			Body->PlayAnimation(DriveAnim, true);
 		}
 		OutParts.Add(Actor);
 		OutOffsets.Add(DriverOffset);
@@ -541,7 +626,7 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 }
 
 // Stellt ein 3D-Gebäude aus /Game/Gebaeude/ passgenau auf seinen Bauplatz (automatisch skaliert & auf Boden gesetzt).
-bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision)
+bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
@@ -595,6 +680,10 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 			Mid->SetScalarParameterValue(TEXT("Wetness"), (DailyWeather == 2) ? 1.f : 0.f);
 			BuildingWindowMIDs.Add(Mid);
 		}
+	}
+	if (OutSpawned)
+	{
+		*OutSpawned = Actor;
 	}
 	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Gebaeude [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
 	return true;
@@ -679,4 +768,83 @@ AActor* ASTBGameMode::SpawnPropActor(const TCHAR* Key, const FVector& Base, floa
 bool ASTBGameMode::SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex)
 {
 	return SpawnPropActor(Key, Base, Yaw, TargetHeight, VariantIndex) != nullptr;
+}
+
+// Findet ein geriggtes 3D-Tiermodell (USkeletalMesh) aus /Game/Tiere/<Name>/
+USkeletalMesh* ASTBGameMode::FindAnimalMesh(const TCHAR* Key)
+{
+	EnsureAssetCaches(this, LookAssets);
+	const FString Needle = NormalizeAssetKey(Key);
+	if (Needle.IsEmpty())
+	{
+		return nullptr;
+	}
+	for (const FSTBAnimalEntry& Entry : CachedAnimals)
+	{
+		if (Entry.Mesh && Entry.FolderKey == Needle)
+		{
+			return Entry.Mesh;
+		}
+	}
+	for (const FSTBAnimalEntry& Entry : CachedAnimals)
+	{
+		if (Entry.Mesh && Entry.FolderKey.StartsWith(Needle))
+		{
+			return Entry.Mesh;
+		}
+	}
+	return nullptr;
+}
+
+// Stellt eine zusätzliche animierte 3D-Figur auf (z. B. Inspektor Hannes, Schulbub Lukas, Schulmädl Lina, Dorffest-Tänzer!)
+AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword)
+{
+	EnsureAssetCaches(this, LookAssets);
+	const FString Needle = NormalizeAssetKey(Token);
+	const FSTBLook* Found = nullptr;
+	for (const FSTBLook& Look : CachedLooks)
+	{
+		if (Look.Meshes.Num() > 0 && NormalizeAssetKey(Look.Folder).Contains(Needle))
+		{
+			Found = &Look;
+			break;
+		}
+	}
+	if (!Found || Found->Meshes.Num() == 0)
+	{
+		return nullptr;
+	}
+	USkeletalMesh* Mesh = Found->Meshes[0];
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float Low = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+	const float High = static_cast<float>(Bounds.Origin.Z + Bounds.BoxExtent.Z);
+	if (High - Low < 0.01f)
+	{
+		return nullptr;
+	}
+	const float Scale = WantedHeight / (High - Low);
+	ASkeletalMeshActor* Actor = GetWorld()->SpawnActor<ASkeletalMeshActor>(Base + FVector(0.f, 0.f, 3.f - Low * Scale), FRotator(0.f, Yaw - 90.f, 0.f));
+	if (!Actor)
+	{
+		return nullptr;
+	}
+	USkeletalMeshComponent* Body = Actor->GetSkeletalMeshComponent();
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->SetSkeletalMeshAsset(Mesh);
+	Actor->SetActorScale3D(FVector(Scale));
+
+	const FString WantedAnim = FString(AnimKeyword).ToLower();
+	UAnimSequence* Clip = Found->Idle;
+	if (WantedAnim.Contains(TEXT("dance")) && Found->Dance) { Clip = Found->Dance; }
+	else if (WantedAnim.Contains(TEXT("clap")) && Found->Clap) { Clip = Found->Clap; }
+	else if (WantedAnim.Contains(TEXT("talk")) && Found->Talk) { Clip = Found->Talk; }
+	else if (WantedAnim.Contains(TEXT("sit")) && Found->Sit) { Clip = Found->Sit; }
+	else if (WantedAnim.Contains(TEXT("wave")) && Found->Wave) { Clip = Found->Wave; }
+	else if (WantedAnim.Contains(TEXT("happy")) && Found->Gestures[2]) { Clip = Found->Gestures[2]; }
+	if (Clip)
+	{
+		Body->PlayAnimation(Clip, true);
+	}
+	return Actor;
 }

@@ -5,6 +5,8 @@
 #include "STBGameMode.generated.h"
 
 class UAnimSequence;
+class USkeletalMesh;
+class UPoseableMeshComponent;
 class ASTBBus;
 class ASTBHud;
 class ASTBWalker;
@@ -92,10 +94,22 @@ struct FSTBModel
 	TArray<FVector> Offsets;
 };
 
-// Lebendige Tiere & sanft schaukelnde Boote in Bad Radau (0 Henne, 1 Katze, 2 Ruderboot)
+// Lebendige Tiere & sanft schaukelnde Boote in Bad Radau (mit echtem Knochen-Skelett über UPoseableMeshComponent!)
 struct FSTBAnimal
 {
 	TWeakObjectPtr<AActor> Actor;
+	TWeakObjectPtr<UPoseableMeshComponent> PoseComp;
+	TArray<FTransform> RefLocal;
+	TArray<int32> ParentIdx;
+	TArray<FName> BoneNames;
+	TArray<int32> LegFL;
+	TArray<int32> LegFR;
+	TArray<int32> LegBL;
+	TArray<int32> LegBR;
+	int32 NeckBone = INDEX_NONE;
+	int32 TailBone = INDEX_NONE;
+	FVector SideAxis = FVector(1.f, 0.f, 0.f);
+	float MeshYawOffset = -90.f;
 	FVector Home = FVector::ZeroVector;
 	FVector Pos = FVector::ZeroVector;
 	FVector Target = FVector::ZeroVector;
@@ -104,6 +118,7 @@ struct FSTBAnimal
 	float Wait = 0.f;
 	float Radius = 260.f;
 	float BaseZ = 0.f;
+	// 0 Henne, 1 Katze, 2 Ruderboot, 3 Goaß, 4 Alpenkuh, 5 Alpenschaf, 6 Reh, 7 Ente/Enterich (schwimmend), 8 Blasmusik-Schunkeln
 	int32 Kind = 0;
 };
 
@@ -292,7 +307,23 @@ public:
 	void GetGarageHudInfo(FString& OutSummary, FString& OutLifts, float& OutWorkPct, FString& OutWorkName, int32& OutTowSeconds) const;
 
 	bool IsInStore() const { return Phase == 0 && Store >= 0 && !bInn && !bGarage && !bJail; }
+	bool IsStoreBrowsing() const { return bStoreBrowse; }
 	void GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName, FString& OutExtraInfo, TArray<FString>& OutItems, TArray<bool>& OutOwned) const;
+
+	// Privat-Autos (bei Autohaus Mario gekauft), Baugründe & eigenes Wohnen (Miet-Haus / Selbstbau!)
+	static constexpr int32 PlotCount = 6;
+	bool IsDrivingPrivateCar() const { return Phase == 0 && bDrivingPrivateCar; }
+	bool IsPlotMenuOpen() const { return Phase == 0 && ActivePlotMenu >= 0 && (ActivePlotMenu < PlotCount || ActivePlotMenu == 100); }
+	bool IsInsideOwnHouse() const { return Phase == 0 && InsideOwnHouseSlot >= 0; }
+	bool HasRentedHouse() const { return bRentedHouse; }
+	int32 GetHomeSlot() const { return HomeSlot; }
+	FString GetActiveHomeName() const;
+	void GetPlotHudInfo(FString& OutTitle, FString& OutStatus, FString& OutExtra, TArray<FString>& OutOptions, TArray<bool>& OutOwned) const;
+	void GetMinimapPlots(TArray<FVector2D>& OutPositions, TArray<int32>& OutStates) const;
+	FString GetCarName(int32 CarKind) const;
+	int32 DailyPlotIncome() const;
+	int32 OwnedPlotCount() const;
+	int32 BuiltPlotCount() const;
 
 	bool IsVisitOpen() const { return Phase == 0 && bVisitOpen && Visit >= 0; }
 	void GetVisitHudInfo(FString& OutVisitorName, FString& OutText, bool& bOutChoice, FString& OutYes, FString& OutNo) const;
@@ -390,9 +421,42 @@ private:
 	void UpdateTaxi(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	void CheckTaxiStop(int32 StopIndex, ASTBBus* Bus);
 
-	// Bus-Ausbau, Moderner Reisebus, Imperium & Personal
+	// Bus-Ausbau, Moderner Reisebus, Privat-Autos, Baugründe, Imperium & Personal
 	int32 Upgrades = 0;
 	bool bModernBus = false;
+	int32 OwnedCars = 0;           // Bit 0 PKW, Bit 1 Lieferwagen, Bit 2 Traktor, Bit 3 Schwarze Limousine
+	int32 ActiveCarKind = 0;       // 0 keines, 1..4 aktives geparktes Privatauto
+	bool bDrivingPrivateCar = false;
+	FVector ParkedCarLoc = FVector(1860.f, 760.f, 0.f);
+	float ParkedCarYaw = 0.f;
+	TWeakObjectPtr<AActor> ParkedCarActor;
+	void RefreshParkedPrivateCar();
+	void ParkCarAtHome();
+	void CycleOwnedCar();
+	void EnterPrivateCar(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void ExitPrivateCar(APlayerController* PC, ASTBBus* Bus);
+	void UpdatePrivateCarDrive(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+
+	int32 PlotState[PlotCount] = {}; // 0 frei, 1 gekauft, 2..4 Vermiet-Haus, 10..14 Selbstbau-Wohnhaus (Stufen 1..5)
+	int32 ActivePlotMenu = -1;       // -1 aus, 0..5 Baugrund, 100 Miet-Haus
+	int32 HomeSlot = -1;             // -1 Elternhaus, 100 Miet-Haus, 0..5 Eigenes Haus auf Baugrund
+	bool bRentedHouse = false;       // Miet-Haus in Bad Radau gemietet (85 €/Tag)
+	int32 InsideOwnHouseSlot = -2;   // -2 draußen/Elternhaus, 100 Miet-Haus, 0..5 eigenes Haus betreten
+	bool bStoreBrowse = false;       // Im Laden/Gebäude frei herumlaufen & Einrichtung ansehen
+	TArray<TWeakObjectPtr<AActor>> PlotVisuals[PlotCount];
+	TArray<TWeakObjectPtr<AActor>> OwnHouseVisuals;
+	void RefreshAllPlots();
+	void RebuildPlotVisual(int32 PlotIndex);
+	void HandlePlotAction(int32 ActionIndex, ASTBWalker* Walker);
+	void UpdatePlotMenu(APlayerController* PC, ASTBWalker* Walker);
+	FVector GetActiveHomeDoor() const;
+	FVector GetPlotDoorPos(int32 Slot) const;
+	float GetPlotExitYaw(int32 Slot) const;
+	void RebuildOwnHouseInterior(int32 StageLevel, const FString& Title);
+	void EnterOwnHouse(int32 Slot, APlayerController* PC, ASTBWalker* Walker);
+	void LeaveOwnHouse(APlayerController* PC, ASTBWalker* Walker);
+	void UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void ToggleRentHouse();
 	int32 SavingsAccount = 0;
 	int32 LoanWeek = 0;
 	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt
@@ -632,13 +696,15 @@ private:
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
 	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
 	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
-	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true); // STBModels.cpp
+	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true, AActor** OutSpawned = nullptr); // STBModels.cpp
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	AActor* SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword = TEXT("Idle")); // STBModels.cpp
+	USkeletalMesh* FindAnimalMesh(const TCHAR* Key); // STBModels.cpp
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
-	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius);
+	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey = nullptr);
 	void UpdateAnimals(float DeltaSeconds);
 	void RefreshWinterProps();
 	void RemovePuppet(int32 Figure, const FVector& Near);

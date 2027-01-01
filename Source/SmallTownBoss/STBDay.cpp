@@ -11,11 +11,14 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/LightComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/SkyLightComponent.h"
+#include "Engine/PointLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/StaticMeshActor.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/TextRenderActor.h"
@@ -137,6 +140,88 @@ namespace
 	}
 
 	// Stadt zu Fuß
+	// 6 attraktive, freie Baugründe in ganz Bad Radau (kaufbar & mit echten 3D-Gebäuden bebaubar!)
+	struct FRealEstatePlot
+	{
+		const TCHAR* Name;
+		const TCHAR* Desc;
+		float X;
+		float Y;
+		float Yaw;
+		int32 LandPrice;
+	};
+
+	const FRealEstatePlot RealEstatePlots[ASTBGameMode::PlotCount] =
+	{
+		{ TEXT("Baugrund Hauptstraße West"), TEXT("Direkt an der Hauptstraße nahe Daheim – top Einsteiger-Grund!"),  3580.f,  1520.f, -90.f, 2200 },
+		{ TEXT("Seeblick-Grundstück West"),  TEXT("Traumlage direkt an der Seestraße mit Blick auf den See!"),      4800.f, 17520.f, -90.f, 4500 },
+		{ TEXT("Seeblick-Grundstück Ost"),   TEXT("Sonniges Seegrundstück an der Seestraße!"),                       9600.f, 17520.f, -90.f, 4800 },
+		{ TEXT("Baugrund Am Kirchweg"),      TEXT("Ruhige Zentrumslage zwischen Kirche und Seestraße."),             6800.f, 14450.f,  90.f, 3500 },
+		{ TEXT("Thermen-Baugrund"),          TEXT("Bestlage an der Kirchstraße gleich bei der Therme Bad Radau!"),  17550.f, 11900.f, 180.f, 4200 },
+		{ TEXT("Sonnenhang Kirchstraße"),    TEXT("Schöner Grund nahe See und Volksschule im Norden."),             14520.f, 27800.f,   0.f, 3800 },
+	};
+
+	struct FPlotBuildingType
+	{
+		const TCHAR* Name;
+		const TCHAR* MeshKey;
+		const TCHAR* SignText;
+		int32 BuildPrice;
+		int32 DailyRent;
+		int32 RufBonus;
+		float Depth;
+		float Width;
+		float Height;
+	};
+
+	const FPlotBuildingType PlotBuildings[3] =
+	{
+		{ TEXT("Alpen-Ferienhaus"),      TEXT("Wohnhaus_A"),  TEXT("DEIN FERIENHAUS"),   3500, 110,  4, 760.f,  960.f, 540.f },
+		{ TEXT("Dorf-Pension Bad Radau"),TEXT("Wohnhaus_B"),  TEXT("DEINE PENSION"),     6500, 220,  7, 820.f, 1080.f, 610.f },
+		{ TEXT("Alpen-Chalet & Café"),   TEXT("Berggasthof"), TEXT("DEIN CHALET-CAFE"), 10000, 360, 11, 900.f, 1220.f, 650.f },
+	};
+
+	FVector PlotSignPosition(int32 PlotIndex)
+	{
+		const FRealEstatePlot& P = RealEstatePlots[FMath::Clamp(PlotIndex, 0, ASTBGameMode::PlotCount - 1)];
+		const FRotator Rot(0.f, P.Yaw, 0.f);
+		return FVector(P.X, P.Y, 0.f) + Rot.RotateVector(FVector(520.f, 0.f, 0.f));
+	}
+
+	// 8 weitere vollwertig betretbare & eingerichtete Dorfgebäude (Store-Index 11..18 in STBStore.cpp!)
+	struct FExtraDoor { int32 StoreIndex; const TCHAR* Name; float X; float Y; };
+	const FExtraDoor ExtraDoors[] =
+	{
+		{ 11, TEXT("Pfarrkirche Bad Radau"),    8975.f,  8680.f },
+		{ 12, TEXT("Gemeindeamt & Bauamt"),     8800.f,  -900.f },
+		{ 13, TEXT("Ordination Dr. Amara"),    11800.f,  -900.f },
+		{ 14, TEXT("Polizeiwache Bad Radau"),  10850.f,  1540.f },
+		{ 15, TEXT("Feuerwehrhaus Bad Radau"), 13800.f,   940.f },
+		{ 16, TEXT("Pfandleihe Ziegler"),       5800.f,  -900.f },
+		{ 17, TEXT("Therme Bad Radau"),        20200.f,  8220.f },
+		{ 18, TEXT("Volksschule Bad Radau"),   19600.f, 30080.f },
+	};
+
+	// Sofort bezugsfertiges Miet-Haus (Hauptstraße Süd direkt gegenüber von Daheim, 85 €/Tag!)
+	const FVector RentHouseDoor(2680.f, -900.f, 90.f);
+	const FVector OwnHouseAt(-7000.f, 2000.f, 0.f);
+
+	struct FSelfBuildStage
+	{
+		const TCHAR* Name;
+		int32 Price;
+		int32 RufGain;
+		const TCHAR* Note;
+	};
+	const FSelfBuildStage SelfBuildStages[5] =
+	{
+		{ TEXT("Stufe 1: Fundament & Bodenplatte"),       1500, 2, TEXT("Grundstein legen für dein eigenes Wohnhaus") },
+		{ TEXT("Stufe 2: Rohbau, Wände & Dachstuhl"),     3500, 4, TEXT("Dein echtes 3D-Alpenhaus wächst in die Höhe!") },
+		{ TEXT("Stufe 3: Wohnzimmer & Einbauküche"),      2500, 4, TEXT("Ab jetzt betretbar & bezugsfertig zum Wohnen!") },
+		{ TEXT("Stufe 4: Schlafzimmer, Bad & Firmen-PC"), 2500, 5, TEXT("Vollwertiges Eigenheim inkl. eigenem Büro!") },
+		{ TEXT("Stufe 5: Luxus-Kamin & Garten-Oase"),     3000, 8, TEXT("Traumhaus komplett (+50 €/Tag Lebensqualitäts-Bonus!)") },
+	};
+
 	const FVector HomeDoor(1100.f, 950.f, 90.f);
 	const FVector BusSpot(-2600.f, 0.f, 90.f); // Vorplatz der blauen Busdepot-Halle abseits der Hauptstraße
 
@@ -396,10 +481,18 @@ FString ASTBGameMode::GetStatusLine() const
 			? FString::Printf(TEXT("Werkstatt   |   Autos: %d/%d (fertig %d)   |   Kassa: %d €"), JobsCome, JobsTotal, JobsDone, Money)
 			: TEXT("Werkstatt (geschlossen)");
 	}
+	if (bDrivingPrivateCar)
+	{
+		const ASTBBus* Bus = BusRef.Get();
+		const int32 Kmh = Bus ? FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f) : 0;
+		return FString::Printf(TEXT("Privatauto: %s   |   %d km/h   |   E: Aussteigen"), *GetCarName(ActiveCarKind), Kmh);
+	}
 	const FString BusTag = bModernBus ? FString::Printf(TEXT("Reisebus (14 Sitze, %d %%)"), BusHealth) : FString::Printf(TEXT("Bus (%d %%)"), BusHealth);
 	const FString SavTag = SavingsAccount > 0 ? FString::Printf(TEXT("   |   Sparbuch: %d €"), SavingsAccount) : FString();
-	return FString::Printf(TEXT("Slot %d  |  %s  |  %s%s"),
-		SaveSlot + 1, Branch == 1 ? TEXT("Wirt") : Branch == 2 ? TEXT("Werkstatt-Chef") : TEXT("Bus & Taxi"), *BusTag, *SavTag);
+	const int32 RentToday = DailyPlotIncome();
+	const FString PlotTag = RentToday > 0 ? FString::Printf(TEXT("   |   Immobilien: +%d €/Tag"), RentToday) : FString();
+	return FString::Printf(TEXT("Slot %d  |  %s  |  %s%s%s"),
+		SaveSlot + 1, Branch == 1 ? TEXT("Wirt") : Branch == 2 ? TEXT("Werkstatt-Chef") : TEXT("Bus & Taxi"), *BusTag, *SavTag, *PlotTag);
 }
 
 bool ASTBGameMode::GetMinimapGoal(FVector2D& OutGoalPos) const
@@ -875,6 +968,14 @@ void ASTBGameMode::SaveGame() const
 	GConfig->SetInt(*Sec, TEXT("Gestern"), LastProfit, GGameUserSettingsIni);
 	GConfig->SetBool(*Sec, TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
 	GConfig->SetBool(*Sec, TEXT("ModernBus"), bModernBus, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("PrivatAutos"), OwnedCars, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("AktivesAuto"), ActiveCarKind, GGameUserSettingsIni);
+	GConfig->SetInt(*Sec, TEXT("ZuhauseSlot"), HomeSlot, GGameUserSettingsIni);
+	GConfig->SetBool(*Sec, TEXT("MietHaus"), bRentedHouse, GGameUserSettingsIni);
+	for (int32 p = 0; p < PlotCount; ++p)
+	{
+		GConfig->SetInt(*Sec, *FString::Printf(TEXT("Baugrund%d"), p), PlotState[p], GGameUserSettingsIni);
+	}
 	GConfig->SetInt(*Sec, TEXT("Sparbuch"), SavingsAccount, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("KreditWoche"), LoanWeek, GGameUserSettingsIni);
 	GConfig->SetInt(*Sec, TEXT("Imperium"), OwnedBranches, GGameUserSettingsIni);
@@ -1059,6 +1160,31 @@ void ASTBGameMode::LoadGame()
 	GConfig->GetBool(*Sec, TEXT("NotizbuchBonus"), bNotebookRewarded, GGameUserSettingsIni);
 	bModernBus = false;
 	GConfig->GetBool(*Sec, TEXT("ModernBus"), bModernBus, GGameUserSettingsIni);
+	OwnedCars = 0;
+	ActiveCarKind = 0;
+	GConfig->GetInt(*Sec, TEXT("PrivatAutos"), OwnedCars, GGameUserSettingsIni);
+	GConfig->GetInt(*Sec, TEXT("AktivesAuto"), ActiveCarKind, GGameUserSettingsIni);
+	if (OwnedCars > 0 && (ActiveCarKind <= 0 || (OwnedCars & (1 << (ActiveCarKind - 1))) == 0))
+	{
+		for (int32 k = 1; k <= 4; ++k)
+		{
+			if ((OwnedCars & (1 << (k - 1))) != 0) { ActiveCarKind = k; break; }
+		}
+	}
+	HomeSlot = -1;
+	bRentedHouse = false;
+	GConfig->GetInt(*Sec, TEXT("ZuhauseSlot"), HomeSlot, GGameUserSettingsIni);
+	GConfig->GetBool(*Sec, TEXT("MietHaus"), bRentedHouse, GGameUserSettingsIni);
+	for (int32 p = 0; p < PlotCount; ++p)
+	{
+		PlotState[p] = 0;
+		GConfig->GetInt(*Sec, *FString::Printf(TEXT("Baugrund%d"), p), PlotState[p], GGameUserSettingsIni);
+		if (PlotState[p] < 0 || (PlotState[p] > 4 && PlotState[p] < 10) || PlotState[p] > 14) { PlotState[p] = 0; }
+	}
+	if ((HomeSlot == 100 && !bRentedHouse) || (HomeSlot >= 0 && HomeSlot < PlotCount && PlotState[HomeSlot] < 2))
+	{
+		HomeSlot = -1;
+	}
 	SavingsAccount = 0;
 	GConfig->GetInt(*Sec, TEXT("Sparbuch"), SavingsAccount, GGameUserSettingsIni);
 	LoanWeek = 0;
@@ -1103,6 +1229,8 @@ void ASTBGameMode::LoadGame()
 	LoadLife();
 	LoadWorld();
 	RefreshLife();
+	ParkCarAtHome();
+	RefreshAllPlots();
 }
 
 int32 ASTBGameMode::StaffBonus() const
@@ -1192,6 +1320,19 @@ void ASTBGameMode::NewGame()
 	Goods = 0;
 	bFit = false;
 	bModernBus = false;
+	OwnedCars = 0;
+	ActiveCarKind = 0;
+	bDrivingPrivateCar = false;
+	ActivePlotMenu = -1;
+	HomeSlot = -1;
+	bRentedHouse = false;
+	InsideOwnHouseSlot = -2;
+	for (int32 p = 0; p < PlotCount; ++p)
+	{
+		PlotState[p] = 0;
+	}
+	ParkCarAtHome();
+	RefreshAllPlots();
 	SavingsAccount = 0;
 	LoanWeek = 0;
 	bNotebook = false;
@@ -1808,6 +1949,12 @@ void ASTBGameMode::UpdateSetup(APlayerController* PC)
 
 void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
 {
+	if (ActivePlotMenu >= 0)
+	{
+		UpdatePlotMenu(PC, Walker);
+		return;
+	}
+
 	const FVector Here = Walker->GetActorLocation();
 	const bool bToWork = PlannedRoute >= 0;
 	const FVector InnDoor(Places[1].DoorX, Places[1].DoorY, 90.f);
@@ -1824,6 +1971,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	FString Prompt;
 	int32 Person = INDEX_NONE;
 	int32 Place = INDEX_NONE;
+	int32 ExtraBuilding = INDEX_NONE;
+	int32 NearPlot = INDEX_NONE;
+	const bool bAtPrivateCar = ActiveCarKind > 0 && ParkedCarActor.IsValid() && FVector::Dist2D(Here, ParkedCarLoc) < 340.f;
+	const bool bAtRentHouse = FVector::Dist2D(Here, RentHouseDoor) < 260.f;
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 620.f;
 	if (bAtBus != Bus->IsDoorOpen())
 	{
@@ -1831,6 +1982,22 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.6f); }
 	}
 	const bool bAtDoor = FVector::Dist2D(Here, HomeDoor) < 220.f;
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		if (FVector::Dist2D(Here, PlotSignPosition(i)) < 430.f)
+		{
+			NearPlot = i;
+			break;
+		}
+	}
+	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(ExtraDoors)); ++i)
+	{
+		if (FVector::Dist2D(Here, FVector(ExtraDoors[i].X, ExtraDoors[i].Y, 90.f)) < 290.f)
+		{
+			ExtraBuilding = i;
+			break;
+		}
+	}
 	for (int32 i = 0; i < static_cast<int32>(UE_ARRAY_COUNT(Townsfolk)); ++i)
 	{
 		if (!(TownAway.IsValidIndex(i) && TownAway[i]) && TownStroll.IsValidIndex(i) && FVector::Dist2D(Here, TownStroll[i].Pos) < 200.f)
@@ -1849,7 +2016,15 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	{
 		Person = INDEX_NONE;
 	}
-	if (bAtBus)
+	if (bAtPrivateCar)
+	{
+		int32 CarCount = 0;
+		for (int32 k = 0; k < 4; ++k) { if ((OwnedCars & (1 << k)) != 0) { ++CarCount; } }
+		Prompt = CarCount > 1
+			? FString::Printf(TEXT("E: In dein Privatauto (%s) einsteigen  |  Q: Anderes Auto wählen"), *GetCarName(ActiveCarKind))
+			: FString::Printf(TEXT("E: In dein Privatauto (%s) einsteigen & selber fahren"), *GetCarName(ActiveCarKind));
+	}
+	else if (bAtBus)
 	{
 		Prompt = bToWork
 			? FString::Printf(TEXT("E: einsteigen und Schicht starten (%s)"), *GetCompanyName(0))
@@ -1859,7 +2034,26 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (bAtDoor)
 	{
-		Prompt = TEXT("E: hineingehen");
+		Prompt = HomeSlot == -1 ? TEXT("E: ins Elternhaus (Daheim) hineingehen") : TEXT("E: Mama & Papa im Elternhaus besuchen");
+	}
+	else if (bAtRentHouse)
+	{
+		Prompt = bRentedHouse
+			? TEXT("E: Dein Miet-Haus Hauptstraße (hineingehen / wohnen)")
+			: TEXT("E: Miet-Haus Hauptstraße ansehen & mieten (85 €/Tag, sofort möbliert!)");
+	}
+	else if (NearPlot != INDEX_NONE)
+	{
+		const FRealEstatePlot& P = RealEstatePlots[NearPlot];
+		const int32 St = PlotState[NearPlot];
+		if (St == 0)       { Prompt = FString::Printf(TEXT("E: %s ansehen & kaufen (%d Euro)"), P.Name, P.LandPrice); }
+		else if (St == 1)  { Prompt = FString::Printf(TEXT("E: Auf %s selbst bauen oder Immobilie errichten!"), P.Name); }
+		else if (St >= 10) { Prompt = FString::Printf(TEXT("E: Dein Selbstbau-Wohnhaus auf %s (Stufe %d/5 — E: bauen / betreten)"), P.Name, St - 9); }
+		else               { Prompt = FString::Printf(TEXT("E: Dein %s betreten / als Zuhause wählen"), PlotBuildings[FMath::Clamp(St - 2, 0, 2)].Name); }
+	}
+	else if (ExtraBuilding != INDEX_NONE)
+	{
+		Prompt = FString::Printf(TEXT("E: %s betreten"), ExtraDoors[ExtraBuilding].Name);
 	}
 	else if (Person != INDEX_NONE)
 	{
@@ -1883,11 +2077,21 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	SetPrompt(Prompt);
 
+	if (bAtPrivateCar && PC->WasInputKeyJustPressed(EKeys::Q))
+	{
+		CycleOwnedCar();
+		return;
+	}
+
 	if (!PC->WasInputKeyJustPressed(EKeys::E))
 	{
 		return;
 	}
-	if (bAtBus && bToWork)
+	if (bAtPrivateCar)
+	{
+		EnterPrivateCar(PC, Walker, Bus);
+	}
+	else if (bAtBus && bToWork)
 	{
 		const int32 Route2 = PlannedRoute;
 		PlannedRoute = -1;
@@ -1897,6 +2101,22 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	else if (bAtDoor)
 	{
 		GoInside(PC, Bus);
+	}
+	else if (bAtRentHouse)
+	{
+		ActivePlotMenu = 100;
+		SetCursor(PC, true);
+		Walker->bNoLook = true;
+	}
+	else if (NearPlot != INDEX_NONE)
+	{
+		ActivePlotMenu = NearPlot;
+		SetCursor(PC, true);
+		Walker->bNoLook = true;
+	}
+	else if (ExtraBuilding != INDEX_NONE)
+	{
+		EnterStore(ExtraDoors[ExtraBuilding].StoreIndex, PC, Walker);
 	}
 	else if (Person != INDEX_NONE)
 	{
@@ -2119,6 +2339,12 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 	RenamingCompany = -1;
 	bBuildMenu = false;
 	bJail = false;
+	ActivePlotMenu = -1;
+	InsideOwnHouseSlot = -2;
+	bStoreBrowse = false;
+	bDrivingPrivateCar = false;
+	Bus->SetPrivateCarMode(0);
+	Bus->SetActorLocationAndRotation(BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f));
 	SetCursor(PC, false);
 	Till.bOpen = false;
 	bSaleOpen = false;
@@ -2185,10 +2411,19 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 		Rect(-550, -235, -490, -165)
 	};
 	Walker->SetHome(Floor, Furniture);
+	// Wer ausgezogen ist (Miet-Haus oder selbst gebautes Eigenheim), wacht morgens direkt im eigenen Haus auf!
+	if (!bGreet && (HomeSlot == 100 || (HomeSlot >= 0 && HomeSlot < PlotCount)))
+	{
+		EnterOwnHouse(HomeSlot, PC, Walker);
+	}
 }
 
 void ASTBGameMode::StartShift(int32 NewRoute, APlayerController* PC, ASTBBus* Bus)
 {
+	bDrivingPrivateCar = false;
+	ActivePlotMenu = -1;
+	Bus->SetPrivateCarMode(0);
+	Bus->SetActorLocationAndRotation(BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f));
 	Route = FMath::Clamp(NewRoute, 0, RouteCount - 1);
 	Progress = 0;
 	DayRides = 0;
@@ -2410,6 +2645,19 @@ void ASTBGameMode::EndDay(APlayerController* PC, ASTBBus* Bus)
 
 void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 {
+	const int32 PlotRent = DailyPlotIncome();
+	if (PlotRent > 0)
+	{
+		Account += PlotRent;
+		LastProfit += PlotRent;
+		Report += FString::Printf(TEXT("\nImmobilien-Einnahmen (%d Gebäude):  +%d Euro"), BuiltPlotCount(), PlotRent);
+	}
+	if (bRentedHouse)
+	{
+		Account -= 85;
+		LastProfit -= 85;
+		Report += TEXT("\nMiete für dein Dorf-Haus:  -85 Euro");
+	}
 	SeasonProfit += FMath::Max(0, LastProfit);
 	SaveWorld();
 
@@ -2467,6 +2715,7 @@ void ASTBGameMode::FinishDay(APlayerController* PC, ASTBBus* Bus)
 	++Day;
 	bFit = false;
 	RollDayEvent();
+	ParkCarAtHome();
 	SaveGame();
 	EnterRoom(PC, Bus);
 	Phase = 2;
@@ -2476,6 +2725,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 {
 	HudPrompt.Reset();
 	bHasGoal = false;
+	if (Phase == 0 && bDrivingPrivateCar)
+	{
+		UpdatePrivateCarDrive(DeltaSeconds, PC, Bus);
+		return;
+	}
 	ASTBWalker* Walker = HomeWalker.Get();
 	if (!Walker)
 	{
@@ -2521,6 +2775,11 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 		UpdateTown(PC, Walker, Bus);
 		return;
 	}
+	if (Phase == 0 && InsideOwnHouseSlot >= 0 && !bAtPC)
+	{
+		UpdateOwnHouse(PC, Walker, Bus);
+		return;
+	}
 	if (Phase == 2)
 	{
 		SetCursor(PC, true);
@@ -2560,7 +2819,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 			Target = i;
 		}
 	}
-	if (bAtPC && Target != 0)
+	if (bAtPC && InsideOwnHouseSlot < 0 && Target != 0)
 	{
 		bAtPC = false;
 		bShop = false;
@@ -2761,5 +3020,965 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 	else
 	{
 		GoOutside(Walker);
+	}
+}
+
+// ------------------------------------------------------------------ Privat-Autos (Autohaus Mario) & Selber-Fahren
+
+FString ASTBGameMode::GetCarName(int32 CarKind) const
+{
+	switch (CarKind)
+	{
+	case 1:  return TEXT("Dorf-PKW");
+	case 2:  return TEXT("Lieferwagen");
+	case 3:  return TEXT("Steyr-Traktor");
+	case 4:  return TEXT("Schwarze Chef-Limousine");
+	default: return TEXT("Keines");
+	}
+}
+
+void ASTBGameMode::ParkCarAtHome()
+{
+	if (HomeSlot == 100 && bRentedHouse)
+	{
+		ParkedCarLoc = FVector(2140.f, -680.f, 0.f);
+		ParkedCarYaw = 0.f;
+	}
+	else if (HomeSlot >= 0 && HomeSlot < PlotCount)
+	{
+		const FRealEstatePlot& P = RealEstatePlots[HomeSlot];
+		const FRotator Rot(0.f, P.Yaw, 0.f);
+		ParkedCarLoc = FVector(P.X, P.Y, 0.f) + Rot.RotateVector(FVector(740.f, 260.f, 0.f));
+		ParkedCarYaw = P.Yaw + 90.f;
+	}
+	else
+	{
+		ParkedCarLoc = FVector(1860.f, 760.f, 0.f);
+		ParkedCarYaw = 0.f;
+	}
+	RefreshParkedPrivateCar();
+}
+
+void ASTBGameMode::RefreshParkedPrivateCar()
+{
+	if (ParkedCarActor.IsValid())
+	{
+		ParkedCarActor->Destroy();
+	}
+	ParkedCarActor = nullptr;
+	if (ActiveCarKind <= 0 || bDrivingPrivateCar || !GetWorld())
+	{
+		return;
+	}
+	ASTBBus* Bus = BusRef.Get();
+	UStaticMesh* Mesh = Bus ? Bus->GetPrivateCarMesh(ActiveCarKind) : nullptr;
+	if (!Mesh)
+	{
+		return;
+	}
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float SizeX = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.X * 2.0));
+	const float SizeY = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Y * 2.0));
+	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
+
+	const bool bLongIsY = SizeY > SizeX * 1.05f;
+	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float LongAxis = bLongIsY ? SizeY : SizeX;
+	const float ShortAxis = bLongIsY ? SizeX : SizeY;
+
+	float TargetL = 365.f, TargetW = 165.f, TargetH = 152.f;
+	if (ActiveCarKind == 2)      { TargetL = 465.f; TargetW = 190.f; TargetH = 215.f; }
+	else if (ActiveCarKind == 3) { TargetL = 325.f; TargetW = 180.f; TargetH = 215.f; }
+	else if (ActiveCarKind == 4) { TargetL = 425.f; TargetW = 172.f; TargetH = 152.f; }
+
+	const float UniformScale = FMath::Min(TargetL / LongAxis, FMath::Min((TargetW / ShortAxis) * 1.15f, (TargetH / SizeZ) * 1.15f));
+	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+	const FRotator WorldRot(0.f, ParkedCarYaw + YawOffset, 0.f);
+	const FVector SpawnLoc = ParkedCarLoc
+		+ WorldRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale)
+		+ FVector(0.f, 0.f, -MinZ * UniformScale);
+
+	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
+	if (!Actor)
+	{
+		return;
+	}
+	UStaticMeshComponent* Comp = Actor->GetStaticMeshComponent();
+	Comp->SetMobility(EComponentMobility::Movable);
+	Comp->SetStaticMesh(Mesh);
+	Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Actor->SetActorScale3D(FVector(UniformScale));
+	ParkedCarActor = Actor;
+}
+
+void ASTBGameMode::CycleOwnedCar()
+{
+	if (OwnedCars <= 0)
+	{
+		return;
+	}
+	for (int32 Step = 1; Step <= 4; ++Step)
+	{
+		const int32 Candidate = ((ActiveCarKind - 1 + Step) % 4) + 1;
+		if ((OwnedCars & (1 << (Candidate - 1))) != 0)
+		{
+			ActiveCarKind = Candidate;
+			RefreshParkedPrivateCar();
+			SaveGame();
+			Tell(FString::Printf(TEXT("Fahrzeug gewechselt: %s steht bereit!"), *GetCarName(ActiveCarKind)), FColor::Cyan);
+			return;
+		}
+	}
+}
+
+void ASTBGameMode::EnterPrivateCar(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	if (!PC || !Bus || ActiveCarKind <= 0)
+	{
+		return;
+	}
+	bDrivingPrivateCar = true;
+	ActivePlotMenu = -1;
+	SetCursor(PC, false);
+	if (ParkedCarActor.IsValid())
+	{
+		ParkedCarActor->Destroy();
+	}
+	ParkedCarActor = nullptr;
+
+	Bus->SetPrivateCarMode(ActiveCarKind);
+	Bus->SetActorLocationAndRotation(FVector(ParkedCarLoc.X, ParkedCarLoc.Y, ParkedCarLoc.Z + 155.f), FRotator(0.f, ParkedCarYaw, 0.f));
+	Bus->bParked = false;
+	Bus->SetDriverView(false);
+	Bus->SetIcyRoad(IsIcyWeather());
+	PC->Possess(Bus);
+	if (Walker)
+	{
+		Walker->Destroy();
+	}
+	HomeWalker = nullptr;
+	if (Audio)
+	{
+		Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.55f);
+	}
+	Tell(FString::Printf(TEXT("Eingestiegen: %s! Gute Fahrt durch Bad Radau (E: wieder aussteigen)."), *GetCarName(ActiveCarKind)), FColor::Green);
+}
+
+void ASTBGameMode::ExitPrivateCar(APlayerController* PC, ASTBBus* Bus)
+{
+	if (!PC || !Bus)
+	{
+		return;
+	}
+	const FVector CarPos = Bus->GetActorLocation();
+	const float CarYaw = static_cast<float>(Bus->GetActorRotation().Yaw);
+	const FVector Side = Bus->GetActorRightVector();
+
+	ParkedCarLoc = FVector(CarPos.X, CarPos.Y, FMath::Max(0.f, static_cast<float>(CarPos.Z) - 155.f));
+	ParkedCarYaw = CarYaw;
+	bDrivingPrivateCar = false;
+
+	Bus->bParked = true;
+	Bus->SetPrivateCarMode(0);
+	Bus->SetActorLocationAndRotation(BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f));
+
+	const FVector ExitPos = FVector(CarPos.X + Side.X * 195.f, CarPos.Y + Side.Y * 195.f, ParkedCarLoc.Z + 90.f);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ASTBWalker* Walker = GetWorld()->SpawnActor<ASTBWalker>(ASTBWalker::StaticClass(), ExitPos, FRotator(0.f, CarYaw, 0.f), Params);
+	if (Walker)
+	{
+		HomeWalker = Walker;
+		bOutside = true;
+		SetTownWalls(Walker);
+		Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 620.f : 450.f;
+		PC->Possess(Walker);
+	}
+	RefreshParkedPrivateCar();
+	if (Audio)
+	{
+		Audio->Play(ASTBAudio::Door, TEXT("tuer"), 0.55f);
+	}
+}
+
+void ASTBGameMode::UpdatePrivateCarDrive(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus)
+{
+	if (!PC || !Bus)
+	{
+		return;
+	}
+	const int32 Kmh = FMath::RoundToInt(FMath::Abs(Bus->GetSpeed()) * 0.036f);
+	SetPrompt(FString::Printf(TEXT("%s (%d km/h)  |  W/S Fahren  |  A/D Lenken  |  Leertaste Bremse  |  C Kamera  |  H Hupe  |  E Aussteigen"),
+		*GetCarName(ActiveCarKind), Kmh));
+
+	if (PC->WasInputKeyJustPressed(EKeys::H) && Audio)
+	{
+		Audio->Play(ASTBAudio::Horn, TEXT("hupe"), 0.55f);
+	}
+	if (PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		if (FMath::Abs(Bus->GetSpeed()) < 340.f)
+		{
+			ExitPrivateCar(PC, Bus);
+		}
+		else
+		{
+			Tell(TEXT("Erst kurz abbremsen (Leertaste), dann mit E aussteigen!"), FColor::Yellow);
+		}
+	}
+}
+
+// ------------------------------------------------------------------ 6 Baugründe, Selbstbau-Wohnhaus, Miet-Haus & vollwertig eingerichtetes Eigenheim!
+
+FString ASTBGameMode::GetActiveHomeName() const
+{
+	if (HomeSlot == 100 && bRentedHouse)
+	{
+		return TEXT("Miet-Haus Hauptstraße");
+	}
+	if (HomeSlot >= 0 && HomeSlot < PlotCount)
+	{
+		return RealEstatePlots[HomeSlot].Name;
+	}
+	return TEXT("Elternhaus (Daheim)");
+}
+
+FVector ASTBGameMode::GetPlotDoorPos(int32 Slot) const
+{
+	if (Slot == 100)
+	{
+		return RentHouseDoor;
+	}
+	if (Slot >= 0 && Slot < PlotCount)
+	{
+		const FVector S = PlotSignPosition(Slot);
+		return FVector(S.X, S.Y, 90.f);
+	}
+	return HomeDoor;
+}
+
+float ASTBGameMode::GetPlotExitYaw(int32 Slot) const
+{
+	if (Slot == 100) { return 90.f; }
+	if (Slot >= 0 && Slot < PlotCount) { return RealEstatePlots[Slot].Yaw; }
+	return -125.f;
+}
+
+FVector ASTBGameMode::GetActiveHomeDoor() const
+{
+	return GetPlotDoorPos(HomeSlot);
+}
+
+void ASTBGameMode::ToggleRentHouse()
+{
+	if (bRentedHouse)
+	{
+		bRentedHouse = false;
+		if (HomeSlot == 100) { HomeSlot = -1; }
+		ParkCarAtHome();
+		SaveGame();
+		Tell(TEXT("Miet-Haus gekündigt — keine 85 €/Tag Miete mehr. Du wohnst wieder im Elternhaus."), FColor::Yellow);
+	}
+	else
+	{
+		bRentedHouse = true;
+		HomeSlot = 100;
+		AddRuf(3);
+		ParkCarAtHome();
+		SaveGame();
+		Tell(TEXT("Miet-Haus Hauptstraße gemietet (85 €/Tag)! Sofort voll möbliert — du wachst ab sofort hier auf!"), FColor::Green);
+	}
+}
+
+int32 ASTBGameMode::DailyPlotIncome() const
+{
+	int32 Total = 0;
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		if (PlotState[i] >= 2 && PlotState[i] <= 4 && HomeSlot != i)
+		{
+			Total += PlotBuildings[PlotState[i] - 2].DailyRent;
+		}
+		else if (PlotState[i] == 14)
+		{
+			Total += 50; // Luxus-Eigenheim Lebensqualitäts-Bonus
+		}
+	}
+	return Total;
+}
+
+int32 ASTBGameMode::OwnedPlotCount() const
+{
+	int32 Count = 0;
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		if (PlotState[i] >= 1) { ++Count; }
+	}
+	return Count;
+}
+
+int32 ASTBGameMode::BuiltPlotCount() const
+{
+	int32 Count = 0;
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		if ((PlotState[i] >= 2 && PlotState[i] <= 4) || PlotState[i] >= 12) { ++Count; }
+	}
+	return Count;
+}
+
+void ASTBGameMode::GetMinimapPlots(TArray<FVector2D>& OutPositions, TArray<int32>& OutStates) const
+{
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		OutPositions.Add(FVector2D(RealEstatePlots[i].X, RealEstatePlots[i].Y));
+		OutStates.Add(PlotState[i]);
+	}
+}
+
+void ASTBGameMode::RefreshAllPlots()
+{
+	for (int32 i = 0; i < PlotCount; ++i)
+	{
+		RebuildPlotVisual(i);
+	}
+	// Kleines Miet-Haus-Schild direkt vor dem Miet-Haus Hauptstraße (gegenüber von Daheim!)
+	static TWeakObjectPtr<AActor> RentSignRef;
+	if (!RentSignRef.IsValid() && GetWorld())
+	{
+		UWorld* World = GetWorld();
+		const FVector SPos(2680.f, -960.f, 0.f);
+		const FRotator SRot(0.f, 90.f, 0.f);
+		RentSignRef = STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), SRot, FLinearColor(0.24f, 0.13f, 0.05f), false);
+		STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 170.f), FVector(16.f, 260.f, 92.f), SRot, FLinearColor(0.10f, 0.42f, 0.62f), false);
+		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(SPos + SRot.RotateVector(FVector(12.f, 0.f, 172.f)), SRot))
+		{
+			UTextRenderComponent* R = Label->GetTextRender();
+			R->SetText(FText::FromString(TEXT("MIET-HAUS\n85 €/Tag (E)")));
+			R->SetWorldSize(22.f);
+			R->SetHorizontalAlignment(EHTA_Center);
+			R->SetVerticalAlignment(EVRTA_TextCenter);
+			R->SetTextRenderColor(FColor::White);
+		}
+	}
+}
+
+void ASTBGameMode::RebuildPlotVisual(int32 PlotIndex)
+{
+	if (PlotIndex < 0 || PlotIndex >= PlotCount || !GetWorld())
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<AActor>& Old : PlotVisuals[PlotIndex])
+	{
+		if (Old.IsValid())
+		{
+			Old->Destroy();
+		}
+	}
+	PlotVisuals[PlotIndex].Reset();
+
+	UWorld* World = GetWorld();
+	const FRealEstatePlot& P = RealEstatePlots[PlotIndex];
+	const FVector Center(P.X, P.Y, 0.f);
+	const FRotator LotRot(0.f, P.Yaw, 0.f);
+	const int32 State = PlotState[PlotIndex];
+
+	auto Track = [&](AActor* A)
+	{
+		if (A) { PlotVisuals[PlotIndex].Add(A); }
+	};
+
+	const FLinearColor WoodPost(0.24f, 0.13f, 0.05f);
+	const FLinearColor YardStone(0.55f, 0.52f, 0.46f);
+	const FVector SignPos = PlotSignPosition(PlotIndex);
+
+	if (State == 0 || State == 1 || State == 10)
+	{
+		const FLinearColor PadCol = State == 10 ? FLinearColor(0.45f, 0.46f, 0.48f) : State == 1 ? FLinearColor(0.46f, 0.42f, 0.34f) : FLinearColor(0.22f, 0.34f, 0.14f);
+		const FLinearColor TapeCol = State == 0 ? FLinearColor(0.95f, 0.72f, 0.08f) : FLinearColor(0.15f, 0.75f, 0.35f);
+		Track(STBShapes::BoxRot(World, Center + FVector(0.f, 0.f, State == 10 ? 12.f : -2.f), FVector(920.f, 1080.f, State == 10 ? 28.f : 5.f), LotRot, PadCol, false));
+		if (State == 10)
+		{
+			// Baustelle Stufe 1: Beton-Fundament + frische Holzstapel!
+			Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(-120.f, -240.f, 52.f)), FVector(280.f, 140.f, 70.f), LotRot, FLinearColor(0.68f, 0.48f, 0.20f), false));
+			Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(120.f, 220.f, 48.f)), FVector(220.f, 160.f, 62.f), LotRot, FLinearColor(0.74f, 0.24f, 0.14f), false));
+		}
+
+		const FVector Corners[4] = {
+			FVector(-430.f, -510.f, 50.f), FVector(430.f, -510.f, 50.f),
+			FVector( 430.f,  510.f, 50.f), FVector(-430.f,  510.f, 50.f)
+		};
+		for (int32 c = 0; c < 4; ++c)
+		{
+			Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(Corners[c]), FVector(22.f, 22.f, 105.f), LotRot, WoodPost, false));
+		}
+		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(-430.f, 0.f, 75.f)), FVector(12.f, 1020.f, 12.f), LotRot, TapeCol, false));
+		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(0.f, -510.f, 75.f)), FVector(860.f, 12.f, 12.f), LotRot, TapeCol, false));
+		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(0.f,  510.f, 75.f)), FVector(860.f, 12.f, 12.f), LotRot, TapeCol, false));
+
+		Track(STBShapes::BoxRot(World, SignPos + LotRot.RotateVector(FVector(0.f, -95.f, 105.f)), FVector(18.f, 18.f, 210.f), LotRot, WoodPost, false));
+		Track(STBShapes::BoxRot(World, SignPos + LotRot.RotateVector(FVector(0.f,  95.f, 105.f)), FVector(18.f, 18.f, 210.f), LotRot, WoodPost, false));
+		const FLinearColor BoardCol = State == 0 ? FLinearColor(0.86f, 0.64f, 0.08f) : FLinearColor(0.10f, 0.45f, 0.22f);
+		Track(STBShapes::BoxRot(World, SignPos + FVector(0.f, 0.f, 168.f), FVector(18.f, 280.f, 130.f), LotRot, BoardCol, false));
+		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(SignPos + LotRot.RotateVector(FVector(14.f, 0.f, 174.f)), LotRot))
+		{
+			UTextRenderComponent* R = Label->GetTextRender();
+			R->SetText(FText::FromString(State == 0
+				? FString::Printf(TEXT("BAUGRUND\nZU VERKAUFEN\n%d Euro (E)"), P.LandPrice)
+				: State == 10
+					? TEXT("BAUSTELLE STUFE 1\nFUNDAMENT FERTIG\nE: WEITERBAUEN!")
+					: TEXT("DEIN BAUGRUND\nE: HAUS BAUEN!")));
+			R->SetWorldSize(24.f);
+			R->SetHorizontalAlignment(EHTA_Center);
+			R->SetVerticalAlignment(EVRTA_TextCenter);
+			R->SetTextRenderColor(State == 0 ? FColor(18, 16, 12) : FColor::White);
+			Track(Label);
+		}
+	}
+	else
+	{
+		// Bebaut (entweder Vermiet-Haus 2..4 ODER Selbstbau-Wohnhaus 11..14!)
+		const bool bSelfBuilt = State >= 11;
+		const TCHAR* MeshKey = bSelfBuilt ? (State >= 14 ? TEXT("Berggasthof") : TEXT("Wohnhaus_B")) : PlotBuildings[FMath::Clamp(State - 2, 0, 2)].MeshKey;
+		const float BDepth = bSelfBuilt ? 840.f : PlotBuildings[FMath::Clamp(State - 2, 0, 2)].Depth;
+		const float BWidth = bSelfBuilt ? 1100.f : PlotBuildings[FMath::Clamp(State - 2, 0, 2)].Width;
+		const float BHeight = bSelfBuilt ? 610.f : PlotBuildings[FMath::Clamp(State - 2, 0, 2)].Height;
+		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(140.f, 0.f, -2.f)), FVector(1140.f, 1260.f, 5.f), LotRot, YardStone, false));
+		AActor* BuiltActor = nullptr;
+		if (SpawnTownMesh(MeshKey, Center, P.Yaw, BDepth, BWidth, BHeight, PlotIndex, true, &BuiltActor))
+		{
+			Track(BuiltActor);
+		}
+		else
+		{
+			Track(STBShapes::BoxRot(World, Center + FVector(0.f, 0.f, 240.f), FVector(BDepth, BWidth, 480.f), LotRot, FLinearColor(0.92f, 0.88f, 0.78f), true));
+		}
+		// Luxus-Gartenzaun & Blumenbeete bei Stufe 5!
+		if (State == 14)
+		{
+			for (const float BY : { -420.f, 420.f })
+			{
+				Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(510.f, BY, 24.f)), FVector(90.f, 220.f, 46.f), LotRot, FLinearColor(0.14f, 0.48f, 0.14f), false));
+				Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(510.f, BY, 52.f)), FVector(75.f, 195.f, 18.f), LotRot, FLinearColor(0.92f, 0.22f, 0.28f), false));
+			}
+		}
+
+		const FVector PlaquePos = SignPos + LotRot.RotateVector(FVector(45.f, 340.f, 0.f));
+		Track(STBShapes::BoxRot(World, PlaquePos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), LotRot, WoodPost, false));
+		Track(STBShapes::BoxRot(World, PlaquePos + FVector(0.f, 0.f, 168.f), FVector(16.f, 260.f, 82.f), LotRot, HomeSlot == PlotIndex ? FLinearColor(0.68f, 0.42f, 0.06f) : FLinearColor(0.08f, 0.34f, 0.16f), false));
+		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(PlaquePos + LotRot.RotateVector(FVector(12.f, 0.f, 170.f)), LotRot))
+		{
+			UTextRenderComponent* R = Label->GetTextRender();
+			FString SignStr;
+			if (HomeSlot == PlotIndex)
+			{
+				SignStr = TEXT("DEIN ZUHAUSE\nE: Hineingehen");
+			}
+			else if (bSelfBuilt)
+			{
+				SignStr = FString::Printf(TEXT("EIGENHEIM (%d/5)\nE: Bauen / Rein"), State - 9);
+			}
+			else
+			{
+				const FPlotBuildingType& B = PlotBuildings[FMath::Clamp(State - 2, 0, 2)];
+				SignStr = FString::Printf(TEXT("%s\n+%d €/Tag (E)"), B.SignText, B.DailyRent);
+			}
+			R->SetText(FText::FromString(SignStr));
+			R->SetWorldSize(20.f);
+			R->SetHorizontalAlignment(EHTA_Center);
+			R->SetVerticalAlignment(EVRTA_TextCenter);
+			R->SetTextRenderColor(FColor::White);
+			Track(Label);
+		}
+	}
+}
+
+void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Title)
+{
+	for (const TWeakObjectPtr<AActor>& Old : OwnHouseVisuals)
+	{
+		if (Old.IsValid()) { Old->Destroy(); }
+	}
+	OwnHouseVisuals.Reset();
+	UWorld* World = GetWorld();
+	if (!World) { return; }
+
+	auto Box = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	{
+		if (AActor* A = STBShapes::Box(World, OwnHouseAt + FVector(X, Y, Z), Size, Color, false))
+		{
+			OwnHouseVisuals.Add(A);
+		}
+	};
+	auto Cyl = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	{
+		if (AActor* A = STBShapes::Cylinder(World, OwnHouseAt + FVector(X, Y, Z), Size, Color, false))
+		{
+			OwnHouseVisuals.Add(A);
+		}
+	};
+
+	const FLinearColor OakFloor(0.46f, 0.31f, 0.16f);
+	const FLinearColor TileFloor(0.76f, 0.80f, 0.82f);
+	const FLinearColor CreamWall(0.88f, 0.84f, 0.76f);
+	const FLinearColor DarkWood(0.24f, 0.12f, 0.05f);
+	const FLinearColor LightWood(0.60f, 0.42f, 0.22f);
+	const FLinearColor SofaCol(0.12f, 0.30f, 0.22f);
+	const FLinearColor White(0.92f, 0.92f, 0.90f);
+	const FLinearColor Glass(0.48f, 0.76f, 0.94f);
+	const FLinearColor Black(0.03f, 0.03f, 0.04f);
+
+	// Großzügiges vollwertiges Alpen-Wohnhaus (1400 x 960 cm, helle Decke + Holz-Deckenbalken!)
+	Box(0, 0, 0, FVector(1400, 960, 6), OakFloor);
+	Box(0, 0, 340, FVector(1400, 960, 8), White);
+	for (const float BX : { -420.f, 0.f, 420.f })
+	{
+		Box(BX, 0, 326, FVector(28, 950, 22), DarkWood); // Sichtbare Holz-Deckenbalken!
+	}
+	Box( 695, 0, 170, FVector(10, 960, 340), CreamWall);
+	Box(-695, 0, 170, FVector(10, 960, 340), CreamWall);
+	Box(0, -475, 170, FVector(1400, 10, 340), CreamWall);
+	Box(0,  475, 170, FVector(1400, 10, 340), CreamWall);
+	// Haustür vorne links (-690, 0) + große Panoramafenster
+	Box(-688, 0, 115, FVector(8, 125, 228), DarkWood);
+	Box(-682, 46, 108, FVector(8, 10, 12), FLinearColor(0.90f, 0.72f, 0.14f));
+	for (const float WY : { -468.f, 468.f })
+	{
+		Box(-220, WY, 185, FVector(260, 8, 135), Glass);
+		Box( 240, WY, 185, FVector(260, 8, 135), Glass);
+	}
+	// 2 warme helle Deckenlampen
+	for (const float LX : { -240.f, 260.f })
+	{
+		if (APointLight* Lamp = World->SpawnActor<APointLight>(OwnHouseAt + FVector(LX, 0.f, 300.f), FRotator::ZeroRotator))
+		{
+			Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
+			Lamp->PointLightComponent->SetIntensity(7200.f);
+			Lamp->PointLightComponent->SetAttenuationRadius(1500.f);
+			Lamp->PointLightComponent->SetLightColor(FLinearColor(1.f, 0.94f, 0.80f));
+			Lamp->PointLightComponent->SetCastShadows(false);
+			OwnHouseVisuals.Add(Lamp);
+		}
+		Box(LX, 0, 330, FVector(75, 75, 12), FLinearColor(1.f, 0.95f, 0.75f));
+	}
+
+	// STUFE >= 3 (Wohnzimmer & Einbauküche — bei Miet-Haus & fertigen Häusern immer Stufe 5!)
+	if (StageLevel >= 3)
+	{
+		// WOHNZIMMER (vorne links: Eckcouch, Couchtisch, Teppich, TV-Lowboard & Bücherregal)
+		Box(-260, -255, 5, FVector(380, 290, 3), FLinearColor(0.62f, 0.44f, 0.28f)); // Gemütlicher Teppich
+		Box(-320, -370, 38, FVector(300, 95, 62), SofaCol);                          // Große Eckcouch
+		Box(-320, -412, 82, FVector(300, 26, 62), SofaCol);
+		Box(-445, -280, 38, FVector(95, 220, 62), SofaCol);
+		Box(-260, -240, 34, FVector(130, 82, 10), LightWood);                        // Couchtisch
+		Box(-110, -445, 36, FVector(210, 52, 64), DarkWood);                         // TV-Sideboard
+		Box(-110, -455, 118, FVector(165, 10, 96), Black);                           // Großer Flachbild-TV
+		Box(-110, -450, 118, FVector(152, 6, 84), FLinearColor(0.10f, 0.35f, 0.62f));
+
+		// EINBAUKÜCHE & ESSBEREICH (vorne rechts: Küchenzeile, Herd, Kühlschrank, Kaffeemaschine, Esstisch + 4 Stühle!)
+		Box(-260, 425, 48, FVector(460, 92, 92), White);                             // Moderne Küchenzeile
+		Box(-260, 425, 97, FVector(470, 98, 8), DarkWood);                           // Arbeitsplatte
+		Box(-330, 425, 103, FVector(85, 68, 6), Black);                              // Ceran-Kochfeld
+		Box(-170, 425, 118, FVector(36, 36, 36), FLinearColor(0.75f, 0.10f, 0.08f)); // Kaffeemaschine!
+		Box(-545, 425, 105, FVector(92, 92, 206), FLinearColor(0.84f, 0.86f, 0.88f));// Großer Kühlschrank
+		Box(-220, 215, 76, FVector(195, 120, 10), LightWood);                        // Esstisch
+		for (const float SX : { -270.f, -170.f })
+		{
+			Box(SX, 130, 42, FVector(44, 44, 44), DarkWood);
+			Box(SX, 300, 42, FVector(44, 44, 44), DarkWood);
+		}
+	}
+
+	// STUFE >= 4 (Schlafzimmer, Badezimmer & eigenes Büro mit Firmen-PC!)
+	if (StageLevel >= 4)
+	{
+		// Halbhohe Raumtrenner-Wand zwischen Wohnbereich und Schlaf-/Bürobereich
+		Box(105, -270, 170, FVector(16, 410, 340), CreamWall);
+		Box(105,  295, 170, FVector(16, 360, 340), CreamWall);
+
+		// SCHLAFZIMMER (hinten rechts: großes Doppelbett, 2 Nachttische & Kleiderschrank!)
+		Box(440, 250, 34, FVector(240, 210, 48), DarkWood);
+		Box(440, 250, 66, FVector(226, 198, 22), White);
+		Box(395, 250, 80, FVector(140, 202, 12), FLinearColor(0.14f, 0.34f, 0.56f)); // Tagesdecke
+		Box(525, 195, 84, FVector(45, 72, 16), White);                               // 2 Kopfkissen
+		Box(525, 305, 84, FVector(45, 72, 16), White);
+		Box(655, 250, 115, FVector(72, 240, 225), LightWood);                        // Großer Kleiderschrank
+
+		// BADEZIMMER (hinten Mitte-Links: Fliesenboden, verglaste Dusche & Waschbecken + Spiegel!)
+		Box(410, -355, 4, FVector(520, 230, 4), TileFloor);
+		Box(595, -390, 110, FVector(135, 135, 220), Glass);                          // Glas-Dusche
+		Box(380, -435, 82, FVector(95, 58, 24), White);                              // Waschbecken
+		Box(380, -465, 155, FVector(88, 6, 95), Glass);                              // Bad-Spiegel
+
+		// ARBEITSZIMMER / HOME-OFFICE (mitte-hinten: Chef-Schreibtisch & dein Firmen-PC!)
+		Box(460, -80, 76, FVector(95, 210, 8), DarkWood);
+		Box(495, -80, 115, FVector(10, 92, 58), Black);                              // Großer PC-Monitor
+		Box(489, -80, 115, FVector(4, 84, 50), FLinearColor(0.08f, 0.42f, 0.85f));
+		Box(445, -80, 82, FVector(22, 62, 4), Black);                                // Tastatur
+		Box(380, -80, 48, FVector(56, 56, 12), FLinearColor(0.28f, 0.08f, 0.08f));   // Chef-Bürostuhl
+	}
+
+	// STUFE >= 5 (Luxus-Kachelofen mit warmem Feuer & Zimmerpflanzen!)
+	if (StageLevel >= 5)
+	{
+		Box(35, -395, 95, FVector(120, 130, 190), FLinearColor(0.14f, 0.42f, 0.24f)); // Grüner Alpen-Kachelofen!
+		Box(-26, -395, 62, FVector(10, 56, 52), FLinearColor(0.98f, 0.48f, 0.06f));   // Warmes Kaminfeuer!
+		Cyl(-585, -385, 75, FVector(45, 45, 145), FLinearColor(0.14f, 0.50f, 0.16f)); // Zimmerpflanze
+		Cyl(615, -185, 75, FVector(45, 45, 145), FLinearColor(0.14f, 0.50f, 0.16f));
+	}
+
+	if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(OwnHouseAt + FVector(680.f, 0.f, 265.f), FRotator(0.f, 180.f, 0.f)))
+	{
+		UTextRenderComponent* R = Label->GetTextRender();
+		R->SetText(FText::FromString(Title));
+		R->SetWorldSize(28.f);
+		R->SetHorizontalAlignment(EHTA_Center);
+		R->SetTextRenderColor(FColor(245, 215, 110));
+		OwnHouseVisuals.Add(Label);
+	}
+}
+
+void ASTBGameMode::EnterOwnHouse(int32 Slot, APlayerController* PC, ASTBWalker* Walker)
+{
+	if (!PC || !Walker) { return; }
+	int32 StageLevel = 5;
+	FString Title = TEXT("DEIN MIET-HAUS BAD RADAU");
+	if (Slot >= 0 && Slot < PlotCount)
+	{
+		const int32 St = PlotState[Slot];
+		StageLevel = (St >= 10) ? (St - 9) : 5;
+		Title = FString::Printf(TEXT("%s  (Stufe %d/5)"), RealEstatePlots[Slot].Name, StageLevel);
+	}
+	RebuildOwnHouseInterior(StageLevel, Title);
+	InsideOwnHouseSlot = Slot;
+	ActivePlotMenu = -1;
+	bOutside = false;
+	bAtPC = false;
+	SetCursor(PC, false);
+	Walker->bNoLook = false;
+
+	const float Ox = static_cast<float>(OwnHouseAt.X);
+	const float Oy = static_cast<float>(OwnHouseAt.Y);
+	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 670.f, Oy - 455.f, Ox + 665.f, Oy + 455.f } };
+	const TArray<FSTBRect> Furn;
+	Walker->SetHome(Floor, Furn);
+	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 480.f : 390.f;
+	Walker->SetActorLocationAndRotation(OwnHouseAt + FVector(-560.f, 0.f, 90.f), FRotator::ZeroRotator);
+}
+
+void ASTBGameMode::LeaveOwnHouse(APlayerController* PC, ASTBWalker* Walker)
+{
+	const int32 FromSlot = InsideOwnHouseSlot;
+	InsideOwnHouseSlot = -2;
+	bAtPC = false;
+	SetCursor(PC, false);
+	Walker->bNoLook = false;
+	GoOutside(Walker);
+	Walker->SetActorLocationAndRotation(GetPlotDoorPos(FromSlot), FRotator(0.f, GetPlotExitYaw(FromSlot), 0.f));
+}
+
+void ASTBGameMode::UpdateOwnHouse(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus)
+{
+	const FVector Here = Walker->GetActorLocation() - OwnHouseAt;
+	const bool bHasPCAndBed = (InsideOwnHouseSlot == 100) || (InsideOwnHouseSlot >= 0 && InsideOwnHouseSlot < PlotCount && (PlotState[InsideOwnHouseSlot] <= 4 || PlotState[InsideOwnHouseSlot] >= 13));
+
+	FString Prompt = TEXT("Dein eigenes Haus  |  WASD umschauen  |  H: Zurück nach draußen");
+	int32 Action = 0; // 1 = Tür, 2 = PC, 3 = Kaffeemaschine, 4 = Bett
+	if (FVector::Dist2D(Here, FVector(-640.f, 0.f, 0.f)) < 210.f)
+	{
+		Prompt = TEXT("E: Haustür öffnen (hinaus nach Bad Radau)");
+		Action = 1;
+	}
+	else if (bHasPCAndBed && FVector::Dist2D(Here, FVector(430.f, -80.f, 0.f)) < 210.f)
+	{
+		Prompt = TEXT("E: An deinen eigenen Firmen-PC (Routen, Notizbuch, Dorf-Register & Imperium)");
+		Action = 2;
+	}
+	else if (FVector::Dist2D(Here, FVector(-200.f, 380.f, 0.f)) < 220.f)
+	{
+		Prompt = TEXT("E: Frischen Kaffee kochen (heute schneller zu Fuß!)");
+		Action = 3;
+	}
+	else if (bHasPCAndBed && FVector::Dist2D(Here, FVector(440.f, 250.f, 0.f)) < 230.f)
+	{
+		Prompt = TEXT("E: Ins eigene Doppelbett (ausruhen & nachdenken)");
+		Action = 4;
+	}
+	SetPrompt(Prompt);
+
+	if (PC->WasInputKeyJustPressed(EKeys::H) || (Action == 1 && PC->WasInputKeyJustPressed(EKeys::E)))
+	{
+		LeaveOwnHouse(PC, Walker);
+		return;
+	}
+	if (!PC->WasInputKeyJustPressed(EKeys::E))
+	{
+		return;
+	}
+	if (Action == 2)
+	{
+		bAtPC = true;
+		bShop = false;
+		bNotebook = false;
+		bRegister = false;
+		bEmpire = false;
+		SetCursor(PC, true);
+		Walker->bNoLook = true;
+	}
+	else if (Action == 3)
+	{
+		bFit = true;
+		Walker->WalkSpeed = 520.f;
+		Tell(TEXT("Frischer Kaffee aus deiner eigenen Küche! Du bist heute topfit & schneller zu Fuß."), FColor::Green);
+	}
+	else if (Action == 4)
+	{
+		Tell(Story(StoryId, Day), FColor::Cyan);
+	}
+}
+
+void ASTBGameMode::GetPlotHudInfo(FString& OutTitle, FString& OutStatus, FString& OutExtra, TArray<FString>& OutOptions, TArray<bool>& OutOwned) const
+{
+	if (ActivePlotMenu == 100)
+	{
+		OutTitle = TEXT("Miet-Haus Hauptstraße (voll möbliert zum Selber-Wohnen!)");
+		OutStatus = TEXT("Gemütliches Alpenhaus direkt gegenüber von Mama & Papa — mit Küche, Wohnzimmer, Bad, Bett & eigenem Firmen-PC.");
+		OutExtra = FString::Printf(TEXT("Konto: %d €   |   Aktuelles Zuhause: %s"), Account, *GetActiveHomeName());
+		if (!bRentedHouse)
+		{
+			OutOptions.Add(TEXT("1   Haus jetzt mieten (85 €/Tag) & sofort einziehen!"));
+			OutOwned.Add(false);
+		}
+		else
+		{
+			OutOptions.Add(TEXT("1   Hineingehen (dein voll eingerichtetes Miet-Haus betreten)"));
+			OutOwned.Add(false);
+			OutOptions.Add(HomeSlot == 100 ? TEXT("2   Hier wohnst du bereits (Morgens hier aufwachen)") : TEXT("2   Als mein Zuhause festlegen (morgens hier aufwachen)"));
+			OutOwned.Add(HomeSlot == 100);
+			OutOptions.Add(TEXT("3   Mietvertrag kündigen (zurück ins Elternhaus)"));
+			OutOwned.Add(false);
+		}
+		return;
+	}
+	if (ActivePlotMenu < 0 || ActivePlotMenu >= PlotCount)
+	{
+		return;
+	}
+	const FRealEstatePlot& P = RealEstatePlots[ActivePlotMenu];
+	const int32 State = PlotState[ActivePlotMenu];
+	OutTitle = FString::Printf(TEXT("%s  (%d/%d Baugründe dir)"), P.Name, OwnedPlotCount(), PlotCount);
+	OutStatus = P.Desc;
+	OutExtra = FString::Printf(TEXT("Konto: %d €   |   Zuhause: %s   |   Immobilien-Miete: +%d €/Tag"), Account, *GetActiveHomeName(), DailyPlotIncome());
+
+	if (State == 0)
+	{
+		OutOptions.Add(FString::Printf(TEXT("1   Baugrund kaufen:  %d Euro  (Grundstück sichern, Ruf +2)"), P.LandPrice));
+		OutOwned.Add(false);
+	}
+	else if (State == 1)
+	{
+		OutOptions.Add(FString::Printf(TEXT("1   Eigenes Wohnhaus SELBER BAUEN starten (%s: %d €)"), SelfBuildStages[0].Name, SelfBuildStages[0].Price));
+		OutOwned.Add(false);
+		for (int32 b = 0; b < 3; ++b)
+		{
+			const FPlotBuildingType& B = PlotBuildings[b];
+			OutOptions.Add(FString::Printf(TEXT("%d   Schlüsselfertig: %s (%d €, +%d €/Tag Miete, betretbar!)"), b + 2, B.Name, B.BuildPrice, B.DailyRent));
+			OutOwned.Add(false);
+		}
+	}
+	else if (State >= 10 && State <= 14)
+	{
+		const int32 NextStage = State - 9; // 1..4 (nächste Stufe im Array 0..4), 5 = fertig!
+		if (NextStage < 5)
+		{
+			const FSelfBuildStage& S = SelfBuildStages[NextStage];
+			OutOptions.Add(FString::Printf(TEXT("1   Weiterbauen — %s: %d Euro (%s)"), S.Name, S.Price, S.Note));
+			OutOwned.Add(false);
+		}
+		else
+		{
+			OutOptions.Add(TEXT("1   TRAUMHAUS KOMPLETT (5/5) — +50 €/Tag Lebensqualitäts-Bonus!"));
+			OutOwned.Add(true);
+		}
+		if (State >= 12)
+		{
+			OutOptions.Add(TEXT("2   Hineingehen (dein selbst gebautes Haus betreten!)"));
+			OutOwned.Add(false);
+			OutOptions.Add(HomeSlot == ActivePlotMenu
+				? TEXT("3   HIER WOHNST DU BEREITS (morgens hier aufwachen & Auto vor der Tür)")
+				: TEXT("3   Hier einziehen (als dein Zuhause festlegen!)"));
+			OutOwned.Add(HomeSlot == ActivePlotMenu);
+		}
+	}
+	else
+	{
+		const FPlotBuildingType& B = PlotBuildings[FMath::Clamp(State - 2, 0, 2)];
+		OutOptions.Add(FString::Printf(TEXT("1   Hineingehen (dein voll eingerichtetes %s betreten!)"), B.Name));
+		OutOwned.Add(false);
+		OutOptions.Add(HomeSlot == ActivePlotMenu
+			? TEXT("2   HIER WOHNST DU SELBST (mietfrei — Klick zum Vermieten & Zurückziehen)")
+			: FString::Printf(TEXT("2   Selbst hier einziehen (statt +%d €/Tag Vermietung)"), B.DailyRent));
+		OutOwned.Add(HomeSlot == ActivePlotMenu);
+	}
+}
+
+void ASTBGameMode::HandlePlotAction(int32 ActionIndex, ASTBWalker* Walker)
+{
+	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (ActivePlotMenu == 100)
+	{
+		if (!bRentedHouse && ActionIndex == 0)
+		{
+			ToggleRentHouse();
+		}
+		else if (bRentedHouse && ActionIndex == 0 && PC && Walker)
+		{
+			EnterOwnHouse(100, PC, Walker);
+		}
+		else if (bRentedHouse && ActionIndex == 1)
+		{
+			HomeSlot = 100;
+			ParkCarAtHome();
+			SaveGame();
+			Tell(TEXT("Eingezogen! Du wachst ab sofort jeden Morgen im Miet-Haus Hauptstraße auf!"), FColor::Green);
+		}
+		else if (bRentedHouse && ActionIndex == 2)
+		{
+			ToggleRentHouse();
+		}
+		return;
+	}
+	if (ActivePlotMenu < 0 || ActivePlotMenu >= PlotCount)
+	{
+		return;
+	}
+	const FRealEstatePlot& P = RealEstatePlots[ActivePlotMenu];
+	const int32 State = PlotState[ActivePlotMenu];
+
+	if (State == 0 && ActionIndex == 0)
+	{
+		if (Account < P.LandPrice) { Tell(TEXT("Dafür reicht dein Konto noch nicht!"), FColor::Red); return; }
+		Account -= P.LandPrice;
+		PlotState[ActivePlotMenu] = 1;
+		AddRuf(2);
+		AddXP(50);
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+		RebuildPlotVisual(ActivePlotMenu);
+		SaveGame();
+		Tell(FString::Printf(TEXT("Glückwunsch! %s gehört dir — baue dein eigenes Wohnhaus oder eine Vermiet-Immobilie!"), P.Name), FColor::Green);
+		return;
+	}
+	if (State == 1)
+	{
+		if (ActionIndex == 0)
+		{
+			const FSelfBuildStage& S = SelfBuildStages[0];
+			if (Account < S.Price) { Tell(TEXT("Dafür reicht dein Konto noch nicht!"), FColor::Red); return; }
+			Account -= S.Price;
+			PlotState[ActivePlotMenu] = 10;
+			AddRuf(S.RufGain);
+			AddXP(70);
+			if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.6f); }
+			RebuildPlotVisual(ActivePlotMenu);
+			SaveGame();
+			Tell(FString::Printf(TEXT("%s fertig auf %s! Du kannst sofort weiterbauen."), S.Name, P.Name), FColor::Green);
+		}
+		else if (ActionIndex >= 1 && ActionIndex <= 3)
+		{
+			const FPlotBuildingType& B = PlotBuildings[ActionIndex - 1];
+			if (Account < B.BuildPrice) { Tell(TEXT("Dafür reicht dein Konto noch nicht!"), FColor::Red); return; }
+			Account -= B.BuildPrice;
+			PlotState[ActivePlotMenu] = 2 + (ActionIndex - 1);
+			AddRuf(B.RufBonus);
+			AddXP(120);
+			if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.7f); }
+			RebuildPlotVisual(ActivePlotMenu);
+			SaveGame();
+			Tell(FString::Printf(TEXT("Gebaut: %s steht auf %s — voll betretbar & +%d €/Tag Miete!"), B.Name, P.Name, B.DailyRent), FColor::Green);
+		}
+		return;
+	}
+	if (State >= 10 && State <= 14)
+	{
+		const int32 NextStage = State - 9;
+		if (ActionIndex == 0 && NextStage < 5)
+		{
+			const FSelfBuildStage& S = SelfBuildStages[NextStage];
+			if (Account < S.Price) { Tell(TEXT("Dafür reicht dein Konto noch nicht!"), FColor::Red); return; }
+			Account -= S.Price;
+			PlotState[ActivePlotMenu] = 10 + NextStage;
+			AddRuf(S.RufGain);
+			AddXP(90);
+			if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("muenze"), 0.7f); }
+			RebuildPlotVisual(ActivePlotMenu);
+			SaveGame();
+			Tell(FString::Printf(TEXT("Gebaut: %s!"), S.Name), FColor::Green);
+		}
+		else if (ActionIndex == 1 && State >= 12 && PC && Walker)
+		{
+			EnterOwnHouse(ActivePlotMenu, PC, Walker);
+		}
+		else if (ActionIndex == 2 && State >= 12)
+		{
+			HomeSlot = ActivePlotMenu;
+			ParkCarAtHome();
+			RefreshAllPlots();
+			SaveGame();
+			Tell(FString::Printf(TEXT("Eingezogen! Dein neues Zuhause ist %s — dein Auto parkt ab sofort hier!"), P.Name), FColor::Green);
+		}
+		return;
+	}
+	if (State >= 2 && State <= 4)
+	{
+		if (ActionIndex == 0 && PC && Walker)
+		{
+			EnterOwnHouse(ActivePlotMenu, PC, Walker);
+		}
+		else if (ActionIndex == 1)
+		{
+			HomeSlot = (HomeSlot == ActivePlotMenu) ? -1 : ActivePlotMenu;
+			ParkCarAtHome();
+			RefreshAllPlots();
+			SaveGame();
+			Tell(HomeSlot == ActivePlotMenu
+				? FString::Printf(TEXT("Eingezogen! Du wohnst ab sofort selbst in deinem Haus auf %s!"), P.Name)
+				: FString::Printf(TEXT("Wieder vermietet! Du wohnst wieder im Elternhaus und kassierst Miete für %s."), P.Name), FColor::Green);
+		}
+	}
+}
+
+void ASTBGameMode::UpdatePlotMenu(APlayerController* PC, ASTBWalker* Walker)
+{
+	if (!PC || !Walker || ActivePlotMenu < 0)
+	{
+		return;
+	}
+	SetCursor(PC, true);
+	Walker->bNoLook = true;
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
+	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
+
+	if (Code == ASTBHud::BackButton || PC->WasInputKeyJustPressed(EKeys::Escape))
+	{
+		ActivePlotMenu = -1;
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
+		return;
+	}
+
+	int32 Action = PC->WasInputKeyJustPressed(EKeys::One) ? 0
+		: PC->WasInputKeyJustPressed(EKeys::Two) ? 1
+		: PC->WasInputKeyJustPressed(EKeys::Three) ? 2
+		: PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : -1;
+	if (Code >= ASTBHud::PlotButton && Code < ASTBHud::PlotButton + 4)
+	{
+		Action = Code - ASTBHud::PlotButton;
+	}
+	if (Action >= 0)
+	{
+		HandlePlotAction(Action, Walker);
 	}
 }
