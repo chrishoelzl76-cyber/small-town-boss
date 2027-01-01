@@ -932,6 +932,12 @@ void ASTBGameMode::ClearInn()
 	{
 		EmptyTable(i);
 	}
+	// Hanni wieder hinter die Theke
+	MoveHanni(FVector2D(350.f, 40.f) - HanniPos, 180.f);
+	AnimateHanni(false);
+	HanniPath.Reset();
+	HanniTable = -1;
+	WalkingGuest = -1;
 	bInn = false;
 	bInnOpen = false;
 	Till.bOpen = false;
@@ -1070,6 +1076,140 @@ void ASTBGameMode::TakeOrder(int32 Index)
 		const FVector2D Aisle(70.f, T.Pos.Y);
 		T.Path = Index < 2 ? TArray<FVector2D>{ Aisle, FVector2D(70.f, Seat.Y), Seat } : TArray<FVector2D>{ Aisle, FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), Seat };
 	}
+}
+
+void ASTBGameMode::ServeTable(int32 Index)
+{
+	FSTBTable& T = Tables[Index];
+	ShowServed(Index, T.Order);
+	T.Price += T.Order < 3 ? DrinkPrice[T.Order] : WeekMenus[WeekMenuId].Price[T.Order - 3];
+	T.State = 3;
+	T.Left = FMath::FRandRange(8.f, 14.f);
+	GuestSays(T.Figure, Figures[T.Figure].Happy[FMath::RandRange(0, 1)]);
+}
+
+void ASTBGameMode::MoveHanni(const FVector2D& Step, float Yaw)
+{
+	for (FSTBPuppet& Puppet : Puppets)
+	{
+		if (Puppet.Figure != Hanni)
+		{
+			continue;
+		}
+		const FVector Shift(Step.X, Step.Y, 0.f);
+		for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+		{
+			if (AActor* Actor = Part.Get())
+			{
+				Actor->AddActorWorldOffset(Shift);
+				if (Actor->IsA<ASkeletalMeshActor>())
+				{
+					Actor->SetActorRotation(FRotator(0.f, Yaw - 90.f, 0.f));
+				}
+			}
+		}
+		if (Puppet.Label.IsValid())
+		{
+			Puppet.Label->AddActorWorldOffset(Shift);
+		}
+		Puppet.Base += Shift;
+	}
+	HanniPos += Step;
+}
+
+void ASTBGameMode::AnimateHanni(bool bWalk)
+{
+	for (FSTBPuppet& Puppet : Puppets)
+	{
+		UAnimSequence* Anim = bWalk ? Puppet.Walk.Get() : Puppet.Idle.Get();
+		if (Puppet.Figure != Hanni || !Anim)
+		{
+			continue;
+		}
+		for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+		{
+			if (const ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Part.Get()))
+			{
+				Body->GetSkeletalMeshComponent()->PlayAnimation(Anim, true);
+			}
+		}
+	}
+}
+
+// Wirtin Hanni trägt fertige Bestellungen vom Tablett zum Tisch und geht wieder hinter die Theke
+void ASTBGameMode::UpdateHanni(float DeltaSeconds)
+{
+	const FVector2D Home(350.f, 40.f);
+	const bool bFree = WalkingGuest < 0 || (WalkingGuest < 3 && Tables[WalkingGuest].Path.Num() == 0);
+	if (HanniPath.Num() == 0)
+	{
+		if (!bInnOpen || !bFree)
+		{
+			return;
+		}
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Tables[i].State != 2 || Tables[i].Path.Num() > 0 || !Tray.Contains(Tables[i].Order))
+			{
+				continue;
+			}
+			Tray.RemoveSingle(Tables[i].Order);
+			HanniTable = i;
+			const FVector2D Gap(150.f, 50.f);  // zwischen Theke und Herd hinaus
+			const FVector2D Aisle(70.f, 50.f);
+			if (i < 2)
+			{
+				const float Side = i == 0 ? -165.f : 165.f;
+				HanniPath = { Gap, Aisle, FVector2D(70.f, Side), FVector2D(TableAt[i].X, Side) };
+			}
+			else
+			{
+				HanniPath = { Gap, Aisle, FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), FVector2D(TableAt[i].X, 165.f) };
+			}
+			WalkingGuest = 3;
+			AnimateHanni(true);
+			break;
+		}
+		return;
+	}
+	const FVector2D To = HanniPath[0] - HanniPos;
+	const float Distance = static_cast<float>(To.Size());
+	const float Step = FMath::Min(220.f * DeltaSeconds, Distance);
+	if (Distance > 1.f)
+	{
+		MoveHanni(To / Distance * Step, static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X))));
+	}
+	if (Distance - Step > 1.f)
+	{
+		return;
+	}
+	HanniPath.RemoveAt(0);
+	if (HanniPath.Num() > 0)
+	{
+		return;
+	}
+	if (HanniTable >= 0) // am Tisch: abstellen und zurück
+	{
+		const int32 i = HanniTable;
+		HanniTable = -1;
+		if (Tables[i].State == 2)
+		{
+			ServeTable(i);
+		}
+		if (i < 2)
+		{
+			const float Side = i == 0 ? -165.f : 165.f;
+			HanniPath = { FVector2D(70.f, Side), FVector2D(70.f, 50.f), FVector2D(150.f, 50.f), Home };
+		}
+		else
+		{
+			HanniPath = { FVector2D(-220.f, 0.f), FVector2D(70.f, 0.f), FVector2D(70.f, 50.f), FVector2D(150.f, 50.f), Home };
+		}
+		return;
+	}
+	MoveHanni(FVector2D::ZeroVector, 180.f); // daheim: wieder zum Gastraum schauen
+	AnimateHanni(false);
+	WalkingGuest = -1;
 }
 
 void ASTBGameMode::ShowServed(int32 Index, int32 Kind)
@@ -1234,7 +1374,7 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		if (T.Path.Num() > 0)
 		{
 			// unterwegs läuft keine Wartezeit; die anderen warten, bis der Weg frei ist
-			if (WalkingGuest < 0 || Tables[WalkingGuest].Path.Num() == 0)
+			if (WalkingGuest < 0 || (WalkingGuest < 3 && Tables[WalkingGuest].Path.Num() == 0))
 			{
 				WalkingGuest = i;
 				PlayGuest(i, true);
@@ -1387,6 +1527,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 
 	// Was ist vor mir? 0-2 Tische, 3 Schank, 4 Herd, 5 Stammtisch, 6 Hanni, 7 Tür
 	FVector2D Spots[] = { TableAt[0], TableAt[1], TableAt[2], TapAt, StoveAt, RoundAt, HostAt, ExitAt };
+	Spots[6] = HanniPos; // Hanni ist anzureden, wo sie gerade ist
 	for (int32 i = 0; i < 3; ++i)
 	{
 		// bestellt wird dort, wo der Gast steht
@@ -1541,6 +1682,8 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		}
 		GEngine->AddOnScreenDebugMessage(4, 0.f, FColor::Orange, Pans);
 	}
+
+	UpdateHanni(DeltaSeconds);
 
 	// Beschriftungen drehen sich zum Spieler
 	for (const FSTBPuppet& Puppet : Puppets)
@@ -1712,11 +1855,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 				return;
 			}
 			Tray.RemoveSingle(T.Order);
-			ShowServed(Target, T.Order);
-			T.Price += T.Order < 3 ? DrinkPrice[T.Order] : WeekMenus[WeekMenuId].Price[T.Order - 3];
-			T.State = 3;
-			T.Left = FMath::FRandRange(8.f, 14.f);
-			GuestSays(T.Figure, Figures[T.Figure].Happy[FMath::RandRange(0, 1)]);
+			ServeTable(Target);
 		}
 		else if (T.State == 4 && PayTable != Target)
 		{

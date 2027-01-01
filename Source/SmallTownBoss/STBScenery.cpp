@@ -844,6 +844,13 @@ void ASTBGameMode::STBFoto(const FString& What)
 			if (Tables[i].State == 1 && Tables[i].Path.Num() == 0) { TakeOrder(i); }
 		}
 	}
+	else if (What == TEXT("tablett"))
+	{
+		for (const FSTBTable& T : Tables)
+		{
+			if (T.State == 2) { Tray.Add(T.Order); }
+		}
+	}
 	else if (What == TEXT("serviert"))
 	{
 		for (int32 i = 0; i < 3; ++i)
