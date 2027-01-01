@@ -61,6 +61,8 @@ SHOTS = [
     look("35_stube", (-7560, 6960, 215), (-6700, 7010, 120), "wirtshaus"),
     look("36_kamin", (-6850, 6640, 215), (-7180, 7500, 110), "wirtshaus"),
     ("41_hanni", "face:Wirtin_Hanni", 0, 0, "tag"),
+    look("37_tisch", (-7215, 6670, 170), (-7060, 6750, 80), "wirtshaus"),
+    look("38_schank", (-6890, 6690, 190), (-6725, 6760, 125), "wirtshaus"),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),

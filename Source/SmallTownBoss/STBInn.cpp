@@ -5,6 +5,7 @@
 #include "STBDialog.h"
 #include "STBHud.h"
 #include "STBLines.h"
+#include "STBProps.h"
 #include "STBShapes.h"
 #include "STBWalker.h"
 #include "Components/BoxComponent.h"
@@ -265,35 +266,153 @@ void ASTBGameMode::BuildInn()
 			L->PointLightComponent->SetCastShadows(false);
 		}
 	};
+	// ---- Runde Deko: alles mit gleicher Oberfläche wird gesammelt und einmal aufgestellt
+	auto Mat = [this](const TCHAR* Name, const FLinearColor& Color, float Gloss) -> UMaterialInterface*
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Umgebung/MI_STBFarbe_%s.MI_STBFarbe_%s"), Name, Name);
+		UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *Path);
+		if (!Parent)
+		{
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Parent, this);
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Mid->SetScalarParameterValue(TEXT("Rough"), Gloss);
+		LookAssets.Add(Mid);
+		return Mid;
+	};
+	FSTBShape TopWood, LegWood, Stone, BlueGlaze, ClayS, FoamS, WaxS, BrassS, IronS, BreadS, CrustS, PorcelainS, SausageS, RedCloth, GreenCloth, GreenGlass, BrownGlass, LeafS, BerryS;
+
+	auto Arc = [](const FVector& From, const FVector& Bend, const FVector& To)
+	{
+		TArray<FVector> Path;
+		for (int32 i = 0; i <= 10; ++i)
+		{
+			const float A = i / 10.f;
+			Path.Add(FMath::Lerp(FMath::Lerp(From, Bend, A), FMath::Lerp(Bend, To, A), A));
+		}
+		return Path;
+	};
 	auto Candle = [&](float X, float Y, float Z)
 	{
-		Round(X, Y, Z + 1.5f, FVector(11, 11, 3), Brass);
-		Round(X, Y, Z + 13.f, FVector(4.5f, 4.5f, 20), Wax);
-		Flame(X, Y, Z + 27.f, FVector(3.5f, 3.5f, 8));
+		const FVector At(X, Y, Z);
+		BrassS.Lathe(At, { {0, 0}, {5.5f, 0}, {6.4f, 1.6f}, {5.4f, 1.8f}, {2.2f, 1.2f}, {1.8f, 3}, {3, 4.6f}, {2.6f, 5}, {0, 5} }, 16);
+		BrassS.Tube(Arc(At + FVector(5.5f, 0, 1.4f), At + FVector(11, 0, 4.5f), At + FVector(5, 0, 2)), 0.8f, 6);
+		WaxS.Lathe(At, { {0, 5}, {2.3f, 5}, {2.2f, 21}, {2.6f, 22.6f}, {1.6f, 22.8f}, {1, 22}, {0, 22} }, 12);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const float A = i * 2.3f + X;
+			WaxS.Blob(At + FVector(FMath::Cos(A) * 2.2f, FMath::Sin(A) * 2.2f, 18.f - i * 2.5f), FVector(0.8f, 0.8f, 2.6f));
+		}
+		Flame(X, Y, Z + 27.f, FVector(3, 3, 8));
 	};
+	// Steinkrug mit blauen Ringen, Henkel und Schaum
 	auto Mug = [&](float X, float Y, float Z)
 	{
-		Round(X, Y, Z + 8.f, FVector(12, 12, 16), Clay);
-		Ball(X, Y, Z + 17.f, FVector(11, 11, 5), FLinearColor(0.9f, 0.85f, 0.68f));
-		Box(X + 8.f, Y, Z + 8.f, FVector(5, 3, 9), Clay);
+		const FVector At(X, Y, Z);
+		const float Yaw = Rand.FRandRange(-180.f, 180.f);
+		const FVector Side = FRotator(0.f, Yaw, 0.f).Vector();
+		Stone.Lathe(At, { {0, 0}, {6.2f, 0}, {6.9f, 0.8f}, {6.9f, 2.2f}, {6.1f, 3.4f}, {6.2f, 9}, {6.1f, 14}, {6.8f, 15.2f}, {6.8f, 17}, {6.2f, 17.4f}, {5.6f, 16.6f}, {5.5f, 14}, {0, 14} });
+		BlueGlaze.Lathe(At, { {6.2f, 3.4f}, {6.65f, 3.9f}, {6.35f, 4.8f} });
+		BlueGlaze.Lathe(At, { {6.35f, 12.4f}, {6.65f, 13.2f}, {6.25f, 14} });
+		BlueGlaze.Blob(At + FVector(-Side.Y, Side.X, 0.f) * 5.9f + FVector(0, 0, 8.6f), FVector(2.4f, 2.4f, 3));
+		Stone.Tube(Arc(At + Side * 6.f + FVector(0, 0, 14), At + Side * 14.f + FVector(0, 0, 10), At + Side * 6.f + FVector(0, 0, 4)), 1.4f);
+		FoamS.Blob(At + FVector(0, 0, 16.4f), FVector(5.8f, 5.8f, 2.6f));
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float A = i * 1.1f;
+			FoamS.Blob(At + FVector(FMath::Cos(A) * 3.f, FMath::Sin(A) * 3.f, 17.4f + Rand.FRandRange(0.f, 1.4f)), FVector(2.4f, 2.4f, 1.9f));
+		}
+		FoamS.Blob(At + Side * 5.8f + FVector(0, 0, 14.5f), FVector(1.2f, 1.2f, 3));
 	};
 	auto Jug = [&](float X, float Y, float Z, float S)
 	{
-		AActor* Body = STBShapes::Sphere(World, InnAt + FVector(X, Y, Z + 10.f * S), FVector(18, 18, 22) * S, Clay, false);
-		Surface(Body, TEXT("Putz"), Clay);
-		Round(X, Y, Z + 23.f * S, FVector(9, 9, 8) * S, Clay);
+		const FVector At(X, Y, Z);
+		ClayS.Lathe(At, { {0, 0}, {6, 0}, {9, 3}, {10.5f, 9}, {9.5f, 14}, {6, 18.5f}, {4, 21}, {4.2f, 25}, {5.6f, 27}, {4.6f, 27.4f}, {3.4f, 25}, {0, 25} }, 20, FVector(S));
+		BlueGlaze.Lathe(At, { {10.5f, 9}, {10.75f, 10.2f}, {10.25f, 12} }, 20, FVector(S));
+		ClayS.Tube(Arc(At + FVector(-4, 0, 24) * S, At + FVector(-15, 0, 23) * S, At + FVector(-9, 0, 12) * S), 1.5f * S);
 	};
 	auto Loaf = [&](float X, float Y, float Z)
 	{
-		Ball(X, Y, Z + 6.f, FVector(24, 30, 15), Bread);
-	};
-	auto Barrel = [&](float X, float Y, float Z, float R, float H)
-	{
-		Round(X, Y, Z, FVector(R * 1.8f, R * 1.8f, H), Beam, TEXT("Maserung"));
-		Round(X, Y, Z, FVector(R * 2.f, R * 2.f, H * 0.55f), Table, TEXT("Maserung"));
-		for (const float T : { -0.38f, -0.2f, 0.2f, 0.38f })
+		const FVector At(X, Y, Z);
+		BreadS.Blob(At + FVector(0, 0, 5.5f), FVector(10, 15, 7));
+		for (const float D : { -6.f, 0.f, 6.f })
 		{
-			Round(X, Y, Z + T * H, FVector(R * 2.04f, R * 2.04f, 4), Iron);
+			CrustS.Blob(At + FVector(0, D, 11.6f - FMath::Abs(D) * 0.18f), FVector(6.5f, 1.3f, 1), FRotator(0.f, 28.f, 0.f));
+		}
+	};
+	auto Plate = [&](float X, float Y, float Z, bool bPretzel)
+	{
+		const FVector At(X, Y, Z);
+		PorcelainS.Lathe(At, { {0, 0}, {9, 0}, {13, 1.6f}, {13.6f, 2.4f}, {12.6f, 2.6f}, {9.2f, 1.3f}, {0, 1.3f} }, 24);
+		if (bPretzel)
+		{
+			const FVector2D Knot[] = { {-5, -7}, {-1, -1}, {4, 5}, {8, 6}, {10, 1}, {7, -5}, {0, -8}, {-7, -5}, {-10, 1}, {-8, 6}, {-4, 5}, {1, -1}, {5, -7} };
+			const int32 Last = UE_ARRAY_COUNT(Knot) - 1;
+			TArray<FVector> Path;
+			for (int32 i = 0; i < Last; ++i)
+			{
+				for (int32 s = 0; s < 4; ++s)
+				{
+					const FVector2D P = FMath::CubicCRSplineInterp(Knot[FMath::Max(i - 1, 0)], Knot[i], Knot[i + 1], Knot[FMath::Min(i + 2, Last)], 0.f, 1.f, 2.f, 3.f, 1.f + s * 0.25f);
+					Path.Add(At + FVector(P.X * 0.95f, P.Y * 0.95f, i < 2 ? 4.4f : 3.4f));
+				}
+			}
+			CrustS.Tube(Path, 1.7f);
+			for (int32 i = 2; i < Path.Num(); i += 5)
+			{
+				PorcelainS.Blob(Path[i] + FVector(0, 0, 1.7f), FVector(0.45f));
+			}
+		}
+		else
+		{
+			for (const float D : { -3.5f, 1.5f })
+			{
+				const TArray<FVector> Path = Arc(At + FVector(D - 1, -7, 3.6f), At + FVector(D + 3, 0, 3.6f), At + FVector(D - 1, 7, 3.6f));
+				SausageS.Tube(Path, 2.1f);
+				SausageS.Blob(Path[0], FVector(2.1f));
+				SausageS.Blob(Path.Last(), FVector(2.1f));
+			}
+			BreadS.Blob(At + FVector(6.5f, -3, 3.4f), FVector(3.4f, 4, 2.6f));
+			BreadS.Blob(At + FVector(6, 4.5f, 3.2f), FVector(3, 3.4f, 2.4f));
+			LeafS.Blob(At + FVector(-7, 3, 2.4f), FVector(3.5f, 4, 1.2f));
+		}
+	};
+	auto Bottle = [&](float X, float Y, float Z, FSTBShape& Glass)
+	{
+		const FVector At(X, Y, Z);
+		Glass.Lathe(At, { {0, 0}, {4.2f, 0}, {4.6f, 1}, {4.6f, 17}, {3.4f, 20}, {1.7f, 23}, {1.6f, 29}, {2.1f, 29.5f}, {2.1f, 30.5f}, {0, 30.5f} }, 14);
+		PorcelainS.Lathe(At, { {4.62f, 6}, {4.75f, 9}, {4.62f, 13} }, 14);
+		CrustS.Lathe(At, { {0, 30.5f}, {1.4f, 30.5f}, {1.5f, 33}, {0, 33.4f} }, 8);
+	};
+	// bauchiges Fass mit Dauben und Eisenreifen; Rot legt es um
+	auto Barrel = [&](float X, float Y, float Z, float R, float H, const FRotator& Rot = FRotator::ZeroRotator)
+	{
+		const FVector At(X, Y, Z);
+		auto Wide = [R, H](float Up) { return R * (0.82f + 0.2f * FMath::Cos(PI * Up / H)); };
+		TArray<FVector2D> Profile = { {0, -H * 0.46f}, {R * 0.72f, -H * 0.46f}, {R * 0.74f, -H * 0.5f} };
+		for (int32 i = 0; i <= 8; ++i)
+		{
+			const float Up = -H * 0.5f + H * i / 8.f;
+			Profile.Add(FVector2D(Wide(Up), Up));
+		}
+		Profile.Append({ {R * 0.74f, H * 0.5f}, {R * 0.72f, H * 0.46f}, {0, H * 0.46f} });
+		TopWood.Lathe(At, Profile, 28, FVector::OneVector, Rot);
+		for (const float T : { -0.42f, -0.25f, 0.25f, 0.42f })
+		{
+			const float Up = T * H;
+			IronS.Lathe(At, { {Wide(Up - 2.2f) - 0.2f, Up - 2.4f}, {Wide(Up - 2.2f) + 0.8f, Up - 2}, {Wide(Up + 2.2f) + 0.8f, Up + 2}, {Wide(Up + 2.2f) - 0.2f, Up + 2.4f} }, 28, FVector::OneVector, Rot);
+		}
+		for (int32 s = 0; s < 14; ++s)
+		{
+			const float A = s * 2.f * PI / 14.f;
+			TArray<FVector> Seam;
+			for (int32 i = 0; i <= 8; ++i)
+			{
+				const float Up = -H * 0.5f + H * i / 8.f;
+				Seam.Add(At + Rot.RotateVector(FVector(FMath::Cos(A) * Wide(Up), FMath::Sin(A) * Wide(Up), Up)));
+			}
+			LegWood.Tube(Seam, 0.55f, 4);
 		}
 	};
 	// Steinmauer aus einzelnen Quadern; AlongX: Wand läuft entlang X bei Y = At, sonst entlang Y bei X = At
@@ -427,16 +546,26 @@ void ASTBGameMode::BuildInn()
 	}
 	Candle(Fx - 34.f, 466, 157);
 	Candle(Fx + 34.f, 466, 157);
-	for (int32 i = 0; i < 60; ++i) // Kranz
-	{
-		const float A = i * 2.f * PI / 60.f;
-		Ball(Fx + FMath::Cos(A) * 36.f, 470.f + Rand.FRandRange(-3.f, 3.f), 232.f + FMath::Sin(A) * 36.f, FVector(13, 7, 11), Green * Rand.FRandRange(0.8f, 1.6f));
-		if (i % 7 == 0)
+	{ // Kranz
+		TArray<FVector> Ring;
+		for (int32 i = 0; i <= 40; ++i)
 		{
-			Ball(Fx + FMath::Cos(A) * 36.f, 464.f, 232.f + FMath::Sin(A) * 36.f, FVector(8, 8, 8), Red);
+			const float A = i * 2.f * PI / 40.f;
+			Ring.Add(FVector(Fx + FMath::Cos(A) * 36.f, 470.f, 232.f + FMath::Sin(A) * 36.f));
+		}
+		LegWood.Tube(Ring, 3.5f);
+		for (int32 i = 0; i < 150; ++i)
+		{
+			const float A = i * 2.f * PI / 150.f;
+			const FVector P(Fx + FMath::Cos(A) * 36.f + Rand.FRandRange(-4.f, 4.f), 468.f + Rand.FRandRange(-4.f, 3.f), 232.f + FMath::Sin(A) * 36.f + Rand.FRandRange(-4.f, 4.f));
+			LeafS.Blob(P, FVector(7, 1.4f, 3), FRotator(FMath::RadiansToDegrees(A) + 90.f + Rand.FRandRange(-50.f, 50.f), 0.f, 0.f));
+			if (i % 13 == 0)
+			{
+				BerryS.Blob(P + FVector(0, -4, 0), FVector(2.6f));
+				BerryS.Blob(P + FVector(3, -3, 2), FVector(2.2f));
+			}
 		}
 	}
-
 	// ---- Schank: senkrechte Bretter, dicke Platte, Zapfhahn, Regal mit Krügen und Flaschen
 	Box(272, -240, 52, FVector(68, 466, 100), Beam * 0.6f);
 	for (float Y = -462.f; Y <= -18.f; Y += 24.6f)
@@ -444,8 +573,16 @@ void ASTBGameMode::BuildInn()
 		Wood(234, Y, 52, 98, 22, 5, 2, Table * (0.6f + 0.1f * Rand.RandRange(0, 2)));
 	}
 	Wood(270, -240, 107, 494, 100, 10, 1, Table);
-	Box(265, -230, 138, FVector(13, 13, 54), Brass);
-	Box(248, -230, 156, FVector(28, 6, 6), Brass);
+	// Fass mit Messinghahn auf dem Tresen
+	for (const float DY : { -20.f, 20.f })
+	{
+		LegWood.RoundBox(FVector(276, -232 + DY, 119), FVector(46, 10, 14), 2.f);
+	}
+	Barrel(276, -232, 148, 28.f, 62.f, FRotator(90.f, 0.f, 0.f));
+	BrassS.Tube(Arc(FVector(246, -232, 142), FVector(230, -232, 142), FVector(230, -232, 132)), 2.2f);
+	BrassS.Tube({ FVector(240, -232, 142), FVector(240, -232, 152) }, 1.f, 6);
+	BrassS.RoundBox(FVector(240, -232, 154), FVector(4, 12, 3), 1.2f);
+	Plate(262, -130, 112, true);
 	Mug(250, -330, 112);
 	Mug(258, -370, 112);
 	Mug(255, -150, 112);
@@ -463,35 +600,45 @@ void ASTBGameMode::BuildInn()
 			else if (Kind == 1) { Mug(383, Y, Z + 3.f); }
 			else
 			{
-				Round(383, Y, Z + 17.f, FVector(9, 9, 27), Rand.RandRange(0, 1) ? Green : FLinearColor(0.12f, 0.05f, 0.01f));
-				Round(383, Y, Z + 34.f, FVector(3.5f, 3.5f, 8), Iron);
+				Bottle(383, Y, Z + 3.f, Rand.RandRange(0, 1) ? GreenGlass : BrownGlass);
 			}
 		}
 	}
 	// Würste und Kräuter hängen vom Balken
 	for (float Y = -440.f; Y < -60.f; Y += 22.f)
 	{
-		Box(222, Y, 281, FVector(1, 1, 20), Wax * 0.6f);
+		LegWood.Tube({ FVector(222, Y, 292), FVector(222, Y, 271) }, 0.5f, 4);
 		if (Rand.RandRange(0, 1))
 		{
-			Ball(222, Y, 258, FVector(9, 9, 30), FLinearColor(0.2f, 0.035f, 0.015f));
+			const TArray<FVector> Path = Arc(FVector(222, Y - 2, 271), FVector(222, Y + 7, 258), FVector(222, Y - 1, 245));
+			SausageS.Tube(Path, 3.4f);
+			SausageS.Blob(Path[0], FVector(3.4f));
+			SausageS.Blob(Path.Last(), FVector(3.4f));
 		}
 		else
 		{
-			for (int32 k = 0; k < 5; ++k)
+			for (int32 k = 0; k < 14; ++k)
 			{
-				Ball(222 + Rand.FRandRange(-6.f, 6.f), Y + Rand.FRandRange(-6.f, 6.f), 262 + Rand.FRandRange(-12.f, 10.f), FVector(6, 5, 16), Green * Rand.FRandRange(1.f, 2.4f));
+				LeafS.Blob(FVector(222 + Rand.FRandRange(-6.f, 6.f), Y + Rand.FRandRange(-6.f, 6.f), 262 + Rand.FRandRange(-14.f, 8.f)), FVector(1.6f, 3, 7), FRotator(Rand.FRandRange(-30.f, 30.f), Rand.FRandRange(0.f, 180.f), Rand.FRandRange(-30.f, 30.f)));
 			}
 		}
 	}
-
 	// ---- Küche: gemauerter Herd mit zwei Pfannen und Abzug
 	Box(272, 288, 50, FVector(72, 386, 96), Mortar);
 	Stones(false, 240.f, 95.f, 481.f, 96.f, -1.f);
 	Wood(270, 288, 101, 392, 80, 8, 1, Beam);
 	Box(270, 290, 108, FVector(62, 174, 6), Iron);
-	Round(270, 250, 116, FVector(44, 44, 10), Steel);
-	Round(270, 335, 116, FVector(44, 44, 10), Steel);
+	for (const float PY : { 250.f, 335.f })
+	{
+		const FVector At(270, PY, 111);
+		IronS.Lathe(At, { {0, 0}, {18, 0}, {22, 7}, {23, 8}, {21.6f, 8.2f}, {17.5f, 2}, {0, 2} }, 24);
+		IronS.Tube({ At + FVector(-21, 0, 6), At + FVector(-46, 6, 10) }, 1.8f);
+		for (int32 i = 0; i < 7; ++i)
+		{
+			const FVector P = At + FVector(Rand.FRandRange(-11.f, 11.f), Rand.FRandRange(-11.f, 11.f), 4);
+			(PY < 300.f ? SausageS : BreadS).Blob(P, PY < 300.f ? FVector(7, 2.4f, 2.4f) : FVector(4.5f, 4.5f, 3), FRotator(0.f, Rand.FRandRange(0.f, 180.f), 0.f));
+		}
+	}
 	Box(378, 290, 262, FVector(48, 200, 50), Iron);
 
 	// ---- Wirtshausschild
@@ -508,48 +655,78 @@ void ASTBGameMode::BuildInn()
 	Barrel(-548, -446, 116, 27.f, 58.f);
 	Barrel(-555, 445, 43, 36.f, 86.f);
 
-	// ---- Tische aus Brettern mit Bank, Bier, Brot und Kerze
-	auto Board = [&](float X, float Y, float SizeX, float SizeY)
+	// ---- Tische aus Bohlen mit Bank, gedeckt mit Bier, Brotzeit und Kerze
+	auto Bench = [&](float X, float Y)
 	{
-		for (int32 i = 0; i < 4; ++i)
+		TopWood.RoundBox(FVector(X, Y, 34), FVector(30, 112, 8), 3.f);
+		for (const float DY : { -42.f, 42.f })
 		{
-			Wood(X - SizeX * 0.375f + i * SizeX * 0.25f, Y, 74, SizeY, SizeX * 0.25f - 1.f, 8, 1, Table * (0.9f + 0.1f * (i % 2)));
+			for (const float DX : { -9.f, 9.f })
+			{
+				LegWood.Tube({ FVector(X + DX, Y + DY, 31), FVector(X + DX * 1.55f, Y + DY * 1.08f, 2) }, 3.4f);
+			}
 		}
-		for (const float DY : { -0.34f, 0.34f })
-		{
-			Box(X, Y + DY * SizeY, 36, FVector(SizeX * 0.62f, 10, 68), Beam, TEXT("Maserung"));
-		}
+		LegWood.RoundBox(FVector(X, Y, 16), FVector(6, 86, 6), 2.f);
 	};
 	for (const FVector2D& At : TableAt)
 	{
-		Board(At.X, At.Y, 100.f, 104.f);
-		Box(At.X, At.Y, 78.6f, FVector(96, 30, 1.2f), Red, TEXT("Stoff"));
-		Candle(At.X + 10.f, At.Y - 6.f, 79);
-		Mug(At.X - 28.f, At.Y - 30.f, 78);
-		Mug(At.X + 26.f, At.Y + 32.f, 78);
-		Loaf(At.X - 20.f, At.Y + 28.f, 78);
-		for (const float DX : { -76.f, 74.f })
+		for (int32 i = 0; i < 4; ++i)
 		{
-			Wood(At.X + DX, At.Y, 34, 110, 34, 8, 1, Table * 0.8f);
-			for (const float DY : { -42.f, 42.f })
+			TopWood.RoundBox(FVector(At.X - 37.5f + i * 25.f, At.Y, 74), FVector(24.4f, 108, 8), 2.2f);
+		}
+		for (const float DY : { -38.f, 38.f })
+		{
+			LegWood.RoundBox(FVector(At.X, At.Y + DY, 67), FVector(86, 12, 7), 2.f);
+			LegWood.RoundBox(FVector(At.X, At.Y + DY, 6), FVector(78, 12, 9), 3.f);
+			for (const float Lean : { -1.f, 1.f })
 			{
-				Box(At.X + DX, At.Y + DY, 16, FVector(26, 9, 28), Beam, TEXT("Maserung"));
+				LegWood.RoundBox(FVector(At.X, At.Y + DY, 37), FVector(9, 8, 72), 2.f, FRotator(Lean * 30.f, 0.f, 0.f));
 			}
 		}
+		LegWood.RoundBox(FVector(At.X, At.Y, 34), FVector(8, 92, 8), 2.5f);
+		// Läufer, an den Enden überhängend
+		RedCloth.RoundBox(FVector(At.X, At.Y, 78.5f), FVector(104, 30, 1.2f), 0.5f);
+		for (const float DX : { -52.4f, 52.4f })
+		{
+			RedCloth.RoundBox(FVector(At.X + DX, At.Y, 70), FVector(1.2f, 30, 17), 0.5f);
+		}
+		Candle(At.X + 4.f, At.Y + 4.f, 79);
+		Mug(At.X - 30.f, At.Y - 34.f, 78);
+		Mug(At.X + 28.f, At.Y + 36.f, 78);
+		Plate(At.X - 26.f, At.Y + 10.f, 79, false);
+		Plate(At.X + 24.f, At.Y - 18.f, 79, true);
+		Loaf(At.X - 14.f, At.Y + 38.f, 78);
+		for (const float DX : { -76.f, 74.f })
+		{
+			Bench(At.X + DX, At.Y);
+		}
 	}
-	Board(RoundAt.X, RoundAt.Y, 150.f, 150.f);
+	// runder Stammtisch mit gedrechseltem Fuß und Hockern
+	{
+		const FVector At(RoundAt.X, RoundAt.Y, 0);
+		TopWood.Lathe(At, { {0, 70}, {72, 70}, {75.5f, 72}, {76, 75}, {74.5f, 77.4f}, {72, 78}, {0, 78} }, 40);
+		LegWood.Lathe(At, { {0, 4}, {22, 4}, {16, 12}, {9, 18}, {14, 32}, {15, 40}, {9, 54}, {8, 62}, {16, 70}, {0, 70} }, 20);
+		LegWood.RoundBox(At + FVector(0, 0, 6), FVector(92, 13, 9), 3.f);
+		LegWood.RoundBox(At + FVector(0, 0, 6), FVector(13, 92, 9), 3.f);
+		GreenCloth.Lathe(At, { {47, 78.2f}, {46, 78.8f}, {0, 78.8f} }, 32);
+	}
 	for (const FVector2D& Off : { FVector2D(100.f, 0.f), FVector2D(0.f, -100.f), FVector2D(0.f, 100.f) })
 	{
-		Round(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 34, FVector(42, 42, 8), Table * 0.8f, TEXT("Maserung"));
-		Round(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 16, FVector(14, 14, 30), Beam, TEXT("Maserung"));
+		const FVector At(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 0);
+		TopWood.Lathe(At, { {0, 30}, {19, 30}, {21, 32}, {21.4f, 35}, {20, 37.4f}, {17, 38}, {0, 37} }, 24);
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const FVector Dir = FRotator(0.f, i * 120.f + 30.f, 0.f).Vector();
+			LegWood.Tube({ At + Dir * 11.f + FVector(0, 0, 31), At + Dir * 19.f + FVector(0, 0, 1) }, 3.f);
+		}
 	}
-	Box(RoundAt.X, RoundAt.Y, 78.6f, FVector(90, 90, 1.2f), Green, TEXT("Stoff"));
-	Candle(RoundAt.X, RoundAt.Y, 79);
-	for (const FVector2D& Off : { FVector2D(45.f, 12.f), FVector2D(12.f, -45.f), FVector2D(-12.f, 45.f) })
+	Candle(RoundAt.X, RoundAt.Y, 78.6f);
+	Plate(RoundAt.X - 24.f, RoundAt.Y - 18.f, 79, true);
+	Jug(RoundAt.X - 20.f, RoundAt.Y + 22.f, 79, 1.1f);
+	for (const FVector2D& Off : { FVector2D(50.f, 12.f), FVector2D(14.f, -50.f), FVector2D(-12.f, 52.f) })
 	{
 		Mug(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 78);
 	}
-
 	// ---- Kronleuchter und Wandkerzen
 	const float Lx = -170.f;
 	for (int32 i = 0; i < 28; ++i)
@@ -576,6 +753,26 @@ void ASTBGameMode::BuildInn()
 	Light(220.f, 230.f, 235.f, 1100.f, 520.f, FLinearColor(1.f, 0.66f, 0.32f));
 	Light(-380.f, -250.f, 200.f, 900.f, 460.f, FLinearColor(1.f, 0.6f, 0.26f));
 
+	// ---- gesammelte Deko aufstellen
+	TopWood.Spawn(World, InnAt, Mat(TEXT("Maserung"), Table * 1.1f, 0.45f));
+	LegWood.Spawn(World, InnAt, Mat(TEXT("Maserung"), Beam * 1.4f, 0.55f));
+	Stone.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.38f, 0.35f, 0.29f), 0.28f));
+	BlueGlaze.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.012f, 0.035f, 0.16f), 0.22f));
+	ClayS.Spawn(World, InnAt, Mat(TEXT("Putz"), Clay, 0.3f));
+	FoamS.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.88f, 0.82f, 0.64f), 0.9f));
+	WaxS.Spawn(World, InnAt, Mat(TEXT("Putz"), Wax, 0.5f));
+	BrassS.Spawn(World, InnAt, Mat(TEXT("Putz"), Brass, 0.22f));
+	IronS.Spawn(World, InnAt, Mat(TEXT("Putz"), Iron * 2.f, 0.35f));
+	BreadS.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.46f, 0.21f, 0.045f), 0.65f));
+	CrustS.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.2f, 0.07f, 0.012f), 0.45f));
+	PorcelainS.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.62f, 0.58f, 0.5f), 0.25f));
+	SausageS.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.25f, 0.055f, 0.022f), 0.35f));
+	RedCloth.Spawn(World, InnAt, Mat(TEXT("Stoff"), Red, 0.95f));
+	GreenCloth.Spawn(World, InnAt, Mat(TEXT("Stoff"), Green, 0.95f));
+	GreenGlass.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.015f, 0.08f, 0.02f), 0.08f));
+	BrownGlass.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.09f, 0.03f, 0.006f), 0.08f));
+	LeafS.Spawn(World, InnAt, Mat(TEXT("Putz"), Green * 1.3f, 0.6f));
+	BerryS.Spawn(World, InnAt, Mat(TEXT("Putz"), Red * 1.3f, 0.3f));
 	// ---- Warme Abendstimmung nur in diesem Raum
 	if (AActor* Mood = World->SpawnActor<AActor>())
 	{
