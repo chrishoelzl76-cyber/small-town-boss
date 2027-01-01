@@ -84,6 +84,8 @@ void ASTBGameMode::StartPlay()
 	SpawnExtraCrowd();
 	LoadGame();
 	SpawnTraffic();
+	BuildVegetation();
+	BuildAmbientSteam();
 	GConfig->GetInt(*SlotSection(), TEXT("Ausbau"), Upgrades, GGameUserSettingsIni);
 	Super::StartPlay();
 }
@@ -106,6 +108,13 @@ void ASTBGameMode::SpawnLight()
 		SunLight->ShadowBias = 0.60f;
 		SunLight->ContactShadowLength = 0.03f;
 		SunLight->ForwardShadingPriority = 1;
+		// Sanfte Sonnenstrahlen, wenn man Richtung Sonne schaut
+		SunLight->bEnableLightShaftBloom = true;
+		SunLight->BloomScale = 0.09f;
+		SunLight->BloomThreshold = 0.12f;
+		SunLight->BloomTint = FColor(255, 214, 150);
+		SunLight->bEnableLightShaftOcclusion = true;
+		SunLight->OcclusionMaskDarkness = 0.55f;
 		SunLight->MarkRenderStateDirty();
 	}
 
@@ -145,9 +154,9 @@ void ASTBGameMode::SpawnLight()
 		PP.bOverride_AutoExposureBias = true;
 		PP.AutoExposureBias = -0.18f;
 		PP.bOverride_AmbientOcclusionIntensity = true;
-		PP.AmbientOcclusionIntensity = 0.48f;
+		PP.AmbientOcclusionIntensity = 0.66f;
 		PP.bOverride_AmbientOcclusionRadius = true;
-		PP.AmbientOcclusionRadius = 90.f;
+		PP.AmbientOcclusionRadius = 110.f;
 		PP.bOverride_AmbientOcclusionQuality = true;
 		PP.AmbientOcclusionQuality = 75.f;
 		PP.bOverride_FilmSlope = true;
@@ -195,7 +204,7 @@ void ASTBGameMode::BuildTown()
 	const TCHAR* MatAsphalt  = TEXT("/Game/Umgebung/M_STBAsphalt.M_STBAsphalt");
 	const TCHAR* MatPflaster = TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster");
 	const TCHAR* MatWasser   = TEXT("/Game/Umgebung/M_STBWasser.M_STBWasser");
-	GroundActor = STBShapes::Box(World, FVector(Mid, Mid, -55.f), FVector(104000.f, 104000.f, 100.f), Grass);
+	GroundActor = STBShapes::Box(World, FVector(Mid, Mid, -55.f), FVector(220000.f, 220000.f, 100.f), Grass);
 	STBShapes::ApplyMaterial(GroundActor.Get(), MatGras);
 
 	// 6 saubere Asphaltstraßen mit realistischer Asphalt-Struktur (Außenring + Mittelkreuz: Kirchstraße X=16000 & Seestraße Y=16000)
@@ -377,8 +386,14 @@ void ASTBGameMode::BuildTown()
 	{
 		const FVector Base(CX, CY, 0.f);
 		const int32 VarIdx = HouseVariantIdx++;
-		if (MeshKey && SpawnTownMesh(MeshKey, Base, FaceYaw, Depth, Width, H + 260.f, VarIdx, bAddSolid))
+		AActor* HouseActor = nullptr;
+		if (MeshKey && SpawnTownMesh(MeshKey, Base, FaceYaw, Depth, Width, H + 260.f, VarIdx, bAddSolid, &HouseActor))
 		{
+			if (HouseActor && VarIdx % 4 == 1 && ChimneyTops.Num() < 24)
+			{
+				const FBox Roof = HouseActor->GetComponentsBoundingBox(true);
+				ChimneyTops.Add(FVector(CX + Roof.GetExtent().X * 0.25f, CY, Roof.Max.Z - 40.f));
+			}
 			if (bAddSolid)
 			{
 				const bool bSwap = FMath::Abs(FMath::Sin(FMath::DegreesToRadians(FaceYaw))) > 0.5f;
@@ -712,13 +727,23 @@ void ASTBGameMode::BuildTown()
 	for (const FVector& Umb : { FVector(-1380.f, -1380.f, 0.f), FVector(-520.f, -1380.f, 0.f), FVector(380.f, -1380.f, 0.f), FVector(1220.f, -1380.f, 0.f) })
 	{
 		SpawnParasol(ThermeAt + Umb, FLinearColor(0.90f, 0.28f, 0.12f), false);
-		STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + Umb + FVector(-110.f, 65.f, 22.f), FVector(80.f, 185.f, 16.f), TimberCol, false), MatWoodTL);
-		STBShapes::Box(World, ThermeAt + Umb + FVector(-110.f, 65.f, 34.f), FVector(70.f, 172.f, 8.f), FLinearColor(0.95f, 0.94f, 0.88f), false);
-		STBShapes::ApplyMaterial(STBShapes::Box(World, ThermeAt + Umb + FVector(110.f, 65.f, 22.f), FVector(80.f, 185.f, 16.f), TimberCol, false), MatWoodTL);
-		STBShapes::Box(World, ThermeAt + Umb + FVector(110.f, 65.f, 34.f), FVector(70.f, 172.f, 8.f), FLinearColor(0.14f, 0.64f, 0.72f), false);
+		for (const float SideX : { -110.f, 110.f })
+		{
+			const FVector Lounger = ThermeAt + Umb + FVector(SideX, 65.f, 0.f);
+			STBShapes::ApplyMaterial(STBShapes::Box(World, Lounger + FVector(0.f, 0.f, 22.f), FVector(80.f, 212.f, 16.f), TimberCol, false), MatWoodTL);
+			STBShapes::Box(World, Lounger + FVector(0.f, 0.f, 34.f), FVector(70.f, 202.f, 8.f), SideX < 0.f ? FLinearColor(0.95f, 0.94f, 0.88f) : FLinearColor(0.14f, 0.64f, 0.72f), false);
+			// Kissen am Kopfende (weg vom Becken)
+			STBShapes::Box(World, Lounger + FVector(0.f, -72.f, 40.f), FVector(50.f, 34.f, 7.f), FLinearColor(0.96f, 0.95f, 0.90f), false);
+			for (const float LegY : { -90.f, 90.f })
+			{
+				STBShapes::Box(World, Lounger + FVector(0.f, LegY, 7.f), FVector(72.f, 12.f, 16.f), TimberCol, false);
+			}
+		}
 	}
-	SpawnExtraCharacter(TEXT("charaktersie"), ThermeAt + FVector(-410.f, -1315.f, 18.f),  90.f, 168.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charakterer"),  ThermeAt + FVector( 490.f, -1315.f, 18.f),  90.f, 174.f, TEXT("Sit"));
+	// Wellness-Gäste liegen entspannt auf dem Rücken, Kopf am Kissen, Füße zum Becken
+	SpawnLyingCharacter(TEXT("charaktersie"), ThermeAt + FVector(-410.f, -1315.f, 38.f), FVector(0.f, -1.f, 0.f), 168.f);
+	SpawnLyingCharacter(TEXT("charakterer"),  ThermeAt + FVector( 490.f, -1315.f, 38.f), FVector(0.f, -1.f, 0.f), 174.f);
+	SpawnLyingCharacter(TEXT("fahrgast"),     ThermeAt + FVector(1110.f, -1315.f, 38.f), FVector(0.f, -1.f, 0.f), 170.f);
 	AddSolid(ThermeAt, -1850.f, 550.f, 1850.f, 2550.f);
 
 	// ------------------------------------------------------------------ 5. SÄGEWERK RADAU + LANGES EISENBAHNGLEIS (ganz rechts im Südost-Quadranten!)
@@ -1203,8 +1228,6 @@ void ASTBGameMode::BuildTown()
 		const FLinearColor BridgeDark(0.42f, 0.40f, 0.36f);
 		const FLinearColor GuardWhite(0.92f, 0.92f, 0.90f);
 		const FLinearColor GuardRed(0.84f, 0.12f, 0.08f);
-		const FLinearColor HillGreenLoc(0.08f, 0.23f, 0.06f);
-		const FLinearColor RockGreyLoc(0.36f, 0.35f, 0.34f);
 
 		// Funkelnder Fluss-Abfluss vom Bad-Radau-See (NW) unter den Steinbrücken hindurch Richtung Bergtal (Ost)
 		// 1) Zulauf vom See-Südostufer (12400, 19800) südwärts unter Seebrücke (Y=16000) zum Flusslauf (Y=14200)
@@ -1295,7 +1318,7 @@ void ASTBGameMode::BuildTown()
 		const FVector Summit = STBShapes::GetMountainSummit();
 		const float SummitDia = STBShapes::GetMountainSummitRadius() * 2.f;
 		// Massiver sanft gerundeter Alpen-Bergsockel unter dem Gipfelplateau (keine spitzen Kegel!)
-		STBShapes::Sphere(World, FVector(Summit.X + 400.f, Summit.Y + 400.f, 800.f), FVector(21000.f, 21000.f, 3400.f), HillGreenLoc, false);
+		AddMound(FVector2D(Summit.X + 400.f, Summit.Y + 400.f), 11500.f, 3400.f, false);
 		STBShapes::Cylinder(World, FVector(Summit.X, Summit.Y, Summit.Z * 0.5f - 20.f), FVector(SummitDia + 340.f, SummitDia + 340.f, Summit.Z), BridgeDark, false);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 16.f), FVector(SummitDia, SummitDia, 32.f), Road, false);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 12.f), FVector(SummitDia - 420.f, SummitDia - 420.f, 26.f), PlazaBase, false);
@@ -1334,7 +1357,7 @@ void ASTBGameMode::BuildTown()
 		};
 		for (const FSlopeMound& M : Mounds)
 		{
-			STBShapes::Sphere(World, FVector(M.X, M.Y, M.H * 0.10f), FVector(M.Base * 1.45f, M.Base * 1.45f, M.H * 1.15f), M.bRock ? RockGreyLoc : HillGreenLoc, false);
+			AddMound(FVector2D(M.X, M.Y), M.Base * 0.82f, M.H * (M.bRock ? 0.95f : 0.8f), M.bRock);
 		}
 
 		// Herbst- & Nadelwald eng entlang der Serpentinen-Kehren (immer sauber abseits der Asphalt-Fahrbahn!)
@@ -1355,33 +1378,8 @@ void ASTBGameMode::BuildTown()
 		}
 	}
 
-	// ------------------------------------------------------------------ 10. SANFTE ALPEN-GEBIRGSKETTEN IM TAL-HORIZONT (KEINE SPITZEN WEISSEN KEGEL MEHR!)
-	const FLinearColor AlpMeadow(0.11f, 0.24f, 0.10f);
-	const FLinearColor AlpForest(0.08f, 0.18f, 0.09f);
-	const FLinearColor AlpSlate(0.26f, 0.31f, 0.37f);
-	const FLinearColor AlpMistRidge(0.42f, 0.48f, 0.56f);
-	struct FSTBRidge { float X; float Y; float SX; float SY; float SZ; int32 Kind; };
-	const FSTBRidge Ridges[] = {
-		// Vordere sanfte grüne Voralpen-Rücken weit draußen hinter See & Stadt
-		{ -9500.f, 54000.f, 34000.f, 22000.f,  7800.f, 0 },
-		{ 14000.f, 56500.f, 40000.f, 24000.f,  9200.f, 1 },
-		{ 39000.f, 56000.f, 38000.f, 24000.f, 10500.f, 0 },
-		{ 58500.f, 36000.f, 26000.f, 36000.f,  9800.f, 1 },
-		{ 57500.f, 10000.f, 24000.f, 32000.f,  8400.f, 0 },
-		// Hintere hohe bläulich-graue Alpen-Gipfelketten im weichen Taldunst
-		{ -4000.f, 70000.f, 44000.f, 26000.f, 15200.f, 2 },
-		{ 22000.f, 74000.f, 48000.f, 28000.f, 18500.f, 3 },
-		{ 49000.f, 71000.f, 46000.f, 28000.f, 19600.f, 2 },
-		{ 72000.f, 44000.f, 30000.f, 44000.f, 17400.f, 3 },
-		{ 71000.f, 14000.f, 28000.f, 40000.f, 15000.f, 2 },
-	};
-	const TCHAR* MatMountainRock = TEXT("/Game/Umgebung/M_STBWand.M_STBWand");
-	for (const FSTBRidge& Rg : Ridges)
-	{
-		const FLinearColor Col = Rg.Kind == 0 ? AlpMeadow : Rg.Kind == 1 ? AlpForest : Rg.Kind == 2 ? AlpSlate : AlpMistRidge;
-		AActor* RidgeA = STBShapes::Sphere(World, FVector(Rg.X, Rg.Y, Rg.SZ * 0.12f), FVector(Rg.SX, Rg.SY, Rg.SZ * 1.15f), Col, false);
-		STBShapes::ApplyMaterial(RidgeA, (Rg.Kind <= 1) ? MatGras : MatMountainRock);
-	}
+	// ------------------------------------------------------------------ 10. GEZACKTE, GESCHICHTETE ALPEN-BERGKETTEN RUND UMS TAL
+	BuildMountains();
 
 	// ------------------------------------------------------------------ 11. BUSHALTESTELLEN (INKL. AUSSICHT BERGPASS OBEN AUF DER SERPENTINE!) & STRASSENLATERNEN
 	Stops = {
@@ -1954,7 +1952,7 @@ void ASTBGameMode::SpawnTraffic()
 		{ 0, 0, FVector(27800.f,   210.f, 0.f),   0.f, false, FLinearColor(0.68f, 0.14f, 0.12f), 650.f, 0, TEXT("Alpen-PKW") },
 		{ 0, 1, FVector(31790.f,  6400.f, 0.f),  90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
 		{ 0, 1, FVector(31790.f, 14600.f, 0.f),  90.f, false, FLinearColor(0.18f, 0.44f, 0.28f), 630.f, 2, TEXT("Handwerker-Bus") },
-		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Post") },
+		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Bad Radau") },
 		{ 0, 2, FVector(24800.f, 31790.f, 0.f), 180.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
 		{ 0, 2, FVector(16800.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.32f, 0.34f, 0.38f), 640.f, 0, TEXT("Pendler-PKW") },
 		{ 0, 2, FVector( 8400.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 710.f, 0, TEXT("Kurgast-Limousine") },
@@ -2388,7 +2386,7 @@ void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, AST
 	const float WeatherDim = (DailyWeather == 2) ? 0.58f : (DailyWeather == 1) ? 0.78f : (DailyWeather == 3) ? 0.72f : 1.0f;
 
 	// Sonnenfarbe & Intensität
-	const FLinearColor NoonCol(1.0f, 0.94f, 0.84f);
+	const FLinearColor NoonCol(1.0f, 0.90f, 0.74f); // warme, goldene Nachmittagssonne
 	const FLinearColor SunsetCol(1.0f, 0.58f, 0.28f);
 	const FLinearColor MoonCol(0.32f, 0.46f, 0.95f);
 	FLinearColor SunCol = FMath::Lerp(NoonCol, SunsetCol, GoldenHour);
@@ -2447,7 +2445,7 @@ void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, AST
 		{
 			if (AStaticMeshActor* LampActor = Cast<AStaticMeshActor>(Bulb.Get()))
 			{
-				STBShapes::Paint(LampActor->GetStaticMeshComponent(), bNight ? FLinearColor(1.0f, 0.85f, 0.32f) : FLinearColor(0.45f, 0.45f, 0.42f));
+				STBShapes::PaintGlow(LampActor->GetStaticMeshComponent(), bNight ? FLinearColor(1.0f, 0.78f, 0.32f) : FLinearColor(0.45f, 0.45f, 0.42f), bNight ? 3.5f : 0.f);
 			}
 		}
 		if (Bus)
@@ -2548,6 +2546,11 @@ void ASTBGameMode::RefreshWinterProps()
 		{
 			Prop->SetActorHiddenInGame(!bShowWinter);
 		}
+	}
+	// Bei Schnee sind Gras und Blumen zugedeckt
+	if (AActor* Plants = Vegetation.Get())
+	{
+		Plants->SetActorHiddenInGame(bShowWinter);
 	}
 }
 
@@ -4951,6 +4954,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);
+	UpdatePuffs(DeltaSeconds);
 	UpdateClockEventsAndFire(DeltaSeconds, PC);
 	UpdateNeedsAndLife(DeltaSeconds, PC, Cast<ASTBWalker>(PC->GetPawn()));
 	AnimateMouths(DeltaSeconds);

@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 #include "CoreMinimal.h"
 #include "GameFramework/Pawn.h"
 #include "STBWalker.generated.h"
@@ -62,6 +62,12 @@ public:
 	// Daheim: Ich-Perspektive oder Third-Person (V/C umschaltbar), Shift-Sprinten & Ausdauer, Charakter-Aussehen!
 	void SetHome(const TArray<FSTBRect>& NewFloor, const TArray<FSTBRect>& NewFurniture);
 	void SetThirdPerson(bool bOn);
+	// Ausruhen: sitzen (Bodenpunkt unter den Füßen) oder flach auf der Liege liegen (Liegefläche + Richtung Kopfende)
+	void StartSit(const FVector& SeatBase, float Yaw);
+	void StartLie(const FVector& PadTop, const FVector& HeadDir);
+	void StopRest();
+	bool IsLying() const { return RestKind == 2; }
+	bool IsResting() const { return RestKind != 0; }
 	bool IsThirdPerson() const { return bThirdPerson; }
 	static inline bool bPreferredThirdPerson = false;
 	float GetStamina() const { return Stamina; }
@@ -96,6 +102,13 @@ private:
 	UAnimSequence* AnimRun = nullptr;
 
 	int32 PlayingAnim = -1; // 0 Idle, 1 Walk, 2 Run
+	UPROPERTY()
+	UAnimSequence* AnimSit = nullptr;
+	int32 RestKind = 0; // 0 nichts, 1 sitzen, 2 liegen
+	bool bRestWasThirdPerson = false;
+	FVector RestReturn = FVector::ZeroVector;
+	FRotator RestReturnRot = FRotator::ZeroRotator;
+	FTransform RestMeshHome;
 	bool bThirdPerson = false;
 	float Stamina = 100.f;
 	bool bSprinting = false;

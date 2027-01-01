@@ -370,6 +370,10 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual APawn* SpawnDefaultPawnFor_Implementation(AController* NewPlayer, AActor* StartSpot) override;
 
+	// Nur zum Prüfen mit Bildschirmfotos (Konsole: STBFoto an|tag|abend|liege|sitz), nicht im fertigen Spiel.
+	UFUNCTION(Exec)
+	void STBFoto(const FString& What);
+
 private:
 	TArray<FSTBStop> Stops;
 	TArray<FSTBRider> Riders;
@@ -506,6 +510,32 @@ private:
 	float PlayerSmokeLeft = 0.f;
 	float SmokePuffCooldown = 0.f;
 	bool bPlayerSeated = false;
+
+	// Landschaft & Stimmung (STBScenery.cpp)
+	struct FSTBPuff
+	{
+		TWeakObjectPtr<AActor> Actor;
+		TWeakObjectPtr<class UMaterialInstanceDynamic> Mid;
+		FVector Base = FVector::ZeroVector;
+		FVector Size = FVector::ZeroVector;
+		FLinearColor Color = FLinearColor::White;
+		float Age = 0.f;
+		float Speed = 0.1f;
+		float Rise = 100.f;
+		float Opacity = 0.2f;
+	};
+	TArray<FSTBPuff> Puffs;
+	TArray<FVector> ChimneyTops;
+	TWeakObjectPtr<AActor> Vegetation;
+	void BuildMountains();
+	void AddMound(const FVector2D& Center, float Radius, float Height, bool bRock);
+	void BuildVegetation();
+	void BuildAmbientSteam();
+	AActor* SpawnSoftPuff(const FVector& At, const FVector& Size, const FLinearColor& Color, float Opacity, class UMaterialInstanceDynamic** OutMid = nullptr);
+	void AddPuffEmitter(const FVector& At, int32 Count, const FVector& Area, const FVector& Size, float Rise, float Period, float Opacity, const FLinearColor& Color);
+	void UpdatePuffs(float DeltaSeconds);
+	AActor* SpawnLyingCharacter(const TCHAR* Token, const FVector& PadTop, const FVector& HeadDir, float WantedHeight);
+	bool UpdateResting(APlayerController* PC, class ASTBWalker* Walker);
 	FVector SeatedReturnPos = FVector::ZeroVector;
 	FVector SeatedPos = FVector::ZeroVector;
 	float SeatedYaw = 0.f;
