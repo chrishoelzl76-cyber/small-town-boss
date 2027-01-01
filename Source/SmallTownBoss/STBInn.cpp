@@ -1068,7 +1068,7 @@ void ASTBGameMode::MoveHanni(const FVector2D& Step, float Yaw)
 {
 	for (FSTBPuppet& Puppet : Puppets)
 	{
-		if (Puppet.Figure != Hanni)
+		if (Puppet.Figure != Hanni || FVector::Dist2D(Puppet.Base, InnAt) > 900.f)
 		{
 			continue;
 		}
@@ -1098,7 +1098,7 @@ void ASTBGameMode::AnimateHanni(bool bWalk)
 	for (FSTBPuppet& Puppet : Puppets)
 	{
 		UAnimSequence* Anim = bWalk ? Puppet.Walk.Get() : Puppet.Idle.Get();
-		if (Puppet.Figure != Hanni || !Anim)
+		if (Puppet.Figure != Hanni || !Anim || FVector::Dist2D(Puppet.Base, InnAt) > 900.f)
 		{
 			continue;
 		}
@@ -1136,6 +1136,23 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 		}
 		return Path;
 	};
+
+	for (const FSTBPuppet& Puppet : Puppets) // Füße auf die Dielen: Hanni und Gäste, die unterwegs sind
+	{
+		const bool bHost = Puppet.Figure == Hanni && FVector::Dist2D(Puppet.Base, InnAt) < 900.f;
+		bool bWalks = false;
+		for (const FSTBTable& T : Tables)
+		{
+			bWalks |= T.Figure == Puppet.Figure && T.Path.Num() > 0 && FVector::Dist2D(Puppet.Base, OnFloor(T.Pos, 0.f)) < 80.f;
+		}
+		if (bHost || bWalks)
+		{
+			for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+			{
+				KeepFeetOnFloor(Part.Get(), static_cast<float>(InnAt.Z) + 4.5f);
+			}
+		}
+	}
 
 	RoundWait = RoundOrder >= 0 ? RoundWait + DeltaSeconds : 0.f;
 	for (FSTBTable& T : Tables)

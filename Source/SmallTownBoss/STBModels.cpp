@@ -627,6 +627,31 @@ namespace
 	}
 }
 
+// Manche Bewegungen ziehen die Figur in den Boden: deshalb den tiefsten Fußknochen auf Bodenhöhe halten
+void ASTBGameMode::KeepFeetOnFloor(AActor* Actor, float FootHeight)
+{
+	const ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Actor);
+	if (!Body)
+	{
+		return;
+	}
+	const USkeletalMeshComponent* Mesh = Body->GetSkeletalMeshComponent();
+	float Low = TNumericLimits<float>::Max();
+	for (int32 b = 0; b < Mesh->GetNumBones(); ++b)
+	{
+		const FName Bone = Mesh->GetBoneName(b);
+		const FString Name = Bone.ToString();
+		if (Name.Contains(TEXT("Foot")) || Name.Contains(TEXT("Toe")))
+		{
+			Low = FMath::Min(Low, static_cast<float>(Mesh->GetSocketLocation(Bone).Z));
+		}
+	}
+	if (Low < TNumericLimits<float>::Max() && FMath::Abs(FootHeight - Low) > 0.3f)
+	{
+		Actor->AddActorWorldOffset(FVector(0.f, 0.f, FMath::Clamp(FootHeight - Low, -25.f, 25.f)));
+	}
+}
+
 // Stellt eine Figur woanders hin und wechselt zwischen Stehen und Gehen
 void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Motion)
 {
@@ -649,6 +674,10 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		if (Model && Clip)
 		{
 			Model->GetSkeletalMeshComponent()->PlayAnimation(Clip, true);
+		}
+		if (Puppet.Idle != Puppet.Walk) // nicht bei Sitzenden
+		{
+			KeepFeetOnFloor(Actor, static_cast<float>(Base.Z) + 1.5f);
 		}
 	}
 	Puppet.Base = Base;

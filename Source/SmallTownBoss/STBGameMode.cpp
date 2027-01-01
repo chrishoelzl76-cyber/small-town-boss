@@ -4933,6 +4933,7 @@ void ASTBGameMode::UpdateExtraCrowd(float DeltaSeconds)
 		const float TargetYaw = static_cast<float>(Delta.Rotation().Yaw);
 		W.Yaw = FMath::FixedTurn(W.Yaw, TargetYaw, 260.f * Dt);
 		Actor->SetActorLocationAndRotation(W.Pos, FRotator(0.f, W.Yaw - 90.f, 0.f));
+		KeepFeetOnFloor(Actor, 1.5f);
 	}
 }
 

@@ -967,6 +967,7 @@ private:
 	void PlayGuest(int32 Index, bool bWalk);
 	void WalkGuest(int32 Index, float DeltaSeconds);
 	void TakeOrder(int32 Index);
+	static void KeepFeetOnFloor(AActor* Actor, float FootHeight); // Füße beim Stehen und Gehen auf den Boden
 	void ServeTable(int32 Index);
 	void UpdateHanni(float DeltaSeconds);
 	void MoveHanni(const FVector2D& Step, float Yaw);
