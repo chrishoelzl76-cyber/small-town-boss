@@ -11,6 +11,9 @@
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/PostProcessComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/SkeletalMeshActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Engine/Engine.h"
@@ -33,6 +36,7 @@ namespace
 	const FVector2D TapAt(270.f, -230.f);        // Schank
 	const FVector2D StoveAt(270.f, 290.f);       // Herd
 	const FVector2D HostAt(270.f, 40.f);         // Wirtin Hanni
+	const FVector2D BarSpot[3] = { FVector2D(185.f, -435.f), FVector2D(185.f, -315.f), FVector2D(185.f, -95.f) }; // Gäste an der Schank
 	const FVector2D ExitAt(-590.f, 0.f);
 	const int32 Regulars[3] = { Sepp, Karl, Franzi };
 	const int32 Customers[] = { Resi, Gruber, Nicole, Toni, Leni, Kranz, Moser, Benedikt, Pichler, Hubert, Ziegler, Jessi, Amara, Walter, Gerti, Mehmet, Sabine, Ferdl, Lisa, Alex, Josef, Monika };
@@ -246,16 +250,16 @@ void ASTBGameMode::BuildInn()
 	{
 		STBShapes::Sphere(World, InnAt + FVector(X, Y, Z), Size, Color, false);
 	};
+	FSTBShape FlameOuter, FlameInner;
 	auto Flame = [&](float X, float Y, float Z, const FVector& Size)
 	{
-		AActor* Actor = STBShapes::Sphere(World, InnAt + FVector(X, Y, Z), Size, FLinearColor(1.f, 0.4f, 0.06f), false);
-		if (AStaticMeshActor* Mesh = Cast<AStaticMeshActor>(Actor))
-		{
-			STBShapes::PaintGlow(Mesh->GetStaticMeshComponent(), FLinearColor(1.f, 0.36f, 0.05f), 5.f);
-			Mesh->GetStaticMeshComponent()->SetCastShadow(false);
-		}
+		const TArray<FVector2D> Drop = { {0, 0}, {0.42f, 0.08f}, {0.5f, 0.25f}, {0.36f, 0.5f}, {0.16f, 0.76f}, {0, 1} };
+		const FVector Foot(X, Y, Z - Size.Z * 0.5f);
+		FlameOuter.Lathe(Foot, Drop, 10, Size);
+		// heller Kern, ein Stück nach vorne in den Raum
+		FlameInner.Lathe(Foot + FVector(0.f, Y > 300.f ? -Size.Y * 0.35f : 0.f, Size.Z * 0.04f), Drop, 8, Size * FVector(0.6f, 0.6f, 0.55f));
 	};
-	auto Light = [&](float X, float Y, float Z, float Intensity, float Radius, const FLinearColor& Color)
+	auto Light = [&](float X, float Y, float Z, float Intensity, float Radius, const FLinearColor& Color, bool bShadow = false)
 	{
 		if (APointLight* L = World->SpawnActor<APointLight>(InnAt + FVector(X, Y, Z), FRotator::ZeroRotator))
 		{
@@ -263,7 +267,8 @@ void ASTBGameMode::BuildInn()
 			L->PointLightComponent->SetIntensity(Intensity);
 			L->PointLightComponent->SetAttenuationRadius(Radius);
 			L->PointLightComponent->SetLightColor(Color);
-			L->PointLightComponent->SetCastShadows(false);
+			L->PointLightComponent->SetCastShadows(bShadow);
+			L->PointLightComponent->SetSourceRadius(12.f);
 		}
 	};
 	// ---- Runde Deko: alles mit gleicher Oberfläche wird gesammelt und einmal aufgestellt
@@ -415,6 +420,7 @@ void ASTBGameMode::BuildInn()
 			LegWood.Tube(Seam, 0.55f, 4);
 		}
 	};
+	FSTBShape WallStone[4];
 	// Steinmauer aus einzelnen Quadern; AlongX: Wand läuft entlang X bei Y = At, sonst entlang Y bei X = At
 	auto Stones = [&](bool bAlongX, float At, float From, float To, float Height, float Inward)
 	{
@@ -425,17 +431,12 @@ void ASTBGameMode::BuildInn()
 			{
 				const float W = FMath::Min(Rand.FRandRange(30.f, 62.f), To - U);
 				const float Depth = Rand.FRandRange(8.f, 15.f);
-				const float Shade = Rand.FRandRange(0.75f, 1.25f);
-				const FLinearColor Stone = FLinearColor(0.23f, 0.17f, 0.11f) * (FMath::RoundToFloat(Shade * 8.f) / 8.f);
+				const int32 Shade = Rand.RandRange(0, 3);
 				const float Off = At + Inward * Depth * 0.5f;
-				if (bAlongX)
-				{
-					Box(U + W * 0.5f, Off, Z + H * 0.5f, FVector(W - 3.f, Depth, H - 3.f), Stone, TEXT("Stein"));
-				}
-				else
-				{
-					Box(Off, U + W * 0.5f, Z + H * 0.5f, FVector(Depth, W - 3.f, H - 3.f), Stone, TEXT("Stein"));
-				}
+				const FVector Center = bAlongX ? FVector(U + W * 0.5f, Off, Z + H * 0.5f) : FVector(Off, U + W * 0.5f, Z + H * 0.5f);
+				const FVector Size = bAlongX ? FVector(W - 2.f, Depth, H - 2.f) : FVector(Depth, W - 2.f, H - 2.f);
+				const float Tilt = Rand.FRandRange(-2.f, 2.f);
+				WallStone[Shade].RoundBox(Center, Size, 6.f, bAlongX ? FRotator(Tilt, 0.f, 0.f) : FRotator(0.f, 0.f, Tilt));
 				U += W;
 			}
 			Z += H;
@@ -539,7 +540,7 @@ void ASTBGameMode::BuildInn()
 		const float Tall = Rand.FRandRange(12.f, 44.f) * (1.f - FMath::Abs(DX) / 60.f);
 		Flame(Fx + DX, Rand.FRandRange(470.f, 488.f), 22.f + Tall * 0.4f, FVector(9, 7, Tall));
 	}
-	Light(Fx, 430.f, 70.f, 2600.f, 620.f, FLinearColor(1.f, 0.42f, 0.12f));
+	Light(Fx, 430.f, 70.f, 2600.f, 620.f, FLinearColor(1.f, 0.42f, 0.12f), true);
 	for (const float DX : { -96.f, -68.f, 70.f, 97.f })
 	{
 		Jug(Fx + DX, 470, 157, Rand.FRandRange(0.9f, 1.25f));
@@ -573,15 +574,21 @@ void ASTBGameMode::BuildInn()
 		Wood(234, Y, 52, 98, 22, 5, 2, Table * (0.6f + 0.1f * Rand.RandRange(0, 2)));
 	}
 	Wood(270, -240, 107, 494, 100, 10, 1, Table);
-	// Fass mit Messinghahn auf dem Tresen
-	for (const float DY : { -20.f, 20.f })
+	// kleiner Zapfhahn auf dem Tresen
+	BrassS.Lathe(FVector(266, -230, 112), { {0, 0}, {9, 0}, {9, 2}, {4, 4}, {4, 30}, {6, 33}, {3, 37}, {0, 37} }, 16);
+	BrassS.Tube(Arc(FVector(263, -230, 138), FVector(248, -230, 140), FVector(248, -230, 130)), 1.8f);
+	BrassS.RoundBox(FVector(266, -230, 154), FVector(4, 13, 4), 1.5f);
+	// große Fässer hinten an der Wand auf einem Gestell
+	for (const float KY : { -266.f, -198.f })
 	{
-		LegWood.RoundBox(FVector(276, -232 + DY, 119), FVector(46, 10, 14), 2.f);
+		for (const float DX : { -18.f, 18.f })
+		{
+			LegWood.RoundBox(FVector(368 + DX, KY, 49), FVector(9, 54, 98), 2.f);
+		}
+		LegWood.RoundBox(FVector(368, KY, 100), FVector(52, 60, 8), 2.f);
+		Barrel(368, KY, 130, 27.f, 52.f, FRotator(90.f, 0.f, 0.f));
+		BrassS.Tube(Arc(FVector(343, KY, 122), FVector(332, KY, 122), FVector(332, KY, 113)), 2.f);
 	}
-	Barrel(276, -232, 148, 28.f, 62.f, FRotator(90.f, 0.f, 0.f));
-	BrassS.Tube(Arc(FVector(246, -232, 142), FVector(230, -232, 142), FVector(230, -232, 132)), 2.2f);
-	BrassS.Tube({ FVector(240, -232, 142), FVector(240, -232, 152) }, 1.f, 6);
-	BrassS.RoundBox(FVector(240, -232, 154), FVector(4, 12, 3), 1.2f);
 	Plate(262, -130, 112, true);
 	Mug(250, -330, 112);
 	Mug(258, -370, 112);
@@ -748,7 +755,7 @@ void ASTBGameMode::BuildInn()
 		Box(389, Y, 184, FVector(18, 5, 5), Iron);
 		Candle(381, Y, 184);
 	}
-	Light(Lx, 0.f, 228.f, 2600.f, 760.f, FLinearColor(1.f, 0.68f, 0.36f));
+	Light(Lx, 0.f, 228.f, 2600.f, 760.f, FLinearColor(1.f, 0.68f, 0.36f), true);
 	Light(290.f, -250.f, 235.f, 1300.f, 520.f, FLinearColor(1.f, 0.62f, 0.28f));
 	Light(220.f, 230.f, 235.f, 1100.f, 520.f, FLinearColor(1.f, 0.66f, 0.32f));
 	Light(-380.f, -250.f, 200.f, 900.f, 460.f, FLinearColor(1.f, 0.6f, 0.26f));
@@ -773,6 +780,22 @@ void ASTBGameMode::BuildInn()
 	BrownGlass.Spawn(World, InnAt, Mat(TEXT("Putz"), FLinearColor(0.09f, 0.03f, 0.006f), 0.08f));
 	LeafS.Spawn(World, InnAt, Mat(TEXT("Putz"), Green * 1.3f, 0.6f));
 	BerryS.Spawn(World, InnAt, Mat(TEXT("Putz"), Red * 1.3f, 0.3f));
+	const float Shades[4] = { 0.7f, 0.88f, 1.05f, 1.25f };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		WallStone[i].Spawn(World, InnAt, Mat(TEXT("Stein"), FLinearColor(0.23f, 0.17f, 0.11f) * Shades[i], 0.75f));
+	}
+	auto Glow = [&Mat](const FLinearColor& Color, float Strength)
+	{
+		UMaterialInterface* Material = Mat(TEXT("Putz"), Color, 1.f);
+		if (UMaterialInstanceDynamic* Mid = Cast<UMaterialInstanceDynamic>(Material))
+		{
+			Mid->SetScalarParameterValue(TEXT("Glow"), Strength);
+		}
+		return Material;
+	};
+	FlameOuter.Spawn(World, InnAt, Glow(FLinearColor(1.f, 0.22f, 0.015f), 5.f), false);
+	FlameInner.Spawn(World, InnAt, Glow(FLinearColor(1.f, 0.62f, 0.12f), 9.f), false);
 	// ---- Warme Abendstimmung nur in diesem Raum
 	if (AActor* Mood = World->SpawnActor<AActor>())
 	{
@@ -796,23 +819,25 @@ void ASTBGameMode::BuildInn()
 		Post->Settings.VignetteIntensity = 0.65f;
 		Post->Settings.bOverride_BloomIntensity = true;
 		Post->Settings.BloomIntensity = 1.1f;
+		Post->Settings.bOverride_AmbientOcclusionIntensity = true;
+		Post->Settings.AmbientOcclusionIntensity = 0.9f;
+		Post->Settings.bOverride_AmbientOcclusionRadius = true;
+		Post->Settings.AmbientOcclusionRadius = 70.f;
 		Post->RegisterComponent();
 	}
 
 	// ---- Figuren und Beschriftungen
-	InnLabel(World, OnFloor(RoundAt, 118.f), TEXT("STAMMTISCH"), 18.f);
+	InnLabel(World, OnFloor(RoundAt, 118.f), TEXT("STAMMTISCH"), 12.f);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(100.f, 0.f), -3.f), 180.f, Regulars[0], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, -100.f), -3.f), 90.f, Regulars[1], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, 100.f), -3.f), -90.f, Regulars[2], true);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 18.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 18.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 18.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 13.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 13.f);
+	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 13.f);
 
 	// Wirtin hinter der Theke
 	SpawnPuppet(OnFloor(FVector2D(350.f, 40.f), 0.f), 180.f, Hanni, false);
-	InnLabel(World, OnFloor(FVector2D(350.f, 40.f), 200.f), Figures[Hanni].Name, 18.f);
-	InnLabel(World, OnFloor(FVector2D(260.f, -230.f), 183.f), TEXT("SCHANK"), 22.f);
-	InnLabel(World, OnFloor(FVector2D(260.f, 290.f), 183.f), TEXT("KÜCHE"), 22.f);
+	InnLabel(World, OnFloor(FVector2D(350.f, 40.f), 200.f), Figures[Hanni].Name, 13.f);
 }
 
 // ------------------------------------------------------------------ Kommen und Gehen
@@ -879,13 +904,120 @@ void ASTBGameMode::EmptyTable(int32 Index)
 {
 	if (Tables[Index].Figure >= 0)
 	{
-		RemovePuppet(Tables[Index].Figure, OnFloor(TableAt[Index] + FVector2D(72.f, 0.f), 130.f));
+		RemovePuppet(Tables[Index].Figure, OnFloor(Tables[Index].Pos, 130.f));
 	}
 	Tables[Index] = FSTBTable();
 	if (PayTable == Index)
 	{
 		PayTable = -1;
 		Till.bOpen = false;
+	}
+}
+
+// Geh- oder Steh-Bewegung für den Gast an diesem Tisch
+void ASTBGameMode::PlayGuest(int32 Index, bool bWalk)
+{
+	for (FSTBPuppet& Puppet : Puppets)
+	{
+		UAnimSequence* Anim = bWalk ? Puppet.Walk.Get() : Puppet.Idle.Get();
+		if (Puppet.Figure != Tables[Index].Figure || !Puppet.Mouth.IsValid() || !Anim || FVector::Dist2D(Puppet.Mouth->GetActorLocation(), OnFloor(Tables[Index].Pos, 0.f)) > 60.f)
+		{
+			continue;
+		}
+		for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+		{
+			if (const ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Part.Get()))
+			{
+				Body->GetSkeletalMeshComponent()->PlayAnimation(Anim, true);
+			}
+		}
+	}
+}
+
+// Gast ein Stück weitergehen lassen; am Ziel stellt er sich an die Schank oder setzt sich
+void ASTBGameMode::WalkGuest(int32 Index, float DeltaSeconds)
+{
+	FSTBTable& T = Tables[Index];
+	const FVector2D To = T.Path[0] - T.Pos;
+	const float Distance = static_cast<float>(To.Size());
+	const float Step = FMath::Min(170.f * DeltaSeconds, Distance);
+	const FVector2D Move = Distance > 0.1f ? To / Distance * Step : FVector2D::ZeroVector;
+	const float Yaw = static_cast<float>(FMath::RadiansToDegrees(FMath::Atan2(To.Y, To.X)));
+	for (FSTBPuppet& Puppet : Puppets)
+	{
+		if (Puppet.Figure != T.Figure || !Puppet.Mouth.IsValid() || FVector::Dist2D(Puppet.Mouth->GetActorLocation(), OnFloor(T.Pos, 0.f)) > 60.f)
+		{
+			continue;
+		}
+		const FVector Shift(Move.X, Move.Y, 0.f);
+		for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+		{
+			if (AActor* Actor = Part.Get())
+			{
+				Actor->AddActorWorldOffset(Shift);
+				if (Actor->IsA<ASkeletalMeshActor>() && Distance > 1.f)
+				{
+					Actor->SetActorRotation(FRotator(0.f, Yaw - 90.f, 0.f));
+				}
+			}
+		}
+		if (Puppet.Label.IsValid())
+		{
+			Puppet.Label->AddActorWorldOffset(Shift);
+		}
+		Puppet.Base += Shift;
+	}
+	T.Pos += Move;
+	if (Distance - Step > 1.f)
+	{
+		return;
+	}
+	T.Path.RemoveAt(0);
+	if (T.Path.Num() > 0)
+	{
+		return;
+	}
+	if (T.State == 1) // an der Schank angekommen, Gesicht zur Theke
+	{
+		PlayGuest(Index, false);
+		for (const FSTBPuppet& Puppet : Puppets)
+		{
+			if (Puppet.Figure == T.Figure && Puppet.Mouth.IsValid() && FVector::Dist2D(Puppet.Mouth->GetActorLocation(), OnFloor(T.Pos, 0.f)) < 60.f)
+			{
+				for (const TWeakObjectPtr<AActor>& Part : Puppet.Parts)
+				{
+					if (ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Part.Get()))
+					{
+						Body->SetActorRotation(FRotator(0.f, -90.f, 0.f));
+					}
+				}
+			}
+		}
+		Tell(TEXT("Ein Gast wartet an der Schank auf dich."), FColor::Yellow);
+		return;
+	}
+	// beim Tisch: hinsetzen
+	const FVector2D Seat = TableAt[Index] + FVector2D(72.f, 0.f);
+	RemovePuppet(T.Figure, OnFloor(T.Pos, 130.f));
+	T.Pos = Seat;
+	T.bSeated = true;
+	SpawnPuppet(OnFloor(Seat, -3.f), 180.f, T.Figure, true);
+	Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Seat, 190.f), Figures[T.Figure].Name, 16.f);
+}
+
+// Bestellung aufnehmen; wer noch an der Schank steht, geht danach zu seinem Tisch
+void ASTBGameMode::TakeOrder(int32 Index)
+{
+	FSTBTable& T = Tables[Index];
+	T.State = 2;
+	T.Left = (T.Order < 3 ? 60.f : 80.f) + ((Goods & 2) != 0 ? 20.f : 0.f);
+	GuestSays(T.Figure, Greet[T.Figure].Lines[FMath::RandRange(0, Greet[T.Figure].Num - 1)]);
+	Tell(FString::Printf(TEXT("Tisch %d bestellt: %s"), Index + 1, ItemName(T.Order, WeekMenuId)), FColor::Yellow);
+	if (!T.bSeated)
+	{
+		const FVector2D Seat = TableAt[Index] + FVector2D(72.f, 0.f);
+		T.Path = Index < 2 ? TArray<FVector2D>{ FVector2D(110.f, Seat.Y), Seat } : TArray<FVector2D>{ FVector2D(100.f, 0.f), FVector2D(-220.f, 0.f), Seat };
+		PlayGuest(Index, true);
 	}
 }
 
@@ -1008,9 +1140,14 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 			T.State = 1;
 			T.Order = FMath::FRand() < 0.5f ? FMath::RandRange(0, 2) : FMath::RandRange(3, 4);
 			T.Left = (Goods & 2) != 0 ? 60.f : 45.f;
-			const FVector2D Seat = TableAt[i] + FVector2D(72.f, 0.f);
-			SpawnPuppet(OnFloor(Seat, -3.f), 180.f, Figure, true);
-			Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Seat, 190.f), Figures[Figure].Name, 24.f);
+			// kommt bei der Tür herein und stellt sich an die Schank
+			const FVector2D Door(-540.f, 0.f);
+			T.Pos = Door;
+			T.bSeated = false;
+			T.Path = { FVector2D(100.f, 0.f), BarSpot[i] };
+			SpawnPuppet(OnFloor(Door, -3.f), 0.f, Figure, false);
+			Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Door, 190.f), Figures[Figure].Name, 16.f);
+			PlayGuest(i, true);
 			++GuestsCome;
 			if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("piep"), 0.25f); }
 		}
@@ -1022,6 +1159,11 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 		FSTBTable& T = Tables[i];
 		if (T.State == 0)
 		{
+			continue;
+		}
+		if (T.Path.Num() > 0)
+		{
+			WalkGuest(i, DeltaSeconds); // unterwegs läuft keine Wartezeit
 			continue;
 		}
 		// "Geduldige Gäste": beim Warten läuft die Zeit langsamer
@@ -1165,7 +1307,15 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	const int32 Week = (Day - 1) / 6 + 1;
 
 	// Was ist vor mir? 0-2 Tische, 3 Schank, 4 Herd, 5 Stammtisch, 6 Hanni, 7 Tür
-	const FVector2D Spots[] = { TableAt[0], TableAt[1], TableAt[2], TapAt, StoveAt, RoundAt, HostAt, ExitAt };
+	FVector2D Spots[] = { TableAt[0], TableAt[1], TableAt[2], TapAt, StoveAt, RoundAt, HostAt, ExitAt };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		// bestellt wird dort, wo der Gast steht
+		if (Tables[i].State == 1 && !Tables[i].bSeated && Tables[i].Path.Num() == 0)
+		{
+			Spots[i] = Tables[i].Pos;
+		}
+	}
 	int32 Target = INDEX_NONE;
 	float Best = 1000.f;
 	for (int32 i = 0; i < 8; ++i)
@@ -1289,7 +1439,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			const FSTBTable& T = Tables[i];
 			const int32 Sec = FMath::Max(0, FMath::CeilToInt(T.Left));
 			const FString What = T.State == 0 ? FString(TEXT("frei"))
-				: T.State == 1 ? FString::Printf(TEXT("will bestellen (%d s)"), Sec)
+				: T.State == 1 ? (T.bSeated ? FString::Printf(TEXT("will bestellen (%d s)"), Sec) : FString::Printf(TEXT("bestellt an der Schank (%d s)"), Sec))
 				: T.State == 2 ? FString::Printf(TEXT("wartet auf %s (%d s)"), ItemName(T.Order, WeekMenuId), Sec)
 				: T.State == 3 ? FString(TEXT("genießt"))
 				: T.State == 4 ? FString::Printf(TEXT("will zahlen (%d s)"), Sec)
@@ -1444,7 +1594,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	if (Target >= 0 && Target < 3 && bInnOpen)
 	{
 		const FSTBTable& T = Tables[Target];
-		Prompt = T.State == 1 ? TEXT("E: Bestellung aufnehmen") : T.State == 2 ? TEXT("E: servieren") : T.State == 4 ? TEXT("E: kassieren (dann mit der Maus)") : T.State == 5 ? TEXT("E E E: am Kragen packen und hinauswerfen") : TEXT("");
+		Prompt = T.Path.Num() > 0 ? TEXT("") : T.State == 1 ? TEXT("E: Bestellung aufnehmen") : T.State == 2 ? TEXT("E: servieren") : T.State == 4 ? TEXT("E: kassieren (dann mit der Maus)") : T.State == 5 ? TEXT("E E E: am Kragen packen und hinauswerfen") : TEXT("");
 	}
 	else if (Target == 5)
 	{
@@ -1467,12 +1617,13 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	if (Target < 3 && bInnOpen)
 	{
 		FSTBTable& T = Tables[Target];
+		if (T.Path.Num() > 0)
+		{
+			return; // Gast ist noch unterwegs
+		}
 		if (T.State == 1)
 		{
-			T.State = 2;
-			T.Left = (T.Order < 3 ? 60.f : 80.f) + ((Goods & 2) != 0 ? 20.f : 0.f);
-			GuestSays(T.Figure, Greet[T.Figure].Lines[FMath::RandRange(0, Greet[T.Figure].Num - 1)]);
-			Tell(FString::Printf(TEXT("Tisch %d bestellt: %s"), Target + 1, ItemName(T.Order, WeekMenuId)), FColor::Yellow);
+			TakeOrder(Target);
 		}
 		else if (T.State == 2)
 		{

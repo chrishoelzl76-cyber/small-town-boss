@@ -152,7 +152,7 @@ void FSTBShape::Blob(const FVector& Center, const FVector& Radii, const FRotator
 	Lathe(Center, Profile, 16, Radii, Rot);
 }
 
-void FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* Material) const
+void FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* Material, bool bShadow) const
 {
 	AActor* Actor = World ? World->SpawnActor<AActor>() : nullptr;
 	if (!Actor || Verts.Num() == 0)
@@ -165,5 +165,6 @@ void FSTBShape::Spawn(UWorld* World, const FVector& Origin, UMaterialInterface* 
 	Mesh->RegisterComponent();
 	Mesh->CreateMeshSection_LinearColor(0, Verts, Tris, Normals, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
 	Mesh->SetMaterial(0, Material);
+	Mesh->SetCastShadow(bShadow);
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }

@@ -147,6 +147,9 @@ struct FSTBTable
 	int32 Shoves = 0;    // wie oft schon gepackt
 	float Left = 0.f;    // Geduld bzw. Essenszeit in Sekunden
 	bool bSecond = false;
+	bool bSeated = false;            // sitzt am Tisch (sonst unterwegs oder an der Schank)
+	FVector2D Pos = FVector2D::ZeroVector; // wo der Gast gerade ist
+	TArray<FVector2D> Path;          // Weg, den er noch geht
 };
 
 // Ein laufendes Gespräch zwischen zwei Gästen
@@ -950,6 +953,9 @@ private:
 	void UpdatePaying(APlayerController* PC, ASTBWalker* Walker);
 	void GuestSays(int32 Figure, const TCHAR* Text);
 	void EmptyTable(int32 Index);
+	void PlayGuest(int32 Index, bool bWalk);
+	void WalkGuest(int32 Index, float DeltaSeconds);
+	void TakeOrder(int32 Index);
 	void EndInnDay(APlayerController* PC, ASTBBus* Bus);
 	void FinishDay(APlayerController* PC, ASTBBus* Bus);
 	void UpdateSetup(APlayerController* PC);

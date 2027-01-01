@@ -832,6 +832,18 @@ void ASTBGameMode::STBFoto(const FString& What)
 	{
 		EnterInn(PC, Walker);
 	}
+	else if (What == TEXT("schicht") && Walker)
+	{
+		StartInnShift();
+		NextGuest = 0.2f;
+	}
+	else if (What == TEXT("bestellt"))
+	{
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Tables[i].State == 1 && Tables[i].Path.Num() == 0) { TakeOrder(i); }
+		}
+	}
 	else if (What == TEXT("werkstatt") && Walker)
 	{
 		EnterGarage(PC, Walker);

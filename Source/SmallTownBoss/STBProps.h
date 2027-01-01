@@ -21,7 +21,7 @@ struct FSTBShape
 	// Ei-/Kugelform
 	void Blob(const FVector& Center, const FVector& Radii, const FRotator& Rot = FRotator::ZeroRotator);
 
-	void Spawn(class UWorld* World, const FVector& Origin, UMaterialInterface* Material) const;
+	void Spawn(class UWorld* World, const FVector& Origin, UMaterialInterface* Material, bool bShadow = true) const;
 
 private:
 	int32 Vert(const FVector& P, const FVector& N);
