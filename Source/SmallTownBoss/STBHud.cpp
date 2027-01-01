@@ -705,8 +705,7 @@ void ASTBHud::DrawStore(const ASTBGameMode& Game)
 
 	const float FootY = Y + BoxH - 68.f * S;
 	Key(X + 28.f * S, FootY, 270.f * S, 48.f * S, StoreButton + 10, FString::Printf(TEXT("E   Mit %s reden"), *KeeperName), FLinearColor(0.14f, 0.28f, 0.45f), S);
-	Key(X + 312.f * S, FootY, 260.f * S, 48.f * S, StoreButton + 11, TEXT("R   Im Raum umschauen"), FLinearColor(0.14f, 0.34f, 0.22f), S);
-	Key(X + BoxW - 250.f * S, FootY, 222.f * S, 48.f * S, BackButton, TEXT("Hinausgehen (ESC)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+	Key(X + BoxW - 310.f * S, FootY, 282.f * S, 48.f * S, BackButton, TEXT("Zurück in den Raum (ESC)"), FLinearColor(0.14f, 0.34f, 0.22f), S);
 }
 
 void ASTBHud::DrawPlotMenu(const ASTBGameMode& Game)
