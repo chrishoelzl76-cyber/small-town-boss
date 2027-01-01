@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/ConfigCacheIni.h"
 
 using namespace STBLines;
@@ -131,9 +132,31 @@ bool ASTBGameMode::IsFestDay() const
 void ASTBGameMode::RefreshWorld()
 {
 	const int32 Now = Season();
+	// Handgemalte Tavern-Legends-Alpenwiese (M_STBGras) IMMER behalten & sanft je Jahreszeit einfärben (niemals mit BasicShape überschreiben!)
 	if (AStaticMeshActor* Ground = Cast<AStaticMeshActor>(GroundActor.Get()))
 	{
-		STBShapes::Paint(Ground->GetStaticMeshComponent(), GroundColors[Now]);
+		if (UStaticMeshComponent* GComp = Ground->GetStaticMeshComponent())
+		{
+			UMaterialInstanceDynamic* GroundMid = Cast<UMaterialInstanceDynamic>(GComp->GetMaterial(0));
+			if (!GroundMid)
+			{
+				if (UMaterialInterface* GrassMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBGras.M_STBGras")))
+				{
+					GroundMid = GComp->CreateDynamicMaterialInstance(0, GrassMat);
+				}
+			}
+			if (GroundMid)
+			{
+				const FLinearColor SeasonTints[4] = {
+					FLinearColor(1.00f, 1.04f, 0.94f, 1.f), // Sommer: sattes warmes Alpengrün
+					FLinearColor(1.16f, 0.90f, 0.62f, 1.f), // Herbst: goldenes Wiesengrün
+					FLinearColor(0.95f, 0.98f, 1.02f, 1.f), // Winter: weißer Schnee
+					FLinearColor(0.96f, 1.12f, 0.90f, 1.f), // Frühling: frisches Frühlingsgrün
+				};
+				GroundMid->SetVectorParameterValue(TEXT("SeasonTint"), SeasonTints[FMath::Clamp(Now, 0, 3)]);
+				GroundMid->SetScalarParameterValue(TEXT("SnowBlend"), (Now == 2 || DailyWeather == 3) ? 0.88f : 0.0f);
+			}
+		}
 	}
 	for (const TWeakObjectPtr<AActor>& Piece : SeasonPieces)
 	{
@@ -149,31 +172,6 @@ void ASTBGameMode::RefreshWorld()
 		SeasonPieces.Add(STBShapes::Box(World, At, Size, Color, false));
 	};
 	const FLinearColor Trunk(0.12f, 0.06f, 0.02f);
-	const FLinearColor Snow(0.8f, 0.82f, 0.85f);
-	const FLinearColor Orange(0.7f, 0.25f, 0.0f);
-	const FVector SeasonSpots[8] = {
-		FVector(2400.f,  600.f, 0.f), FVector(4200.f, -620.f, 0.f),
-		FVector(6700.f, -620.f, 0.f), FVector(12200.f, -620.f, 0.f),
-		FVector(14200.f, 600.f, 0.f), FVector(18400.f, -620.f, 0.f),
-		FVector(21400.f, 600.f, 0.f), FVector(25600.f, -620.f, 0.f)
-	};
-	for (int32 i = 0; i < 8; ++i)
-	{
-		const float X = static_cast<float>(SeasonSpots[i].X);
-		const float Y = static_cast<float>(SeasonSpots[i].Y);
-		if (Now == 2)
-		{
-			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 38), FVector(76, 76, 76), Snow, false));
-			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 96), FVector(54, 54, 54), Snow, false));
-			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 140), FVector(38, 38, 38), Snow, false));
-			SeasonPieces.Add(STBShapes::Cylinder(World, FVector(X, Y, 168), FVector(42, 42, 20), FLinearColor(0.01f, 0.01f, 0.01f), false));
-		}
-		else
-		{
-			SeasonPieces.Add(STBShapes::Cylinder(World, FVector(X, Y, 90), FVector(28, 28, 180), Trunk, false));
-			SeasonPieces.Add(STBShapes::Sphere(World, FVector(X, Y, 235), FVector(165, 165, 145), Now == 1 ? Orange : Now == 3 ? FLinearColor(0.85f, 0.45f, 0.62f) : FLinearColor(0.05f, 0.24f, 0.05f), false));
-		}
-	}
 	if (!IsFestDay())
 	{
 		RefreshWinterProps();
@@ -242,7 +240,7 @@ void ASTBGameMode::RefreshWorld()
 		FVector(9750.f, 5150.f, 0.f), FVector(9750.f, 4550.f, 0.f),
 		FVector(9650.f, 6200.f, 0.f), FVector(8200.f, 6450.f, 0.f) })
 	{
-		if (AActor* Bt = SpawnPropActor(TEXT("Biertisch"), FestTable, 0.f, 118.f, 0))
+		if (AActor* Bt = SpawnPropActor(TEXT("Biertisch"), FestTable, 0.f, 76.f, 0))
 		{
 			SeasonPieces.Add(Bt);
 		}

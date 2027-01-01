@@ -248,7 +248,7 @@ namespace
 		{ TEXT("TRAFIK"),       6200.f,  7950.f,  6200.f,  7380.f, -90.f, 820.f, 1160.f, FLinearColor(0.07f, 0.34f, 0.12f), FLinearColor(0.74f, 0.78f, 0.64f) },
 		{ TEXT("FRISEUR"),      3600.f, -1450.f,  3600.f,  -920.f,  90.f, 760.f,  960.f, FLinearColor(0.64f, 0.08f, 0.34f), FLinearColor(0.91f, 0.84f, 0.85f) },
 		{ TEXT("IMBISS"),       7350.f,  1750.f,  7350.f,  2320.f,  90.f, 840.f, 1320.f, FLinearColor(0.74f, 0.14f, 0.06f), FLinearColor(0.91f, 0.87f, 0.78f) },
-		{ TEXT("LEBENSMITTEL"),12550.f,  4100.f, 11980.f,  4100.f, 180.f, 820.f, 1160.f, FLinearColor(0.04f, 0.32f, 0.24f), FLinearColor(0.84f, 0.68f, 0.38f) },
+		{ TEXT("LEBENSMITTEL"),12250.f,  4100.f, 11680.f,  4100.f, 180.f, 820.f, 1160.f, FLinearColor(0.04f, 0.32f, 0.24f), FLinearColor(0.84f, 0.68f, 0.38f) },
 		{ TEXT("BAUMARKT"),    24200.f, 17500.f, 24200.f, 16920.f, -90.f, 860.f, 1300.f, FLinearColor(0.78f, 0.34f, 0.02f), FLinearColor(0.84f, 0.80f, 0.74f) },
 		{ TEXT("TANKSTELLE"),  19600.f,  1560.f, 19600.f,   940.f, -90.f, 920.f, 1480.f, FLinearColor(0.04f, 0.22f, 0.62f), FLinearColor(0.92f, 0.93f, 0.95f) },
 		{ TEXT("WERKSTATT"),   23200.f,  1500.f, 23200.f,   920.f, -90.f, 840.f, 1240.f, FLinearColor(0.14f, 0.16f, 0.20f), FLinearColor(0.80f, 0.81f, 0.83f) },
@@ -270,7 +270,7 @@ namespace
 		{ Leni, 5750.f, 5650.f }, { Hanni, 5750.f, 3250.f }, { Moser, 8600.f, 6450.f },
 		{ Toni, 22600.f, 720.f }, { Benedikt, 8975.f, 7650.f }, { Kranz, 11100.f, 6200.f },
 		{ Walter, 3600.f, 720.f }, { Gerti, 6400.f, 7050.f }, { Alex, 11400.f, 4100.f },
-		{ Mehmet, 7350.f, 2650.f }, { Jessi, 19600.f, 720.f }, { Hubert, 10850.f, 1520.f },
+		{ Mehmet, 7350.f, 2650.f }, { Jessi, 19600.f, 720.f }, { Hubert, 11060.f, 1660.f },
 		{ Kevin, 6900.f, 4500.f }, { Mia, 8150.f, 3500.f }, { Tobi, 9050.f, 3500.f },
 		{ Pichler, 11050.f, 5650.f }, { Ziegler, 9850.f, 6100.f }, { Mario, 23200.f, -1220.f },
 		{ Amara, 18200.f, 6200.f }, { Sabine, 19600.f, 28300.f }, { Ferdl, 24200.f, 16720.f },
@@ -1602,8 +1602,9 @@ void ASTBGameMode::BuildStreetLife()
 		if (i == 8)
 		{
 			// Nur Kassenhäuschen (Ost-Hälfte) blockieren; breite Durchfahrt zwischen Zapfsäulen & Shop für Bus & Autos 100 % frei!
+			// Asphalt-Vorplatz schließt NAHTLOS direkt an die Hauptstraße (Y=450) an — KEIN grüner Grasstreifen mehr!
 			Solids.Add(FSTBRect{ Place.CX + 180.f, Place.CY - HalfY, Place.CX + HalfX, Place.CY + HalfY });
-			AActor* GasPad = STBShapes::Box(World, FVector(Place.CX, Place.CY - 320.f, -2.5f), FVector(1960.f, 1620.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
+			AActor* GasPad = STBShapes::Box(World, FVector(Place.CX, 1260.f, -1.6f), FVector(2160.f, 1740.f, 2.f), FLinearColor(0.038f, 0.040f, 0.046f), false);
 			STBShapes::ApplyMaterial(GasPad, TEXT("/Game/Umgebung/M_STBAsphalt.M_STBAsphalt"));
 		}
 		else
@@ -1668,25 +1669,48 @@ void ASTBGameMode::BuildStreetLife()
 	CompanySigns[0] = SpawnLabel(World, FVector(-3628.f, 0.f, 330.f), 0.f, *GetCompanyName(0), 38.f);
 	RefreshCompanySigns();
 
-	// Authentische österreichische Holz-Wegweiser an Kreuzungen (Pfeile & Schrift 100 % deckungsgleich auf beiden Seiten!)
-	const FVector SignSpots[5] = {
-		FVector(560.f, 620.f, 0.f),
-		FVector(-540.f, 540.f, 0.f),
-		FVector(5450.f, 620.f, 0.f),
-		FVector(17200.f, 620.f, 0.f),
-		FVector(31450.f, 17300.f, 0.f)
+	// Echte 3D-Holz-Wegweiser (/Game/Deko/Wegweiser) an 9 wichtigen Kreuzungen in ganz Bad Radau mit gestochen scharfen Wegschildern!
+	const FVector SignSpots[9] = {
+		FVector(  560.f,   640.f, 0.f), // 0 Daheim / Hauptstraße West
+		FVector( -540.f,   560.f, 0.f), // 1 Abzweigung Busdepot
+		FVector( 5450.f,   640.f, 0.f), // 2 Dorfplatz West-Zugang
+		FVector(12550.f,   640.f, 0.f), // 3 Dorfplatz Ost / Feuerwehr
+		FVector(15420.f,   640.f, 0.f), // 4 Kreuzung Hauptstraße / Kirchstraße
+		FVector(17200.f,   640.f, 0.f), // 5 Richtung Tankstelle / Werkstatt / Autohaus
+		FVector(16560.f,  6800.f, 0.f), // 6 Abzweigung Therme Bad Radau
+		FVector(15420.f, 16560.f, 0.f), // 7 Seestraße (Bad-Radau-See & Volksschule)
+		FVector(31450.f, 17300.f, 0.f)  // 8 Abzweigung Bergpass-Serpentine
 	};
-	const TCHAR* SignLeft[5] = {
-		TEXT("BUSDEPOT"), TEXT("BUSDEPOT"), TEXT("DAHEIM"),
-		TEXT("DORFPLATZ"), TEXT("SEE & SCHULE")
+	const TCHAR* SignLeft[9] = {
+		TEXT("BUSDEPOT"),    TEXT("BUSDEPOT"),    TEXT("DAHEIM"),
+		TEXT("DORFPLATZ"),   TEXT("DORFPLATZ"),   TEXT("DORFPLATZ"),
+		TEXT("KIRCHE"),      TEXT("BAD-RADAU-SEE"), TEXT("SEE & SCHULE")
 	};
-	const TCHAR* SignRight[5] = {
-		TEXT("DORFPLATZ"), TEXT("DORFPLATZ"), TEXT("KIRCHE"),
-		TEXT("WERKSTATT"), TEXT("BERGPASS")
+	const TCHAR* SignRight[9] = {
+		TEXT("DORFPLATZ"),   TEXT("DORFPLATZ"),   TEXT("KIRCHE"),
+		TEXT("FEUERWEHR"),   TEXT("THERME"),      TEXT("WERKSTATT"),
+		TEXT("THERME"),      TEXT("VOLKSSCHULE"), TEXT("BERGPASS")
 	};
-	for (int32 s = 0; s < 5; ++s)
+	for (int32 s = 0; s < 9; ++s)
 	{
-		SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
+		if (SpawnPropMesh(TEXT("Wegweiser"), SignSpots[s], 0.f, 275.f, s))
+		{
+			// Kompakte, lesbare weiße Wegschild-Plaketten sauber neben den 3D-Holz-Wegweiser setzen
+			const FLinearColor BoardBg(0.94f, 0.91f, 0.82f);
+			const FLinearColor BoardRim(0.24f, 0.13f, 0.05f);
+			STBShapes::Box(World, SignSpots[s] + FVector(-68.f, 0.f, 218.f), FVector(122.f, 7.f, 28.f), BoardRim, false);
+			STBShapes::Box(World, SignSpots[s] + FVector(-68.f, 0.f, 218.f), FVector(116.f, 9.f, 22.f), BoardBg, false);
+			if (ATextRenderActor* L1 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(-68.f, -7.f, 210.f), -90.f, SignLeft[s], 14.f)))  { L1->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
+			if (ATextRenderActor* L2 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(-68.f,  7.f, 210.f),  90.f, SignLeft[s], 14.f)))  { L2->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
+			STBShapes::Box(World, SignSpots[s] + FVector( 68.f, 0.f, 182.f), FVector(122.f, 7.f, 28.f), BoardRim, false);
+			STBShapes::Box(World, SignSpots[s] + FVector( 68.f, 0.f, 182.f), FVector(116.f, 9.f, 22.f), BoardBg, false);
+			if (ATextRenderActor* R1 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector( 68.f, -7.f, 174.f), -90.f, SignRight[s], 14.f))) { R1->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
+			if (ATextRenderActor* R2 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector( 68.f,  7.f, 174.f),  90.f, SignRight[s], 14.f))) { R2->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
+		}
+		else
+		{
+			SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
+		}
 	}
 
 	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit eigenem gepflasterten Hof & Zugangsweg bis zum Gehsteig!
@@ -1920,6 +1944,7 @@ void ASTBGameMode::SetTownWalls(ASTBWalker* Walker)
 void ASTBGameMode::GoOutside(ASTBWalker* Walker)
 {
 	bOutside = true;
+	bPlayerSeated = false;
 	bAtPC = false;
 	bShop = false;
 	bNotebook = false;
@@ -2012,6 +2037,55 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	const bool bAtPrivateCar = ActiveCarKind > 0 && ParkedCarActor.IsValid() && FVector::Dist2D(Here, ParkedCarLoc) < 340.f;
 	const bool bAtFireCall = ActiveFireCall >= 0 && FVector::Dist2D(Here, FireCallPos) < 420.f;
 	const bool bAtRentHouse = FVector::Dist2D(Here, RentHouseDoor) < 260.f;
+	// Voll nutzbarer Außen-Thermengarten: beide Außenbecken zum echten Schwimmen & alle Sonnenliegen benutzbar!
+	const FVector PoolA(20200.f - 760.f, 7800.f - 480.f, 0.f);
+	const FVector PoolB(20200.f + 960.f, 7800.f - 520.f, 0.f);
+	const bool bInPoolA = FVector::Dist2D(Here, PoolA) < 760.f;
+	const bool bInPoolB = FVector::Dist2D(Here, PoolB) < 520.f;
+	const bool bNearOutdoorPool = FVector::Dist2D(Here, PoolA) < 930.f || FVector::Dist2D(Here, PoolB) < 680.f;
+	const bool bAtOutdoorLounger = !bInPoolA && !bInPoolB && FMath::Abs(Here.Y - (7800.f - 1315.f)) < 240.f && Here.X > 18600.f && Here.X < 21700.f;
+	if (Walker->bSwimming && !bInPoolA && !bInPoolB)
+	{
+		Walker->bSwimming = false;
+		Walker->SetActorLocation(FVector(Here.X, Here.Y, 90.f));
+	}
+
+	// Sitzbare Biertische & Dorfplatz-Bänke (Spieler kann sich mit E wirklich hinsetzen, ausruhen & mit E/WASD wieder aufstehen!)
+	if (bPlayerSeated)
+	{
+		Walker->bFrozen = false;
+		Walker->SetActorLocation(SeatedPos);
+		NeedEnergy = FMath::Min(100.f, NeedEnergy + 12.f * GetWorld()->GetDeltaSeconds());
+		SetPrompt(TEXT("Du sitzt gemütlich auf der Bank (Energie lädt auf!)  |  E oder Leertaste: Wieder aufstehen"));
+		if (PC->WasInputKeyJustPressed(EKeys::E) || PC->WasInputKeyJustPressed(EKeys::SpaceBar) || PC->WasInputKeyJustPressed(EKeys::W) || PC->WasInputKeyJustPressed(EKeys::S))
+		{
+			bPlayerSeated = false;
+			Walker->SetActorLocation(SeatedReturnPos);
+		}
+		return;
+	}
+	struct FSeatSpot { FVector Pos; float Yaw; const TCHAR* Name; };
+	const FSeatSpot SeatSpots[] = {
+		{ FVector(6180.f, 2875.f, 52.f),   90.f, TEXT("Wirtshaus-Biertisch") },
+		{ FVector(6180.f, 3005.f, 52.f),  -90.f, TEXT("Wirtshaus-Biertisch") },
+		{ FVector(6180.f, 3495.f, 52.f),   90.f, TEXT("Wirtshaus-Biertisch") },
+		{ FVector(6180.f, 3625.f, 52.f),  -90.f, TEXT("Wirtshaus-Biertisch") },
+		{ FVector(7350.f, 5190.f, 52.f),   90.f, TEXT("Fest-Biertisch") },
+		{ FVector(9750.f, 5090.f, 52.f),   90.f, TEXT("Fest-Biertisch") },
+		{ FVector(8600.f, 5745.f, 52.f),  -90.f, TEXT("Dorfplatz-Bank") },
+		{ FVector(7798.f, 4950.f, 52.f),    0.f, TEXT("Dorfplatz-Bank") },
+		{ FVector(9402.f, 4950.f, 52.f),  180.f, TEXT("Dorfplatz-Bank") },
+		{ FVector(8600.f, 4152.f, 52.f),   90.f, TEXT("Dorfplatz-Bank") },
+	};
+	int32 NearSeatIdx = INDEX_NONE;
+	for (int32 si = 0; si < static_cast<int32>(UE_ARRAY_COUNT(SeatSpots)); ++si)
+	{
+		if (FVector::Dist2D(Here, SeatSpots[si].Pos) < 185.f)
+		{
+			NearSeatIdx = si;
+			break;
+		}
+	}
 	const bool bAtBus = FVector::Dist2D(Here, BusSpot) < 620.f;
 	if (bAtBus != Bus->IsDoorOpen())
 	{
@@ -2102,6 +2176,22 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	{
 		Prompt = FString::Printf(TEXT("E: %s betreten"), ExtraDoors[ExtraBuilding].Name);
 	}
+	else if (Walker->bSwimming)
+	{
+		Prompt = TEXT("Du schwimmst im warmen Außen-Thermalbecken!  WASD: Schwimmen  |  E: Aus dem Wasser steigen");
+	}
+	else if (bNearOutdoorPool)
+	{
+		Prompt = TEXT("E: Ins warme Außen-Thermalbecken springen & schwimmen! (+100 % Energie & Ruf +2)");
+	}
+	else if (bAtOutdoorLounger)
+	{
+		Prompt = TEXT("E: Auf der Sonnenliege der Therme entspannen (+100 % Energie & Erholungs-Bonus!)");
+	}
+	else if (NearSeatIdx != INDEX_NONE)
+	{
+		Prompt = FString::Printf(TEXT("E: Auf %s hinsetzen & gemütlich verschnaufen"), SeatSpots[NearSeatIdx].Name);
+	}
 	else if (Person != INDEX_NONE)
 	{
 		Prompt = FString::Printf(TEXT("E: %s anreden"), Figures[Townsfolk[Person].Figure].Name);
@@ -2167,7 +2257,44 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	}
 	else if (ExtraBuilding != INDEX_NONE)
 	{
+		Walker->bSwimming = false;
 		EnterStore(ExtraDoors[ExtraBuilding].StoreIndex, PC, Walker);
+	}
+	else if (Walker->bSwimming)
+	{
+		Walker->bSwimming = false;
+		Walker->SetActorLocation(FVector(20200.f, 7800.f - 1120.f, 90.f));
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.5f); }
+		Tell(TEXT("Frisch erholt aus dem Außen-Thermalbecken gestiegen!"), FColor::Green);
+	}
+	else if (bNearOutdoorPool)
+	{
+		Walker->bSwimming = true;
+		const FVector JumpTo = (FVector::Dist2D(Here, PoolA) <= FVector::Dist2D(Here, PoolB)) ? PoolA : PoolB;
+		Walker->SetActorLocation(FVector(JumpTo.X, JumpTo.Y, 54.f));
+		NeedEnergy = 100.f;
+		bFit = true;
+		Walker->WalkSpeed = 540.f;
+		Walker->bFastRecovery = true;
+		if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.65f); }
+		Tell(TEXT("Platsch! Du schwimmst im dampfenden Außen-Thermalbecken von Bad Radau! (WASD schwimmen, E raus)"), FColor::Cyan);
+	}
+	else if (bAtOutdoorLounger)
+	{
+		NeedEnergy = 100.f;
+		bFit = true;
+		Walker->WalkSpeed = 540.f;
+		Walker->bFastRecovery = true;
+		Tell(TEXT("Herrliches Sonnenbaden auf der Therme-Liege! Energie 100 % & Ausdauer-Boost aktiv!"), FColor::Green);
+	}
+	else if (NearSeatIdx != INDEX_NONE)
+	{
+		bPlayerSeated = true;
+		SeatedReturnPos = Here;
+		SeatedPos = SeatSpots[NearSeatIdx].Pos;
+		SeatedYaw = SeatSpots[NearSeatIdx].Yaw;
+		Walker->SetActorLocationAndRotation(SeatedPos, FRotator(0.f, SeatedYaw, 0.f));
+		Tell(FString::Printf(TEXT("Du sitzt gemütlich auf der %s — Energie lädt auf!"), SeatSpots[NearSeatIdx].Name), FColor::Green);
 	}
 	else if (Person != INDEX_NONE)
 	{
@@ -2417,6 +2544,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 	ActivePlotMenu = -1;
 	InsideOwnHouseSlot = -2;
 	bStoreBrowse = false;
+	bPlayerSeated = false;
 	bDrivingPrivateCar = false;
 	Bus->SetPrivateCarMode(0);
 	Bus->SetActorLocationAndRotation(BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f));
@@ -3167,7 +3295,7 @@ void ASTBGameMode::RefreshParkedPrivateCar()
 	const float SizeZ = FMath::Max(1.f, static_cast<float>(Bounds.BoxExtent.Z * 2.0));
 
 	const bool bLongIsY = SizeY > SizeX * 1.05f;
-	const float YawOffset = bLongIsY ? -90.f : 0.f;
+	const float YawOffset = bLongIsY ? 90.f : 180.f;
 	const float LongAxis = bLongIsY ? SizeY : SizeX;
 	const float ShortAxis = bLongIsY ? SizeX : SizeY;
 
@@ -3638,17 +3766,29 @@ void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Titl
 	const FLinearColor Glass(0.48f, 0.76f, 0.94f);
 	const FLinearColor Black(0.03f, 0.03f, 0.04f);
 
-	// Großzügiges vollwertiges Alpen-Wohnhaus (1400 x 960 cm, helle Decke + Holz-Deckenbalken!)
-	Box(0, 0, 0, FVector(1400, 960, 6), OakFloor);
+	// Großzügiges vollwertiges Alpen-Wohnhaus (1400 x 960 cm, Tavern-Legends-Holzboden, Putzwände, Fliesenbad & Holz-Deckenbalken!)
+	if (AActor* FloorOwn = STBShapes::Box(World, OwnHouseAt + FVector(0, 0, 0), FVector(1400, 960, 6), OakFloor, false))
+	{
+		STBShapes::ApplyMaterial(FloorOwn, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz"));
+		OwnHouseVisuals.Add(FloorOwn);
+	}
 	Box(0, 0, 340, FVector(1400, 960, 8), White);
 	for (const float BX : { -420.f, 0.f, 420.f })
 	{
 		Box(BX, 0, 326, FVector(28, 950, 22), DarkWood); // Sichtbare Holz-Deckenbalken!
 	}
-	Box( 695, 0, 170, FVector(10, 960, 340), CreamWall);
-	Box(-695, 0, 170, FVector(10, 960, 340), CreamWall);
-	Box(0, -475, 170, FVector(1400, 10, 340), CreamWall);
-	Box(0,  475, 170, FVector(1400, 10, 340), CreamWall);
+	for (const TPair<FVector, FVector>& OW : {
+		TPair<FVector, FVector>(FVector( 695, 0, 170), FVector(10, 960, 340)),
+		TPair<FVector, FVector>(FVector(-695, 0, 170), FVector(10, 960, 340)),
+		TPair<FVector, FVector>(FVector(0, -475, 170), FVector(1400, 10, 340)),
+		TPair<FVector, FVector>(FVector(0,  475, 170), FVector(1400, 10, 340)) })
+	{
+		if (AActor* WA = STBShapes::Box(World, OwnHouseAt + OW.Key, OW.Value, CreamWall, false))
+		{
+			STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand"));
+			OwnHouseVisuals.Add(WA);
+		}
+	}
 	// Haustür vorne links (-690, 0) + große Panoramafenster
 	Box(-688, 0, 115, FVector(8, 125, 228), DarkWood);
 	Box(-682, 46, 108, FVector(8, 10, 12), FLinearColor(0.90f, 0.72f, 0.14f));

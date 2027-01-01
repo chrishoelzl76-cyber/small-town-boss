@@ -3,6 +3,7 @@
 #include "STBLines.h"
 #include "STBShapes.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -434,11 +435,31 @@ namespace
 
 		FindLooks(CachedLooks);
 		FillSharedAnimations(CachedLooks);
+		// WICHTIG: Skelett-Retargeting auf 'Skeleton' stellen (nur Hips = AnimationScaled!), damit dünne Figuren
+		// wie Tobi, Lisa & Oma Resi ihre EIGENEN Schultern behalten und niemals Inspektor Huberts breite Arm-Abstände übernehmen!
+		TSet<USkeleton*> FixedSkels;
 		for (const FSTBLook& Found : CachedLooks)
 		{
 			for (USkeletalMesh* Mesh : Found.Meshes)
 			{
 				KeepAlive.Add(Mesh);
+				if (USkeleton* Skel = Mesh ? Mesh->GetSkeleton() : nullptr)
+				{
+					if (!FixedSkels.Contains(Skel))
+					{
+						FixedSkels.Add(Skel);
+						const FReferenceSkeleton& Ref = Skel->GetReferenceSkeleton();
+						const int32 NumBones = Ref.GetNum();
+						for (int32 b = 0; b < NumBones; ++b)
+						{
+							const FString BName = Ref.GetBoneName(b).ToString().ToLower();
+							const bool bIsRootOrHips = (b == 0) || BName.Contains(TEXT("hips")) || BName.Contains(TEXT("pelvis")) || BName == TEXT("armature");
+							Skel->SetBoneTranslationRetargetingMode(b,
+								bIsRootOrHips ? EBoneTranslationRetargetingMode::AnimationScaled : EBoneTranslationRetargetingMode::Skeleton,
+								false);
+						}
+					}
+				}
 			}
 			KeepAlive.Add(Found.Idle);
 			KeepAlive.Add(Found.Walk);
@@ -849,4 +870,71 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 		Body->PlayAnimation(Clip, true);
 	}
 	return Actor;
+}
+
+// Spawnt einen lebendigen Spaziergänger / Touristen / Einkäufer mit echter Walk- & Idle-Animation für belebte Straßen & Dorfplatz!
+bool ASTBGameMode::SpawnStrollingVillager(const TCHAR* Token, const FVector& StartPos, const FVector& EndPos, float WantedHeight, float WalkSpeed, FSTBExtraWalker& OutWalker)
+{
+	EnsureAssetCaches(this, LookAssets);
+	const FString Needle = NormalizeAssetKey(Token);
+	const FSTBLook* Found = nullptr;
+	for (const FSTBLook& Look : CachedLooks)
+	{
+		if (Look.Meshes.Num() > 0 && NormalizeAssetKey(Look.Folder).Contains(Needle))
+		{
+			Found = &Look;
+			break;
+		}
+	}
+	if (!Found || Found->Meshes.Num() == 0)
+	{
+		return false;
+	}
+	USkeletalMesh* Mesh = Found->Meshes[0];
+	const FBoxSphereBounds Bounds = Mesh->GetBounds();
+	const float Low = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+	const float High = static_cast<float>(Bounds.Origin.Z + Bounds.BoxExtent.Z);
+	if (High - Low < 0.01f)
+	{
+		return false;
+	}
+	const float Scale = WantedHeight / (High - Low);
+	const float T = FMath::FRand();
+	const FVector InitPos = FMath::Lerp(StartPos, EndPos, T);
+	const bool bInitToEnd = FMath::RandBool();
+	const FVector InitDir = (bInitToEnd ? (EndPos - StartPos) : (StartPos - EndPos));
+	const float InitYaw = static_cast<float>(InitDir.Rotation().Yaw);
+	ASkeletalMeshActor* Actor = GetWorld()->SpawnActor<ASkeletalMeshActor>(
+		FVector(InitPos.X, InitPos.Y, 3.f - Low * Scale),
+		FRotator(0.f, InitYaw - 90.f, 0.f));
+	if (!Actor)
+	{
+		return false;
+	}
+	USkeletalMeshComponent* Body = Actor->GetSkeletalMeshComponent();
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Body->SetSkeletalMeshAsset(Mesh);
+	Actor->SetActorScale3D(FVector(Scale));
+	if (Found->Walk)
+	{
+		Body->PlayAnimation(Found->Walk, true);
+		OutWalker.bWalking = true;
+	}
+	else if (Found->Idle)
+	{
+		Body->PlayAnimation(Found->Idle, true);
+		OutWalker.bWalking = false;
+	}
+	OutWalker.Actor = Actor;
+	OutWalker.IdleAnim = Found->Idle;
+	OutWalker.WalkAnim = Found->Walk;
+	OutWalker.Start = FVector(StartPos.X, StartPos.Y, 3.f - Low * Scale);
+	OutWalker.End = FVector(EndPos.X, EndPos.Y, 3.f - Low * Scale);
+	OutWalker.Pos = FVector(InitPos.X, InitPos.Y, 3.f - Low * Scale);
+	OutWalker.Yaw = InitYaw;
+	OutWalker.Wait = FMath::FRandRange(0.f, 3.f);
+	OutWalker.Speed = WalkSpeed;
+	OutWalker.bToEnd = bInitToEnd;
+	return true;
 }

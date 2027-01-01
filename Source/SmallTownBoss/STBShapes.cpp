@@ -115,6 +115,45 @@ bool STBShapes::ApplyMaterial(AActor* Actor, const TCHAR* MatPath)
 	return false;
 }
 
+bool STBShapes::ApplyMaterialColor(AActor* Actor, const TCHAR* MatPath, const FLinearColor& Color)
+{
+	AStaticMeshActor* SMA = Cast<AStaticMeshActor>(Actor);
+	if (!SMA || !MatPath)
+	{
+		return false;
+	}
+	UStaticMeshComponent* Comp = SMA->GetStaticMeshComponent();
+	if (!Comp)
+	{
+		return false;
+	}
+	const FString Key(MatPath);
+	UMaterialInterface* Mat = nullptr;
+	if (const TWeakObjectPtr<UMaterialInterface>* Found = CachedNamedMats.Find(Key))
+	{
+		Mat = Found->Get();
+	}
+	if (!Mat)
+	{
+		Mat = LoadObject<UMaterialInterface>(nullptr, MatPath);
+		if (Mat)
+		{
+			CachedNamedMats.Add(Key, Mat);
+		}
+	}
+	if (!Mat)
+	{
+		return false;
+	}
+	if (UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Mat, GetTransientPackage()))
+	{
+		Mid->SetVectorParameterValue(TEXT("Color"), Color);
+		Comp->SetMaterial(0, Mid);
+		return true;
+	}
+	return false;
+}
+
 AActor* STBShapes::Box(UWorld* World, const FVector& Center, const FVector& Size, const FLinearColor& Color, bool bSolid)
 {
 	return SpawnPrimitive(World, CachedCubeMesh, TEXT("/Engine/BasicShapes/Cube.Cube"), Center, Size, FRotator::ZeroRotator, Color, bSolid);
