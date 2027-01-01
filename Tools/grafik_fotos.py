@@ -60,10 +60,28 @@ SHOTS = [
     look("34_parkbank", (8100, 4650, 110), (7800, 4950, 65), "tag"),
     look("35_stube", (-7560, 6960, 215), (-6700, 7010, 120), "wirtshaus"),
     look("36_kamin", (-6850, 6640, 215), (-7180, 7500, 110), "wirtshaus"),
+    ("41_hanni", "face:Wirtin_Hanni", 0, 0, "tag"),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),
 ]
+
+
+def face(w, key):
+    """Nahaufnahme vom Gesicht einer Figur draussen (Figuren schauen nach +Y)."""
+    for actor in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.SkeletalMeshActor):
+        comp = actor.skeletal_mesh_component
+        mesh = comp.get_editor_property("skeletal_mesh_asset")
+        loc = actor.get_actor_location()
+        if not mesh or key not in mesh.get_path_name() or loc.x < -4000:
+            continue
+        f = actor.get_actor_right_vector()
+        head = comp.get_world_location()
+        h = loc.z + 150 * 1.0
+        cam = (head.x + f.x * 95, head.y + f.y * 95, h + 8)
+        _, cam, pitch, yaw, _ = look(key, cam, (head.x, head.y, h))
+        return cam, pitch, yaw
+    return (8600, -600, 300), -10, 90
 
 
 def follow(w, key):
@@ -159,13 +177,14 @@ def on_tick(delta):
         name, cam, pitch, yaw, cmd = shots[state["i"]]
         path = os.path.join(OUT, name + ".png")
         if isinstance(cam, str):
-            cam, pitch, yaw = follow(w, cam)
+            cam, pitch, yaw = face(w, cam[5:]) if cam.startswith("face:") else follow(w, cam)
         if phase == "place":
             if ticks == 1:
                 if os.path.exists(path):
                     os.remove(path)
                 if cmd:
-                    console(w, "STBFoto " + cmd)
+                    # "!befehl" ist ein Konsolenbefehl, alles andere geht an STBFoto
+                    console(w, cmd[1:] if cmd.startswith("!") else "STBFoto " + cmd)
             move(w, cam, pitch, yaw)
             # Licht, Schatten und Texturen brauchen ein paar Sekunden
             if ticks >= 120:
