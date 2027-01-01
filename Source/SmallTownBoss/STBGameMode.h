@@ -923,6 +923,12 @@ private:
 	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus, 2 Werkstatt
 	bool bInn = false;                     // du bist im Wirtshaus
 	bool bInnOpen = false;                 // Schicht läuft
+	bool bHanniRuns = false;               // Hanni führt das Wirtshaus selbst (feste Öffnungszeiten)
+	bool bWantShift = false;               // Spieler will selbst arbeiten
+	static constexpr float InnOpensAt = 8.f, InnClosesAt = 23.f;
+	bool IsInnHours() const { return WorldClockHours >= InnOpensAt && WorldClockHours < InnClosesAt; }
+	void OpenForHanni();
+	void CloseForHanni();
 	bool bInnBuilt = false;
 	FSTBTable Tables[3];
 	TArray<TWeakObjectPtr<AActor>> TableServed[3][5]; // Gedeck je Tisch und Bestellung, sichtbar erst nach dem Servieren

@@ -943,6 +943,8 @@ void ASTBGameMode::ClearInn()
 	WalkingGuest = -1;
 	bInn = false;
 	bInnOpen = false;
+	bHanniRuns = false;
+	bWantShift = false;
 	Till.bOpen = false;
 	PayTable = -1;
 	Tray.Reset();
@@ -1364,6 +1366,11 @@ void ASTBGameMode::GetInnHudInfo(FString& OutSummary, FString& OutTables, float&
 	OutSummary = FString::Printf(TEXT("Wirtshaus (%s)  |  Gäste: %d/%d (zufrieden %d, verloren %d)  |  Kassa: %d €  |  Tablett: %s"),
 		WeekMenus[WeekMenuId].Name, GuestsCome, GuestsTotal, GuestsServed, GuestsLost, Money, Carry.IsEmpty() ? TEXT("leer") : *Carry);
 
+	if (bHanniRuns)
+	{
+		OutSummary = TEXT("Hanni führt das Wirtshaus (8 bis 23 Uhr)  |  ENTER: selbst arbeiten");
+	}
+
 	OutTables.Reset();
 	for (int32 i = 0; i < 3; ++i)
 	{
@@ -1412,8 +1419,38 @@ void ASTBGameMode::GetInnHudInfo(FString& OutSummary, FString& OutTables, float&
 	FillPan(1, OutPan1Pct, OutPan1Name);
 }
 
+// Während der Öffnungszeiten läuft das Wirtshaus von selbst: Hanni bedient, der Tag des Spielers bleibt unberührt
+void ASTBGameMode::OpenForHanni()
+{
+	bInnOpen = true;
+	bHanniRuns = true;
+	UE_LOG(LogTemp, Display, TEXT("STB: Hanni sperrt auf (%.1f Uhr)"), WorldClockHours);
+	GuestsTotal = MAX_int32;
+	GuestsCome = 0;
+	GuestsServed = 0;
+	GuestsLost = 0;
+	Brawls = 0;
+	InnDamage = 0;
+	NextGuest = 2.f;
+	RoundTime = 40.f;
+	BanterTime = 14.f;
+	InnSingTime = 15.f;
+	GEngine->ClearOnScreenDebugMessages();
+	Tell(TEXT("Hanni hat offen (8 bis 23 Uhr). ENTER: selbst mitarbeiten."), FColor::Green);
+}
+
+void ASTBGameMode::CloseForHanni()
+{
+	UE_LOG(LogTemp, Display, TEXT("STB: Hanni sperrt zu (%.1f Uhr, bedient %d, Kassa %d)"), WorldClockHours, GuestsServed, Money);
+	ClearInn();
+	bInn = true;
+	GEngine->ClearOnScreenDebugMessages();
+}
+
 void ASTBGameMode::StartInnShift()
 {
+	bHanniRuns = false;
+	bWantShift = false;
 	bInnOpen = true;
 	GuestsTotal = FMath::Max(6, 8 + Ruf / 20 + WeekMenus[WeekMenuId].Guests) + (DayEvent == 3 ? 3 : 0);
 	GuestsCome = 0;
@@ -1577,7 +1614,7 @@ void ASTBGameMode::UpdatePaying(APlayerController* PC, ASTBWalker* Walker)
 	if (bDone)
 	{
 		++GuestsServed;
-		AddXP(8); // Gast bedient
+		if (!bHanniRuns) { AddXP(8); } // Gast bedient
 		if (Craft(1, 5))
 		{
 			Money += 3; // "Haubenküche"
@@ -1660,6 +1697,22 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			Target = i;
 		}
 	}
+
+	if (!bInnOpen && !bWantShift && IsInnHours() && ChatWith < 0)
+	{
+		SetCursor(PC, false);
+		Walker->bNoLook = false;
+		OpenForHanni();
+		return;
+	}
+	// was Hanni allein umsetzt, bleibt ihr Geschäft
+	struct FHannisOwn
+	{
+		int32& Value;
+		const int32 Before;
+		const bool bKeep;
+		~FHannisOwn() { if (bKeep) { Value = Before; } }
+	} OwnMoney{ Money, Money, bHanniRuns };
 
 	if (!bInnOpen)
 	{
@@ -1759,7 +1812,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 			Carry += Carry.IsEmpty() ? TEXT("") : TEXT(" und ");
 			Carry += ItemName(Item, WeekMenuId);
 		}
-		GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Wirtshaus, Tag %d.  Gäste %d von %d, zufrieden %d, verloren %d.  Kassa %d Euro, Ruf %d.  Tablett: %s"), Day, GuestsCome, GuestsTotal, GuestsServed, GuestsLost, Money, Ruf, Carry.IsEmpty() ? TEXT("leer") : *Carry));
+		if (!bHanniRuns) GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Yellow, FString::Printf(TEXT("Wirtshaus, Tag %d.  Gäste %d von %d, zufrieden %d, verloren %d.  Kassa %d Euro, Ruf %d.  Tablett: %s"), Day, GuestsCome, GuestsTotal, GuestsServed, GuestsLost, Money, Ruf, Carry.IsEmpty() ? TEXT("leer") : *Carry));
 		FString List;
 		for (int32 i = 0; i < 3; ++i)
 		{
@@ -1813,7 +1866,22 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 
 	// Früher zusperren
 	LeaveArmed = FMath::Max(0.f, LeaveArmed - DeltaSeconds);
-	if (bInnOpen)
+	if (bHanniRuns)
+	{
+		if (!IsInnHours())
+		{
+			CloseForHanni();
+			Tell(TEXT("Sperrstunde. Hanni sperrt zu."), FColor::Yellow);
+			return;
+		}
+		if (PC->WasInputKeyJustPressed(EKeys::Enter))
+		{
+			CloseForHanni();
+			bWantShift = true;
+			return;
+		}
+	}
+	else if (bInnOpen)
 	{
 		const bool bAllGone = GuestsCome >= GuestsTotal && Tables[0].State == 0 && Tables[1].State == 0 && Tables[2].State == 0;
 		if (bAllGone)
@@ -1937,7 +2005,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	}
 	else if (Target == 7)
 	{
-		Prompt = bInnOpen ? TEXT("Erst zusperren: zweimal ENTER.") : TEXT("E: hinausgehen");
+		Prompt = bInnOpen && !bHanniRuns ? TEXT("Erst zusperren: zweimal ENTER.") : TEXT("E: hinausgehen");
 	}
 	SetPrompt(Prompt);
 	if (Target == INDEX_NONE || !PC->WasInputKeyJustPressed(EKeys::E))
@@ -2013,7 +2081,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	{
 		StartChat(Hanni, Walker->GetActorLocation());
 	}
-	else if (Target == 7 && !bInnOpen)
+	else if (Target == 7 && (!bInnOpen || bHanniRuns))
 	{
 		LeaveInn(PC, Walker);
 	}

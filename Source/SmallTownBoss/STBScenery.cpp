@@ -864,6 +864,10 @@ void ASTBGameMode::STBFoto(const FString& What)
 		MoveHanni(FVector2D(60.f, -40.f) - HanniPos, 180.f);
 		CarryHanni(What == TEXT("traegt") ? 0 : 3);
 	}
+	else if (What == TEXT("sperrstunde"))
+	{
+		WorldClockHours = 22.9f; // kurz vor Sperrstunde
+	}
 	else if (What == TEXT("bestellt"))
 	{
 		for (int32 i = 0; i < 3; ++i)

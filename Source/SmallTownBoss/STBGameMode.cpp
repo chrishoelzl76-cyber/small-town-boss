@@ -3258,6 +3258,10 @@ bool ASTBGameMode::GetSubtitle(FString& OutSpeaker, FString& OutText, FLinearCol
 
 void ASTBGameMode::AddRuf(int32 Amount)
 {
+	if (bHanniRuns)
+	{
+		return; // Hannis Wirtschaft, nicht dein Ruf
+	}
 	if (Amount > 0 && SkillLevel[0] >= 1)
 	{
 		++Amount; // "Gutes Mundwerk"

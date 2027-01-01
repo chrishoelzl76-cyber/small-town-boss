@@ -455,6 +455,10 @@ FString ASTBGameMode::GetStatusLine() const
 	}
 	if (bInn)
 	{
+		if (bHanniRuns)
+		{
+			return TEXT("Wirtshaus   |   Hanni führt (8 bis 23 Uhr)");
+		}
 		return bInnOpen
 			? FString::Printf(TEXT("Wirtshaus   |   Gäste: %d/%d (zufrieden %d)   |   Kassa: %d €"), GuestsCome, GuestsTotal, GuestsServed, Money)
 			: TEXT("Wirtshaus (geschlossen)");
