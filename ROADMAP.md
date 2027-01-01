@@ -72,6 +72,9 @@
 - [ ] **Angestellter Fahrer (Walter) fährt wirklich mit deinem 2. Bus durch Bad Radau** und hupt dir zu!
 - [ ] **Kleine Dorf-Krimis** mit Hubert & Hannes, **Foto-Aufträge** für Reporterin Lisa, **Scheunenfund-Oldtimer**, **Dorf-Mysterien** (Bad-Radau-Seeungeheuer & geheime Almhütte!)
 - [ ] **Spielzeug-Details & Minispiele:** Schnapsen & Dart im Wirtshaus, Bierkrug-Stemmen & Hau-den-Lukas am Kirtag, echter Fußball zum Kicken, Schneebälle werfen, Glücksmünze im Brunnen, Jukebox & 10 versteckte goldene Brezeln
+- [ ] **Dorf-Heimatmuseum im Gemeindeamt:** Seltene Fundstücke bei Ziegler verkaufen **oder** dem Dorf stiften → echte Vitrine mit deinem Namen (*„Gestiftet von [Dein Name]“*)!
+- [ ] **Aushilfs-Jobs bei Bauer Sepp & am Sägewerk Radau:** Heuballen mit dem Traktor einfahren, Kühe/Schafe füttern & Holzstämme am Sägewerk abtransportieren!
+- [ ] **Magische Nacht-Atmosphäre & Winter-Spaß:** Glühwürmchen über dem Bad-Radau-See im Sommer, Eulen & Grillen, **Sternschnuppen** am Bergpass (Glücks-Bonus!) & **eigene Schneemänner** mit Karottennase vor deinem Haus bauen (schmelzen im Frühling!)
 - [ ] **Endgame — Bürgermeister-Wahl & eigene goldene Statue am Dorfplatz:** Gegen Bürgermeisterin Moser antreten, Chef von Bad Radau werden & eine **goldene Statue mit deinem Charakter & Namen** mitten auf dem Dorfplatz bekommen!
 
 ---
