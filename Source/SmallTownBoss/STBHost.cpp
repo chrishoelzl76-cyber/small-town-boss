@@ -1,5 +1,6 @@
 ﻿// Wirtin Hanni bei der Arbeit: sichtbares Zapfen, Rühren am Herd und Tragen der Bestellung
 #include "STBGameMode.h"
+#include "STBAudio.h"
 #include "STBLines.h"
 #include "STBProps.h"
 #include "STBShapes.h"
@@ -15,6 +16,7 @@
 namespace
 {
 	using STBLines::Hanni;
+	using STBLines::Franzi;
 	const FVector Room(-7000.f, 7000.f, 0.f);   // Gaststube
 	const FVector MugSpot(266.f, -94.f, 112.f); // Krug unter dem Zapfhahn
 	const FVector PanSpot(270.f, 250.f, 118.f);
@@ -311,5 +313,136 @@ void ASTBGameMode::MoveCarried()
 		{
 			Part->SetActorLocationAndRotation(Hands + FVector(0.f, 0.f, -3.f), Facing);
 		}
+	}
+}
+
+// ------------------------------------------------------------------ Stimmung: Franzis Lieder und das Gerede in der Stube
+
+namespace
+{
+	struct FSong { const TCHAR* Tune; const TCHAR* Lines[4]; };
+	const FSong InnTunes[] = {
+		{ TEXT("franzi_lied"), {
+			TEXT("♪ Ein Prosit, ein Prosit der Gemütlichkeit! ♪"),
+			TEXT("♪ In Bad Radau, da hat a jeder Zeit. ♪"),
+			TEXT("♪ Der Krug ist voll, der Tisch ist rund, ♪"),
+			TEXT("♪ wer heimgeht jetzt, der ist nicht gsund! ♪") } },
+		{ TEXT("franzi_lied2"), {
+			TEXT("♪ Die Hanni zapft, die Hanni lacht, ♪"),
+			TEXT("♪ sie rennt vom Mittag bis zur Nacht. ♪"),
+			TEXT("♪ Ein Schnitzel da, ein Bier ums Eck, ♪"),
+			TEXT("♪ und schaust du weg, ist's Würstel weg! ♪") } },
+		{ TEXT("franzi_lied3"), {
+			TEXT("♪ Der Bus, der kommt, der Bus, der fährt, ♪"),
+			TEXT("♪ der Chef, der hat sich gut bewährt. ♪"),
+			TEXT("♪ Und bleibt er einmal wo im Schnee, ♪"),
+			TEXT("♪ dann schiebt ganz Radau, eins, zwei, drei, juchhe! ♪") } },
+		{ TEXT("franzi_lied4"), {
+			TEXT("♪ Holladio, der Mond steht schief, ♪"),
+			TEXT("♪ der Postler liest an fremde Brief. ♪"),
+			TEXT("♪ Der Pfarrer sagt: Nur eins noch, gell? ♪"),
+			TEXT("♪ Beim dritten Krug vergeht das schnell! ♪") } },
+	};
+
+	struct FTalk { const TCHAR* Lines[3]; }; // reihum: Sepp, Karl, Franzi
+	const FTalk InnTalks[] = {
+		{ { TEXT("Meine Kuh schaut seit gestern so komisch."), TEXT("Vielleicht hat sie dich gesehen."), TEXT("Darüber schreib ich ein Lied!") } },
+		{ { TEXT("Karl, hast du meine Post schon wieder gelesen?"), TEXT("Nur die erste Seite, ehrlich."), TEXT("Und, steht was Spannendes drin?") } },
+		{ { TEXT("Das Bier ist heute besonders gut."), TEXT("Das sagst du bei jedem Krug."), TEXT("Weil jeder Krug sein Bestes gibt!") } },
+		{ { TEXT("Beim Wetter wird das nix mit dem Heu."), TEXT("Die Wettervorhersage sagt Sonne."), TEXT("Die sagt auch, ich sing leise.") } },
+		{ { TEXT("Noch eine Runde Schnapsen?"), TEXT("Du mischelst aber nicht mehr."), TEXT("Ich spiel um ein Lied, ihr um Geld.") } },
+		{ { TEXT("Früher hat das Bier drei Schilling gekostet."), TEXT("Früher hast du auch bezahlt."), TEXT("Aua. Der hat gesessen.") } },
+		{ { TEXT("Die Hanni schaut müde aus."), TEXT("Dann trag du einmal die Krüge."), TEXT("Ich trag nur die Stimmung.") } },
+		{ { TEXT("Am Sonntag ist Frühschoppen."), TEXT("Und am Montag Spätschoppen."), TEXT("Und dazwischen üb ich.") } },
+	};
+
+	const TCHAR* const InnChatter[] = {
+		TEXT("So gemütlich hat man's daheim nicht."),
+		TEXT("Riecht das gut aus der Küche!"),
+		TEXT("Der Franzi trifft heute sogar ein paar Töne."),
+		TEXT("Nur auf ein Glaserl, hab ich gesagt. Vor drei Stunden."),
+		TEXT("Hast du das vom Kranz schon gehört?"),
+		TEXT("Die Hanni ist einfach die Beste."),
+		TEXT("Ein Schnitzel geht immer."),
+		TEXT("Beim Feuer da möcht ich überwintern."),
+		TEXT("Morgen fang ich mit der Diät an. Vielleicht."),
+		TEXT("Wer zahlt die nächste Runde? Ich frag für einen Freund."),
+		TEXT("Das Brot ist von der Leni, das schmeckt man."),
+		TEXT("Im Fernsehen kommt eh nichts, da bleib ich lieber."),
+		TEXT("Prost! Auf Bad Radau!"),
+		TEXT("Die Bürgermeisterin will wieder Parkuhren. In Radau!"),
+		TEXT("Meine bessere Hälfte glaubt, ich bin beim Sport."),
+		TEXT("Noch zehn Minuten, dann geh ich. Sagen wir zwanzig."),
+	};
+}
+
+void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
+{
+	if (ChatWith >= 0)
+	{
+		return;
+	}
+
+	// Franzi stimmt immer wieder ein Lied an, Zeile für Zeile
+	InnSingTime -= DeltaSeconds;
+	if (InnSingTime <= 0.f && TalkLine < 0) // nicht mitten ins Gespräch
+	{
+		const FSong& Song = InnTunes[FranziSongIndex % UE_ARRAY_COUNT(InnTunes)];
+		if (SongLine < 0)
+		{
+			SongLine = 0;
+		}
+		if (Audio) { Audio->Play(ASTBAudio::Chat1, Song.Tune, 0.42f); }
+		ShowSubtitle(Franzi, Song.Lines[SongLine], 3.8f);
+		InnSingTime = 3.6f;
+		if (++SongLine >= 4) // Lied aus: Applaus, Spende, Pause
+		{
+			SongLine = -1;
+			++FranziSongIndex;
+			++SongCount;
+			InnSingTime = FMath::FRandRange(18.f, 28.f);
+			BanterTime = 4.5f;
+			for (FSTBTable& T : Tables)
+			{
+				if (T.State == 1 || T.State == 2 || T.State == 4)
+				{
+					T.Left += 6.f; // Gäste warten durch die Musik länger
+				}
+			}
+			Money += 2; // Musik-Spende in die Kassa
+		}
+	}
+
+	// dazwischen wird geredet: Wortwechsel am Stammtisch und Gäste an den Tischen
+	BanterTime -= DeltaSeconds;
+	if (SongLine >= 0 || BanterTime > 0.f || !Audio || Audio->IsSpeaking())
+	{
+		return;
+	}
+	if (TalkLine < 0 && BanterNext % 2 == 1)
+	{
+		TArray<int32> Seated;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			if (Tables[i].State >= 1 && Tables[i].State <= 4 && Tables[i].bSeated) { Seated.Add(i); }
+		}
+		if (Seated.Num() > 0)
+		{
+			++BanterNext;
+			BanterTime = 7.f;
+			GuestSays(Tables[Seated[FMath::RandRange(0, Seated.Num() - 1)]].Figure, InnChatter[FMath::RandRange(0, 15)]);
+			return;
+		}
+	}
+	const int32 Speakers[3] = { STBLines::Sepp, STBLines::Karl, STBLines::Franzi };
+	TalkLine = FMath::Max(0, TalkLine);
+	GuestSays(Speakers[TalkLine], InnTalks[TalkCount % UE_ARRAY_COUNT(InnTalks)].Lines[TalkLine]);
+	BanterTime = 4.5f;
+	if (++TalkLine >= 3)
+	{
+		TalkLine = -1;
+		++TalkCount;
+		++BanterNext;
+		BanterTime = 8.f;
 	}
 }

@@ -204,6 +204,25 @@ bool ASTBAudio::GenerateSynth(const FString& Name, TArray<uint8>& Out)
 		});
 		return true;
 	}
+	if (Name.StartsWith(TEXT("franzi_lied")) && Name.Len() > 11)
+	{
+		// drei weitere Weisen: Polka, Walzer, Jodler (je 12 Noten, 3.6 Sekunden)
+		static const float Tunes[3][12] = {
+			{ 392.0f, 392.0f, 440.0f, 493.9f, 523.3f, 493.9f, 440.0f, 392.0f, 329.6f, 392.0f, 293.7f, 261.6f },
+			{ 261.6f, 392.0f, 392.0f, 293.7f, 440.0f, 440.0f, 329.6f, 493.9f, 440.0f, 392.0f, 329.6f, 261.6f },
+			{ 329.6f, 523.3f, 392.0f, 659.3f, 523.3f, 392.0f, 349.2f, 587.3f, 440.0f, 659.3f, 587.3f, 523.3f },
+		};
+		const int32 Which = FMath::Clamp(FCString::Atoi(*Name.Mid(11)) - 2, 0, 2);
+		WriteSamples(3.6f, [Which](float T)
+		{
+			const int32 Step = FMath::Clamp(static_cast<int32>(T / 0.30f), 0, 11);
+			const float LocalT = FMath::Fmod(T, 0.30f);
+			const float Env = FMath::Min(1.f, LocalT * 30.f) * FMath::Clamp((0.30f - LocalT) * 18.f, 0.f, 1.f);
+			const float Freq = Tunes[Which][Step] * (1.f + 0.015f * FMath::Sin(2.f * PI * 6.5f * T));
+			return (0.6f * FMath::Sin(2.f * PI * Freq * T) + 0.25f * FMath::Sin(4.f * PI * Freq * T) + 0.15f * FMath::Sin(6.f * PI * Freq * T)) * Env * 0.65f;
+		});
+		return true;
+	}
 	if (Name == TEXT("franzi_lied"))
 	{
 		// Fröhliche Austropop/Schlager-Melodie (8 Takte / Noten, 2.4 Sekunden)

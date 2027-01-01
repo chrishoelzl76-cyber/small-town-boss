@@ -941,6 +941,8 @@ void ASTBGameMode::ClearInn()
 	CarryHanni(-1);
 	HanniPhase = 0;
 	WalkingGuest = -1;
+	SongLine = -1;
+	TalkLine = -1;
 	bInn = false;
 	bInnOpen = false;
 	bHanniRuns = false;
@@ -1434,7 +1436,7 @@ void ASTBGameMode::OpenForHanni()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
-	InnSingTime = 15.f;
+	InnSingTime = 5.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(TEXT("Hanni hat offen (8 bis 23 Uhr). ENTER: selbst mitarbeiten."), FColor::Green);
 }
@@ -1463,7 +1465,7 @@ void ASTBGameMode::StartInnShift()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
-	InnSingTime = 15.f;
+	InnSingTime = 5.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(FString::Printf(TEXT("Aufgesperrt! %s. Heute kommen etwa %d Gäste."), WeekMenus[WeekMenuId].Name, GuestsTotal), FColor::Green);
 }
@@ -1768,42 +1770,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		}
 		UpdatePaying(PC, Walker);
 
-		// Sänger Franzi singt regelmäßig am Stammtisch und hebt die Stimmung der Gäste!
-		InnSingTime -= DeltaSeconds;
-		if (InnSingTime <= 0.f && ChatWith < 0)
-		{
-			InnSingTime = 26.f;
-			static const TCHAR* const InnSongs[] = {
-				TEXT("♪ Ein Prosit, ein Prosit der Gemütlichkeit in Bad Radau! ♪"),
-				TEXT("♪ Schnitzel, Gulasch, frisches Bier — beim Wirten da bleiben wir! ♪"),
-				TEXT("♪ Hanni zapft das Beste ein, da muss der Franzi lustig sein! ♪"),
-				TEXT("♪ Hoch die Krüge, alle Mann, heute fangt die Gaudi an! ♪"),
-			};
-			if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.42f); }
-			ShowSubtitle(Franzi, InnSongs[FranziSongIndex++ % 4], 5.5f);
-			for (FSTBTable& T : Tables)
-			{
-				if (T.State == 1 || T.State == 2 || T.State == 4)
-				{
-					T.Left += 6.f; // Gäste warten durch die Musik länger
-				}
-			}
-			Money += 2; // Musik-Spende in die Kassa
-		}
-
-		// Am Stammtisch wird geredet
-		BanterTime -= DeltaSeconds;
-		if (BanterTime <= 0.f && ChatWith < 0 && Audio && !Audio->IsSpeaking())
-		{
-			BanterTime = 22.f;
-			const int32 Who = Regulars[BanterNext % 3];
-			const int32 Line = BanterNext / 3;
-			++BanterNext;
-			if (FVector::Dist2D(Walker->GetActorLocation(), OnFloor(RoundAt, 90.f)) < 600.f)
-			{
-				GuestSays(Who, Gossip[Who].Lines[Line % Gossip[Who].Num]);
-			}
-		}
+		UpdateInnTalk(DeltaSeconds);
 
 		// Tafel: was ist offen?
 		FString Carry;
