@@ -830,6 +830,7 @@ private:
 	void AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind);
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
+	TWeakObjectPtr<AActor> Maibaum;
 	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey = nullptr);
 	void UpdateAnimals(float DeltaSeconds);
 	void RefreshWinterProps();

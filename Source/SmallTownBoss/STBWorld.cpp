@@ -240,7 +240,7 @@ void ASTBGameMode::RefreshWorld()
 		FVector(9750.f, 5150.f, 0.f), FVector(9750.f, 4550.f, 0.f),
 		FVector(9650.f, 6200.f, 0.f), FVector(8200.f, 6450.f, 0.f) })
 	{
-		if (AActor* Bt = SpawnPropActor(TEXT("Biertisch"), FestTable, 0.f, 76.f, 0))
+		if (AActor* Bt = SpawnPropActor(TEXT("Biertisch"), FestTable, 0.f, 64.f, 0))
 		{
 			SeasonPieces.Add(Bt);
 		}

@@ -234,6 +234,34 @@ void ASTBGameMode::BuildTown()
 	LaySidewalk(16410.f, 18760.f, 540.f);
 	LaySidewalk(20440.f, 22490.f, 540.f);
 	LaySidewalk(23910.f, 31550.f, 540.f);
+	// Gehsteige an allen übrigen Straßen (flach, Plätze und Einfahrten liegen darüber; Kreuzungen bleiben frei)
+	{
+		const float Cross[3] = { 0.f, Mid, Side };
+		auto Walk = [&](bool bAlongY, float Line, float Offset)
+		{
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const float A = Cross[k] + 650.f;
+				const float B = Cross[k + 1] - 650.f;
+				const FVector At = bAlongY ? FVector(Line + Offset, (A + B) * 0.5f, -1.9f) : FVector((A + B) * 0.5f, Line + Offset, -1.9f);
+				const FVector Size = bAlongY ? FVector(180.f, B - A, 3.2f) : FVector(B - A, 180.f, 3.2f);
+				STBShapes::ApplyMaterial(STBShapes::Box(World, At, Size, Sidewalk, false), MatPflaster);
+				const FVector CurbAt = At + (bAlongY ? FVector(Offset > 0.f ? -84.f : 84.f, 0.f, 0.5f) : FVector(0.f, Offset > 0.f ? -84.f : 84.f, 0.5f));
+				STBShapes::Box(World, CurbAt, bAlongY ? FVector(16.f, B - A, 3.4f) : FVector(B - A, 16.f, 3.4f), CurbCol, false);
+			}
+		};
+		for (const float Off : { -540.f, 540.f })
+		{
+			Walk(true, 0.f, Off);
+			Walk(true, Side, Off);
+			Walk(false, Side, Off);
+		}
+		for (const float Off : { -500.f, 500.f })
+		{
+			Walk(true, Mid, Off);
+			Walk(false, Mid, Off);
+		}
+	}
 	// Weiße Leitlinien (Kreuzungen bei 0, 16000, 32000 frei lassen)
 	for (float M = 900.f; M <= Side - 900.f; M += 820.f)
 	{
@@ -522,19 +550,20 @@ void ASTBGameMode::BuildTown()
 	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f),   0.f); // Rückenlehne südlich (-Y), Sitz schaut nach Norden (+Y) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector(0.f,  820.f, 0.f), 180.f); // Rückenlehne nördlich (+Y), Sitz schaut nach Süden (-Y) zum Brunnen!
 	SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("walter"),   PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("gruber"),   PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charakterer"), PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charaktersie"), PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit"));
 
 	// 2 gemütliche Wirtshaus-Biertische in echter Tischhöhe (76 cm, Bankhöhe 46 cm — genau passend für Personen & zum Hinsetzen mit E!)
-	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
+	Maibaum = SpawnPropActor(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
+	STBShapes::Cylinder(World, FVector(7550.f, 6650.f, 20.f), FVector(70.f, 70.f, 40.f), FLinearColor(0.24f, 0.13f, 0.04f), false);
 	AddSolid(FVector(7550.f, 6650.f, 0.f), -65.f, -65.f, 65.f, 65.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 2940.f, 0.f), 0.f, 76.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 2940.f, 0.f), 0.f, 64.f, 0); // niedriger, damit Sitzende die Fuesse am Boden haben
 	AddSolid(FVector(6180.f, 2940.f, 0.f), -105.f, -75.f, 105.f, 75.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 76.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 64.f, 0); // niedriger, damit Sitzende die Fuesse am Boden haben
 	AddSolid(FVector(6180.f, 3560.f, 0.f), -105.f, -75.f, 105.f, 75.f);
 	// Zwei gemütliche Stammgäste sitzen ordentlich auf den Bierbänken am Wirtshaus!
-	SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 14.f),  90.f, 174.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 14.f), -90.f, 168.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 5.f),  90.f, 174.f, TEXT("Sit"));
+	SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 5.f), -90.f, 168.f, TEXT("Sit"));
 
 	// Winter-Highlights am Dorfplatz (ein einziger großer Christbaum + 2 Schneemänner — nur im Winter / bei Schneefall mit F6!)
 	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 980.f, 0))
@@ -2558,6 +2587,10 @@ void ASTBGameMode::RefreshWinterProps()
 		{
 			Prop->SetActorHiddenInGame(!bShowWinter);
 		}
+	}
+	if (AActor* Pole = Maibaum.Get())
+	{
+		Pole->SetActorHiddenInGame(bShowWinter);
 	}
 	// Bei Schnee sind Gras und Blumen zugedeckt
 	if (AActor* Plants = Vegetation.Get())
@@ -4771,7 +4804,7 @@ void ASTBGameMode::AddWaiting(int32 StopIndex, int32 Count)
 	};
 	const float FaceYaws[5] = { -90.f, 180.f, -90.f, 0.f, -90.f };
 	const FVector Base = Stop.Location + Offs[FMath::Clamp(StopIndex, 0, 4)];
-	static const TCHAR* Waiters[4] = { TEXT("fahrgast"), TEXT("kevin"), TEXT("gruber"), TEXT("mia") };
+	static const TCHAR* Waiters[4] = { TEXT("fahrgast"), TEXT("charaktersie"), TEXT("charakterer"), TEXT("fahrgast") };
 	for (int32 i = 0; i < Count && Stop.Waiting.Num() < 5; ++i)
 	{
 		const int32 Slot = Stop.Waiting.Num();
@@ -4835,6 +4868,12 @@ void ASTBGameMode::SpawnExtraCrowd()
 	};
 	for (const FCrowdPath& P : Paths)
 	{
+		// Namentliche Leute gibt es schon einmal im Dorf, hier laufen nur Unbekannte und die Schulkinder
+		const FString Who(P.Token);
+		if (Who != TEXT("fahrgast") && Who != TEXT("charakterer") && Who != TEXT("charaktersie") && Who != TEXT("lukas") && Who != TEXT("lina"))
+		{
+			continue;
+		}
 		FSTBExtraWalker W;
 		if (SpawnStrollingVillager(P.Token, FVector(P.X0, P.Y0, 0.f), FVector(P.X1, P.Y1, 0.f), P.Height, P.Speed, W))
 		{

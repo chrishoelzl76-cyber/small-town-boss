@@ -348,40 +348,31 @@ namespace
 		return FrontLbl;
 	}
 
-	// Authentischer österreichischer Holz-Wegweiser an Kreuzungen in Bad Radau
+	// Holz-Wegweiser: Pfosten mit Dach und zwei Pfeilbrettern, die Schrift sitzt direkt auf dem Brett
 	void SpawnSignpost(UWorld* World, const FVector& At, const TCHAR* LeftText, const TCHAR* RightText)
 	{
-		const FLinearColor PostWood(0.24f, 0.13f, 0.04f);
-		const FLinearColor BoardWhite(0.92f, 0.90f, 0.82f);
-		const FLinearColor BoardEdge(0.06f, 0.28f, 0.10f);
+		const FLinearColor PostWood(0.22f, 0.12f, 0.04f);
+		const FLinearColor BoardWood(0.46f, 0.27f, 0.10f);
 
-		// Stabiler Holzpfosten + kleines Holzdach oben drauf
-		STBShapes::Box(World, At + FVector(0.f, 0.f, 130.f), FVector(16.f, 16.f, 260.f), PostWood, false);
-		STBShapes::Box(World, At + FVector(0.f, 0.f, 262.f), FVector(28.f, 28.f, 10.f), PostWood, false);
+		STBShapes::Box(World, At + FVector(0.f, 0.f, 140.f), FVector(18.f, 18.f, 280.f), PostWood, false);
+		STBShapes::BoxRot(World, At + FVector(-22.f, 0.f, 289.f), FVector(58.f, 44.f, 7.f), FRotator(28.f, 0.f, 0.f), PostWood, false);
+		STBShapes::BoxRot(World, At + FVector(22.f, 0.f, 289.f), FVector(58.f, 44.f, 7.f), FRotator(-28.f, 0.f, 0.f), PostWood, false);
 
-		// Obere Tafel (zeigt nach Westen / links entlang -X)
-		STBShapes::Box(World, At + FVector(-58.f, 0.f, 224.f), FVector(136.f, 8.f, 32.f), BoardEdge, false);
-		STBShapes::Box(World, At + FVector(-58.f, 0.f, 224.f), FVector(128.f, 10.f, 24.f), BoardWhite, false);
-		if (ATextRenderActor* LFront = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(-58.f, -8.f, 214.f), -90.f, LeftText, 16.f)))
+		auto Board = [&](float Dir, float Z, const TCHAR* Text)
 		{
-			LFront->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
-		}
-		if (ATextRenderActor* LBack = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(-58.f, 8.f, 214.f), 90.f, LeftText, 16.f)))
-		{
-			LBack->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
-		}
-
-		// Untere Tafel (zeigt nach Osten / rechts entlang +X)
-		STBShapes::Box(World, At + FVector(58.f, 0.f, 184.f), FVector(136.f, 8.f, 32.f), BoardEdge, false);
-		STBShapes::Box(World, At + FVector(58.f, 0.f, 184.f), FVector(128.f, 10.f, 24.f), BoardWhite, false);
-		if (ATextRenderActor* RFront = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(58.f, -8.f, 174.f), -90.f, RightText, 16.f)))
-		{
-			RFront->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
-		}
-		if (ATextRenderActor* RBack = Cast<ATextRenderActor>(SpawnLabel(World, At + FVector(58.f, 8.f, 174.f), 90.f, RightText, 16.f)))
-		{
-			RBack->GetTextRender()->SetTextRenderColor(FColor(18, 45, 22));
-		}
+			const FVector Center = At + FVector(Dir * 90.f, 0.f, Z);
+			STBShapes::Box(World, Center, FVector(164.f, 8.f, 34.f), BoardWood, false);
+			STBShapes::BoxRot(World, Center + FVector(Dir * 82.f, 0.f, 0.f), FVector(24.f, 7.9f, 24.f), FRotator(45.f, 0.f, 0.f), BoardWood, false);
+			for (const float Face : { -1.f, 1.f })
+			{
+				if (ATextRenderActor* Label = Cast<ATextRenderActor>(SpawnLabel(World, Center + FVector(0.f, Face * 5.f, -9.f), Face * 90.f, Text, 17.f)))
+				{
+					Label->GetTextRender()->SetTextRenderColor(FColor(255, 244, 214));
+				}
+			}
+		};
+		Board(-1.f, 238.f, LeftText);
+		Board(1.f, 196.f, RightText);
 	}
 }
 
@@ -1693,24 +1684,7 @@ void ASTBGameMode::BuildStreetLife()
 	};
 	for (int32 s = 0; s < 9; ++s)
 	{
-		if (SpawnPropMesh(TEXT("Wegweiser"), SignSpots[s], 0.f, 275.f, s))
-		{
-			// Kompakte, lesbare weiße Wegschild-Plaketten sauber neben den 3D-Holz-Wegweiser setzen
-			const FLinearColor BoardBg(0.94f, 0.91f, 0.82f);
-			const FLinearColor BoardRim(0.24f, 0.13f, 0.05f);
-			STBShapes::Box(World, SignSpots[s] + FVector(-68.f, 0.f, 218.f), FVector(122.f, 7.f, 28.f), BoardRim, false);
-			STBShapes::Box(World, SignSpots[s] + FVector(-68.f, 0.f, 218.f), FVector(116.f, 9.f, 22.f), BoardBg, false);
-			if (ATextRenderActor* L1 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(-68.f, -7.f, 210.f), -90.f, SignLeft[s], 14.f)))  { L1->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
-			if (ATextRenderActor* L2 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector(-68.f,  7.f, 210.f),  90.f, SignLeft[s], 14.f)))  { L2->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
-			STBShapes::Box(World, SignSpots[s] + FVector( 68.f, 0.f, 182.f), FVector(122.f, 7.f, 28.f), BoardRim, false);
-			STBShapes::Box(World, SignSpots[s] + FVector( 68.f, 0.f, 182.f), FVector(116.f, 9.f, 22.f), BoardBg, false);
-			if (ATextRenderActor* R1 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector( 68.f, -7.f, 174.f), -90.f, SignRight[s], 14.f))) { R1->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
-			if (ATextRenderActor* R2 = Cast<ATextRenderActor>(SpawnLabel(World, SignSpots[s] + FVector( 68.f,  7.f, 174.f),  90.f, SignRight[s], 14.f))) { R2->GetTextRender()->SetTextRenderColor(FColor(38, 22, 10)); }
-		}
-		else
-		{
-			SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
-		}
+		SpawnSignpost(World, SignSpots[s], SignLeft[s], SignRight[s]);
 	}
 
 	// Das Elternhaus ("DAHEIM") als schmuckes 3D-Bauernhaus mit eigenem gepflasterten Hof & Zugangsweg bis zum Gehsteig!
@@ -2319,7 +2293,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		SeatedYaw = SeatSpots[NearSeatIdx].Yaw;
 		Walker->SetActorLocationAndRotation(SeatedPos, FRotator(0.f, SeatedYaw, 0.f));
 		// Bänke am Dorfplatz sind etwas höher als die Bierbänke
-		Walker->StartSit(FVector(SeatedPos.X, SeatedPos.Y, NearSeatIdx >= 6 ? 18.f : 14.f), SeatedYaw);
+		Walker->StartSit(FVector(SeatedPos.X, SeatedPos.Y, NearSeatIdx >= 6 ? 18.f : 5.f), SeatedYaw);
 		Tell(FString::Printf(TEXT("Du sitzt gemütlich auf der %s — Energie lädt auf!"), SeatSpots[NearSeatIdx].Name), FColor::Green);
 	}
 	else if (Person != INDEX_NONE)

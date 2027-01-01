@@ -1,7 +1,7 @@
 """Lässt die Räder der Fahrzeuge drehen (ergänzt M_STBFahrzeug und setzt die Radmitten je Fahrzeug).
 
-Die Modelle sind aus einem Stück. Darum dreht sich nur die innere Radscheibe (Felge, Radkappe);
-der schwarze Reifen außen herum ist rund und sieht gleich aus.
+Die Modelle sind aus einem Stück. Gedreht wird alles innerhalb des Radkreises auf den Außenseiten
+(Reifen und Felge).
 Das Spiel übergibt den gefahrenen Weg in Custom Primitive Data 0.
 """
 import unreal
@@ -29,7 +29,7 @@ float3 W[2] = { A, B };
 for (int i = 0; i < 2; i++)
 {
     float2 d = P.xz - W[i].xy;
-    if (W[i].z > 0 && abs(P.y) > Side && dot(d, d) < 0.54 * W[i].z * W[i].z)
+    if (W[i].z > 0 && abs(P.y) > Side && dot(d, d) < 1.02 * W[i].z * W[i].z)
     {
         float s, c;
         sincos(Way / (W[i].z * max(Scale, 0.001)), s, c);

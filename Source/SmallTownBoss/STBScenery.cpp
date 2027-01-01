@@ -648,8 +648,8 @@ bool ASTBGameMode::AddLeafCrown(const FVector& Base, float Scale, int32 ColorKin
 		else
 		{
 			const FVector4f Blobs[6] = { // Mitte + Radius
-				{ 0.f, 0.f, 285.f, 88.f }, { 66.f, 38.f, 258.f, 62.f }, { -64.f, 34.f, 265.f, 60.f },
-				{ 24.f, -62.f, 272.f, 60.f }, { -44.f, -40.f, 310.f, 54.f }, { 10.f, 8.f, 356.f, 56.f } };
+				FVector4f(0.f, 0.f, 285.f, 88.f), FVector4f(66.f, 38.f, 258.f, 62.f), FVector4f(-64.f, 34.f, 265.f, 60.f),
+				FVector4f(24.f, -62.f, 272.f, 60.f), FVector4f(-44.f, -40.f, 310.f, 54.f), FVector4f(10.f, 8.f, 356.f, 56.f) };
 			for (const FVector4f& Blob : Blobs)
 			{
 				for (int32 i = 0; i < 190; ++i)
@@ -843,7 +843,7 @@ void ASTBGameMode::STBFoto(const FString& What)
 	else if (What == TEXT("sitz") && Walker)
 	{
 		Walker->SetActorLocation(FVector(6180.f, 2875.f, 90.f));
-		Walker->StartSit(FVector(6180.f, 2875.f, 18.f), 90.f);
+		Walker->StartSit(FVector(6180.f, 2875.f, 5.f), 90.f);
 	}
 #endif
 }
