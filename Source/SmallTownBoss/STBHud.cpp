@@ -180,6 +180,10 @@ void ASTBHud::DrawHUD()
 	{
 		DrawStore(*Game);
 	}
+	else if (Game->IsPlotMenuOpen())
+	{
+		DrawPlotMenu(*Game);
+	}
 	else if (Game->IsVisitOpen())
 	{
 		DrawVisit(*Game);
@@ -704,6 +708,46 @@ void ASTBHud::DrawStore(const ASTBGameMode& Game)
 	Key(X + BoxW - 250.f * S, FootY, 222.f * S, 48.f * S, BackButton, TEXT("Hinausgehen (ESC)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
 }
 
+void ASTBHud::DrawPlotMenu(const ASTBGameMode& Game)
+{
+	FString Title, Status, Extra;
+	TArray<FString> Options;
+	TArray<bool> Owned;
+	Game.GetPlotHudInfo(Title, Status, Extra, Options, Owned);
+
+	const float W = Canvas->SizeX;
+	const float H = Canvas->SizeY;
+	const float S = FMath::Min(W / 1600.f, H / 900.f);
+	const float BoxW = 860.f * S;
+	const float BoxH = (240.f + FMath::Max(1, Options.Num()) * 62.f) * S;
+	const float X = (W - BoxW) * 0.5f;
+	const float Y = (H - BoxH) * 0.5f;
+
+	DrawRect(FLinearColor(0.02f, 0.03f, 0.025f, 0.95f), X, Y, BoxW, BoxH);
+	DrawRect(FLinearColor(0.95f, 0.72f, 0.08f), X, Y, BoxW, 6.f * S);
+
+	Label(Title, FLinearColor(0.98f, 0.78f, 0.15f), X + 28.f * S, Y + 20.f * S, 1.7f * S);
+	Label(Status, FLinearColor::White, X + 28.f * S, Y + 60.f * S, 1.15f * S);
+	Label(Extra, FLinearColor(0.45f, 1.f, 0.65f), X + 28.f * S, Y + 92.f * S, 1.1f * S);
+
+	float MouseX = 0.f;
+	float MouseY = 0.f;
+	const bool bMouse = GetOwningPlayerController()->GetMousePosition(MouseX, MouseY);
+	float RY = Y + 132.f * S;
+	for (int32 i = 0; i < Options.Num(); ++i)
+	{
+		const float BW = BoxW - 56.f * S;
+		const float BH = 50.f * S;
+		const bool bOver = bMouse && MouseX >= X + 28.f * S && MouseX <= X + 28.f * S + BW && MouseY >= RY && MouseY <= RY + BH;
+		const FLinearColor Col = Owned[i] ? FLinearColor(0.06f, 0.28f, 0.12f) : bOver ? FLinearColor(0.55f, 0.03f, 0.02f) : FLinearColor(0.14f, 0.16f, 0.19f);
+		Key(X + 28.f * S, RY, BW, BH, PlotButton + i, Options[i], Col, S);
+		RY += 60.f * S;
+	}
+
+	const float FootY = Y + BoxH - 68.f * S;
+	Key(X + BoxW - 250.f * S, FootY, 222.f * S, 48.f * S, BackButton, TEXT("Schließen (ESC)"), FLinearColor(0.25f, 0.25f, 0.28f), S);
+}
+
 void ASTBHud::DrawVisit(const ASTBGameMode& Game)
 {
 	FString VisitorName, Text, YesText, NoText;
@@ -1173,6 +1217,19 @@ void ASTBHud::DrawMinimap(const ASTBGameMode& Game)
 	DrawRect(FLinearColor(0.95f, 0.45f, 0.1f), InnP.X - 3.f * S, InnP.Y - 3.f * S, 6.f * S, 6.f * S);
 	const FVector2D GarP = ToMap(23200.f, 1500.f);
 	DrawRect(FLinearColor(0.25f, 0.65f, 1.f), GarP.X - 3.f * S, GarP.Y - 3.f * S, 6.f * S, 6.f * S);
+
+	// Baugründe auf der Minimap: Gold = zu verkaufen, Hellgrün = dir gehörend / bebaut!
+	TArray<FVector2D> PlotPts;
+	TArray<int32> PlotStates;
+	Game.GetMinimapPlots(PlotPts, PlotStates);
+	for (int32 i = 0; i < PlotPts.Num(); ++i)
+	{
+		const FVector2D PP = ToMap(PlotPts[i].X, PlotPts[i].Y);
+		const FLinearColor PCol = PlotStates[i] >= 2 ? FLinearColor(0.2f, 1.f, 0.45f)
+			: PlotStates[i] == 1 ? FLinearColor(0.45f, 0.95f, 1.f)
+			: FLinearColor(1.f, 0.85f, 0.15f);
+		DrawRect(PCol, PP.X - 3.5f * S, PP.Y - 3.5f * S, 7.f * S, 7.f * S);
+	}
 
 	// KI-Gegenverkehr
 	for (int32 i = 0; i < TrafficPos.Num(); ++i)

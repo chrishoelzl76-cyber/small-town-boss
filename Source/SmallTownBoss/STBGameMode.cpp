@@ -4433,6 +4433,8 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	{
 		bStarted = true;
 		Bus->SetModernBus(bModernBus);
+		RefreshParkedPrivateCar();
+		RefreshAllPlots();
 		EnterRoom(PC, Bus);
 		if (bHaveSave && Day >= 2)
 		{

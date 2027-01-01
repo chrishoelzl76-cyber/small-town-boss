@@ -436,19 +436,48 @@ void ASTBBus::BeginPlay()
 			{
 				continue;
 			}
-			const FString Key = (Data.PackagePath.ToString() + TEXT("_") + Data.AssetName.ToString()).ToLower();
-			if (Key.Contains(TEXT("reisebus")) || Key.Contains(TEXT("modernbus")))
+			const FString PkgLower = Data.PackagePath.ToString().ToLower();
+			const FString Key = (PkgLower + TEXT("_") + Data.AssetName.ToString().ToLower());
+			if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/reisebus")) || Key.Contains(TEXT("reisebus")) || Key.Contains(TEXT("modernbus")))
 			{
 				if (!ModernBusMesh)
 				{
 					ModernBusMesh = Cast<UStaticMesh>(Data.GetAsset());
 				}
 			}
-			else if (Key.Contains(TEXT("bus")) && !Key.Contains(TEXT("postbus")) && !Key.Contains(TEXT("baecker")))
+			else if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/bus/")) || PkgLower == TEXT("/game/fahrzeuge/bus"))
 			{
 				if (!StandardBusMesh)
 				{
 					StandardBusMesh = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+			else if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/auto/")) || PkgLower == TEXT("/game/fahrzeuge/auto"))
+			{
+				if (!PrivateCarMeshes[0])
+				{
+					PrivateCarMeshes[0] = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+			else if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/lieferwagen")))
+			{
+				if (!PrivateCarMeshes[1])
+				{
+					PrivateCarMeshes[1] = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+			else if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/traktor")))
+			{
+				if (!PrivateCarMeshes[2])
+				{
+					PrivateCarMeshes[2] = Cast<UStaticMesh>(Data.GetAsset());
+				}
+			}
+			else if (PkgLower.StartsWith(TEXT("/game/fahrzeuge/limo")))
+			{
+				if (!PrivateCarMeshes[3])
+				{
+					PrivateCarMeshes[3] = Cast<UStaticMesh>(Data.GetAsset());
 				}
 			}
 		}
@@ -485,13 +514,70 @@ void ASTBBus::BeginPlay()
 	ApplyView();
 }
 
+UStaticMesh* ASTBBus::GetPrivateCarMesh(int32 CarKind) const
+{
+	if (CarKind >= 1 && CarKind <= 4)
+	{
+		return PrivateCarMeshes[CarKind - 1];
+	}
+	return nullptr;
+}
+
+void ASTBBus::SetPrivateCarMode(int32 CarKind)
+{
+	PrivateCarMode = FMath::Clamp(CarKind, 0, 4);
+	Speed = 0.f;
+	GasPedal = 0.f;
+	BrakePedal = 0.f;
+	SteerAngle = 0.f;
+	bDoorOpen = false;
+	if (PrivateCarMode > 0)
+	{
+		bDriverView = false;
+		bInterior = false;
+		if (Body)
+		{
+			Body->SetBoxExtent(FVector(205.f, 92.f, 105.f));
+		}
+		if (CameraArm)
+		{
+			CameraArm->TargetArmLength = 760.f;
+			CameraArm->SetRelativeLocation(FVector(0.f, 0.f, 125.f));
+		}
+		if (DriverCamera)
+		{
+			DriverCamera->SetRelativeLocation(FVector(40.f, -24.f, 45.f));
+		}
+	}
+	else
+	{
+		if (Body)
+		{
+			Body->SetBoxExtent(FVector(450.f, 130.f, 150.f));
+		}
+		if (CameraArm)
+		{
+			CameraArm->TargetArmLength = 1350.f;
+			CameraArm->SetRelativeLocation(FVector(0.f, 0.f, 220.f));
+		}
+		if (DriverCamera)
+		{
+			DriverCamera->SetRelativeLocation(FVector(365.f, -65.f, 82.f));
+		}
+	}
+	RefreshCustomBodyMesh();
+	ApplyView();
+}
+
 void ASTBBus::RefreshCustomBodyMesh()
 {
 	if (!CustomBodyMesh)
 	{
 		return;
 	}
-	UStaticMesh* Chosen = (bModernBus && ModernBusMesh) ? ModernBusMesh : StandardBusMesh;
+	UStaticMesh* Chosen = PrivateCarMode > 0
+		? GetPrivateCarMesh(PrivateCarMode)
+		: ((bModernBus && ModernBusMesh) ? ModernBusMesh : StandardBusMesh);
 	CustomBodyMesh->SetStaticMesh(Chosen);
 	if (!Chosen)
 	{
@@ -508,16 +594,22 @@ void ASTBBus::RefreshCustomBodyMesh()
 	const float LongAxis = bLongIsY ? SizeY : SizeX;
 	const float ShortAxis = bLongIsY ? SizeX : SizeY;
 
-	const float UniformScale = FMath::Min(900.f / LongAxis, FMath::Min((275.f / ShortAxis) * 1.15f, (300.f / SizeZ) * 1.15f));
+	float TargetL = 900.f, TargetW = 275.f, TargetH = 300.f, FloorZ = -150.f;
+	if (PrivateCarMode == 1)      { TargetL = 365.f; TargetW = 165.f; TargetH = 152.f; FloorZ = -150.f; }
+	else if (PrivateCarMode == 2) { TargetL = 465.f; TargetW = 190.f; TargetH = 215.f; FloorZ = -150.f; }
+	else if (PrivateCarMode == 3) { TargetL = 325.f; TargetW = 180.f; TargetH = 215.f; FloorZ = -150.f; }
+	else if (PrivateCarMode == 4) { TargetL = 425.f; TargetW = 172.f; TargetH = 152.f; FloorZ = -150.f; }
+
+	const float UniformScale = FMath::Min(TargetL / LongAxis, FMath::Min((TargetW / ShortAxis) * 1.15f, (TargetH / SizeZ) * 1.15f));
 	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
 	const FRotator LocalRot(0.f, YawOffset, 0.f);
 	const FVector LocalOff = LocalRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale)
-		+ FVector(0.f, 0.f, -150.f - MinZ * UniformScale);
+		+ FVector(0.f, 0.f, FloorZ - MinZ * UniformScale);
 
 	CustomBodyMesh->SetRelativeLocation(LocalOff);
 	CustomBodyMesh->SetRelativeRotation(LocalRot);
 	CustomBodyMesh->SetRelativeScale3D(FVector(UniformScale));
-	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Spielerbus geladen -> %s (Scale %.2f)"), *Chosen->GetName(), UniformScale);
+	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Spielerfahrzeug (Mode %d) geladen -> %s (Scale %.2f)"), PrivateCarMode, *Chosen->GetName(), UniformScale);
 }
 
 void ASTBBus::SetEngineOpen(bool bOpen)
@@ -959,19 +1051,38 @@ void ASTBBus::ApplyView()
 {
 	ChaseCamera->SetActive(!bDriverView);
 	DriverCamera->SetActive(bDriverView);
-	const bool bHasCustomBus = CustomBodyMesh && CustomBodyMesh->GetStaticMesh() != nullptr;
+	const bool bHasCustom = CustomBodyMesh && CustomBodyMesh->GetStaticMesh() != nullptr;
+	if (PrivateCarMode > 0)
+	{
+		if (CustomBodyMesh)
+		{
+			CustomBodyMesh->SetVisibility(bHasCustom);
+		}
+		for (UStaticMeshComponent* Part : OutsideParts)        { Part->SetVisibility(false); }
+		for (UStaticMeshComponent* Part : BlockExteriorExtras) { Part->SetVisibility(false); }
+		for (UStaticMeshComponent* Part : CockpitParts)        { Part->SetVisibility(false); }
+		for (UStaticMeshComponent* Part : InteriorParts)       { Part->SetVisibility(false); }
+		for (UStaticMeshComponent* Part : SeatMeshes)          { if (Part) { Part->SetVisibility(false); } }
+		for (UStaticMeshComponent* Part : HeadlightMeshes)     { if (Part) { Part->SetVisibility(false); } }
+		for (UStaticMeshComponent* Part : TaillightMeshes)     { if (Part) { Part->SetVisibility(false); } }
+		for (FSTBPerson& P : People)
+		{
+			for (UStaticMeshComponent* Part : P.All) { Part->SetVisibility(false); }
+		}
+		return;
+	}
 	const bool bShowExterior = !bDriverView && !bInterior;
 	if (CustomBodyMesh)
 	{
-		CustomBodyMesh->SetVisibility(bHasCustomBus && bShowExterior);
+		CustomBodyMesh->SetVisibility(bHasCustom && bShowExterior);
 	}
 	for (UStaticMeshComponent* Part : OutsideParts)
 	{
-		Part->SetVisibility(!bHasCustomBus && bShowExterior);
+		Part->SetVisibility(!bHasCustom && bShowExterior);
 	}
 	for (UStaticMeshComponent* Part : BlockExteriorExtras)
 	{
-		Part->SetVisibility(!bHasCustomBus);
+		Part->SetVisibility(!bHasCustom);
 	}
 	for (UStaticMeshComponent* Part : CockpitParts)
 	{
@@ -981,6 +1092,8 @@ void ASTBBus::ApplyView()
 	{
 		Part->SetVisibility(ShowsInside());
 	}
+	for (UStaticMeshComponent* Part : HeadlightMeshes) { if (Part) { Part->SetVisibility(!bHasCustom && bShowExterior); } }
+	for (UStaticMeshComponent* Part : TaillightMeshes) { if (Part) { Part->SetVisibility(!bHasCustom && bShowExterior); } }
 	UpdateSeatLayout();
 	RefreshPassengersVisibility();
 }
@@ -1063,9 +1176,18 @@ void ASTBBus::Tick(float DeltaSeconds)
 	BrakePedal = FMath::FInterpConstantTo(BrakePedal, bBrake ? 1.f : 0.f, Dt, bBrake ? 1.5f : 5.f);
 
 	const float Grip = bIcyRoad ? 0.55f : 1.0f;
-	const float TopForward = bModernBus ? 2080.f : MaxForward;
-	const float AccelRate = (bModernBus ? Acceleration * 1.35f : Acceleration) * (bIcyRoad ? 0.82f : 1.0f);
-	const float BrakeRate = (bModernBus ? BrakeForce * 1.25f : BrakeForce) * Grip;
+	float TopForward = bModernBus ? 2080.f : MaxForward;
+	float AccelBase = bModernBus ? Acceleration * 1.35f : Acceleration;
+	float BrakeBase = bModernBus ? BrakeForce * 1.25f : BrakeForce;
+	float EffSteerRate = SteerRate;
+	float EffWheelBase = WheelBase;
+	if (PrivateCarMode == 1)      { TopForward = 2350.f; AccelBase = 1150.f; BrakeBase = 1650.f; EffSteerRate = 115.f; EffWheelBase = 320.f; }
+	else if (PrivateCarMode == 2) { TopForward = 2120.f; AccelBase =  980.f; BrakeBase = 1520.f; EffSteerRate =  96.f; EffWheelBase = 380.f; }
+	else if (PrivateCarMode == 3) { TopForward = 1480.f; AccelBase =  860.f; BrakeBase = 1500.f; EffSteerRate = 110.f; EffWheelBase = 280.f; }
+	else if (PrivateCarMode == 4) { TopForward = 2680.f; AccelBase = 1320.f; BrakeBase = 1850.f; EffSteerRate = 122.f; EffWheelBase = 360.f; }
+
+	const float AccelRate = AccelBase * (bIcyRoad ? 0.82f : 1.0f);
+	const float BrakeRate = BrakeBase * Grip;
 	const float OldSpeed = Speed;
 	if (Drive > 0.f)
 	{
@@ -1085,7 +1207,7 @@ void ASTBBus::Tick(float DeltaSeconds)
 	}
 	Speed = FMath::FInterpConstantTo(Speed, 0.f, Dt, Stopping);
 	Speed = FMath::Clamp(Speed, -MaxReverse, TopForward);
-	if (bBroken)
+	if (bBroken && PrivateCarMode == 0)
 	{
 		// Notlauf: der Bus rollt aus und schafft nur noch Schritttempo.
 		const float Limp = FMath::Clamp(Speed, -150.f, 280.f);
@@ -1095,25 +1217,25 @@ void ASTBBus::Tick(float DeltaSeconds)
 
 	// Lenkrad: dreht langsam, stellt sich beim Rollen von selbst gerade.
 	const float Steer = (PC->IsInputKeyDown(EKeys::D) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::A) ? 1.f : 0.f);
-	const float SpeedShare = FMath::Clamp(FMath::Abs(Speed) / MaxForward, 0.f, 1.f);
+	const float SpeedShare = FMath::Clamp(FMath::Abs(Speed) / TopForward, 0.f, 1.f);
 	const float Limit = FMath::Lerp(MaxSteer, 8.f, FMath::Sqrt(SpeedShare));
 	if (Steer != 0.f)
 	{
-		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, SteerRate * (bIcyRoad ? 0.72f : 1.0f));
+		SteerAngle = FMath::FInterpConstantTo(SteerAngle, Steer * Limit, Dt, EffSteerRate * (bIcyRoad ? 0.72f : 1.0f));
 	}
 	else if (FMath::Abs(Speed) > 20.f)
 	{
-		SteerAngle = FMath::FInterpConstantTo(SteerAngle, 0.f, Dt, SteerRate * 0.8f);
+		SteerAngle = FMath::FInterpConstantTo(SteerAngle, 0.f, Dt, EffSteerRate * 0.8f);
 	}
 	SteerAngle = FMath::Clamp(SteerAngle, -MaxSteer, MaxSteer);
 
-	// Gedreht wird um die Hinterachse, so schwenkt die Front wie beim echten Bus aus.
-	const float YawRate = FMath::RadiansToDegrees(Speed / WheelBase * FMath::Tan(FMath::DegreesToRadians(SteerAngle)));
+	// Gedreht wird um die Hinterachse, so schwenkt die Front realistisch aus.
+	const float YawRate = FMath::RadiansToDegrees(Speed / EffWheelBase * FMath::Tan(FMath::DegreesToRadians(SteerAngle)));
 	const FVector OldForward = GetActorForwardVector();
 	const FRotator OldRotation = GetActorRotation();
 	const FRotator NewRotation(0.f, OldRotation.Yaw + YawRate * Dt, 0.f);
-	const FVector Rear = GetActorLocation() - OldForward * (WheelBase / 2.f) + OldForward * Speed * Dt;
-	const FVector Target = Rear + NewRotation.Vector() * (WheelBase / 2.f);
+	const FVector Rear = GetActorLocation() - OldForward * (EffWheelBase / 2.f) + OldForward * Speed * Dt;
+	const FVector Target = Rear + NewRotation.Vector() * (EffWheelBase / 2.f);
 
 	const FVector Delta = Target - GetActorLocation();
 	FHitResult Hit;

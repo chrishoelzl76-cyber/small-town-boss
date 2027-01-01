@@ -309,6 +309,17 @@ public:
 	bool IsInStore() const { return Phase == 0 && Store >= 0 && !bInn && !bGarage && !bJail; }
 	void GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName, FString& OutExtraInfo, TArray<FString>& OutItems, TArray<bool>& OutOwned) const;
 
+	// Privat-Autos (bei Autohaus Mario gekauft) & Baugründe in Bad Radau
+	static constexpr int32 PlotCount = 6;
+	bool IsDrivingPrivateCar() const { return Phase == 0 && bDrivingPrivateCar; }
+	bool IsPlotMenuOpen() const { return Phase == 0 && ActivePlotMenu >= 0 && ActivePlotMenu < PlotCount; }
+	void GetPlotHudInfo(FString& OutTitle, FString& OutStatus, FString& OutExtra, TArray<FString>& OutOptions, TArray<bool>& OutOwned) const;
+	void GetMinimapPlots(TArray<FVector2D>& OutPositions, TArray<int32>& OutStates) const;
+	FString GetCarName(int32 CarKind) const;
+	int32 DailyPlotIncome() const;
+	int32 OwnedPlotCount() const;
+	int32 BuiltPlotCount() const;
+
 	bool IsVisitOpen() const { return Phase == 0 && bVisitOpen && Visit >= 0; }
 	void GetVisitHudInfo(FString& OutVisitorName, FString& OutText, bool& bOutChoice, FString& OutYes, FString& OutNo) const;
 
@@ -405,9 +416,29 @@ private:
 	void UpdateTaxi(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus, bool bAtWheel);
 	void CheckTaxiStop(int32 StopIndex, ASTBBus* Bus);
 
-	// Bus-Ausbau, Moderner Reisebus, Imperium & Personal
+	// Bus-Ausbau, Moderner Reisebus, Privat-Autos, Baugründe, Imperium & Personal
 	int32 Upgrades = 0;
 	bool bModernBus = false;
+	int32 OwnedCars = 0;           // Bit 0 PKW, Bit 1 Lieferwagen, Bit 2 Traktor, Bit 3 Schwarze Limousine
+	int32 ActiveCarKind = 0;       // 0 keines, 1..4 aktives geparktes Privatauto
+	bool bDrivingPrivateCar = false;
+	FVector ParkedCarLoc = FVector(1860.f, 760.f, 0.f);
+	float ParkedCarYaw = 0.f;
+	TWeakObjectPtr<AActor> ParkedCarActor;
+	void RefreshParkedPrivateCar();
+	void ParkCarAtHome();
+	void CycleOwnedCar();
+	void EnterPrivateCar(APlayerController* PC, ASTBWalker* Walker, ASTBBus* Bus);
+	void ExitPrivateCar(APlayerController* PC, ASTBBus* Bus);
+	void UpdatePrivateCarDrive(float DeltaSeconds, APlayerController* PC, ASTBBus* Bus);
+
+	int32 PlotState[PlotCount] = {}; // 0 zu verkaufen, 1 gekauft (leer), 2 Ferienhaus, 3 Pension, 4 Chalet/Geschäft
+	int32 ActivePlotMenu = -1;
+	TArray<TWeakObjectPtr<AActor>> PlotVisuals[PlotCount];
+	void RefreshAllPlots();
+	void RebuildPlotVisual(int32 PlotIndex);
+	void HandlePlotAction(int32 ActionIndex, ASTBWalker* Walker);
+	void UpdatePlotMenu(APlayerController* PC, ASTBWalker* Walker);
 	int32 SavingsAccount = 0;
 	int32 LoanWeek = 0;
 	int32 OwnedBranches = 1;       // Bit 0 Bus, Bit 1 Wirtshaus, Bit 2 Werkstatt
@@ -647,7 +678,7 @@ private:
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
 	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
 	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
-	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true); // STBModels.cpp
+	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true, AActor** OutSpawned = nullptr); // STBModels.cpp
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp

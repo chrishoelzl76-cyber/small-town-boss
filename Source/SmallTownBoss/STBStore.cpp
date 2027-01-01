@@ -18,7 +18,7 @@ using namespace STBLines;
 
 namespace
 {
-	enum EEffect { Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap, PayDebt, SaveDeposit, SaveWithdraw, TakeLoan, BuyModernBus, OverhaulBus, CabrioRide };
+	enum EEffect { Nothing, Fit, Mum, Dad, Look, Scratch, Stove, Chairs, Tap, PayDebt, SaveDeposit, SaveWithdraw, TakeLoan, BuyModernBus, OverhaulBus, CabrioRide, BuyCarAuto, BuyCarVan, BuyCarTractor, BuyCarLimo };
 
 	struct FWare
 	{
@@ -37,7 +37,7 @@ namespace
 		float ExitYaw;
 		FLinearColor Color;
 		int32 Count;
-		FWare Wares[5];
+		FWare Wares[6];
 	};
 
 	// Reihenfolge wie die Schilder in der Stadt (Platz 1 = Wirtshaus, Platz 9 = Werkstatt, Platz 10 = Autohaus Mario)
@@ -75,10 +75,13 @@ namespace
 			{ TEXT("Energiedrink"), 4, Fit, TEXT("heute schneller zu Fuß") },
 			{ TEXT("Mitternachts-Toast"), 6, Fit, TEXT("heute schneller zu Fuß") } } },
 		{ TEXT("Werkstatt"), Toni, 23200.f, 880.f, -90.f, FLinearColor::White, 0, {} },
-		{ TEXT("Autohaus Mario"), Mario, 23200.f, -860.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 3, {
+		{ TEXT("Autohaus Mario"), Mario, 23200.f, -860.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
+			{ TEXT("Dorf-PKW (Privatauto zum Selberfahren)"), 2800, BuyCarAuto, TEXT("Wendig & flott durch Bad Radau, Ruf +3") },
+			{ TEXT("Lieferwagen (Privat-Transporter)"), 4500, BuyCarVan, TEXT("Robust & geräumig, Ruf +4") },
+			{ TEXT("Steyr-Traktor (Kult-Traktor)"), 6500, BuyCarTractor, TEXT("Wie Bauer Sepp – Dorf-Respekt +6 Ruf") },
+			{ TEXT("Schwarze Chef-Limousine"), 9500, BuyCarLimo, TEXT("Wie die Bürgermeisterin – Top-Prestige, Ruf +10") },
 			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
-			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") },
-			{ TEXT("Sonntags-Ausfahrt im Cabrio"), 45, CabrioRide, TEXT("Ruf +2, Mario mag dich mehr") } } },
+			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") } } },
 	};
 
 	FVector StoreAt(int32 Which)
@@ -102,7 +105,8 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 	}
 	else if (Store == 10)
 	{
-		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Aktueller Bus: %s (%d %%)"), Account, bModernBus ? TEXT("Moderner Reisebus (14 Sitze)") : TEXT("Opas Oldtimer-Bus (10 Sitze)"), BusHealth);
+		const FString CarInfo = ActiveCarKind > 0 ? GetCarName(ActiveCarKind) : FString(TEXT("Noch keines"));
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Privatauto: %s   |   Bus: %s (%d %%)"), Account, *CarInfo, bModernBus ? TEXT("Reisebus") : TEXT("Postbus"), BusHealth);
 	}
 	else
 	{
@@ -113,9 +117,17 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 	{
 		const FWare& W = Shop.Wares[i];
 		const int32 Bit = W.Effect == Stove ? 1 : W.Effect == Chairs ? 2 : W.Effect == Tap ? 4 : 0;
-		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus);
+		const int32 CarKind = W.Effect == BuyCarAuto ? 1 : W.Effect == BuyCarVan ? 2 : W.Effect == BuyCarTractor ? 3 : W.Effect == BuyCarLimo ? 4 : 0;
+		const bool bCarOwned = CarKind > 0 && (OwnedCars & (1 << (CarKind - 1))) != 0;
+		const bool bOwned = (Bit != 0 && (Goods & Bit) != 0) || (W.Effect == BuyModernBus && bModernBus) || bCarOwned;
 		OutOwned.Add(bOwned);
-		if (bOwned)
+		if (bCarOwned)
+		{
+			OutItems.Add(ActiveCarKind == CarKind
+				? FString::Printf(TEXT("%d   %s  —  AKTIV VOR DER TÜR"), i + 1, W.Name)
+				: FString::Printf(TEXT("%d   %s  —  IM FUHRPARK (Klick zum Auswählen)"), i + 1, W.Name));
+		}
+		else if (bOwned)
 		{
 			OutItems.Add(FString::Printf(TEXT("%d   %s  —  BEREITS VORHANDEN"), i + 1, W.Name));
 		}
@@ -234,6 +246,17 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	}
 	const int32 Bit = Ware.Effect == Stove ? 1 : Ware.Effect == Chairs ? 2 : Ware.Effect == Tap ? 4 : 0;
 	const int32 Once = Ware.Effect == Look ? 100 : Ware.Effect == Mum ? 101 : Ware.Effect == Dad ? 102 : Ware.Effect == CabrioRide ? 103 : -1;
+	const int32 CarKind = Ware.Effect == BuyCarAuto ? 1 : Ware.Effect == BuyCarVan ? 2 : Ware.Effect == BuyCarTractor ? 3 : Ware.Effect == BuyCarLimo ? 4 : 0;
+	if (CarKind > 0 && (OwnedCars & (1 << (CarKind - 1))) != 0)
+	{
+		ActiveCarKind = CarKind;
+		ParkedCarLoc = FVector(22380.f, -680.f, 0.f);
+		ParkedCarYaw = 180.f;
+		RefreshParkedPrivateCar();
+		SaveGame();
+		Tell(FString::Printf(TEXT("Ausgewählt: Dein %s steht draußen vor Autohaus Mario bereit — einfach mit E einsteigen!"), *GetCarName(CarKind)), FColor::Green);
+		return;
+	}
 	if ((Bit != 0 && (Goods & Bit) != 0) || (Ware.Effect == BuyModernBus && bModernBus))
 	{
 		Tell(TEXT("Das besitzt du bereits."), FColor::Yellow);
@@ -338,6 +361,24 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 		Done = FString::Printf(TEXT("Sparbuch abgehoben: +%d Euro aufs Konto"), Out);
 		break;
 	}
+	case BuyCarAuto:
+	case BuyCarVan:
+	case BuyCarTractor:
+	case BuyCarLimo:
+	{
+		const int32 BoughtKind = Ware.Effect == BuyCarAuto ? 1 : Ware.Effect == BuyCarVan ? 2 : Ware.Effect == BuyCarTractor ? 3 : 4;
+		const int32 RufGain = BoughtKind == 1 ? 3 : BoughtKind == 2 ? 4 : BoughtKind == 3 ? 6 : 10;
+		OwnedCars |= (1 << (BoughtKind - 1));
+		ActiveCarKind = BoughtKind;
+		ParkedCarLoc = FVector(22380.f, -680.f, 0.f);
+		ParkedCarYaw = 180.f;
+		RefreshParkedPrivateCar();
+		Hearts[Mario] = FMath::Min(5, Hearts[Mario] + 1);
+		AddRuf(RufGain);
+		AddXP(80);
+		Done = FString::Printf(TEXT("Gekauft: %s! Steht draußen vor Autohaus Mario bereit (E: einsteigen & selber fahren)!"), *GetCarName(BoughtKind));
+		break;
+	}
 	case BuyModernBus:
 		bModernBus = true;
 		BusHealth = 100;
@@ -389,7 +430,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 	const ASTBHud* Hud = Cast<ASTBHud>(PC->GetHUD());
 	const int32 Code = Hud && PC->WasInputKeyJustPressed(EKeys::LeftMouseButton) && PC->GetMousePosition(MouseX, MouseY) ? Hud->ButtonAt(MouseX, MouseY) : 0;
 
-	int32 Item = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : -1;
+	int32 Item = PC->WasInputKeyJustPressed(EKeys::One) ? 0 : PC->WasInputKeyJustPressed(EKeys::Two) ? 1 : PC->WasInputKeyJustPressed(EKeys::Three) ? 2 : PC->WasInputKeyJustPressed(EKeys::Four) ? 3 : PC->WasInputKeyJustPressed(EKeys::Five) ? 4 : PC->WasInputKeyJustPressed(EKeys::Six) ? 5 : -1;
 	if (Code >= ASTBHud::StoreButton && Code < ASTBHud::StoreButton + Shop.Count)
 	{
 		Item = Code - ASTBHud::StoreButton;

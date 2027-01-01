@@ -626,7 +626,7 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 }
 
 // Stellt ein 3D-Gebäude aus /Game/Gebaeude/ passgenau auf seinen Bauplatz (automatisch skaliert & auf Boden gesetzt).
-bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision)
+bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
@@ -680,6 +680,10 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 			Mid->SetScalarParameterValue(TEXT("Wetness"), (DailyWeather == 2) ? 1.f : 0.f);
 			BuildingWindowMIDs.Add(Mid);
 		}
+	}
+	if (OutSpawned)
+	{
+		*OutSpawned = Actor;
 	}
 	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Gebaeude [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
 	return true;

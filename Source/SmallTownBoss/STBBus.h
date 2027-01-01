@@ -79,6 +79,11 @@ public:
 	void SetModernBus(bool bModern);
 	bool IsModernBus() const { return bModernBus; }
 
+	// Privat-Auto-Modus (bei Autohaus Mario gekauft): 0 = Bus, 1 = Dorf-PKW, 2 = Lieferwagen, 3 = Traktor, 4 = Schwarze Limousine
+	void SetPrivateCarMode(int32 CarKind);
+	int32 GetPrivateCarMode() const { return PrivateCarMode; }
+	UStaticMesh* GetPrivateCarMesh(int32 CarKind) const;
+
 	// Innenraum und Fahrgäste
 	void SetInterior(bool bOn);
 	void SetPassengers(const TArray<FSTBSeat>& NewSeats); // ein Eintrag je Sitz
@@ -151,6 +156,11 @@ private:
 
 	UPROPERTY()
 	UStaticMesh* ModernBusMesh = nullptr;
+
+	UPROPERTY()
+	UStaticMesh* PrivateCarMeshes[4] = {};
+
+	int32 PrivateCarMode = 0; // 0 = Bus, 1..4 = Privatauto (Auto, Lieferwagen, Traktor, Limo)
 
 	UPROPERTY()
 	TArray<UStaticMeshComponent*> CockpitParts;
