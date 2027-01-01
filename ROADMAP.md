@@ -46,7 +46,7 @@
 - [ ] **Kleiner Rucksack / Inventar-Leiste (1–5)** für Snacks, Zigaretten, Zeitung, Kettensäge, Angel & Fundstücke
 - [ ] **Große Dorf-Karte auf Taste `M`** mit Klick-Navi (grüner Kompass führt direkt hin)
 - [ ] **Dein eigenes Handy (`P`):** SMS-Feuerwehr-Alarm von Ferdl, Nachrichten von Mama & Dorfbewohnern, Wetterbericht für morgen, Immobilien- & Auto-Übersicht
-- [ ] **Angeln am Bad-Radau-See:** Angel bei Walter kaufen → am Holzsteg Forellen & Karpfen angeln → daheim braten oder an Hanni verkaufen
+- [ ] **Angeln & Ruderboot am Bad-Radau-See:** Angel bei Walter kaufen → am Holzsteg Forellen & Karpfen angeln **oder** direkt ins **3D-Ruderboot (`E`) einsteigen, über den See rudern** & mitten am See die größten Forellen fangen → daheim braten oder an Hanni verkaufen!
 - [ ] **Tanken & Winterreifen:** Echte Tankanzeige (tanken & Auto waschen bei Tankstelle Jessi) + Winterreifen bei Toni
 - [ ] **Blitzer-Radar & Alkomat-Kontrolle** durch Inspektor Hubert & Hannes + Strafzettel auf der Polizeiwache bezahlen
 - [ ] **Nebenjobs für deine eigenen Fahrzeuge:** Paketdienst mit dem Lieferwagen & Winterdienst-Schneeräumen mit dem Steyr-Traktor
@@ -74,7 +74,9 @@
 - [ ] **Spielzeug-Details & Minispiele:** Schnapsen & Dart im Wirtshaus, Bierkrug-Stemmen & Hau-den-Lukas am Kirtag, echter Fußball zum Kicken, Schneebälle werfen, Glücksmünze im Brunnen, Jukebox & 10 versteckte goldene Brezeln
 - [ ] **Dorf-Heimatmuseum im Gemeindeamt:** Seltene Fundstücke bei Ziegler verkaufen **oder** dem Dorf stiften → echte Vitrine mit deinem Namen (*„Gestiftet von [Dein Name]“*)!
 - [ ] **Aushilfs-Jobs bei Bauer Sepp & am Sägewerk Radau:** Heuballen mit dem Traktor einfahren, Kühe/Schafe füttern & Holzstämme am Sägewerk abtransportieren!
-- [ ] **Magische Nacht-Atmosphäre & Winter-Spaß:** Glühwürmchen über dem Bad-Radau-See im Sommer, Eulen & Grillen, **Sternschnuppen** am Bergpass (Glücks-Bonus!) & **eigene Schneemänner** mit Karottennase vor deinem Haus bauen (schmelzen im Frühling!)
+- [ ] **Dorf-Projekte zum Mitbestimmen (Bad Radau verändert sich!):** Alle paar Wochen über neue 3D-Dorfprojekte abstimmen (*Spielplatz am See, Laternen am Bergpass, große Blumenbeete am Dorfplatz*) – das Gewinner-Projekt wird wirklich gebaut!
+- [ ] **Magische Natur & Wetter-Highlights:** **Regenbogen** nach Regenschauern über See & Alpen, wehendes **Herbstlaub**, **Vogelgezwitscher** am Morgen, Glühwürmchen über dem Bad-Radau-See im Sommer, Eulen & Grillen, **Sternschnuppen** am Bergpass (Glücks-Bonus!) & **eigene Schneemänner** mit Karottennase vor deinem Haus bauen (schmelzen im Frühling!)
+- [ ] **Musik- & Mitsing-Abend mit Franzi & der Feuerwehr-Blasmusik:** Kurzes Takt-Mitklatschen-Minispiel abends im Wirtshaus & am Kirtag → doppeltes Trinkgeld & jubelnde Gaststube!
 - [ ] **Endgame — Bürgermeister-Wahl & eigene goldene Statue am Dorfplatz:** Gegen Bürgermeisterin Moser antreten, Chef von Bad Radau werden & eine **goldene Statue mit deinem Charakter & Namen** mitten auf dem Dorfplatz bekommen!
 
 ---
