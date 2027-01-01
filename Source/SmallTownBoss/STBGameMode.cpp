@@ -1954,7 +1954,7 @@ void ASTBGameMode::SpawnTraffic()
 		{ 0, 0, FVector(27800.f,   210.f, 0.f),   0.f, false, FLinearColor(0.68f, 0.14f, 0.12f), 650.f, 0, TEXT("Alpen-PKW") },
 		{ 0, 1, FVector(31790.f,  6400.f, 0.f),  90.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
 		{ 0, 1, FVector(31790.f, 14600.f, 0.f),  90.f, false, FLinearColor(0.18f, 0.44f, 0.28f), 630.f, 2, TEXT("Handwerker-Bus") },
-		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Post") },
+		{ 0, 1, FVector(31790.f, 22400.f, 0.f),  90.f, false, FLinearColor(0.92f, 0.74f, 0.05f), 620.f, 6, TEXT("Überlandbus Bad Radau") },
 		{ 0, 2, FVector(24800.f, 31790.f, 0.f), 180.f, true,  FLinearColor::Black, 680.f, 0, TEXT("PKW") },
 		{ 0, 2, FVector(16800.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.32f, 0.34f, 0.38f), 640.f, 0, TEXT("Pendler-PKW") },
 		{ 0, 2, FVector( 8400.f, 31790.f, 0.f), 180.f, false, FLinearColor(0.12f, 0.22f, 0.45f), 710.f, 0, TEXT("Kurgast-Limousine") },

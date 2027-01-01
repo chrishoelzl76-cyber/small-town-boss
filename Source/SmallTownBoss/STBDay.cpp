@@ -3244,7 +3244,7 @@ FString ASTBGameMode::GetCarName(int32 CarKind) const
 	{
 	case 1:  return TEXT("Dorf-PKW");
 	case 2:  return TEXT("Lieferwagen");
-	case 3:  return TEXT("Steyr-Traktor");
+	case 3:  return TEXT("Alpen-Traktor");
 	case 4:  return TEXT("Schwarze Chef-Limousine");
 	default: return TEXT("Keines");
 	}

@@ -101,7 +101,7 @@ namespace
 		{ TEXT("Autohaus Mario"), Mario, 23200.f, -1240.f, 90.f, FLinearColor(0.02f, 0.25f, 0.3f), 6, {
 			{ TEXT("Dorf-PKW (Privatauto zum Selberfahren)"), 2800, BuyCarAuto, TEXT("Wendig & flott durch Bad Radau, Ruf +3") },
 			{ TEXT("Lieferwagen (Privat-Transporter)"), 4500, BuyCarVan, TEXT("Robust & geräumig, Ruf +4") },
-			{ TEXT("Steyr-Traktor (Kult-Traktor)"), 6500, BuyCarTractor, TEXT("Wie Bauer Sepp – Dorf-Respekt +6 Ruf") },
+			{ TEXT("Alpen-Traktor (Kult-Traktor)"), 6500, BuyCarTractor, TEXT("Wie Bauer Sepp – Dorf-Respekt +6 Ruf") },
 			{ TEXT("Schwarze Chef-Limousine"), 9500, BuyCarLimo, TEXT("Wie die Bürgermeisterin – Top-Prestige, Ruf +10") },
 			{ TEXT("Moderner Reisebus (14 Sitze)"), 15000, BuyModernBus, TEXT("14 Sitze, schneller, -30 % Diesel & Verschleiß") },
 			{ TEXT("Generalüberholung & Rostschutz"), 800, OverhaulBus, TEXT("Bus-Zustand sofort auf 100 %, Ruf +1") } } },
@@ -159,7 +159,7 @@ void ASTBGameMode::GetStoreHudInfo(FString& OutShopName, FString& OutKeeperName,
 	else if (Store == 10)
 	{
 		const FString CarInfo = ActiveCarKind > 0 ? GetCarName(ActiveCarKind) : FString(TEXT("Noch keines"));
-		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Privatauto: %s   |   Bus: %s (%d %%)"), Account, *CarInfo, bModernBus ? TEXT("Reisebus") : TEXT("Postbus"), BusHealth);
+		OutExtraInfo = FString::Printf(TEXT("Konto: %d €   |   Privatauto: %s   |   Bus: %s (%d %%)"), Account, *CarInfo, bModernBus ? TEXT("Reisebus") : TEXT("Linienbus"), BusHealth);
 	}
 	else if (Store == 4)
 	{
