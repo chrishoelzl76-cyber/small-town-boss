@@ -320,15 +320,10 @@ void ASTBGameMode::BuildInn()
 		Stone.Lathe(At, { {0, 0}, {6.2f, 0}, {6.9f, 0.8f}, {6.9f, 2.2f}, {6.1f, 3.4f}, {6.2f, 9}, {6.1f, 14}, {6.8f, 15.2f}, {6.8f, 17}, {6.2f, 17.4f}, {5.6f, 16.6f}, {5.5f, 14}, {0, 14} });
 		BlueGlaze.Lathe(At, { {6.2f, 3.4f}, {6.65f, 3.9f}, {6.35f, 4.8f} });
 		BlueGlaze.Lathe(At, { {6.35f, 12.4f}, {6.65f, 13.2f}, {6.25f, 14} });
-		BlueGlaze.Blob(At + FVector(-Side.Y, Side.X, 0.f) * 5.9f + FVector(0, 0, 8.6f), FVector(2.4f, 2.4f, 3));
 		Stone.Tube(Arc(At + Side * 6.f + FVector(0, 0, 14), At + Side * 14.f + FVector(0, 0, 10), At + Side * 6.f + FVector(0, 0, 4)), 1.4f);
-		FoamS.Blob(At + FVector(0, 0, 16.4f), FVector(5.8f, 5.8f, 2.6f));
-		for (int32 i = 0; i < 6; ++i)
-		{
-			const float A = i * 1.1f;
-			FoamS.Blob(At + FVector(FMath::Cos(A) * 3.f, FMath::Sin(A) * 3.f, 17.4f + Rand.FRandRange(0.f, 1.4f)), FVector(2.4f, 2.4f, 1.9f));
-		}
-		FoamS.Blob(At + Side * 5.8f + FVector(0, 0, 14.5f), FVector(1.2f, 1.2f, 3));
+		// eine glatte Schaumkrone, die am Henkel ein wenig überläuft
+		FoamS.Lathe(At, { {5.6f, 15.4f}, {5.9f, 17.2f}, {5.4f, 18.6f}, {4.f, 19.8f}, {2.f, 20.5f}, {0, 20.7f} }, 24);
+		FoamS.Blob(At + Side * 5.9f + FVector(0, 0, 16.f), FVector(1.f, 1.f, 2.2f));
 	};
 	auto Jug = [&](float X, float Y, float Z, float S)
 	{

@@ -2200,6 +2200,11 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	if (ChatWith >= 0)
 	{
 		UpdateChat(PC, Here);
+		if (StammProps.Num() > 0) // auch während wir reden, wird am Stammtisch weitergespielt
+		{
+			UpdateStammtisch(PC->GetWorld()->GetDeltaSeconds());
+			UpdateSeatedArms();
+		}
 		return;
 	}
 	if (UpdateHome(PC, Walker, Here) || UpdateFest(PC, Walker, Here) || UpdatePolice(PC, Walker, Here))
