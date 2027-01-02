@@ -1,5 +1,6 @@
 // Der Spieltag: Kinderzimmer, Route wählen, Schicht fahren, Abrechnung, Opas Schulden, Speichern, Notizbuch, Dorf-Register.
 #include "STBGameMode.h"
+#include "STBRaum.h"
 #include "Animation/AnimSequence.h"
 #include "STBHud.h"
 #include "STBAudio.h"
@@ -2311,22 +2312,15 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 void ASTBGameMode::BuildRoom()
 {
 	UWorld* World = GetWorld();
-	auto Box = [World](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	FSTBRaum Raum(RoomAt);
+	auto Box = [&Raum](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 	{
-		STBShapes::Box(World, RoomAt + FVector(X, Y, Z), Size, Color, false);
-	};
-	const FLinearColor Wood(0.22f, 0.1f, 0.03f);
+		Raum.Box(X, Y, Z, Size, Color);
+	};	const FLinearColor Wood(0.22f, 0.1f, 0.03f);
 	const FLinearColor Wall(0.55f, 0.42f, 0.2f);
 	const FLinearColor Black(0.01f, 0.01f, 0.01f);
 
-	AActor* RoomFloor = STBShapes::Box(World, RoomAt + FVector(-300, 0, 0), FVector(1200, 640, 6), Wood, false);
-	STBShapes::ApplyMaterial(RoomFloor, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz"));
-	Box(-300, 0, 302, FVector(1220, 660, 10), FLinearColor(0.88f, 0.84f, 0.76f)); // Gemütliche Zimmerdecke (kein offener Himmel mehr!)
-	for (const float BeamX : { -740.f, -460.f, -140.f, 140.f })
-	{
-		Box(BeamX, 0, 292, FVector(18, 636, 16), Wood); // Rustikale Holz-Deckenbalken
-	}
-	// Zwei warme gemütliche Deckenlampen (PointLights!) im Schlafzimmer & Wohnzimmer — damit Mama & Papa warm & sauber ausgeleuchtet sind!
+	Raum.Shell(-900.f, 300.f, 320.f, 300.f, FLinearColor(0.20f, 0.085f, 0.028f), FLinearColor(0.58f, 0.43f, 0.22f), true);	// Zwei warme gemütliche Deckenlampen (PointLights!) im Schlafzimmer & Wohnzimmer — damit Mama & Papa warm & sauber ausgeleuchtet sind!
 	for (const FVector& LampOff : { FVector(20.f, 0.f, 278.f), FVector(-610.f, 0.f, 278.f) })
 	{
 		if (APointLight* RoomLamp = World->SpawnActor<APointLight>(RoomAt + LampOff, FRotator::ZeroRotator))
@@ -2339,19 +2333,13 @@ void ASTBGameMode::BuildRoom()
 		}
 		Box(LampOff.X, LampOff.Y, 294.f, FVector(58, 58, 10), FLinearColor(1.0f, 0.94f, 0.72f));
 	}
-	for (const TPair<FVector, FVector>& RW : {
-		TPair<FVector, FVector>(FVector(300, 0, 150), FVector(10, 640, 300)),
-		TPair<FVector, FVector>(FVector(-300, -320, 150), FVector(1200, 10, 300)),
-		TPair<FVector, FVector>(FVector(-300, 320, 150), FVector(1200, 10, 300)),
-		TPair<FVector, FVector>(FVector(-900, 0, 150), FVector(10, 640, 300)),
+	for (const TPair<FVector, FVector>& RW : { // Zwischenwand zum Wohnzimmer
 		TPair<FVector, FVector>(FVector(-300, -90, 150), FVector(10, 460, 300)),
 		TPair<FVector, FVector>(FVector(-300, 290, 150), FVector(10, 60, 300)),
 		TPair<FVector, FVector>(FVector(-300, 200, 265), FVector(10, 120, 70)) })
 	{
-		AActor* WA = STBShapes::Box(World, RoomAt + RW.Key, RW.Value, Wall, false);
-		STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand"));
+		Box(RW.Key.X, RW.Key.Y, RW.Key.Z, RW.Value, Wall);
 	}
-
 	// Schreibtisch mit PC
 	Box(255, -20, 75, FVector(75, 190, 6), Wood);
 	Box(255, -105, 37, FVector(70, 8, 72), Wood);
@@ -2364,25 +2352,22 @@ void ASTBGameMode::BuildRoom()
 	Box(180, -20, 48, FVector(50, 50, 8), FLinearColor(0.3f, 0.02f, 0.02f));
 	Box(157, -20, 82, FVector(8, 50, 60), FLinearColor(0.3f, 0.02f, 0.02f));
 
-	// Bett
-	Box(110, 240, 28, FVector(240, 130, 40), Wood);
-	Box(110, 240, 55, FVector(230, 120, 18), FLinearColor(0.75f, 0.75f, 0.7f));
-	Box(70, 238, 68, FVector(150, 126, 10), FLinearColor(0.02f, 0.12f, 0.4f));
-	Box(195, 240, 72, FVector(40, 80, 16), FLinearColor(0.8f, 0.8f, 0.8f));
-	Box(160, 215, 85, FVector(18, 22, 24), FLinearColor(0.35f, 0.17f, 0.05f));
-	Box(160, 215, 105, FVector(16, 18, 16), FLinearColor(0.35f, 0.17f, 0.05f));
+	// Bett mit Kopfteil, Decke, Polster und Teddy
+	Box(110, 240, 30, FVector(240, 130, 34), Wood);
+	Box(236, 240, 68, FVector(12, 138, 100), Wood);
+	Box(-14, 240, 46, FVector(12, 138, 56), Wood);
+	Raum.In(TEXT("Stoff"), FLinearColor(0.72f, 0.70f, 0.64f), 0.95f).RoundBox(FVector(110, 240, 54), FVector(228, 120, 18), 7.f);
+	Raum.In(TEXT("Stoff"), FLinearColor(0.02f, 0.10f, 0.34f), 0.95f).RoundBox(FVector(62, 238, 66), FVector(138, 128, 12), 5.f);
+	Raum.In(TEXT("Stoff"), FLinearColor(0.80f, 0.78f, 0.74f), 0.95f).Blob(FVector(196, 240, 70), FVector(24, 44, 11));
+	for (const FVector& Fell : { FVector(160, 212, 82), FVector(160, 212, 103), FVector(160, 202, 114), FVector(160, 222, 114) })
+	{
+		const float R = Fell.Z < 90 ? 13.f : Fell.Z < 110 ? 10.f : 4.5f;
+		Raum.In(TEXT("Stoff"), FLinearColor(0.30f, 0.14f, 0.04f), 0.95f).Blob(Fell, FVector(R, R, R));
+	}
 
-	// Poster, Fenster, Regal
-	Box(293, -200, 175, FVector(3, 90, 120), FLinearColor(0.6f, 0.03f, 0.03f));
-	Box(291, -200, 180, FVector(2, 55, 35), FLinearColor(0.9f, 0.7f, 0.0f));
-	Box(293, 130, 175, FVector(3, 130, 100), Wood);
-	Box(291, 130, 175, FVector(2, 116, 86), FLinearColor(0.35f, 0.6f, 0.9f));
-	Box(290, 130, 175, FVector(2, 6, 86), Wood);
-	Box(150, -300, 170, FVector(150, 30, 6), Wood);
-	Box(110, -300, 190, FVector(14, 20, 34), FLinearColor(0.05f, 0.3f, 0.08f));
-	Box(130, -300, 188, FVector(12, 20, 30), FLinearColor(0.4f, 0.05f, 0.3f));
-	Box(185, -300, 185, FVector(40, 22, 24), FLinearColor(0.9f, 0.5f, 0.0f));
-
+	// Bilder und Regal
+	Raum.Picture(FVector(292.f, -200.f, 178.f), 180.f, 100.f, 120.f, FLinearColor(0.45f, 0.05f, 0.03f));
+	Raum.Picture(FVector(292.f, 130.f, 178.f), 180.f, 130.f, 95.f, FLinearColor(0.30f, 0.52f, 0.72f));
 	// Küche und Wohnzimmer
 	const FLinearColor White(0.75f, 0.75f, 0.72f);
 	const FLinearColor Red(0.35f, 0.03f, 0.02f);
@@ -2393,17 +2378,49 @@ void ASTBGameMode::BuildRoom()
 		Box(LegX, -15, 38, FVector(10, 10, 72), Wood);
 	}
 	Box(-600, -60, 84, FVector(34, 34, 8), White);
-	Box(-625, -290, 45, FVector(350, 55, 90), White);
-	Box(-560, -290, 93, FVector(80, 45, 6), Black);
-	Box(-560, -290, 108, FVector(34, 34, 24), Red);
-	Box(-850, -270, 90, FVector(70, 70, 180), White);
-	Box(-790, 230, 30, FVector(110, 110, 50), Red);
-	Box(-840, 230, 80, FVector(20, 110, 70), Red);
-	Box(-893, 0, 108, FVector(6, 110, 210), FLinearColor(0.1f, 0.04f, 0.01f));
-	Box(-888, 40, 105, FVector(6, 10, 10), FLinearColor(0.8f, 0.6f, 0.1f));
+	// Küchenzeile mit Holzfronten und Arbeitsplatte, Herd, Kühlschrank
+	Box(-625, -292, 44, FVector(350, 55, 84), FLinearColor(0.20f, 0.085f, 0.028f));
+	for (int32 i = 0; i < 5; ++i)
+	{
+		Box(-765.f + i * 70.f, -262.f, 44, FVector(60, 5, 66), FLinearColor(0.36f, 0.17f, 0.05f));
+		Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.27f, 0.06f), 0.25f).Blob(FVector(-745.f + i * 70.f, -257.f, 52.f), FVector(4, 4, 4));
+	}
+	Box(-625, -288, 91, FVector(362, 66, 9), FLinearColor(0.48f, 0.27f, 0.07f));
+	Box(-560, -290, 98, FVector(80, 48, 5), Black);
+	Box(-560, -290, 112, FVector(34, 34, 24), Red);
+	Raum.In(TEXT("Putz"), White, 0.2f).RoundBox(FVector(-850, -272, 92), FVector(70, 68, 180), 9.f);
+	Raum.In(TEXT("Putz"), FLinearColor(0.20f, 0.22f, 0.25f), 0.2f).Tube({ { -822.f, -235.f, 100.f }, { -822.f, -235.f, 150.f } }, 3.f);
+	// Sofa
+	Raum.In(TEXT("Stoff"), Red, 0.95f).RoundBox(FVector(-795, 230, 32), FVector(100, 130, 40), 14.f);
+	Raum.In(TEXT("Stoff"), Red, 0.95f).RoundBox(FVector(-842, 230, 76), FVector(28, 130, 78), 12.f);
+	for (const float E : { -68.f, 68.f }) { Raum.In(TEXT("Stoff"), Red, 0.95f).RoundBox(FVector(-795, 230.f + E, 52), FVector(104, 22, 46), 10.f); }
+	Raum.In(TEXT("Stoff"), FLinearColor(0.75f, 0.52f, 0.05f), 0.95f).Blob(FVector(-815, 196, 66), FVector(12, 22, 20));
+	// Fertig eingerichtet: Bücher, Teppiche, Pflanzen, Bilder, Geschirr, Stühle, Nachtlicht
+	Raum.Shelf(FVector(20.f, -292.f, 0.f), 90.f, 130.f, 128.f, FSTBRaum::Buecher, 31);
+	Raum.Shelf(FVector(-870.f, -150.f, 0.f), 0.f, 110.f, 200.f, FSTBRaum::Glaeser, 32);
+	Raum.Shelf(FVector(-420.f, -292.f, 0.f), 90.f, 90.f, 90.f, FSTBRaum::Dosen, 33);
+	Raum.Rug(40.f, 40.f, 230.f, 190.f, FLinearColor(0.03f, 0.08f, 0.24f));
+	Raum.Rug(-650.f, 160.f, 220.f, 210.f, FLinearColor(0.28f, 0.02f, 0.015f));
+	Raum.Plant(255.f, -280.f);
+	Raum.Plant(-355.f, 285.f);
+	Raum.Plant(-850.f, 85.f);
+	Raum.Picture(FVector(-306.f, -130.f, 185.f), 180.f, 130.f, 90.f, FLinearColor(0.30f, 0.52f, 0.72f));
+	Raum.Picture(FVector(-294.f, -130.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.72f, 0.50f, 0.24f));
+	Raum.Clock(FVector(-890.f, 150.f, 225.f), 0.f);
+	Raum.Chair(-600.f, -145.f, 90.f, FLinearColor(0.30f, 0.02f, 0.015f));
+	Raum.Chair(-600.f, 25.f, -90.f, FLinearColor(0.30f, 0.02f, 0.015f));
+	for (const float DY : { -90.f, -30.f })
+	{
+		Raum.In(TEXT("Putz"), FLinearColor(0.72f, 0.68f, 0.56f), 0.15f).Lathe(FVector(-640.f, DY, 80.f), { {0, 0}, {12, 0}, {19, 4}, {0, 3} }, 16);
+		Raum.In(TEXT("Putz"), FLinearColor(0.28f, 0.09f, 0.035f), 0.4f).Lathe(FVector(-560.f, DY, 80.f), { {0, 0}, {8, 0}, {9, 18}, {0, 17} }, 12);
+	}
+	Raum.In(TEXT("Putz"), FLinearColor(0.20f, 0.22f, 0.25f), 0.2f).Lathe(FVector(-650.f, -290.f, 96.f), { {0, 0}, {22, 0}, {24, 24}, {26, 26}, {4, 32}, {0, 36} }, 16);
+	Raum.Box(262.f, 270.f, 50.f, FVector(50, 44, 96), FLinearColor(0.20f, 0.085f, 0.028f));
+	Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.65f, 0.28f), 0.4f, 2.5f).Lathe(FVector(262.f, 270.f, 100.f), { {0, 0}, {18, 0}, {11, 24}, {0, 25} }, 14);
+	Raum.Spawn(this);
 
 	SpawnPuppet(RoomAt + FVector(-520.f, -200.f, -3.f), 180.f, Monika, false);
-	SpawnPuppet(RoomAt + FVector(-730.f, 230.f, -3.f), 0.f, Josef, false);
+	SpawnPuppet(RoomAt + FVector(-690.f, 230.f, -3.f), 0.f, Josef, false);
 
 	Marker = STBShapes::Box(World, FVector(0.f, 0.f, -500.f), FVector(260, 260, 6), FLinearColor(0.95f, 0.72f, 0.08f), false);
 }

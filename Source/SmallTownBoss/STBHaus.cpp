@@ -363,3 +363,21 @@ void ASTBGameMode::DropHouseWall(AActor* House)
 		Wall->Destroy();
 	}
 }
+
+UMaterialInterface* ASTBGameMode::FarbMat(const TCHAR* Surface, const FLinearColor& Color, float Rough, float Glow)
+{
+	UMaterialInstanceDynamic*& Mid = HouseMaterials.FindOrAdd(FString::Printf(TEXT("R|%s|%s|%.2f|%.2f"), Surface, *Color.ToString(), Rough, Glow));
+	if (!Mid)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Umgebung/MI_STBFarbe_%s.MI_STBFarbe_%s"), Surface, Surface);
+		if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *Path))
+		{
+			Mid = UMaterialInstanceDynamic::Create(Parent, this);
+			Mid->SetVectorParameterValue(TEXT("Color"), Color);
+			Mid->SetScalarParameterValue(TEXT("Rough"), Rough);
+			Mid->SetScalarParameterValue(TEXT("Glow"), Glow);
+			LookAssets.Add(Mid);
+		}
+	}
+	return Mid;
+}

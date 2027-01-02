@@ -933,6 +933,9 @@ private:
 	UFUNCTION()
 	void DropHouseWall(AActor* House);
 	TMap<FString, class UMaterialInstanceDynamic*> HouseMaterials;
+public:
+	class UMaterialInterface* FarbMat(const TCHAR* Surface, const FLinearColor& Color, float Rough, float Glow);
+private:
 	TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> HouseGlow;
 	// Stammtisch: sitzt nur bei offenem Wirtshaus da und spielt Karten
 	TArray<TWeakObjectPtr<AActor>> StammProps, StammPoses, StammFans, StammPlayed;
