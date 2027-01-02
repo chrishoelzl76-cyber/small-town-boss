@@ -411,3 +411,35 @@ bool STBShapes::SampleRoadElevation(const FVector2D& Pos, float& OutZ, float Ext
 	}
 	return bFound;
 }
+
+void STBShapes::RollWheels(UStaticMeshComponent* Mesh, FVector& Last, float& Way)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	const FVector Now = Mesh->GetComponentLocation();
+	const FVector Delta(Now.X - Last.X, Now.Y - Last.Y, 0.f);
+	Last = Now;
+	if (Delta.SizeSquared() > FMath::Square(400.f))
+	{
+		return; // versetzt, nicht gefahren
+	}
+	// die Modelle schauen mit der Front nach -X
+	const float Ahead = -static_cast<float>(FVector::DotProduct(Delta, Mesh->GetForwardVector()));
+	Way = FMath::Fmod(Way + Ahead, 100000.f);
+	Mesh->SetCustomPrimitiveDataFloat(0, Way);
+
+	// Vorderräder schlagen in die Kurve ein: Winkel aus Drehung je gefahrenem Stück (Radstand rund 3 m)
+	static TMap<TWeakObjectPtr<UStaticMeshComponent>, FVector2f> Turning; // x = Blickrichtung, y = Lenkwinkel
+	const float Yaw = static_cast<float>(Mesh->GetComponentRotation().Yaw);
+	FVector2f& State = Turning.FindOrAdd(Mesh, FVector2f(Yaw, 0.f));
+	if (FMath::Abs(Ahead) > 0.5f)
+	{
+		const float Turned = FMath::DegreesToRadians(FMath::FindDeltaAngleDegrees(State.X, Yaw));
+		const float Wanted = FMath::Clamp(FMath::Atan(300.f * Turned / Ahead), -0.55f, 0.55f);
+		State.Y = FMath::Lerp(State.Y, Wanted, FMath::Min(1.f, FMath::Abs(Ahead) / 40.f));
+		State.X = Yaw;
+		Mesh->SetCustomPrimitiveDataFloat(1, State.Y);
+	}
+}

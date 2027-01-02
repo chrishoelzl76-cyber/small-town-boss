@@ -49,10 +49,104 @@ SHOTS = [
     look("20_tiere", (-2500, -100, 550), (-3300, -1400, 0)),
     look("21_kirche", (7600, 7600, 500), (8400, 9800, 250)),
     look("22_bergpass", (27000, 12000, 2600), (39000, 30000, 2500)),
+    look("26_wegweiser", (12550, 60, 300), (12550, 640, 210), "tag"),
+    look("27_gehsteig", (15300, 2600, 650), (16100, 4300, 0)),
+    look("28_baum", (6850, 8550, 420), (7450, 9200, 280)),
+    look("29_troege", (8240, 780, 230), (8240, 1080, 40)),
+    look("30_laterne", (6560, 2950, 330), (6850, 3250, 350)),
+    look("31_sitz_seite", (6620, 2882, 120), (6160, 2900, 65)),
+    look("32_gesicht", (6330, 3430, 180), (6160, 3618, 115)),
+    look("33_polizeiautos", (10700, 380, 260), (10700, 1200, 60)),
+    look("34_parkbank", (8100, 4650, 110), (7800, 4950, 65), "tag"),
+    look("35_stube", (-7560, 6960, 215), (-6700, 7010, 120), "wirtshaus"),
+    look("36_kamin", (-6850, 6640, 215), (-7180, 7500, 110), "wirtshaus"),
+    ("41_hanni", "face:Wirtin_Hanni", 0, 0, "tag"),
+    look("37_tisch", (-7215, 6670, 170), (-7060, 6750, 80), "wirtshaus"),
+    look("38_schank", (-6890, 6690, 190), (-6725, 6760, 125), "wirtshaus"),
+    look("44_kommt", (-7260, 6930, 240), (-6850, 6640, 90), "schicht"),
+    look("45_unterwegs", (-7260, 6930, 240), (-6850, 6640, 90)),
+    look("46_schank_gast", (-7260, 6930, 240), (-6850, 6640, 90)),
+    look("47_bestellt", (-7260, 6930, 240), (-6850, 6640, 90), "bestellt"),
+    look("48_weg_zum_tisch", (-7260, 6930, 240), (-6850, 6640, 90)),
+    look("49_am_tisch", (-7260, 6930, 240), (-6850, 6640, 90)),
+    look("50_andere_tische", (-7420, 6860, 250), (-7150, 7300, 60)),
+    look("51_warten", (-7260, 6930, 240), (-6850, 6640, 90)),
+    look("52_leer", (-7420, 6860, 250), (-7150, 7300, 60), "bestellt"),
+    look("53_leer_spaeter", (-7420, 6860, 250), (-7150, 7300, 60)),
+    look("54_serviert", (-7420, 6860, 250), (-7150, 7300, 60), "serviert"),
+    look("55_tablett", (-7420, 6860, 250), (-7150, 7150, 60), "tablett"),
+    look("56_hanni_geht", (-7420, 6860, 250), (-7150, 7150, 60)),
+    look("57_hanni_tisch", (-7420, 6860, 250), (-7150, 7150, 60)),
+    look("58_danach", (-7420, 6860, 250), (-7150, 7150, 60)),
+    look("60_zapft", (-6850, 6950, 205), (-6700, 6900, 120), "zapft"),
+    look("61_zapft", (-6850, 6950, 205), (-6700, 6900, 120)),
+    look("80_kocht", (-6860, 7200, 210), (-6700, 7260, 115), "kocht"),
+    look("81_kocht", (-6860, 7200, 210), (-6700, 7260, 115)),
+    look("90_traegt", (-7130, 7010, 185), (-6940, 6955, 100), "traegt"),
+    look("91_traegt", (-7130, 7010, 185), (-6940, 6955, 100), "traegtessen"),
+    look("60_zapft", (-6800, 6975, 185), (-6680, 6905, 125), "zapft"),
+    look("62_kocht", (-6745, 7185, 185), (-6690, 7252, 120), "kocht"),
+    look("63_kocht", (-6860, 7200, 210), (-6700, 7260, 115), "kocht"),
+    look("90_traegt", (-7045, 6960, 145), (-6940, 6960, 105), "traegt"),
+    look("91_traegt", (-6990, 6875, 145), (-6945, 6960, 105), "traegt"),
+    look("92_traegt", (-7045, 6960, 145), (-6940, 6960, 105), "traegtessen"),
+    look("95_feuerwehr", (6350, -150, 420), (6050, 560, 180), "einsatz"),
+    look("96_polizei", (8750, 2150, 330), (9120, 2760, 120), "polizei"),
+    look("93_karten", (-7120, 6870, 215), (-7350, 6730, 80), "wirtshaus"),
+    look("94_karten", (-7350, 6730, 330), (-7349, 6730, 80), "wirtshaus"),
+    look("98_karten_nah", (-7250, 6790, 160), (-7350, 6720, 90), "wirtshaus"),
+    look("99_zu", (-7120, 6870, 215), (-7350, 6730, 80), "sperrstunde"),
+    look("a1_wirtshaus", (6750, 3150, 260), (5280, 3250, 260), "tag"),
+    look("a2_baeckerei", (6500, 5300, 250), (5270, 5700, 280), "tag"),
+    look("a3_bank", (10400, 5800, 300), (11850, 6200, 300), "tag"),
+    look("a4_nah", (5900, 3480, 200), (5280, 3300, 190), "tag"),
+    look("r00_raum", (-7375, 8750, 255), (-6800, 9060, 110), "laden0"),
+    look("r03_raum", (-7375, 12500, 255), (-6800, 12810, 110), "laden3"),
+    look("r05_raum", (-7375, 15000, 255), (-6800, 15310, 110), "laden5"),
+    look("r06_raum", (-7375, 16250, 255), (-6800, 16560, 110), "laden6"),
+    look("r11_raum", (-7375, 22500, 255), (-6800, 22810, 110), "laden11"),
+    look("r16_raum", (-7375, 28750, 255), (-6800, 29060, 110), "laden16"),
+    look("s02_raum", (-7375, 11250, 255), (-6800, 11560, 110), "laden2"),
+    look("s04_raum", (-7375, 13750, 255), (-6800, 14060, 110), "laden4"),
+    look("s07_raum", (-7375, 17500, 255), (-6800, 17810, 110), "laden7"),
+    look("s08_raum", (-7375, 18750, 255), (-6800, 19060, 110), "laden8"),
+    look("s10_raum", (-7375, 21250, 255), (-6800, 21560, 110), "laden10"),
+    look("s12_raum", (-7375, 23750, 255), (-6800, 24060, 110), "laden12"),
+    look("s13_raum", (-7375, 25000, 255), (-6800, 25310, 110), "laden13"),
+    look("s14_raum", (-7375, 26250, 255), (-6800, 26560, 110), "laden14"),
+    look("s15_raum", (-7375, 27500, 255), (-6800, 27810, 110), "laden15"),
+    look("z8_schule", (-7375, 31250, 255), (-6800, 31560, 110), "laden18"),
+    look("h1_zimmer", (-7270, -7260, 240), (-6800, -6900, 80), "tag"),
+    look("h2_wohnen", (-7340, -6760, 240), (-7800, -7120, 70), "tag"),
+    look("k1_karten", (-7290, 6815, 150), (-7345, 6745, 92), "schicht"),
+    look("k2_karten", (-7280, 6660, 150), (-7340, 6735, 90)),
+    look("k3_karten", (-7255, 6735, 175), (-7360, 6730, 85)),
+    look("p1_bank", (7800, 5170, 110), (7795, 4950, 60), "tag"),
+    look("p2_bank", (9405, 5170, 110), (9405, 4950, 60)),
+    look("p3_bank", (8830, 4145, 110), (8600, 4145, 60)),
+    look("p4_biertisch", (6400, 2880, 130), (6170, 2895, 55)),
+    look("p5_biertisch", (6400, 3620, 130), (6170, 3605, 55)),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),
 ]
+
+
+def face(w, key):
+    """Nahaufnahme vom Gesicht einer Figur draussen (Figuren schauen nach +Y)."""
+    for actor in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.SkeletalMeshActor):
+        comp = actor.skeletal_mesh_component
+        mesh = comp.get_editor_property("skeletal_mesh_asset")
+        loc = actor.get_actor_location()
+        if not mesh or key not in mesh.get_path_name() or loc.x < -4000:
+            continue
+        f = actor.get_actor_right_vector()
+        head = comp.get_world_location()
+        h = loc.z + 150 * 1.0
+        cam = (head.x + f.x * 95, head.y + f.y * 95, h + 8)
+        _, cam, pitch, yaw, _ = look(key, cam, (head.x, head.y, h))
+        return cam, pitch, yaw
+    return (8600, -600, 300), -10, 90
 
 
 def follow(w, key):
@@ -148,13 +242,14 @@ def on_tick(delta):
         name, cam, pitch, yaw, cmd = shots[state["i"]]
         path = os.path.join(OUT, name + ".png")
         if isinstance(cam, str):
-            cam, pitch, yaw = follow(w, cam)
+            cam, pitch, yaw = face(w, cam[5:]) if cam.startswith("face:") else follow(w, cam)
         if phase == "place":
             if ticks == 1:
                 if os.path.exists(path):
                     os.remove(path)
                 if cmd:
-                    console(w, "STBFoto " + cmd)
+                    # "!befehl" ist ein Konsolenbefehl, alles andere geht an STBFoto
+                    console(w, cmd[1:] if cmd.startswith("!") else "STBFoto " + cmd)
             move(w, cam, pitch, yaw)
             # Licht, Schatten und Texturen brauchen ein paar Sekunden
             if ticks >= 120:

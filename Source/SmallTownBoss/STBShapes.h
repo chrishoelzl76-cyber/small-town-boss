@@ -28,5 +28,7 @@ namespace STBShapes
 	const TArray<FVector>& GetMountainRoadPoints();
 	FVector GetMountainSummit();
 	float GetMountainSummitRadius();
+	// Räder drehen: den gefahrenen Weg an das Fahrzeugmaterial weitergeben
+	void RollWheels(class UStaticMeshComponent* Mesh, FVector& Last, float& Way);
 	bool SampleRoadElevation(const FVector2D& Pos, float& OutZ, float ExtraHalfWidth = 0.f);
 }

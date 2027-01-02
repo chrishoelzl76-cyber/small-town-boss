@@ -1,5 +1,6 @@
 // Alle 18 betretbaren Läden & Dorfgebäude in Bad Radau: vollwertig individuell eingerichtet, frei begehbar & interaktiv!
 #include "STBGameMode.h"
+#include "STBRaum.h"
 #include "STBAudio.h"
 #include "STBBus.h"
 #include "STBHud.h"
@@ -238,13 +239,14 @@ void ASTBGameMode::BuildStore(int32 Which)
 	const FShop& Shop = Shops[Which];
 	const FVector At = StoreAt(Which);
 	UWorld* World = GetWorld();
-	auto Box = [World, &At](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	FSTBRaum Raum(At);
+	auto Box = [&Raum](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 	{
-		STBShapes::Box(World, At + FVector(X, Y, Z), Size, Color, false);
+		Raum.Box(X, Y, Z, Size, Color);
 	};
-	auto Cyl = [World, &At](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
+	auto Cyl = [&Raum](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 	{
-		STBShapes::Cylinder(World, At + FVector(X, Y, Z), Size, Color, false);
+		Raum.Cyl(X, Y, Z, Size, Color);
 	};
 	// Keine schwebenden gelben 3D-Texte mitten im Raum — saubere Einblendung erscheint nur unten am Bildschirm, wenn du davorstehst!
 	auto StationSign = [](float, float, float, float, const TCHAR*) {};
@@ -266,30 +268,9 @@ void ASTBGameMode::BuildStore(int32 Which)
 	else if (Which == 16)                              { FloorCol = FLinearColor(0.20f, 0.12f, 0.06f); WallCol = FLinearColor(0.36f, 0.26f, 0.16f); } // Pfandleihe
 	else if (Which == 17)                              { FloorCol = FLinearColor(0.68f, 0.76f, 0.78f); WallCol = FLinearColor(0.78f, 0.88f, 0.90f); } // Therme
 
-	// Großzügiger heller Raum (860 x 760 cm) mit Decke, Fenstern, Tavern-Legends-Holz/Putz-Texturen & warmer Innenbeleuchtung!
-	AActor* FloorA = STBShapes::Box(World, At + FVector(0, 0, 0), FVector(860, 760, 6), FloorCol, false);
-	if (Which == 11) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster")); }
-	else if (Which == 17) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBPflaster.M_STBPflaster")); }
-	else if (Which != 2 && Which != 10 && Which != 13) { STBShapes::ApplyMaterial(FloorA, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz")); }
-	Box(0, 0, 340, FVector(860, 760, 8), FLinearColor(0.88f, 0.84f, 0.76f));
-	for (const TPair<FVector, FVector>& WallDef : {
-		TPair<FVector, FVector>(FVector(425, 0, 170), FVector(10, 760, 340)),
-		TPair<FVector, FVector>(FVector(0, -375, 170), FVector(860, 10, 340)),
-		TPair<FVector, FVector>(FVector(0, 375, 170), FVector(860, 10, 340)),
-		TPair<FVector, FVector>(FVector(-425, 0, 170), FVector(10, 760, 340)) })
-	{
-		AActor* WA = STBShapes::Box(World, At + WallDef.Key, WallDef.Value, WallCol, false);
-		if (Which != 10 && Which != 13) { STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand")); }
-	}
-	// Eingangstür hinten + Fenster links & rechts
-	Box(-418, 0, 115, FVector(8, 125, 225), Wood);
-	Box(-412, 46, 108, FVector(8, 10, 12), Gold);
-	for (const float WY : { -368.f, 368.f })
-	{
-		Box(-100, WY, 185, FVector(210, 6, 130), Glass);
-		Box(-100, WY, 185, FVector(8, 10, 130), Wood);
-		Box(160, WY, 185, FVector(210, 6, 130), Glass);
-	}
+	// Raum wie die Wirtsstube: Dielen oder Fliesen, Vertäfelung, Balken, Fenster mit Vorhängen, Wandlampen
+	const bool bTiles = Which == 2 || Which == 10 || Which == 11 || Which == 13 || Which == 17;
+	Raum.Shell(-425.f, 425.f, 375.f, 340.f, bTiles ? FloorCol * 0.6f : FLinearColor(0.20f, 0.085f, 0.028f), WallCol * 0.82f, !bTiles);
 	// Warme helle Deckenbeleuchtung (echtes PointLight!)
 	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 305.f), FRotator::ZeroRotator))
 	{
@@ -301,110 +282,265 @@ void ASTBGameMode::BuildStore(int32 Which)
 	}
 	Box(20, 0, 330, FVector(90, 90, 12), FLinearColor(1.f, 0.95f, 0.75f));
 
-	// Individuelle thematische Einrichtung für JEDES einzelne Dorfgebäude!
-	if (Which == 0) // BÄCKEREI LENI: Glas-Kuchenvitrine, Holzbackofen, Semmeln & Torten!
+	// Gemeinsame Deko: Uhr, Bilder, Pflanzen, Teppich vor der Tür
+	if (Which != 17)
 	{
-		Box(150, 0, 48, FVector(85, 420, 96), LightWood);
-		Box(150, 0, 120, FVector(78, 400, 52), Glass); // Glasvitrine
-		for (int32 i = 0; i < 6; ++i)
+		Raum.Clock(FVector(414.f, -150.f, 262.f), 180.f);
+		Raum.Picture(FVector(-414.f, -230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.30f, 0.52f, 0.72f));
+		Raum.Picture(FVector(-414.f, 230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.72f, 0.50f, 0.24f));
+		Raum.Plant(-375.f, -320.f);
+		Raum.Plant(-375.f, 320.f);
+		Raum.Rug(-300.f, 0.f, 150.f, 230.f, FLinearColor(0.28f, 0.02f, 0.015f));
+	}
+	switch (Which)
+	{
+	case 0: // Bäckerei: Brotregale, Körbe, Mehlsäcke
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 180.f, 250.f, FSTBRaum::Brote, 1);
+		Raum.Shelf(FVector(392.f, 250.f, 0.f), 180.f, 180.f, 250.f, FSTBRaum::Brote, 2);
+		Raum.Shelf(FVector(-290.f, 342.f, 0.f), -90.f, 170.f, 100.f, FSTBRaum::Glaeser, 3);
+		for (int32 i = 0; i < 3; ++i) { Raum.In(TEXT("Stoff"), FLinearColor(0.55f, 0.46f, 0.30f), 0.95f).Blob(FVector(340.f - i * 58.f, 320.f, 34.f), FVector(28, 30, 36)); }
+		for (int32 i = 0; i < 2; ++i) { Raum.Chair(-140.f, -175.f - i * 130.f, i ? 90.f : -90.f, FLinearColor(0.30f, 0.02f, 0.015f)); }
+		break;
+	case 2: // Bank: Absperrband, Wartestühle, Aktenregale
+		for (int32 i = 0; i < 3; ++i) { Raum.Chair(-250.f + i * 90.f, 320.f, -90.f, FLinearColor(0.04f, 0.10f, 0.28f)); }
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 180.f, 240.f, FSTBRaum::Buecher, 4);
+		for (const float Y : { -130.f, 130.f })
 		{
-			Cyl(150, -155 + i * 62.f, 102, FVector(34, 34, 16), i % 2 == 0 ? FLinearColor(0.78f, 0.50f, 0.16f) : FLinearColor(0.92f, 0.82f, 0.65f));
+			Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.27f, 0.06f), 0.25f).Lathe(FVector(20.f, Y, 3.f), { {0, 0}, {20, 0}, {20, 5}, {4, 9}, {4, 96}, {8, 102}, {0, 108} });
 		}
-		Box(380, -120, 110, FVector(75, 220, 220), FLinearColor(0.52f, 0.18f, 0.08f)); // Holzbackofen
-		Box(340, -120, 95, FVector(12, 110, 75), FLinearColor(0.95f, 0.45f, 0.05f));   // Ofenglut
-		Box(385, 160, 145, FVector(50, 240, 220), Wood); // Brotregal
-		Cyl(-140, -240, 48, FVector(90, 90, 92), LightWood); // Kaffee-Stehtisch
-		StationSign(330, -120, 225, 180.f, TEXT("HOLZBACKOFEN\nE: Aushelfen (+18 €)"));
-		StationSign(-140, -240, 140, 90.f, TEXT("KAFFEE-TISCH\nE: Kaffee & Kipferl"));
-	}
-	else if (Which == 2) // RADAUER DORFBANK: Panzerglas-Schalter & riesiger Stahltresor!
-	{
-		Box(150, 0, 54, FVector(85, 480, 108), FLinearColor(0.04f, 0.14f, 0.42f));
-		Box(150, 0, 152, FVector(10, 460, 90), Glass); // Schalterglas
-		Box(150, 0, 112, FVector(95, 500, 10), Gold);
-		Box(385, 140, 125, FVector(70, 210, 240), Steel); // Stahltresor
-		Cyl(346, 140, 125, FVector(75, 75, 14), Gold);    // Tresor-Rad
-		Box(-160, -280, 38, FVector(170, 80, 76), FLinearColor(0.08f, 0.20f, 0.45f)); // Wartecouch
-		StationSign(330, 140, 255, 180.f, TEXT("STAHLTRESOR\nE: Finanzen prüfen"));
-	}
-	else if (Which == 3) // TRAFIK GERTI: Zeitungsständer & Lotto-Tafel
-	{
-		Box(150, 0, 52, FVector(80, 380, 104), FLinearColor(0.06f, 0.34f, 0.10f));
-		Box(390, 0, 165, FVector(45, 540, 240), Wood);
-		for (int32 i = 0; i < 8; ++i)
+		Raum.In(TEXT("Stoff"), FLinearColor(0.35f, 0.02f, 0.015f), 0.9f).Tube({ { 20.f, -130.f, 100.f }, { 20.f, 0.f, 74.f }, { 20.f, 130.f, 100.f } }, 5.f);
+		break;
+	case 3: // Trafik: Zigaretten, Zuckerlgläser, Zeitschriften
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 180.f, 250.f, FSTBRaum::Schachteln, 5);
+		Raum.Shelf(FVector(392.f, 250.f, 0.f), 180.f, 180.f, 250.f, FSTBRaum::Schachteln, 6);
+		Raum.Shelf(FVector(-290.f, -342.f, 0.f), 90.f, 170.f, 105.f, FSTBRaum::Buecher, 7);
+		for (int32 i = 0; i < 4; ++i) { Raum.In(TEXT("Putz"), i % 2 ? FLinearColor(0.75f, 0.2f, 0.3f) : FLinearColor(0.8f, 0.55f, 0.05f), 0.08f).Lathe(FVector(150.f, -140.f + i * 38.f, 104.f), { {0, 0}, {12, 1}, {13, 20}, {8, 26}, {0, 27} }, 12); }
+		break;
+	case 4: // Salon: Pflegeflaschen, Handtücher, Trockenhaube
+		Raum.Shelf(FVector(392.f, 0.f, 0.f), 180.f, 190.f, 200.f, FSTBRaum::Flaschen, 8);
+		for (int32 i = 0; i < 4; ++i) { Raum.In(TEXT("Stoff"), i % 2 ? FLinearColor(0.70f, 0.66f, 0.62f) : FLinearColor(0.55f, 0.12f, 0.28f), 0.95f).RoundBox(FVector(150.f, -110.f, 110.f + i * 9.f), FVector(48, 60, 9), 4.f); }
+		Raum.Chair(-200.f, 310.f, -90.f, FLinearColor(0.45f, 0.06f, 0.20f));
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.57f, 0.60f), 0.2f).Blob(FVector(-200.f, 322.f, 150.f), FVector(34, 34, 28));
+		Raum.In(TEXT("Putz"), FLinearColor(0.2f, 0.2f, 0.22f), 0.3f).Tube({ { -200.f, 362.f, 10.f }, { -200.f, 362.f, 150.f }, { -200.f, 335.f, 165.f } }, 4.f);
+		break;
+	case 5: // Imbiss: Getränke, Soßen, Speisetafel, Hocker
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 180.f, 240.f, FSTBRaum::Flaschen, 9);
+		Raum.Shelf(FVector(392.f, 260.f, 0.f), 180.f, 150.f, 240.f, FSTBRaum::Dosen, 10);
+		Raum.Picture(FVector(414.f, 20.f, 240.f), 180.f, 170.f, 90.f, FLinearColor(0.02f, 0.03f, 0.025f));
+		for (int32 i = 0; i < 3; ++i) { Raum.In(TEXT("Putz"), i == 0 ? FLinearColor(0.6f, 0.03f, 0.02f) : i == 1 ? FLinearColor(0.75f, 0.55f, 0.03f) : FLinearColor(0.7f, 0.68f, 0.6f), 0.2f).Lathe(FVector(146.f, 80.f + i * 22.f, 113.f), { {0, 0}, {8, 0}, {8, 20}, {3, 26}, {2, 32}, {0, 32} }, 10); }
+		for (const float Y : { -220.f, 220.f }) { Raum.Chair(-215.f, Y, 0.f, FLinearColor(0.55f, 0.06f, 0.03f)); Raum.Chair(-65.f, Y, 180.f, FLinearColor(0.55f, 0.06f, 0.03f)); }
+		break;
+	case 6: // Greißlerei: volle Regale und Obstkisten
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 190.f, 250.f, FSTBRaum::Glaeser, 11);
+		Raum.Shelf(FVector(392.f, 250.f, 0.f), 180.f, 190.f, 250.f, FSTBRaum::Dosen, 12);
+		Raum.Shelf(FVector(-290.f, -342.f, 0.f), 90.f, 170.f, 180.f, FSTBRaum::Flaschen, 13);
+		Raum.Crate(40.f, 150.f, 4.f, FLinearColor(0.55f, 0.02f, 0.01f));
+		Raum.Crate(40.f, 80.f, 4.f, FLinearColor(0.35f, 0.45f, 0.03f));
+		Raum.Crate(40.f, 115.f, 34.f, FLinearColor(0.75f, 0.28f, 0.01f));
+		break;
+	case 7: // Baumarkt: Werkzeugwand, Kisten, Farbdosen
+		Raum.Shelf(FVector(-290.f, 342.f, 0.f), -90.f, 170.f, 230.f, FSTBRaum::Dosen, 14);
+		Raum.Shelf(FVector(-140.f, 342.f, 0.f), -90.f, 110.f, 128.f, FSTBRaum::Schachteln, 15);
+		for (int32 i = 0; i < 7; ++i)
 		{
-			Box(365, -230 + i * 64.f, 165, FVector(12, 46, 62), i % 2 == 0 ? FLinearColor(0.92f, 0.78f, 0.10f) : FLinearColor(0.82f, 0.18f, 0.12f));
+			const float Y = -240.f + i * 80.f;
+			Raum.In(TEXT("Maserung"), FLinearColor(0.30f, 0.14f, 0.04f)).Tube({ { 352.f, Y, 130.f }, { 352.f, Y, 205.f } }, 5.f);
+			Raum.In(TEXT("Putz"), FLinearColor(0.20f, 0.22f, 0.25f), 0.25f).RoundBox(FVector(352.f, Y, 212.f), FVector(10, i % 2 ? 40 : 24, i % 2 ? 12 : 26), 3.f);
 		}
-		Box(-110, 310, 160, FVector(220, 16, 130), FLinearColor(0.95f, 0.80f, 0.08f)); // Lotto-Tafel
-		StationSign(-110, 290, 245, -90.f, TEXT("LOTTO-ECKE\nE: Rubbellos (3 €)"));
-	}
-	else if (Which == 4) // SALON NICOLE: 2 große Wandspiegel, Frisierstühle & Wartecouch!
-	{
-		Box(160, 0, 52, FVector(75, 320, 104), FLinearColor(0.68f, 0.12f, 0.38f));
-		for (const float SY : { -220.f, 220.f })
-		{
-			Box(395, SY, 165, FVector(12, 160, 190), Glass); // Spiegel
-			Box(385, SY, 68, FVector(55, 165, 14), White);   // Ablage
-			Cyl(280, SY, 42, FVector(65, 65, 72), FLinearColor(0.55f, 0.06f, 0.28f)); // Frisierstuhl
-		}
-		Box(-150, -280, 36, FVector(210, 85, 70), FLinearColor(0.72f, 0.20f, 0.45f));
-		StationSign(280, 220, 145, 180.f, TEXT("FRISIERSTUHL\nE: Haarschnitt (22 €)"));
-	}
-	else if (Which == 5) // MEHMETS IMBISS: Döner-Spieß, Grill & Stehtische!
-	{
-		Box(150, 0, 52, FVector(85, 420, 104), FLinearColor(0.74f, 0.14f, 0.05f));
-		Box(150, 0, 108, FVector(95, 430, 10), Steel);
-		Cyl(355, -80, 130, FVector(48, 48, 120), FLinearColor(0.45f, 0.22f, 0.08f)); // Döner-Spieß
-		Box(380, 110, 85, FVector(75, 220, 100), Steel); // Grillplatte
-		for (const float TY : { -220.f, 220.f })
-		{
-			Cyl(-140, TY, 52, FVector(85, 85, 104), FLinearColor(0.80f, 0.18f, 0.08f));
-		}
-		StationSign(-140, -220, 145, 90.f, TEXT("STEHTISCH\nE: Heißes Kebab (8 €)"));
-	}
-	else if (Which == 6) // GREISSLEREI ALEX: Supermarkt-Regale, Obstkisten & Kühltruhe
-	{
-		Box(155, -120, 52, FVector(80, 260, 104), FLinearColor(0.04f, 0.30f, 0.22f));
-		for (const float SY : { -315.f, 315.f })
-		{
-			Box(40, SY, 125, FVector(480, 65, 210), LightWood);
-			for (int32 i = 0; i < 6; ++i)
-			{
-				Box(-150 + i * 74.f, SY * 0.90f, 115, FVector(50, 35, 34), i % 3 == 0 ? FLinearColor(0.80f, 0.16f, 0.10f) : i % 3 == 1 ? FLinearColor(0.18f, 0.62f, 0.16f) : FLinearColor(0.92f, 0.78f, 0.14f));
-			}
-		}
-		Box(-130, 160, 48, FVector(220, 95, 92), White); // Kühltruhe
-		StationSign(-130, 160, 145, -90.f, TEXT("JAUSEN-THEKE\nE: Frische Jause (6 €)"));
-	}
-	else if (Which == 7) // BAUMARKT WALTER: Holzstapel, Farbdosen & Werkbank
-	{
-		Box(155, 0, 52, FVector(85, 380, 104), FLinearColor(0.78f, 0.34f, 0.02f));
-		Box(-120, -295, 58, FVector(320, 95, 115), LightWood); // Holzbretter-Stapel
-		Box(385, 0, 155, FVector(55, 620, 250), FLinearColor(0.72f, 0.30f, 0.02f)); // Werkzeugwand
-		for (int32 i = 0; i < 6; ++i)
-		{
-			Cyl(-140 + i * 55.f, 295, 38, FVector(36, 36, 46), i % 2 == 0 ? FLinearColor(0.12f, 0.45f, 0.82f) : FLinearColor(0.92f, 0.72f, 0.08f)); // Farbdosen
-		}
-		StationSign(-120, -280, 165, 90.f, TEXT("HOLZ-WERKBANK\nE: Bretter zuschneiden (+22 €)"));
-	}
-	else if (Which == 8) // TANKSTELLE JESSI: Getränke-Kühlschränke & Kaffeebar
-	{
-		Box(155, 0, 52, FVector(85, 380, 104), FLinearColor(0.04f, 0.22f, 0.62f));
+		break;
+	case 8: // Tankstelle: Getränke und Knabberzeug
+		Raum.Shelf(FVector(-290.f, 342.f, 0.f), -90.f, 170.f, 170.f, FSTBRaum::Schachteln, 16);
+		Raum.Shelf(FVector(-100.f, -342.f, 0.f), 90.f, 190.f, 110.f, FSTBRaum::Flaschen, 17);
+		Raum.Shelf(FVector(60.f, 342.f, 0.f), -90.f, 160.f, 110.f, FSTBRaum::Dosen, 18);
+		break;
+	case 10: // Autohaus: Reifenstapel, Sessel, Prospekte
 		for (int32 i = 0; i < 4; ++i)
 		{
-			Box(385, -225 + i * 150.f, 125, FVector(65, 120, 230), White);
-			Box(350, -225 + i * 150.f, 130, FVector(8, 100, 185), Glass); // Kühlschrank-Glastür
+			TArray<FVector> Reifen;
+			for (int32 k = 0; k <= 20; ++k) { Reifen.Add(FVector(330.f + FMath::Cos(k * PI / 10.f) * 32.f, 300.f + FMath::Sin(k * PI / 10.f) * 32.f, 16.f + i * 26.f)); }
+			Raum.In(TEXT("Putz"), FLinearColor(0.012f, 0.012f, 0.012f), 0.6f).Tube(Reifen, 13.f);
 		}
-		Box(-150, -295, 55, FVector(190, 80, 105), FLinearColor(0.12f, 0.12f, 0.14f)); // Kaffeebar
-		Box(-210, 315, 42, FVector(70, 56, 72), White); // Öffentliches Tankstellen-WC!
-		StationSign(-150, -280, 160, 90.f, TEXT("KAFFEEBAR\nE: Energiedrink (4 €)"));
-		StationSign(-210, 300, 130, -90.f, TEXT("TANKSTELLEN-WC\nE: Pinkeln | G: Kacken"));
+		Raum.Shelf(FVector(-200.f, 342.f, 0.f), -90.f, 150.f, 150.f, FSTBRaum::Buecher, 19);
+		Raum.Chair(190.f, -220.f, 0.f, FLinearColor(0.04f, 0.14f, 0.22f));
+		break;
+	case 11: // Kirche: Rückenlehnen, Kerzen, Blumen, bunte Fenster
+		for (int32 r = 0; r < 3; ++r)
+		{
+			for (const float Y : { -210.f, 210.f }) { Raum.Box(-262.f + r * 135.f, Y, 72.f, FVector(10, 220, 66), FLinearColor(0.20f, 0.085f, 0.028f)); }
+		}
+		for (const float Y : { -95.f, -70.f, 70.f, 95.f })
+		{
+			Raum.In(TEXT("Putz"), FLinearColor(0.85f, 0.74f, 0.50f), 0.5f).Lathe(FVector(290.f, Y, 120.f), { {0, 0}, {5, 0}, {5, 34}, {0, 35} }, 10);
+			Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.5f, 0.08f), 0.4f, 6.f).Blob(FVector(290.f, Y, 161.f), FVector(3, 3, 7));
+		}
+		for (const float Y : { -165.f, 165.f }) { Raum.Plant(330.f, Y); }
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const FLinearColor Bunt[3] = { { 0.5f, 0.03f, 0.02f }, { 0.05f, 0.12f, 0.6f }, { 0.75f, 0.5f, 0.03f } };
+			const float WY = i < 3 ? -260.f + i * 45.f : 170.f + (i - 3) * 45.f; Raum.In(TEXT("Maserung"), FLinearColor(0.085f, 0.033f, 0.012f)).RoundBox(FVector(417.f, WY, 220.f), FVector(6, 40, 132), 2.f); for (int32 k = 0; k < 4; ++k) { Raum.In(TEXT("Putz"), Bunt[(i + k) % 3], 0.15f, 0.8f).RoundBox(FVector(413.f, WY, 178.f + k * 28.f), FVector(4, 28, 25), 1.5f); }
+		}
+		break;
+	case 12: // Gemeindeamt
+		Raum.Shelf(FVector(-290.f, -342.f, 0.f), 90.f, 170.f, 230.f, FSTBRaum::Buecher, 20);
+		Raum.Shelf(FVector(-110.f, -342.f, 0.f), 90.f, 170.f, 128.f, FSTBRaum::Buecher, 21);
+		for (int32 i = 0; i < 2; ++i) { Raum.Chair(40.f, -60.f + i * 120.f, 0.f, FLinearColor(0.04f, 0.10f, 0.28f)); }
+		break;
+	case 13: // Ordination
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 180.f, 220.f, FSTBRaum::Flaschen, 22);
+		Raum.Picture(FVector(414.f, 250.f, 200.f), 180.f, 90.f, 120.f, FLinearColor(0.75f, 0.74f, 0.70f));
+		for (int32 i = 0; i < 3; ++i) { Raum.Chair(-280.f + i * 80.f, -320.f, 90.f, FLinearColor(0.04f, 0.30f, 0.28f)); }
+		break;
+	case 14: // Polizeiwache
+		Raum.Shelf(FVector(-290.f, -342.f, 0.f), 90.f, 170.f, 220.f, FSTBRaum::Buecher, 23);
+		Raum.Picture(FVector(414.f, -60.f, 200.f), 180.f, 70.f, 90.f, FLinearColor(0.70f, 0.62f, 0.45f));
+		Raum.Picture(FVector(414.f, 50.f, 200.f), 180.f, 70.f, 90.f, FLinearColor(0.70f, 0.62f, 0.45f));
+		Raum.Chair(40.f, -110.f, 0.f, FLinearColor(0.04f, 0.10f, 0.28f));
+		break;
+	case 15: // Feuerwehr: Schlauchrollen und Feuerlöscher
+		for (const float X : { -352.f, -270.f })
+		{
+			for (const float Rad : { 38.f, 26.f, 14.f })
+			{
+				TArray<FVector> Rolle;
+				for (int32 k = 0; k <= 20; ++k) { Rolle.Add(FVector(X + FMath::Cos(k * PI / 10.f) * Rad, -358.f, 160.f + FMath::Sin(k * PI / 10.f) * Rad)); }
+				Raum.In(TEXT("Stoff"), FLinearColor(0.60f, 0.45f, 0.20f), 0.9f).Tube(Rolle, 6.f);
+			}
+		}
+		for (int32 i = 0; i < 3; ++i) { Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.015f, 0.01f), 0.2f).Lathe(FVector(40.f + i * 40.f, 345.f, 4.f), { {0, 0}, {14, 0}, {15, 55}, {8, 66}, {4, 70}, {4, 76}, {0, 76} }, 12); }
+		for (int32 i = 0; i < 2; ++i) { Raum.Chair(-130.f, 165.f + i * 150.f, i ? -90.f : 90.f, FLinearColor(0.30f, 0.02f, 0.015f)); }
+		break;
+	case 16: // Pfandleihe: Vasen, Bücher, Krimskrams
+		Raum.Shelf(FVector(392.f, -250.f, 0.f), 180.f, 190.f, 250.f, FSTBRaum::Vasen, 24);
+		Raum.Shelf(FVector(392.f, 250.f, 0.f), 180.f, 190.f, 250.f, FSTBRaum::Vasen, 25);
+		Raum.Shelf(FVector(-290.f, 342.f, 0.f), -90.f, 170.f, 200.f, FSTBRaum::Buecher, 26);
+		Raum.Shelf(FVector(-100.f, -342.f, 0.f), 90.f, 190.f, 110.f, FSTBRaum::Glaeser, 27);
+		break;
+	case 18: // Schule: Stühle, Bücher, Globus
+		for (int32 r = 0; r < 2; ++r) { for (int32 c = 0; c < 3; ++c) { if (r != 0 || c == 1) { Raum.Chair(-240.f + r * 140.f, -210.f + c * 210.f, 0.f, FLinearColor(0.04f, 0.14f, 0.28f)); } } }
+		Raum.Shelf(FVector(-290.f, -342.f, 0.f), 90.f, 170.f, 190.f, FSTBRaum::Buecher, 28);
+		Raum.In(TEXT("Putz"), FLinearColor(0.04f, 0.20f, 0.45f), 0.2f).Blob(FVector(210.f, 60.f, 122.f), FVector(22, 22, 22));
+		break;
 	}
-	else if (Which == 10) // AUTOHAUS MARIO: Glas-Showroom + ECHTES 3D-AUSSTELLUNGSAUTO AUF PODEST!
+
+	// Individuelle thematische Einrichtung für JEDES einzelne Dorfgebäude!
+	const FLinearColor Oben = FLinearColor(0.42f, 0.19f, 0.05f);   // Deckplatte
+	const FLinearColor Leinen(0.72f, 0.66f, 0.52f);
+	const FLinearColor Rot(0.35f, 0.02f, 0.015f);
+	const FLinearColor Blau(0.03f, 0.10f, 0.28f);
+	const FLinearColor Gruen(0.03f, 0.16f, 0.06f);
+	if (Which == 0) // BÄCKEREI LENI: Theke mit Torten, gemauerter Backofen
 	{
-		Box(260, -220, 44, FVector(110, 190, 82), FLinearColor(0.04f, 0.26f, 0.36f)); // Beratungstisch
-		Cyl(-60, 40, 12, FVector(360, 360, 22), FLinearColor(0.14f, 0.16f, 0.20f));    // Rundes Showroom-Podest
-		Cyl(-60, 40, 24, FVector(370, 370, 4), FLinearColor(0.95f, 0.72f, 0.12f));    // Goldener Podest-Rand
+		Raum.Counter(150, 0, 420, Rot);
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const float Y = -165.f + i * 66.f;
+			Raum.In(TEXT("Putz"), Leinen, 0.2f).Lathe(FVector(145, Y, 107), { {0, 0}, {24, 0}, {28, 3}, {0, 2} }, 16);
+			if (i % 2 == 0)
+			{
+				Raum.In(TEXT("Putz"), FLinearColor(0.30f, 0.10f, 0.02f), 0.6f).Lathe(FVector(145, Y, 110), { {0, 0}, {21, 0}, {21, 16}, {18, 20}, {0, 20} }, 16);
+				Raum.In(TEXT("Putz"), Leinen, 0.4f).Lathe(FVector(145, Y, 129), { {0, 0}, {18, 0}, {0, 5} }, 16);
+				Raum.In(TEXT("Putz"), Rot, 0.2f).Blob(FVector(145, Y, 137), FVector(5, 5, 5));
+			}
+			else
+			{
+				for (int32 k = 0; k < 3; ++k) { Raum.In(TEXT("Putz"), FLinearColor(0.50f, 0.24f, 0.05f), 0.7f).Blob(FVector(132.f + k * 13.f, Y + (k % 2 ? 9.f : -7.f), 117), FVector(11, 13, 9)); }
+			}
+		}
+		// Backofen aus Stein mit Glut
+		for (int32 i = 0; i < 24; ++i)
+		{
+			const int32 Reihe = i / 6;
+			Raum.In(TEXT("Stein"), FLinearColor(0.30f, 0.10f, 0.04f) * (0.8f + (i % 3) * 0.2f), 0.85f).RoundBox(FVector(390, -175.f + (i % 6) * 40.f + (Reihe % 2) * 12.f, 20.f + Reihe * 40.f), FVector(60, 37, 37), 7.f);
+		}
+		Raum.In(TEXT("Stein"), FLinearColor(0.20f, 0.07f, 0.03f), 0.85f).Blob(FVector(392, -65, 162), FVector(34, 130, 46));
+		Raum.In(TEXT("Putz"), FLinearColor(0.012f, 0.008f, 0.006f), 0.9f).Blob(FVector(360, -65, 92), FVector(6, 52, 38));
+		Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.30f, 0.03f), 0.5f, 5.f).Blob(FVector(356, -65, 74), FVector(5, 38, 12));
+		Raum.Table(-140, -240, 46, 96);
+	}
+	else if (Which == 2) // DORFBANK: Schalter mit Messinggitter, Tresor, Sofa
+	{
+		Raum.Counter(150, 0, 480, Blau);
+		for (float Y = -230.f; Y <= 231.f; Y += 23.f)
+		{
+			if (FMath::Abs(Y) > 55.f) { Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.27f, 0.06f), 0.25f).Tube({ { 150.f, Y, 106.f }, { 150.f, Y, 186.f } }, 2.5f); }
+		}
+		for (const float Y : { -145.f, 145.f }) { Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.27f, 0.06f), 0.25f).RoundBox(FVector(150, Y, 190), FVector(12, 190, 9), 3.f); }
+		Raum.In(TEXT("Putz"), FLinearColor(0.16f, 0.18f, 0.20f), 0.25f).RoundBox(FVector(385, 140, 122), FVector(70, 190, 238), 10.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.28f, 0.31f, 0.34f), 0.2f).RoundBox(FVector(348, 140, 122), FVector(8, 156, 200), 5.f);
+		TArray<FVector> Rad;
+		for (int32 k = 0; k <= 16; ++k) { Rad.Add(FVector(336.f, 140.f + FMath::Cos(k * PI / 8.f) * 30.f, 130.f + FMath::Sin(k * PI / 8.f) * 30.f)); }
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).Tube(Rad, 5.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).Tube({ { 336.f, 110.f, 130.f }, { 336.f, 170.f, 130.f } }, 4.f);
+		Raum.In(TEXT("Stoff"), Blau, 0.9f).RoundBox(FVector(-160, -322, 40), FVector(180, 70, 40), 14.f);
+		Raum.In(TEXT("Stoff"), Blau, 0.9f).RoundBox(FVector(-160, -350, 82), FVector(180, 24, 66), 10.f);
+	}
+	else if (Which == 3) // TRAFIK GERTI: Theke, Tabakregal, Lotto-Ecke
+	{
+		Raum.Counter(150, 0, 380, Gruen);
+		Raum.Shelf(FVector(392.f, 0.f, 0.f), 180.f, 250.f, 250.f, FSTBRaum::Schachteln, 41);
+		Raum.Picture(FVector(-150.f, 362.f, 190.f), -90.f, 150.f, 90.f, FLinearColor(0.75f, 0.52f, 0.03f));
+		Raum.Table(-150, 315, 34, 100);
+	}
+	else if (Which == 4) // SALON NICOLE: Spiegel mit Holzrahmen, Frisierstühle, Wartebank
+	{
+		Raum.Counter(160, 0, 300, FLinearColor(0.40f, 0.05f, 0.20f));
+		for (const float SY : { -220.f, 220.f })
+		{
+			Raum.Box(402, SY, 170, FVector(8, 176, 196), FLinearColor(0.20f, 0.085f, 0.028f));
+			Raum.In(TEXT("Putz"), FLinearColor(0.35f, 0.52f, 0.62f), 0.04f).Blob(FVector(396, SY, 170), FVector(3, 74, 92));
+			Raum.Box(385, SY, 70, FVector(48, 160, 10), Oben);
+			for (int32 i = 0; i < 4; ++i) { Raum.In(TEXT("Putz"), i % 2 ? FLinearColor(0.55f, 0.06f, 0.22f) : Leinen, 0.1f).Lathe(FVector(382, SY - 45.f + i * 30.f, 75), { {0, 0}, {7, 1}, {7, 18}, {3, 22}, {3, 27}, {0, 27} }, 10); }
+			Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Lathe(FVector(300, SY, 3), { {0, 0}, {30, 0}, {26, 6}, {7, 10}, {7, 36}, {0, 36} });
+			Raum.Chair(300, SY, 0.f, FLinearColor(0.45f, 0.06f, 0.20f));
+		}
+		Raum.In(TEXT("Stoff"), FLinearColor(0.45f, 0.06f, 0.20f), 0.9f).RoundBox(FVector(-150, -322, 40), FVector(200, 70, 40), 14.f);
+		Raum.In(TEXT("Stoff"), FLinearColor(0.45f, 0.06f, 0.20f), 0.9f).RoundBox(FVector(-150, -350, 82), FVector(200, 24, 66), 10.f);
+	}
+	else if (Which == 5) // MEHMETS IMBISS: Theke, Döner-Spieß, Grillplatte, Stehtische
+	{
+		Raum.Counter(150, 0, 420, Rot);
+		Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Tube({ { 355.f, -80.f, 5.f }, { 355.f, -80.f, 215.f } }, 6.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.30f, 0.11f, 0.025f), 0.55f).Lathe(FVector(355, -80, 85), { {0, 0}, {18, 2}, {24, 30}, {31, 78}, {28, 106}, {12, 112}, {0, 112} }, 14);
+		for (int32 i = 0; i < 4; ++i) { Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.28f, 0.03f), 0.5f, 3.f).RoundBox(FVector(398, -80, 105.f + i * 26.f), FVector(6, 54, 7), 2.f); }
+		Raum.Box(380, 110, 45, FVector(66, 200, 88), FLinearColor(0.10f, 0.11f, 0.12f));
+		for (int32 i = 0; i < 6; ++i) { Raum.In(TEXT("Putz"), FLinearColor(0.35f, 0.09f, 0.03f), 0.5f).Tube({ { 362.f, 40.f + i * 28.f, 95.f }, { 398.f, 40.f + i * 28.f, 95.f } }, 7.f); }
+		for (const float TY : { -220.f, 220.f }) { Raum.Table(-140, TY, 42, 100); }
+	}
+	else if (Which == 6) // GREISSLEREI ALEX: Wandregale, Theke, Kühltruhe
+	{
+		Raum.Counter(155, -120, 260, Gruen);
+		for (const float X : { -40.f, 170.f })
+		{
+			Raum.Shelf(FVector(X, -342.f, 0.f), 90.f, 190.f, 128.f, X < 0 ? FSTBRaum::Dosen : FSTBRaum::Glaeser, 42);
+			Raum.Shelf(FVector(X, 342.f, 0.f), -90.f, 190.f, 128.f, X < 0 ? FSTBRaum::Schachteln : FSTBRaum::Brote, 43);
+		}
+		Raum.In(TEXT("Putz"), Leinen, 0.3f).RoundBox(FVector(-130, 160, 48), FVector(200, 95, 90), 14.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.20f, 0.42f, 0.55f), 0.05f).RoundBox(FVector(-130, 160, 96), FVector(176, 74, 7), 3.f);
+	}
+	else if (Which == 7) // BAUMARKT WALTER: Theke, Bretterstapel, Werkzeugwand, Farbdosen
+	{
+		Raum.Counter(155, 0, 380, FLinearColor(0.55f, 0.22f, 0.01f));
+		for (int32 i = 0; i < 10; ++i) { Raum.Box(-120.f + (i % 2) * 14.f, -300.f + (i % 3) * 8.f, 10.f + i * 11.f, FVector(300, 70, 9), FLinearColor(0.50f, 0.30f, 0.09f)); }
+		Raum.Box(392, 0, 165, FVector(16, 600, 150), FLinearColor(0.20f, 0.085f, 0.028f));
+		for (int32 i = 0; i < 6; ++i) { Raum.In(TEXT("Putz"), i % 2 ? FLinearColor(0.05f, 0.18f, 0.40f) : FLinearColor(0.70f, 0.45f, 0.03f), 0.2f).Lathe(FVector(-140.f + i * 55.f, 295, 3), { {0, 0}, {18, 0}, {18, 42}, {20, 44}, {20, 48}, {0, 48} }, 14); }
+	}
+	else if (Which == 8) // TANKSTELLE JESSI: Theke, Kühlschränke, Kaffeebar
+	{
+		Raum.Counter(155, 0, 380, Blau);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Raum.Shelf(FVector(392.f, -225.f + i * 150.f, 0.f), 180.f, 130.f, 225.f, FSTBRaum::Flaschen, 44 + i);
+		}
+		Raum.Counter(-150, -315, 120, FLinearColor(0.10f, 0.05f, 0.02f));
+		Raum.In(TEXT("Putz"), FLinearColor(0.08f, 0.08f, 0.09f), 0.2f).RoundBox(FVector(-150, -315, 140), FVector(50, 60, 66), 10.f);
+		Raum.In(TEXT("Putz"), Leinen, 0.2f).RoundBox(FVector(-210, 330, 45), FVector(60, 50, 80), 14.f);
+	}
+	else if (Which == 10) // AUTOHAUS MARIO: Beratungstisch und Ausstellungsauto
+	{
+		Raum.Box(255, -220, 76, FVector(100, 180, 8), Oben);
+		for (const float Y : { -295.f, -145.f }) { Raum.Box(255, Y, 38, FVector(80, 12, 72), FLinearColor(0.085f, 0.033f, 0.012f)); }
+		Raum.In(TEXT("Putz"), FLinearColor(0.06f, 0.07f, 0.09f), 0.15f).Lathe(FVector(-60, 40, 3), { {0, 0}, {184, 0}, {184, 16}, {178, 20}, {0, 20} }, 40);
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).Lathe(FVector(-60, 40, 22), { {172, 0}, {180, 3}, {172, 6} }, 40);
 		if (ASTBBus* Bus = BusRef.Get())
 		{
 			if (UStaticMesh* ShowCar = Bus->GetPrivateCarMesh(4) ? Bus->GetPrivateCarMesh(4) : Bus->GetPrivateCarMesh(1))
@@ -422,86 +558,80 @@ void ASTBGameMode::BuildStore(int32 Which)
 				}
 			}
 		}
-		StationSign(-60, 40, 210, 180.f, TEXT("AUSSTELLUNGS-AUTO\nE: Kaufen & Probefahrt"));
 	}
-	else if (Which == 11) // KIRCHE BAD RADAU: Roter Teppich, 6 Kirchenbänke, Altar & goldenes Kreuz!
+	else if (Which == 11) // KIRCHE: roter Läufer, Bänke, Altar, Kreuz
 	{
-		Box(0, 0, 5, FVector(740, 120, 3), FLinearColor(0.58f, 0.05f, 0.05f)); // Roter Teppich
+		Raum.In(TEXT("Stoff"), Rot, 0.95f).RoundBox(FVector(0, 0, 5), FVector(740, 120, 3), 1.f);
 		for (int32 r = 0; r < 3; ++r)
 		{
 			const float RX = -230.f + r * 135.f;
-			Box(RX, -210, 32, FVector(65, 220, 54), Wood);
-			Box(RX,  210, 32, FVector(65, 220, 54), Wood);
+			for (const float Y : { -210.f, 210.f })
+			{
+				Raum.Box(RX, Y, 48, FVector(52, 220, 9), FLinearColor(0.28f, 0.125f, 0.04f));
+				for (const float E : { -106.f, 106.f }) { Raum.Box(RX - 8.f, Y + E, 46, FVector(66, 12, 88), FLinearColor(0.085f, 0.033f, 0.012f)); }
+			}
 		}
-		Box(310, 0, 18, FVector(210, 480, 36), FLinearColor(0.62f, 0.58f, 0.52f)); // Altar-Stufe
-		Box(290, 0, 74, FVector(95, 240, 82), White); // Altar
-		Box(290, 0, 118, FVector(100, 246, 6), Gold);
-		Box(405, 0, 225, FVector(14, 18, 130), Gold); // Goldenes Kreuz
-		Box(405, 0, 250, FVector(14, 85, 18), Gold);
-		StationSign(270, 0, 175, 180.f, TEXT("ALTAR\nE: Kerze anzünden (5 €)"));
-		StationSign(-95, -210, 125, 90.f, TEXT("KIRCHENBANK\nE: Kurz innehalten (+1 Ruf)"));
+		Raum.In(TEXT("Stein"), FLinearColor(0.36f, 0.30f, 0.22f), 0.8f).RoundBox(FVector(310, 0, 18), FVector(210, 480, 32), 6.f);
+		Raum.In(TEXT("Stein"), FLinearColor(0.60f, 0.54f, 0.42f), 0.6f).RoundBox(FVector(290, 0, 74), FVector(85, 220, 80), 8.f);
+		Raum.In(TEXT("Stoff"), Leinen, 0.9f).RoundBox(FVector(290, 0, 116), FVector(100, 246, 6), 2.f);
+		Raum.In(TEXT("Stoff"), Rot, 0.9f).RoundBox(FVector(243, 0, 88), FVector(4, 90, 52), 1.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).RoundBox(FVector(405, 0, 225), FVector(14, 18, 130), 4.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).RoundBox(FVector(405, 0, 250), FVector(14, 85, 18), 4.f);
 	}
-	else if (Which == 12) // GEMEINDEAMT & BAUAMT: Bürgermeister-Schreibtisch, Fahne & Dorf-Landkarte!
+	else if (Which == 12) // GEMEINDEAMT: Schreibtisch, Fahne, Dorfkarte, Aktenschrank
 	{
-		Box(170, 0, 44, FVector(110, 260, 84), Wood);
-		Box(170, 0, 89, FVector(120, 270, 8), LightWood);
-		Box(408, 0, 185, FVector(10, 340, 190), FLinearColor(0.28f, 0.55f, 0.28f)); // Dorf-Landkarte
-		Box(408, -260, 190, FVector(10, 95, 36), FLinearColor(0.82f, 0.08f, 0.08f)); // Österreich-Fahne
-		Box(408, -260, 154, FVector(10, 95, 36), White);
-		Box(408, -260, 118, FVector(10, 95, 36), FLinearColor(0.82f, 0.08f, 0.08f));
-		Box(380, 250, 115, FVector(65, 160, 220), Wood); // Aktenschrank
-		StationSign(360, 240, 245, 180.f, TEXT("BAUAMT-AKTEN\nE: Baugrund-Übersicht"));
+		Raum.Counter(170, 0, 260, Blau);
+		Raum.Picture(FVector(414.f, 30.f, 200.f), 180.f, 300.f, 150.f, FLinearColor(0.20f, 0.40f, 0.14f));
+		for (int32 i = 0; i < 3; ++i) { Raum.In(TEXT("Stoff"), i == 1 ? Leinen : Rot, 0.9f).RoundBox(FVector(412, -250, 236.f - i * 30.f), FVector(6, 100, 30), 1.f); }
+		Raum.Shelf(FVector(392.f, 265.f, 0.f), 180.f, 150.f, 230.f, FSTBRaum::Buecher, 45);
 	}
-	else if (Which == 13) // ORDINATION DR. AMARA: Empfang, Behandlungsliege & Medizinschrank!
+	else if (Which == 13) // ORDINATION: Empfang, Liege, Medizinschrank
 	{
-		Box(140, -140, 50, FVector(80, 240, 98), White);
-		Box(140, -140, 102, FVector(88, 250, 8), FLinearColor(0.08f, 0.56f, 0.52f));
-		Box(180, 210, 42, FVector(210, 90, 28), FLinearColor(0.18f, 0.62f, 0.58f)); // Behandlungsliege
-		Box(385, 0, 145, FVector(55, 220, 230), White); // Medizinschrank
-		Box(355, 0, 195, FVector(8, 24, 72), FLinearColor(0.85f, 0.08f, 0.08f)); // Rotes Kreuz
-		Box(355, 0, 195, FVector(8, 72, 24), FLinearColor(0.85f, 0.08f, 0.08f));
-		StationSign(180, 210, 130, -90.f, TEXT("BEHANDLUNGSLIEGE\nE: Vitamin-Kur (25 €)"));
-	}
-	else if (Which == 14) // POLIZEIWACHE: Dienst-Schreibtisch, Inspektor Hannes & vergitterte Zelle!
-	{
-		Box(150, -110, 48, FVector(95, 280, 92), FLinearColor(0.05f, 0.18f, 0.48f));
-		Box(150, -110, 98, FVector(105, 290, 8), LightWood);
-		// Vergitterte Arrestzelle rechts hinten
-		Box(250, 255, 130, FVector(250, 10, 250), Steel);
-		for (int32 b = 0; b < 6; ++b)
+		Raum.Counter(140, -140, 240, FLinearColor(0.04f, 0.30f, 0.28f));
+		for (const float X : { 95.f, 265.f })
 		{
-			Box(135, 145 + b * 40.f, 130, FVector(10, 10, 250), Steel); // Gitterstäbe
+			for (const float Y : { 178.f, 242.f }) { Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Tube({ { X, Y, 3.f }, { X, Y, 40.f } }, 4.f); }
 		}
-		Box(310, 290, 32, FVector(170, 75, 44), FLinearColor(0.32f, 0.34f, 0.38f)); // Pritsche
-		SpawnExtraCharacter(TEXT("Hannes"), At + FVector(255.f, -210.f, 0.f), 170.f, 178.f, TEXT("Idle"));
-		StationSign(120, 245, 235, 180.f, TEXT("ARRESTZELLE\nE: Strafregister prüfen"));
+		Raum.In(TEXT("Stoff"), FLinearColor(0.04f, 0.32f, 0.28f), 0.7f).RoundBox(FVector(180, 210, 50), FVector(210, 84, 20), 9.f);
+		Raum.In(TEXT("Stoff"), Leinen, 0.95f).RoundBox(FVector(255, 210, 66), FVector(44, 66, 14), 6.f);
+		Raum.Box(390, 0, 118, FVector(44, 200, 228), Leinen);
+		Raum.In(TEXT("Putz"), Rot, 0.4f).RoundBox(FVector(366, 0, 185), FVector(6, 22, 66), 2.f);
+		Raum.In(TEXT("Putz"), Rot, 0.4f).RoundBox(FVector(366, 0, 185), FVector(6, 66, 22), 2.f);
 	}
-	else if (Which == 15) // FEUERWEHRHAUS: Spinde, rote Helme, Einsatz-Tafel & Tisch!
+	else if (Which == 14) // POLIZEIWACHE: Schreibtisch, Zelle mit Gitter
 	{
-		Box(155, -140, 46, FVector(90, 260, 88), FLinearColor(0.68f, 0.08f, 0.06f));
+		Raum.Counter(150, -110, 280, Blau);
+		for (int32 b = 0; b < 7; ++b) { Raum.In(TEXT("Putz"), FLinearColor(0.10f, 0.11f, 0.13f), 0.25f).Tube({ { 135.f, 135.f + b * 38.f, 3.f }, { 135.f, 135.f + b * 38.f, 260.f } }, 4.f); }
+		for (const float Z : { 30.f, 250.f }) { Raum.In(TEXT("Putz"), FLinearColor(0.10f, 0.11f, 0.13f), 0.25f).Tube({ { 135.f, 130.f, Z }, { 135.f, 368.f, Z } }, 5.f); }
+		Raum.Box(310, 320, 34, FVector(170, 70, 12), FLinearColor(0.28f, 0.125f, 0.04f));
+		Raum.In(TEXT("Stoff"), FLinearColor(0.20f, 0.22f, 0.26f), 0.95f).RoundBox(FVector(310, 320, 48), FVector(160, 62, 14), 6.f);
+		SpawnExtraCharacter(TEXT("Hannes"), At + FVector(255.f, -210.f, 0.f), 170.f, 178.f, TEXT("Idle"));
+	}
+	else if (Which == 15) // FEUERWEHRHAUS: Spinde, Helme, Mannschaftstisch, Einsatz-Tafel
+	{
+		Raum.Counter(155, -140, 260, Rot);
 		for (int32 s = 0; s < 5; ++s)
 		{
-			Box(385, -240 + s * 120.f, 120, FVector(65, 95, 230), FLinearColor(0.74f, 0.10f, 0.08f)); // Feuerwehr-Spinde
-			Cyl(345, -240 + s * 120.f, 195, FVector(32, 32, 24), FLinearColor(0.95f, 0.85f, 0.12f)); // Feuerwehr-Helme
+			const float Y = -240.f + s * 120.f;
+			Raum.In(TEXT("Putz"), FLinearColor(0.38f, 0.025f, 0.018f), 0.35f).RoundBox(FVector(390, Y, 112), FVector(50, 100, 220), 6.f);
+			Raum.In(TEXT("Putz"), FLinearColor(0.03f, 0.03f, 0.03f), 0.3f).RoundBox(FVector(362, Y + 30.f, 120), FVector(5, 7, 30), 2.f);
+			Raum.In(TEXT("Putz"), FLinearColor(0.75f, 0.55f, 0.03f), 0.15f).Blob(FVector(388, Y, 236), FVector(24, 24, 17));
+			Raum.In(TEXT("Putz"), FLinearColor(0.75f, 0.55f, 0.03f), 0.15f).Lathe(FVector(388, Y, 224), { {0, 0}, {29, 0}, {28, 4}, {0, 4} }, 16);
 		}
-		Box(-130, 240, 42, FVector(210, 110, 82), LightWood); // Mannschaftstisch
-		Box(-320, -340, 175, FVector(12, 220, 145), FLinearColor(0.12f, 0.14f, 0.18f)); // Einsatz-Tafel!
-		StationSign(-130, 240, 145, -90.f, TEXT("FEUERWEHR-ÜBUNG\nE: Mithelfen (+25 €, Ruf +2)"));
-		StationSign(-260, -290, 235, 90.f, TEXT("EINSATZ-TAFEL\nE: Einsatz ausrücken!"));
+		Raum.Box(-130, 240, 78, FVector(200, 100, 9), Oben);
+		for (const float X : { -215.f, -45.f }) { for (const float Y : { 202.f, 278.f }) { Raum.Box(X, Y, 39, FVector(12, 12, 72), FLinearColor(0.085f, 0.033f, 0.012f)); } }
+		Raum.Picture(FVector(-414.f, -300.f, 175.f), 0.f, 100.f, 130.f, FLinearColor(0.05f, 0.06f, 0.08f));
 	}
-	else if (Which == 16) // PFANDLEIHE ZIEGLER: Glas-Vitrinen voller Gold & Antiquitäten!
+	else if (Which == 16) // PFANDLEIHE: Theke mit Schmuck, goldgerahmtes Bild
 	{
-		Box(155, 0, 52, FVector(85, 400, 104), Wood);
-		Box(155, 0, 122, FVector(78, 380, 48), Glass);
+		Raum.Counter(155, 0, 400, FLinearColor(0.10f, 0.02f, 0.10f));
 		for (int32 g = 0; g < 6; ++g)
 		{
-			Cyl(155, -150 + g * 60.f, 104, FVector(26, 26, 14), Gold); // Goldene Uhren & Schmuck
+			Raum.In(TEXT("Stoff"), FLinearColor(0.10f, 0.01f, 0.02f), 0.95f).RoundBox(FVector(148, -150.f + g * 60.f, 110), FVector(40, 40, 8), 3.f);
+			Raum.In(TEXT("Putz"), FLinearColor(0.80f, 0.55f, 0.08f), 0.15f).Blob(FVector(148, -150.f + g * 60.f, 119), FVector(11, 11, g % 2 ? 11.f : 5.f));
 		}
-		Box(405, 0, 185, FVector(12, 220, 150), Gold); // Bilderrahmen
-		Box(398, 0, 185, FVector(10, 190, 122), FLinearColor(0.14f, 0.28f, 0.45f));
-		StationSign(115, -150, 185, 180.f, TEXT("SCHATZ-VITRINE\nE: Schatzkiste (15 €)"));
-	}
-	else if (Which == 17) // THERME BAD RADAU: Luxuriöse Alpen-Wellnesshalle (Mosaik-Thermalbecken, Holz-Sauna, Sprudel-Whirlpool, Massage, Ruheliegen & WC!)
+		Raum.Picture(FVector(414.f, 0.f, 200.f), 180.f, 170.f, 110.f, FLinearColor(0.08f, 0.18f, 0.32f));
+	}	else if (Which == 17) // THERME BAD RADAU: Luxuriöse Alpen-Wellnesshalle (Mosaik-Thermalbecken, Holz-Sauna, Sprudel-Whirlpool, Massage, Ruheliegen & WC!)
 	{
 		const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
 		const TCHAR* MatTile = TEXT("/Game/Umgebung/M_STBTilePool.M_STBTilePool");
@@ -577,18 +707,23 @@ void ASTBGameMode::BuildStore(int32 Which)
 	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
 	{
 		Box(410, 0, 180, FVector(12, 380, 150), FLinearColor(0.06f, 0.28f, 0.12f)); // Grüne Schultafel
-		Box(210, 0, 46, FVector(90, 200, 88), LightWood); // Lehrerpult
+		Raum.Counter(210, 0, 200, Gruen); // Lehrerpult
 		for (int32 r = 0; r < 2; ++r)
 		{
 			for (int32 c = 0; c < 3; ++c)
 			{
-				Box(-180 + r * 140.f, -210 + c * 210.f, 38, FVector(75, 130, 72), LightWood); // Schulbänke
+				const float BX = -180 + r * 140.f, BY = -210 + c * 210.f; // Schulbänke
+				Box(BX, BY, 72, FVector(75, 130, 8), Oben);
+				for (const float E : { -58.f, 58.f }) { Box(BX, BY + E, 36, FVector(60, 8, 66), FLinearColor(0.085f, 0.033f, 0.012f)); }
 			}
 		}
 		SpawnExtraCharacter(TEXT("Schulkind"), At + FVector(-140.f, -210.f, 0.f), 0.f, 135.f, TEXT("Sit"));
 		SpawnExtraCharacter(TEXT("Schulkindweiblich"), At + FVector(-140.f, 210.f, 0.f), 0.f, 132.f, TEXT("Sit"));
 		StationSign(350, 0, 265, 180.f, TEXT("SCHULTAFEL\nE: Verkehrs-Unterricht (+30 €, Ruf +3)"));
 	}
+
+	Raum.Spawn(this);
+	StoreBlocks.Add(Which, Raum.Blockers());
 
 	// Ansprechpartner-3D-Figur im Raum platzieren
 	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(325.f, 0.f, 0.f) : FVector(265.f, 0.f, 0.f);
@@ -609,6 +744,12 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	{
 		return;
 	}
+	if (!IsStoreOpen(Which))
+	{
+		Tell(FString::Printf(TEXT("%s ist geschlossen. Offen: %s."), Shops[Which].Name, *StoreHoursText(Which)), FColor::Yellow);
+		return;
+	}
+	StoreChatTimer = 14.f;
 	if (StoreBuilt.Num() < static_cast<int32>(UE_ARRAY_COUNT(Shops)))
 	{
 		StoreBuilt.Init(false, static_cast<int32>(UE_ARRAY_COUNT(Shops)));
@@ -626,15 +767,14 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	const float Ox = static_cast<float>(At.X);
 	const float Oy = static_cast<float>(At.Y);
 	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 405.f, Oy - 355.f, Ox + 395.f, Oy + 355.f } };
-	const TArray<FSTBRect> Furniture;
-	Walker->SetHome(Floor, Furniture);
+	Walker->SetHome(Floor, StoreBlocks.FindRef(Which));
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
 	Walker->SetActorLocationAndRotation(At + FVector(-305.f, 0.f, 90.f), FRotator::ZeroRotator);
 	SetCursor(PC, false);
 	Walker->bNoLook = false;
 
 	const int32 Keeper = Shops[Which].Keeper;
-	const TCHAR* Hello = Greet[Keeper].Lines[FMath::RandRange(0, Greet[Keeper].Num - 1)];
+	const TCHAR* Hello = StoreLine(Which, 0);
 	ShowSubtitle(Keeper, Hello, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
@@ -938,7 +1078,7 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	}
 	SaveGame();
 	Tell(Done, FColor::Green);
-	const TCHAR* Thanks = Figures[Keeper].Happy[FMath::RandRange(0, 1)];
+	const TCHAR* Thanks = StoreLine(Store, 1);
 	ShowSubtitle(Keeper, Thanks, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
@@ -966,6 +1106,13 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
+
+		StoreChatTimer -= GetWorld()->GetDeltaSeconds();
+		if (StoreChatTimer <= 0.f)
+		{
+			StoreChatTimer = FMath::FRandRange(16.f, 26.f);
+			ShowSubtitle(Shop.Keeper, StoreLine(Store, 2), 5.f);
+		}
 
 		if (BoughtDay != Day)
 		{

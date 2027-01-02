@@ -1,4 +1,5 @@
 #include "STBGameMode.h"
+#include "STBSongs.h"
 #include "STBHud.h"
 #include "STBDialog.h"
 #include "STBAudio.h"
@@ -6,6 +7,7 @@
 #include "STBBus.h"
 #include "STBWalker.h"
 #include "STBShapes.h"
+#include "STBProps.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -234,6 +236,34 @@ void ASTBGameMode::BuildTown()
 	LaySidewalk(16410.f, 18760.f, 540.f);
 	LaySidewalk(20440.f, 22490.f, 540.f);
 	LaySidewalk(23910.f, 31550.f, 540.f);
+	// Gehsteige an allen übrigen Straßen (flach, Plätze und Einfahrten liegen darüber; Kreuzungen bleiben frei)
+	{
+		const float Cross[3] = { 0.f, Mid, Side };
+		auto Walk = [&](bool bAlongY, float Line, float Offset)
+		{
+			for (int32 k = 0; k < 2; ++k)
+			{
+				const float A = Cross[k] + 650.f;
+				const float B = Cross[k + 1] - 650.f;
+				const FVector At = bAlongY ? FVector(Line + Offset, (A + B) * 0.5f, -1.9f) : FVector((A + B) * 0.5f, Line + Offset, -1.9f);
+				const FVector Size = bAlongY ? FVector(180.f, B - A, 3.2f) : FVector(B - A, 180.f, 3.2f);
+				STBShapes::ApplyMaterial(STBShapes::Box(World, At, Size, Sidewalk, false), MatPflaster);
+				const FVector CurbAt = At + (bAlongY ? FVector(Offset > 0.f ? -84.f : 84.f, 0.f, 0.5f) : FVector(0.f, Offset > 0.f ? -84.f : 84.f, 0.5f));
+				STBShapes::Box(World, CurbAt, bAlongY ? FVector(16.f, B - A, 3.4f) : FVector(B - A, 16.f, 3.4f), CurbCol, false);
+			}
+		};
+		for (const float Off : { -540.f, 540.f })
+		{
+			Walk(true, 0.f, Off);
+			Walk(true, Side, Off);
+			Walk(false, Side, Off);
+		}
+		for (const float Off : { -500.f, 500.f })
+		{
+			Walk(true, Mid, Off);
+			Walk(false, Mid, Off);
+		}
+	}
 	// Weiße Leitlinien (Kreuzungen bei 0, 16000, 32000 frei lassen)
 	for (float M = 900.f; M <= Side - 900.f; M += 820.f)
 	{
@@ -301,6 +331,10 @@ void ASTBGameMode::BuildTown()
 		};
 		const FLinearColor Col = Leaves[FMath::Clamp(ColorKind, 0, 3)];
 		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 110.f * Scale), FVector(34.f * Scale, 34.f * Scale, 220.f * Scale), Bark, false), MatBark);
+		if (AddLeafCrown(Base, Scale, ColorKind, ColorKind == 0 || (VarIdx % 3 == 0)))
+		{
+			return;
+		}
 		if (ColorKind == 0 || (VarIdx % 3 == 0))
 		{
 			// 4-stufige handgemalte Alpin-Fichte mit rauer Blatt-Struktur
@@ -329,17 +363,31 @@ void ASTBGameMode::BuildTown()
 		{
 			return;
 		}
-		const FLinearColor WoodCol(0.32f, 0.16f, 0.05f);
-		const FLinearColor IronCol(0.08f, 0.08f, 0.10f);
+		// Parkbank aus gerundeten Latten mit geschwungenen Gusseisen-Füßen, Sitzhöhe 46
 		const FRotator Rot(0.f, Yaw, 0.f);
-		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C)
+		auto P = [&](float X, float Y, float Z) { return Base + Rot.RotateVector(FVector(X, Y, Z)); };
+		FSTBShape Wood, Iron;
+		for (int32 i = 0; i < 4; ++i)
 		{
-			STBShapes::BoxRot(World, Base + Rot.RotateVector(Off), Sz, Rot, C, false);
-		};
-		Put(FVector(0.f, 0.f, 42.f), FVector(175.f, 48.f, 10.f), WoodCol);
-		Put(FVector(0.f, -21.f, 76.f), FVector(175.f, 10.f, 42.f), WoodCol);
-		Put(FVector(-68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
-		Put(FVector(68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
+			Wood.RoundBox(P(0.f, -17.f + i * 11.8f, 44.f), FVector(172.f, 10.5f, 4.f), 1.8f, Rot);
+		}
+		for (int32 i = 0; i < 3; ++i)
+		{
+			Wood.RoundBox(P(0.f, -24.f - i * 2.6f, 58.f + i * 13.f), FVector(172.f, 3.6f, 10.5f), 1.6f, Rot);
+		}
+		for (const float X : { -74.f, 0.f, 74.f })
+		{
+			Iron.Tube({ P(X, -30.f, 0.f), P(X, -22.f, 12.f), P(X, -18.f, 30.f), P(X, -20.f, 41.f), P(X, -26.f, 55.f), P(X, -31.f, 88.f) }, 2.6f);
+			Iron.Tube({ P(X, 24.f, 0.f), P(X, 19.f, 12.f), P(X, 17.f, 28.f), P(X, 21.f, 41.f) }, 2.6f);
+			Iron.Tube({ P(X, -20.f, 40.f), P(X, 0.f, 40.f), P(X, 24.f, 40.f) }, 2.2f);
+		}
+		for (const float X : { -80.f, 80.f }) // Armlehnen
+		{
+			Iron.Tube({ P(X, 20.f, 44.f), P(X, 24.f, 58.f), P(X, 18.f, 66.f), P(X, -2.f, 67.f), P(X, -27.f, 66.f) }, 2.2f);
+			Wood.RoundBox(P(X, 0.f, 69.f), FVector(6.f, 44.f, 3.4f), 1.4f, Rot);
+		}
+		Wood.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.30f, 0.15f, 0.05f), 0.55f, 0.f));
+		Iron.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.02f, 0.025f, 0.03f), 0.35f, 0.f));
 	};
 
 	auto SpawnParasol = [&](const FVector& Base, const FLinearColor& CanopyCol, bool bWithTable)
@@ -517,20 +565,21 @@ void ASTBGameMode::BuildTown()
 	SpawnBench(PlazaCenter + FVector( 820.f, 0.f, 0.f),  90.f); // Rückenlehne rechts (+X), Sitz schaut nach Westen (-X) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f),   0.f); // Rückenlehne südlich (-Y), Sitz schaut nach Norden (+Y) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector(0.f,  820.f, 0.f), 180.f); // Rückenlehne nördlich (+Y), Sitz schaut nach Süden (-Y) zum Brunnen!
-	SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("walter"),   PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("gruber"),   PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit"));
+	SitDown(SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit")), PlazaCenter + FVector(-820.f, 0.f, 46.f));
+	SitDown(SpawnExtraCharacter(TEXT("charakterer"), PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit")), PlazaCenter + FVector( 820.f, 0.f, 46.f));
+	SitDown(SpawnExtraCharacter(TEXT("charaktersie"), PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit")), PlazaCenter + FVector(0.f, -820.f, 46.f));
 
 	// 2 gemütliche Wirtshaus-Biertische in echter Tischhöhe (76 cm, Bankhöhe 46 cm — genau passend für Personen & zum Hinsetzen mit E!)
-	SpawnPropMesh(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
+	Maibaum = SpawnPropActor(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
+	STBShapes::Cylinder(World, FVector(7550.f, 6650.f, 20.f), FVector(70.f, 70.f, 40.f), FLinearColor(0.24f, 0.13f, 0.04f), false);
 	AddSolid(FVector(7550.f, 6650.f, 0.f), -65.f, -65.f, 65.f, 65.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 2940.f, 0.f), 0.f, 76.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 2940.f, 0.f), 0.f, 64.f, 0); // niedriger, damit Sitzende die Fuesse am Boden haben
 	AddSolid(FVector(6180.f, 2940.f, 0.f), -105.f, -75.f, 105.f, 75.f);
-	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 76.f, 0);
+	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 64.f, 0); // niedriger, damit Sitzende die Fuesse am Boden haben
 	AddSolid(FVector(6180.f, 3560.f, 0.f), -105.f, -75.f, 105.f, 75.f);
 	// Zwei gemütliche Stammgäste sitzen ordentlich auf den Bierbänken am Wirtshaus!
-	SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 14.f),  90.f, 174.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 14.f), -90.f, 168.f, TEXT("Sit"));
+	SitDown(SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 5.f),  90.f, 174.f, TEXT("Sit")), FVector(6160.f, 2893.f, 38.f));
+	SitDown(SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 5.f), -90.f, 168.f, TEXT("Sit")), FVector(6160.f, 3607.f, 38.f));
 
 	// Winter-Highlights am Dorfplatz (ein einziger großer Christbaum + 2 Schneemänner — nur im Winter / bei Schneefall mit F6!)
 	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 980.f, 0))
@@ -557,8 +606,6 @@ void ASTBGameMode::BuildTown()
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX - 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX,        1080.f, 52.f), FVector(118.f, 92.f, 62.f), HedgeGreen, false), MatLeaves, FLinearColor(0.18f, 0.48f, 0.14f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX + 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
-		STBShapes::Sphere(World, FVector(BedX - 60.f, 1080.f, 76.f), FVector(28.f, 28.f, 20.f), FlowerRed, false);
-		STBShapes::Sphere(World, FVector(BedX + 45.f, 1080.f, 78.f), FVector(28.f, 28.f, 20.f), FLinearColor(0.96f, 0.78f, 0.10f), false);
 		AddSolid(FVector(BedX, 1080.f, 0.f), -175.f, -52.f, 175.f, 52.f);
 	}
 	AddSolid(MiniFountain, -115.f, -115.f, 115.f, 115.f);
@@ -1441,7 +1488,17 @@ void ASTBGameMode::BuildTown()
 		FVector(8600.f, 4950.f, 0.f), FVector(10850.f, 1550.f, 0.f) })
 	{
 		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 195.f), FVector(16.f, 16.f, 390.f), PoleColor, false);
-		AActor* BulbActor = STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(44.f, 44.f, 36.f), BulbOff, false);
+		// Altstadt-Laterne: Sockel, Ringe, Glaskasten mit Streben und spitzes Dach
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 30.f), FVector(44.f, 44.f, 60.f), PoleColor, false);
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 68.f), FVector(32.f, 32.f, 16.f), PoleColor, false);
+		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 372.f), FVector(54.f, 54.f, 8.f), PoleColor, false);
+		AActor* BulbActor = STBShapes::Box(World, PLamp + FVector(0.f, 0.f, 400.f), FVector(34.f, 34.f, 48.f), BulbOff, false);
+		for (const FVector& Corner : { FVector(-19.f, -19.f, 400.f), FVector(19.f, -19.f, 400.f), FVector(-19.f, 19.f, 400.f), FVector(19.f, 19.f, 400.f) })
+		{
+			STBShapes::Box(World, PLamp + Corner, FVector(4.f, 4.f, 50.f), PoleColor, false);
+		}
+		STBShapes::Cone(World, PLamp + FVector(0.f, 0.f, 440.f), FVector(72.f, 72.f, 34.f), PoleColor, false);
+		STBShapes::Sphere(World, PLamp + FVector(0.f, 0.f, 462.f), FVector(10.f, 10.f, 14.f), PoleColor, false);
 		StreetLampBulbs.Add(BulbActor);
 		if (BulbActor)
 		{
@@ -2462,6 +2519,10 @@ void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, AST
 		}
 	}
 
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Window : HouseGlow) // Fenster und Laternen der Häuser
+	{
+		if (Window.IsValid()) { Window->SetScalarParameterValue(TEXT("Glow"), 0.6f + LampPower * 3.5f); }
+	}
 	// Warmes Abend-Fensterlicht + Regen-Glanz auf allen 3D-Gebäuden aktualisieren!
 	const float WetVal = (DailyWeather == 2) ? 1.f : 0.f;
 	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& MidPtr : BuildingWindowMIDs)
@@ -2546,6 +2607,10 @@ void ASTBGameMode::RefreshWinterProps()
 		{
 			Prop->SetActorHiddenInGame(!bShowWinter);
 		}
+	}
+	if (AActor* Pole = Maibaum.Get())
+	{
+		Pole->SetActorHiddenInGame(bShowWinter);
 	}
 	// Bei Schnee sind Gras und Blumen zugedeckt
 	if (AActor* Plants = Vegetation.Get())
@@ -3213,6 +3278,10 @@ bool ASTBGameMode::GetSubtitle(FString& OutSpeaker, FString& OutText, FLinearCol
 
 void ASTBGameMode::AddRuf(int32 Amount)
 {
+	if (bHanniRuns)
+	{
+		return; // Hannis Wirtschaft, nicht dein Ruf
+	}
 	if (Amount > 0 && SkillLevel[0] >= 1)
 	{
 		++Amount; // "Gutes Mundwerk"
@@ -3469,25 +3538,35 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 	{
 		return;
 	}
-	static const TCHAR* const BusSongs[] =
+	// Ein ganzes Lied Zeile für Zeile, abwechselnd aus Wirtshaus- und Dorffest-Liedern
+	const bool bStart = BusSongLine < 0 || (BusSongLine > 0 && Audio && !Audio->IsPlaying(ASTBAudio::Song));
+	if (bStart)
 	{
-		TEXT("♪ Der Bus, der Bus, er fahrt durch Bad Radau, vorne sitzt der Chef und hinten schaut die Frau! ♪"),
-		TEXT("♪ Oh Zenzi, liebe Goaß, im Bus da wird es hoaß, fress uns net die Fahrkartn auf! ♪"),
-		TEXT("♪ Achtzigtausend Schulden, aber mir san guat drauf, mach ma halt beim Wirten die nächste Runde auf! ♪"),
-		TEXT("♪ Übern Hauptplatz, zur Schul und wieder zruck, im alten roten Bus da find ma unser Glück! ♪"),
-		TEXT("♪ Die Pichler zählt die Zinsen, der Postler zählt die Zeit, doch wenn der Franzi singt, dann gfrein si alle Leut! ♪"),
-		TEXT("♪ Schifoan, Busfoan, durchs ganze Weinviertel, in Bad Radau da spielt die Musi im ersten Viertel! ♪"),
-	};
-	const TCHAR* Verse = BusSongs[FranziSongIndex++ % static_cast<int32>(UE_ARRAY_COUNT(BusSongs))];
-	if (Audio)
-	{
-		Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.45f);
+		BusSongLine = 0;
+		const int32 Next = FranziSongIndex++;
+		BusSongNo = (Next / 2) % 12 + (Next % 2) * 12;
+		if (Audio)
+		{
+			Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_%s%02d"), BusSongNo < 12 ? TEXT("w") : TEXT("d"), BusSongNo % 12 + 1), 0.42f);
+		}
 	}
-	ShowSubtitle(Franzi, Verse, 6.f);
+	const STBSongs::FSong& Song = BusSongNo < 12 ? STBSongs::Inn[BusSongNo] : STBSongs::Fest[BusSongNo - 12];
+	ShowSubtitle(Franzi, Song.Lines[BusSongLine], 3.9f);
+	// bis zur nächsten Zeile, nach dem Lied eine Weile Ruhe
+	Riders[FranziIndex].Chatter = STBSongs::LineSeconds;
+	if (++BusSongLine >= 4)
+	{
+		BusSongLine = -1;
+		Riders[FranziIndex].Chatter = FMath::FRandRange(45.f, 80.f);
+	}
 	Animate(FranziIndex, 1, 4.5f);
 	if (Bus)
 	{
 		Bus->Speak(Riders[FranziIndex].Seat, 3.5f);
+	}
+	if (!bStart)
+	{
+		return;
 	}
 	// Gute Laune für die Fahrgäste (außer Frau Gruber grantelt manchmal)
 	for (int32 i = 0; i < Riders.Num(); ++i)
@@ -3585,9 +3664,15 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 		}
 		else if (Riders[FranziIndex].Chatter <= 0.f)
 		{
-			Riders[FranziIndex].Chatter = 16.f;
 			SingFranziInBus(FranziIndex, Bus);
 		}
+	}
+
+	// Steigt Franzi aus oder schläft er ein, ist das Lied vorbei
+	if (BusSongLine >= 0 && (FranziIndex == INDEX_NONE || Riders[FranziIndex].bAsleep))
+	{
+		BusSongLine = -1;
+		if (Audio) { Audio->Stop(ASTBAudio::Song); }
 	}
 
 	UpdateGoat(DeltaSeconds, Bus);
@@ -4759,7 +4844,7 @@ void ASTBGameMode::AddWaiting(int32 StopIndex, int32 Count)
 	};
 	const float FaceYaws[5] = { -90.f, 180.f, -90.f, 0.f, -90.f };
 	const FVector Base = Stop.Location + Offs[FMath::Clamp(StopIndex, 0, 4)];
-	static const TCHAR* Waiters[4] = { TEXT("fahrgast"), TEXT("kevin"), TEXT("gruber"), TEXT("mia") };
+	static const TCHAR* Waiters[4] = { TEXT("fahrgast"), TEXT("charaktersie"), TEXT("charakterer"), TEXT("fahrgast") };
 	for (int32 i = 0; i < Count && Stop.Waiting.Num() < 5; ++i)
 	{
 		const int32 Slot = Stop.Waiting.Num();
@@ -4823,6 +4908,12 @@ void ASTBGameMode::SpawnExtraCrowd()
 	};
 	for (const FCrowdPath& P : Paths)
 	{
+		// Namentliche Leute gibt es schon einmal im Dorf, hier laufen nur Unbekannte und die Schulkinder
+		const FString Who(P.Token);
+		if (Who != TEXT("fahrgast") && Who != TEXT("charakterer") && Who != TEXT("charaktersie") && Who != TEXT("lukas") && Who != TEXT("lina"))
+		{
+			continue;
+		}
 		FSTBExtraWalker W;
 		if (SpawnStrollingVillager(P.Token, FVector(P.X0, P.Y0, 0.f), FVector(P.X1, P.Y1, 0.f), P.Height, P.Speed, W))
 		{
@@ -4882,6 +4973,7 @@ void ASTBGameMode::UpdateExtraCrowd(float DeltaSeconds)
 		const float TargetYaw = static_cast<float>(Delta.Rotation().Yaw);
 		W.Yaw = FMath::FixedTurn(W.Yaw, TargetYaw, 260.f * Dt);
 		Actor->SetActorLocationAndRotation(W.Pos, FRotator(0.f, W.Yaw - 90.f, 0.f));
+		KeepFeetOnFloor(Actor, 1.5f);
 	}
 }
 
@@ -4950,11 +5042,16 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 	MoveTown(DeltaSeconds);
 	UpdateExtraCrowd(DeltaSeconds);
+	UpdateBeacons(DeltaSeconds);
 	UpdateAnimals(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);
 	UpdateWeather(DeltaSeconds);
 	UpdatePuffs(DeltaSeconds);
+	for (FSTBWheels& Wheel : Wheels)
+	{
+		STBShapes::RollWheels(Wheel.Mesh.Get(), Wheel.Last, Wheel.Way);
+	}
 	UpdateClockEventsAndFire(DeltaSeconds, PC);
 	UpdateNeedsAndLife(DeltaSeconds, PC, Cast<ASTBWalker>(PC->GetPawn()));
 	AnimateMouths(DeltaSeconds);

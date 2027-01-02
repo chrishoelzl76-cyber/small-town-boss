@@ -485,11 +485,11 @@ namespace
 }
 
 // Stellt das Modell einer Figur auf. Falsch, wenn es keines gibt: dann kommen die Klötze.
-bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure)
+bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure, bool bSitting)
 {
 	EnsureAssetCaches(this, LookAssets);
 	const FSTBLook* Look = PickLook(CachedLooks, Figure);
-	if (!Look)
+	if (!Look || (bSitting && !Look->Sit))
 	{
 		return false;
 	}
@@ -523,9 +523,9 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		Body->SetSkeletalMeshAsset(Mesh);
 		Actor->SetActorScale3D(FVector(Scale));
 		// Stehende Dorfbewohner spielen IMMER ihre entspannte Steh-Animation (Idle), NIEMALS Sitzen in der Luft!
-		if (Look->Idle)
+		if (UAnimSequence* Start = bSitting ? Look->Sit : Look->Idle)
 		{
-			Body->PlayAnimation(Look->Idle, true);
+			Body->PlayAnimation(Start, true);
 		}
 		Puppet.Parts.Add(Actor);
 	}
@@ -537,6 +537,14 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 	for (int32 g = 0; g < 5; ++g)
 	{
 		Puppet.Gestures[g] = Look->Gestures[g];
+	}
+	if (bSitting) // Sitzende bleiben sitzen, egal was sie gerade tun
+	{
+		Puppet.Idle = Puppet.Walk = Puppet.Wave = Puppet.Angry = Look->Sit;
+		for (int32 g = 0; g < 5; ++g)
+		{
+			Puppet.Gestures[g] = Look->Sit;
+		}
 	}
 	// Der Mund bleibt unsichtbar; er merkt sich nur, wo die Figur steht
 	AActor* Spot = STBShapes::Box(GetWorld(), Base + FVector(0.f, 0.f, 157.f), FVector(3, 3, 3), FLinearColor::Black, false);
@@ -619,6 +627,31 @@ namespace
 	}
 }
 
+// Manche Bewegungen ziehen die Figur in den Boden: deshalb den tiefsten Fußknochen auf Bodenhöhe halten
+void ASTBGameMode::KeepFeetOnFloor(AActor* Actor, float FootHeight)
+{
+	const ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Actor);
+	if (!Body)
+	{
+		return;
+	}
+	const USkeletalMeshComponent* Mesh = Body->GetSkeletalMeshComponent();
+	float Low = TNumericLimits<float>::Max();
+	for (int32 b = 0; b < Mesh->GetNumBones(); ++b)
+	{
+		const FName Bone = Mesh->GetBoneName(b);
+		const FString Name = Bone.ToString();
+		if (Name.Contains(TEXT("Foot")) || Name.Contains(TEXT("Toe")))
+		{
+			Low = FMath::Min(Low, static_cast<float>(Mesh->GetSocketLocation(Bone).Z));
+		}
+	}
+	if (Low < TNumericLimits<float>::Max() && FMath::Abs(FootHeight - Low) > 0.3f)
+	{
+		Actor->AddActorWorldOffset(FVector(0.f, 0.f, FMath::Clamp(FootHeight - Low, -25.f, 25.f)));
+	}
+}
+
 // Stellt eine Figur woanders hin und wechselt zwischen Stehen und Gehen
 void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Motion)
 {
@@ -642,6 +675,10 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		{
 			Model->GetSkeletalMeshComponent()->PlayAnimation(Clip, true);
 		}
+		if (Puppet.Idle != Puppet.Walk) // nicht bei Sitzenden
+		{
+			KeepFeetOnFloor(Actor, static_cast<float>(Base.Z) + 1.5f);
+		}
 	}
 	Puppet.Base = Base;
 	Puppet.Yaw = Yaw;
@@ -652,6 +689,10 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
+	if (SpawnInnStyleHouse(Key, Base, Yaw, TargetDepth, TargetWidth, TargetHeight, VariantIndex, bWithCollision, OutSpawned))
+	{
+		return true;
+	}
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
 	if (!Mesh)
 	{
@@ -753,6 +794,7 @@ bool ASTBGameMode::SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AAct
 	OutParts.Add(Actor);
 	OutOffsets.Add(LocalOff);
 	OutYawOffsets.Add(YawOffset);
+	Wheels.Add({ Comp, Comp->GetComponentLocation(), 0.f });
 	UE_LOG(LogTemp, Display, TEXT("STB: 3D-Fahrzeug [%s] -> %s (Scale %.2f)"), Key, *Mesh->GetName(), UniformScale);
 	return true;
 }
@@ -819,6 +861,26 @@ USkeletalMesh* ASTBGameMode::FindAnimalMesh(const TCHAR* Key)
 	return nullptr;
 }
 
+// Unbekannte Dorfbewohner gibt es mehrfach: jede bekommt reihum eine andere Kleiderfarbe
+static void DressUp(USkeletalMeshComponent* Body, const TCHAR* Token)
+{
+	const FString Who = FString(Token).ToLower();
+	if (!Who.Contains(TEXT("fahrgast")) && !Who.Contains(TEXT("charakter")))
+	{
+		return;
+	}
+	static int32 Next = 0;
+	const float Turns[6] = { 0.f, 0.36f, 0.72f, 0.18f, 0.54f, 0.88f };
+	const float Turn = Turns[Next++ % 6];
+	for (int32 m = 0; m < Body->GetNumMaterials(); ++m)
+	{
+		if (UMaterialInstanceDynamic* Mid = Body->CreateAndSetMaterialInstanceDynamic(m))
+		{
+			Mid->SetScalarParameterValue(TEXT("Kleidfarbe"), Turn);
+		}
+	}
+}
+
 // Stellt eine zusätzliche animierte 3D-Figur auf (z. B. Inspektor Hannes, Schulbub Lukas, Schulmädl Lina, Dorffest-Tänzer!)
 AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword)
 {
@@ -855,6 +917,7 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 	Body->SetMobility(EComponentMobility::Movable);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetSkeletalMeshAsset(Mesh);
+	DressUp(Body, Token);
 	Actor->SetActorScale3D(FVector(Scale));
 
 	const FString WantedAnim = FString(AnimKeyword).ToLower();
@@ -870,6 +933,28 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 		Body->PlayAnimation(Clip, true);
 	}
 	return Actor;
+}
+
+// Setzt eine sitzende Figur wirklich auf die Sitzfläche: das Becken kommt an die Stelle, egal wie die Figur gebaut ist
+void ASTBGameMode::SitDown(AActor* Actor, const FVector& Seat)
+{
+	ASkeletalMeshActor* Model = Cast<ASkeletalMeshActor>(Actor);
+	if (!Model)
+	{
+		return;
+	}
+	USkeletalMeshComponent* Body = Model->GetSkeletalMeshComponent();
+	Body->TickAnimation(0.f, false);
+	Body->RefreshBoneTransforms();
+	for (int32 b = 0; b < Body->GetNumBones(); ++b)
+	{
+		const FName Bone = Body->GetBoneName(b);
+		if (Bone.ToString().EndsWith(TEXT("Hips")))
+		{
+			Model->AddActorWorldOffset(Seat + FVector(0.f, 0.f, 9.f) - Body->GetBoneLocation(Bone));
+			return;
+		}
+	}
 }
 
 // Spawnt einen lebendigen Spaziergänger / Touristen / Einkäufer mit echter Walk- & Idle-Animation für belebte Straßen & Dorfplatz!
@@ -915,6 +1000,7 @@ bool ASTBGameMode::SpawnStrollingVillager(const TCHAR* Token, const FVector& Sta
 	Body->SetMobility(EComponentMobility::Movable);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetSkeletalMeshAsset(Mesh);
+	DressUp(Body, Token);
 	Actor->SetActorScale3D(FVector(Scale));
 	if (Found->Walk)
 	{

@@ -147,6 +147,11 @@ struct FSTBTable
 	int32 Shoves = 0;    // wie oft schon gepackt
 	float Left = 0.f;    // Geduld bzw. Essenszeit in Sekunden
 	bool bSecond = false;
+	bool bSeated = false;            // sitzt am Tisch (sonst noch unterwegs)
+	int32 Seen = 0;                  // letzter Zustand, den Hanni gesehen hat
+	float Wait = 0.f;                // wie lange er in diesem Zustand schon wartet
+	FVector2D Pos = FVector2D::ZeroVector; // wo der Gast gerade ist
+	TArray<FVector2D> Path;          // Weg, den er noch geht
 };
 
 // Ein laufendes Gespräch zwischen zwei Gästen
@@ -527,6 +532,16 @@ private:
 	TArray<FSTBPuff> Puffs;
 	TArray<FVector> ChimneyTops;
 	TWeakObjectPtr<AActor> Vegetation;
+	struct FSTBWheels
+	{
+		TWeakObjectPtr<class UStaticMeshComponent> Mesh;
+		FVector Last;
+		float Way;
+	};
+	TArray<FSTBWheels> Wheels;
+	UPROPERTY()
+	TMap<int32, TObjectPtr<class UHierarchicalInstancedStaticMeshComponent>> Crowns;
+	bool AddLeafCrown(const FVector& Base, float Scale, int32 ColorKind, bool bFir);
 	void BuildMountains();
 	void AddMound(const FVector2D& Center, float Radius, float Height, bool bRock);
 	void BuildVegetation();
@@ -613,6 +628,10 @@ private:
 	int32 FranziSongIndex = 0;
 	float InnSingTime = 18.f;
 	float TownSingCooldown = 0.f;
+	int32 BusSongLine = -1, BusSongNo = 0;
+	int32 FestSongLine = -1, FestSongNo = 0;
+	float FestSongTime = 1.f;
+	void UpdateFestSong(float DeltaSeconds, const FVector& Here);
 	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
 
 	// HUD-Status, Untertitel, Banner & Kompass
@@ -805,12 +824,13 @@ private:
 	// Figuren: alle mit Mund, der sich beim Sprechen bewegt
 	TArray<FSTBPuppet> Puppets;
 	FSTBPuppet SpawnPuppet(const FVector& Base, float Yaw, int32 Figure, bool bSitting);
-	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure); // STBModels.cpp
+	bool SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Figure, bool bSitting = false); // STBModels.cpp
 	bool SpawnDriverModel(int32 Figure, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, const FVector& SeatOffset, float WantedHeight); // STBModels.cpp
 	bool SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex = 0, bool bWithCollision = true, AActor** OutSpawned = nullptr); // STBModels.cpp
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	static void SitDown(AActor* Actor, const FVector& Seat);
 	AActor* SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword = TEXT("Idle")); // STBModels.cpp
 	bool SpawnStrollingVillager(const TCHAR* Token, const FVector& StartPos, const FVector& EndPos, float WantedHeight, float WalkSpeed, FSTBExtraWalker& OutWalker); // STBModels.cpp
 	USkeletalMesh* FindAnimalMesh(const TCHAR* Key); // STBModels.cpp
@@ -820,6 +840,7 @@ private:
 	void AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind);
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
+	TWeakObjectPtr<AActor> Maibaum;
 	void SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius, const TCHAR* CustomKey = nullptr);
 	void UpdateAnimals(float DeltaSeconds);
 	void RefreshWinterProps();
@@ -830,6 +851,9 @@ private:
 	// Läden zum Hineingehen und Einkaufen
 	int32 Store = -1;                      // in welchem Laden du bist, -1 = keinem
 	TArray<bool> StoreBuilt;
+	TMap<int32, TArray<struct FSTBRect>> StoreBlocks;
+	TArray<struct FSTBRect> RoomBlocks;
+	TArray<struct FSTBRect> OwnHouseBlocks;
 	int32 Goods = 0;                       // Anschaffungen: 1 Herd, 2 Sessel, 4 Kühlung
 	bool bFit = false;                     // gestärkt: heute schneller zu Fuß
 	TArray<int32> BoughtToday;             // was nur einmal am Tag wirkt
@@ -907,8 +931,64 @@ private:
 	int32 Branch = 0;                      // 0 Bus und Taxi, 1 Wirtshaus, 2 Werkstatt
 	bool bInn = false;                     // du bist im Wirtshaus
 	bool bInnOpen = false;                 // Schicht läuft
+	bool bHanniRuns = false;               // Hanni führt das Wirtshaus selbst (feste Öffnungszeiten)
+	bool bWantShift = false;               // Spieler will selbst arbeiten
+	static constexpr float InnOpensAt = 8.f, InnClosesAt = 23.f;
+	bool IsInnHours() const { return WorldClockHours >= InnOpensAt && WorldClockHours < InnClosesAt; }
+	void OpenForHanni();
+	// Häuser im Stil der Wirtsstube
+	bool SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, float Yaw, float Depth, float Width, float TargetHeight, int32 Variant, bool bSolid, AActor** OutSpawned);
+	UFUNCTION()
+	void DropHouseWall(AActor* House);
+	TMap<FString, class UMaterialInstanceDynamic*> HouseMaterials;
+public:
+	class UMaterialInterface* FarbMat(const TCHAR* Surface, const FLinearColor& Color, float Rough, float Glow);
+private:
+	TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> HouseGlow;
+	// Stammtisch: sitzt nur bei offenem Wirtshaus da und spielt Karten
+	TArray<TWeakObjectPtr<AActor>> StammProps, StammPoses, StammFans, StammPlayed;
+	float CardClock = 0.f;
+	void UpdateStammtisch(float DeltaSeconds);
+	TWeakObjectPtr<AActor> SeatPoses[3];
+	void UpdateSeatedArms();
+	bool IsStoreOpen(int32 Which) const;
+	FString StoreHoursText(int32 Which) const;
+	const TCHAR* StoreLine(int32 Which, int32 Kind) const; // 0 Begrüßung, 1 Dank, 2 Gerede
+	float StoreChatTimer = 0.f;
+	struct FBeacon { TWeakObjectPtr<AActor> Owner, Lamp; TWeakObjectPtr<class UPointLightComponent> Light; float Phase = 0.f; };
+	TArray<FBeacon> Beacons;
+	float BeaconClock = 0.f, PoliceTimer = 0.f;
+	TArray<TWeakObjectPtr<AActor>> PoliceVisuals;
+	AActor* SpawnBeacon(const FVector& At, float Yaw);
+	void UpdateBeacons(float DeltaSeconds);
+	void CallPolice(const FVector& At);
+	void CloseForHanni();
 	bool bInnBuilt = false;
 	FSTBTable Tables[3];
+	TArray<TWeakObjectPtr<AActor>> TableServed[3][5]; // Gedeck je Tisch und Bestellung, sichtbar erst nach dem Servieren
+	int32 WalkingGuest = -1;                          // immer nur einer ist unterwegs (3 = Wirtin Hanni)
+	TArray<FVector2D> HanniPath;
+	FVector2D HanniPos = FVector2D(350.f, 40.f);
+	int32 HanniTable = -1;                            // worum sie sich kümmert: Tisch 0 bis 2, 3 = Stammtisch
+	int32 HanniJob = 0;                               // 0 Bestellung, 1 bringen, 2 kassieren, 3 hinauswerfen, 4 Stammtisch
+	int32 HanniPhase = 0;                             // 0 frei, 1 zur Schank/zum Herd, 2 richtet her, 3 wartet, 4 hin, 5 zurück
+	float HanniBusy = 0.f;
+	float RoundWait = 0.f;
+	float HanniBusyFull = 1.f;
+	float WorkClock = 0.f;
+	TWeakObjectPtr<AActor> HanniPose, HanniSpoon, HanniMug, HanniStream, HanniFoam;
+	TArray<TWeakObjectPtr<AActor>> HanniSteam, HanniCarried;
+	class ASkeletalMeshActor* HanniBody() const;
+	void StartHanniWork(bool bFood);
+	void AnimateHanniWork(float DeltaSeconds, bool bFood, float Progress);
+	void EndHanniWork();
+	void CarryHanni(int32 Kind);
+	int32 SongLine = -1, SongCount = 0;  // Franzis Lied: laufende Zeile, wie viele schon gesungen
+	int32 TalkLine = -1, TalkCount = 0;  // Wortwechsel am Stammtisch
+	void UpdateInnTalk(float DeltaSeconds);
+	bool bCarriesPlate = false;
+	void MoveCarried();
+	class UPoseableMeshComponent* MakeHanniPose();
 	TArray<int32> Tray;                    // was du gerade trägst
 	int32 WeekMenuId = 0;                  // Wochenmenü 0 bis 2
 	int32 MenuWeek = 0;                    // Woche, für die es gewählt ist
@@ -939,6 +1019,15 @@ private:
 	void UpdatePaying(APlayerController* PC, ASTBWalker* Walker);
 	void GuestSays(int32 Figure, const TCHAR* Text);
 	void EmptyTable(int32 Index);
+	void PlayGuest(int32 Index, bool bWalk);
+	void WalkGuest(int32 Index, float DeltaSeconds);
+	void TakeOrder(int32 Index);
+	static void KeepFeetOnFloor(AActor* Actor, float FootHeight); // Füße beim Stehen und Gehen auf den Boden
+	void ServeTable(int32 Index);
+	void UpdateHanni(float DeltaSeconds);
+	void MoveHanni(const FVector2D& Step, float Yaw);
+	void AnimateHanni(bool bWalk);
+	void ShowServed(int32 Index, int32 Kind); // Kind -1: alles abräumen
 	void EndInnDay(APlayerController* PC, ASTBBus* Bus);
 	void FinishDay(APlayerController* PC, ASTBBus* Bus);
 	void UpdateSetup(APlayerController* PC);

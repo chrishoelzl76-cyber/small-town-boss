@@ -1188,6 +1188,7 @@ void ASTBBus::UpdateEffects(float Dt)
 void ASTBBus::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	STBShapes::RollWheels(CustomBodyMesh, WheelLast, WheelWay);
 
 	const float Dt = FMath::Min(DeltaSeconds, 0.05f);
 	UpdateEffects(Dt);

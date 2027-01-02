@@ -294,5 +294,7 @@ private:
 
 	UStaticMeshComponent* AddPart(const FName Name, USceneComponent* Parent, const FVector& Offset, const FVector& Size, const FLinearColor& Color, UStaticMesh* Shape);
 	void RefreshCustomBodyMesh();
+	FVector WheelLast = FVector::ZeroVector; // Räder drehen sich mit dem gefahrenen Weg
+	float WheelWay = 0.f;
 	void ApplyView();
 };
