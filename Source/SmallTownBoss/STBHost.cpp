@@ -1,4 +1,5 @@
 ﻿// Wirtin Hanni bei der Arbeit: sichtbares Zapfen, Rühren am Herd und Tragen der Bestellung
+#include "Engine/TextRenderActor.h"
 #include "STBSongs.h"
 #include "STBGameMode.h"
 #include "STBAudio.h"
@@ -94,6 +95,40 @@ namespace
 			: (Mesh->GetBoneLocationByName(A, EBoneSpaces::WorldSpace) - Mesh->GetBoneLocationByName(B, EBoneSpaces::WorldSpace)).GetSafeNormal2D();
 	}
 
+	// Finger schließen: Hand in eine Richtung, die drei Fingerglieder nacheinander um den Gegenstand krümmen.
+	// Liefert die Mitte der Finger, dort sitzt, was gehalten wird.
+	FVector Grasp(UPoseableMeshComponent* Mesh, const TCHAR* Side, const FVector& Along, const FVector& Curl)
+	{
+		const FString Hand = FString(Side) + TEXT("Hand"), One = Hand + TEXT("Index1"), Two = Hand + TEXT("Index2"), Three = Hand + TEXT("Index3"), Tip = Hand + TEXT("Index4");
+		const FName Wrist = FindBone(Mesh, *Hand), Mid = FindBone(Mesh, *Two);
+		if (Wrist.IsNone())
+		{
+			return Mesh->GetComponentLocation();
+		}
+		const FTransform& Frame = Mesh->GetComponentTransform();
+		auto Turn = [&](const FString& Bone, const FString& Child, const FVector& Way)
+		{
+			Aim(Mesh, *Bone, *Child, Frame.InverseTransformVector(Way.GetSafeNormal()));
+		};
+		Turn(Hand, One, Along);
+		Turn(One, Two, Along + Curl * 0.45f);
+		Turn(Two, Three, Along * 0.45f + Curl);
+		Turn(Three, Tip, Curl - Along * 0.25f);
+		return Mesh->GetBoneLocationByName(Mid.IsNone() ? Wrist : Mid, EBoneSpaces::WorldSpace);
+	}
+
+	// blaue Ringe und Henkel wie bei den Krügen auf den Tischen; der Henkel zeigt nach vorne (+X)
+	void SteinTrim(FSTBShape& Glaze, FSTBShape& Handle)
+	{
+		Glaze.Lathe(FVector::ZeroVector, { {6.2f, 3.4f}, {7.05f, 3.9f}, {6.35f, 4.8f} });
+		Glaze.Lathe(FVector::ZeroVector, { {6.35f, 12.4f}, {7.05f, 13.2f}, {6.25f, 14} });
+		for (int32 i = 0; i <= 8; ++i)
+		{
+			const float A = PI * i / 8.f;
+			Handle.Blob(FVector(6.4f + 5.f * FMath::Sin(A), 0.f, 9.f + 5.f * FMath::Cos(A)), FVector(1.5f, 1.5f, 1.5f));
+		}
+	}
+
 	// Stab zwischen zwei Punkten (Bierstrahl, Kochlöffel)
 	void Stretch(AActor* Actor, const FVector& From, const FVector& To, float Thickness)
 	{
@@ -134,6 +169,10 @@ void ASTBGameMode::StartHanniWork(bool bFood)
 	if (bFood)
 	{
 		HanniSpoon = STBShapes::Cylinder(World, Room + PanSpot, FVector(5, 5, 40), FLinearColor(0.55f, 0.32f, 0.12f), false);
+		if (AStaticMeshActor* Spoon = Cast<AStaticMeshActor>(HanniSpoon.Get()))
+		{
+			Spoon->GetStaticMeshComponent()->SetMaterial(0, Surface(this, FLinearColor(0.16f, 0.075f, 0.025f), 0.6f));
+		}
 		UMaterialInterface* Steam = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBDampf.M_STBDampf"));
 		for (int32 i = 0; i < 6; ++i)
 		{
@@ -157,6 +196,15 @@ void ASTBGameMode::StartHanniWork(bool bFood)
 		for (int32 i = 0; i < 5; ++i)
 		{
 			Foam.Blob(FVector(FMath::Cos(i * 1.3f) * 3.f, FMath::Sin(i * 1.3f) * 3.f, 1.8f), FVector(2.6f, 2.6f, 2.2f));
+		}
+		FSTBShape Glaze, Handle;
+		SteinTrim(Glaze, Handle);
+		if (AActor* Cup = HanniMug.Get())
+		{
+			for (AActor* Part : { Glaze.Spawn(World, Room + MugSpot, Surface(this, FLinearColor(0.015f, 0.04f, 0.22f), 0.25f)), Handle.Spawn(World, Room + MugSpot, Surface(this, FLinearColor(0.38f, 0.35f, 0.29f), 0.28f)) })
+			{
+				if (Part) { Part->AttachToActor(Cup, FAttachmentTransformRules::KeepWorldTransform); }
+			}
 		}
 		HanniFoam = Foam.Spawn(World, Room + MugSpot, Surface(this, FLinearColor(0.88f, 0.82f, 0.64f), 0.9f));
 	}
@@ -207,18 +255,20 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 		{
 			Reach(Pose, TEXT("Right"), At(30.f + 5.f * FMath::Sin(WorkClock * 6.f), 10.f + 5.f * FMath::Cos(WorkClock * 6.f), 134.f), At(-5.f, 45.f, 105.f));
 			Reach(Pose, TEXT("Left"), At(24.f, -20.f, 128.f), At(-5.f, -45.f, 105.f));
+			Grasp(Pose, TEXT("Right"), Ahead - FVector(0.f, 0.f, 0.3f), -Right - FVector(0.f, 0.f, 0.5f));
 		}
 		else // rechte Hand zieht den Hahn, linke wartet beim Krug
 		{
 			Reach(Pose, TEXT("Right"), At(36.f, 15.f, 148.f + 4.f * FMath::Sin(WorkClock * 4.f)), At(-5.f, 45.f, 105.f));
 			Reach(Pose, TEXT("Left"), At(27.f, -9.f, 124.f), At(-5.f, -45.f, 105.f));
+			Grasp(Pose, TEXT("Right"), Ahead, -Right - Ahead * 0.3f);
 		}
 	}	if (bFood)
 	{
 		const FVector Stir = Room + PanSpot + FVector(FMath::Cos(WorkClock * 6.f) * 9.f, FMath::Sin(WorkClock * 6.f) * 9.f, -2.f);
-		const FName Wrist = Pose ? FindBone(Pose, TEXT("RightHand")) : NAME_None;
+		const FName Wrist = Pose ? FindBone(Pose, TEXT("RightHandIndex2")) : NAME_None;
 		const FVector Grip = Wrist.IsNone() ? Stir + FVector(25, 0, 25) : Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace);
-		Stretch(HanniSpoon.Get(), Grip + FVector(0, 0, 12), Stir, 4.f);
+		Stretch(HanniSpoon.Get(), Grip + (Grip - Stir).GetSafeNormal() * 7.f, Stir, 2.6f);
 		for (int32 i = 0; i < HanniSteam.Num(); ++i)
 		{
 			if (AActor* Puff = HanniSteam[i].Get())
@@ -299,6 +349,10 @@ void ASTBGameMode::CarryHanni(int32 Kind)
 		Top.Blob(FVector(0, 0, 17), FVector(5.8f, 5.8f, 3));
 		Keep(Body, FLinearColor(0.38f, 0.35f, 0.29f), 0.28f);
 		Keep(Top, FLinearColor(0.88f, 0.82f, 0.64f), 0.9f);
+		FSTBShape Glaze, Handle;
+		SteinTrim(Glaze, Handle);
+		Keep(Glaze, FLinearColor(0.015f, 0.04f, 0.22f), 0.25f);
+		Keep(Handle, FLinearColor(0.38f, 0.35f, 0.29f), 0.28f);
 	}
 	else // Teller mit Essen
 	{
@@ -329,10 +383,15 @@ void ASTBGameMode::MoveCarried()
 	Sides(Pose, Facing.Yaw, Ahead, Right);
 	const FVector At = FVector(Body->GetActorLocation().X, Body->GetActorLocation().Y, Room.Z + 108.f) + Ahead * 25.f;
 	// beim Krug liegen die Hände eng an, beim Teller am Rand
-	const float Wide = bCarriesPlate ? 14.f : 7.5f;
-	const float Lift = bCarriesPlate ? 0.f : 6.f;
+	const float Wide = bCarriesPlate ? 17.f : 10.f;
+	const float Lift = bCarriesPlate ? -6.f : 6.f;
 	Reach(Pose, TEXT("Right"), At - Ahead * 6.f + Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f + Right * 35.f - FVector(0.f, 0.f, 20.f));
 	Reach(Pose, TEXT("Left"), At - Ahead * 6.f - Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f - Right * 35.f - FVector(0.f, 0.f, 20.f));
+	// die Finger schließen sich um den Krug bzw. greifen unter den Tellerrand
+	const float In = bCarriesPlate ? 1.f : 0.75f;
+	const FVector Under(0.f, 0.f, bCarriesPlate ? 0.25f : 0.f);
+	Grasp(Pose, TEXT("Right"), Ahead + Under, -Right * In);
+	Grasp(Pose, TEXT("Left"), Ahead + Under, Right * In);
 	for (const TWeakObjectPtr<AActor>& Part : HanniCarried)
 	{
 		if (Part.IsValid())
@@ -464,6 +523,20 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 		if (Prop.IsValid()) { Prop->SetActorHiddenInGame(!bInnOpen); }
 	}
 	StammPoses.SetNum(3);
+	if (APlayerController* Viewer = GetWorld()->GetFirstPlayerController())
+	{
+		FVector Eye;
+		FRotator Look;
+		Viewer->GetPlayerViewPoint(Eye, Look);
+		for (const TWeakObjectPtr<AActor>& Prop : StammProps)
+		{
+			ATextRenderActor* Sign = Cast<ATextRenderActor>(Prop.Get());
+			if (Sign)
+			{
+				Sign->SetActorRotation(FRotator(0.f, (Eye - Sign->GetActorLocation()).Rotation().Yaw, 0.f));
+			}
+		}
+	}
 	if (StammFans.Num() == 0)
 	{
 		UMaterialInterface* Paper = Surface(this, FLinearColor(0.75f, 0.72f, 0.62f), 0.6f);
@@ -548,17 +621,22 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 		auto At = [&](float Out, float Side, float Height) { return Table + Seat[k] * Out + Right * Side + FVector(0.f, 0.f, Height); };
 		const float Play = k == Active ? FMath::Sin(PI * Part) : 0.f;
 		const FVector Rest = At(64.f, 20.f, 86.f);
-		Reach(Pose, TEXT("Left"), At(68.f, -16.f, 94.f), At(105.f, -48.f, 70.f));
+		Reach(Pose, TEXT("Left"), At(52.f, -13.f, 86.f), At(105.f, -48.f, 70.f));
 		Reach(Pose, TEXT("Right"), FMath::Lerp(Rest, At(30.f, 6.f, 88.f), Play) + FVector(0.f, 0.f, 10.f * Play), At(105.f, 48.f, 70.f));
+		// Die Finger stehen hinter den Karten: Fächer zwischen Fingern und Spieler, nichts geht durch die Hand
 		const FName Wrist = FindBone(Pose, TEXT("LeftHand"));
 		if (!Wrist.IsNone())
 		{
-			const FVector Grip = Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace) - Seat[k] * 13.f + FVector(0.f, 0.f, 5.f);
+			const FVector Up(0.f, 0.f, 1.f);
+			const FVector Fingers = Grasp(Pose, TEXT("Left"), Up - Seat[k] * 0.25f + Right * 0.35f, Right - Seat[k] * 0.2f);
+			const FVector Grip = Fingers + Seat[k] * 2.6f - Up * 2.f;
 			for (int32 f = k * 2; f < k * 2 + 2 && f < StammFans.Num(); ++f)
 			{
 				if (StammFans[f].IsValid()) { StammFans[f]->SetActorLocationAndRotation(Grip, FRotator(22.f, (-Seat[k]).Rotation().Yaw, 0.f)); }
 			}
 		}
+		// die ausspielende Hand greift flach
+		Grasp(Pose, TEXT("Right"), -Seat[k] - FVector(0.f, 0.f, 0.15f), -FVector(0.f, 0.f, 0.35f) - Seat[k] * 0.1f);
 	}
 }
 
