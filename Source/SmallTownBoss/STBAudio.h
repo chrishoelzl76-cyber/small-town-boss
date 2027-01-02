@@ -14,7 +14,7 @@ class ASTBAudio : public AActor
 	GENERATED_BODY()
 
 public:
-	enum EChannel { Voice, Radio, Engine, Horn, Door, Goat, Chat1, Chat2, Murmur, ChannelCount };
+	enum EChannel { Voice, Radio, Engine, Horn, Door, Goat, Chat1, Chat2, Murmur, Song, ChannelCount };
 
 	ASTBAudio();
 	virtual void Tick(float DeltaSeconds) override;

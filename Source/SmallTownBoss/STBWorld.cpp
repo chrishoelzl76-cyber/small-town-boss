@@ -1,4 +1,5 @@
 ﻿// Polizei und Zelle, Jahreszeiten, Feste, Bitten der Leute und das Finanzamt.
+#include "STBSongs.h"
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBLines.h"
@@ -320,6 +321,40 @@ void ASTBGameMode::WorldMorning()
 		Mail += FString::Printf(TEXT("\n\nHEUTE IST %s! Die Festbuden und Girlanden stehen mitten am großen gepflasterten Dorfplatz rund um den Brunnen!"), FestNames[Season()]);
 	}
 	RefreshWorld();
+}
+
+void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
+{
+	// Am Dorffest singt Franzi bei der Musikbühne, solange man auf der Festwiese ist
+	if (!IsFestDay() || FVector::Dist2D(Here, FVector(10250.f, 6500.f, 0.f)) > 2600.f)
+	{
+		if (FestSongLine >= 0 && Audio)
+		{
+			Audio->Stop(ASTBAudio::Song);
+		}
+		FestSongLine = -1;
+		FestSongTime = 1.f;
+		return;
+	}
+	FestSongTime -= DeltaSeconds;
+	if (FestSongTime > 0.f || ChatWith >= 0)
+	{
+		return;
+	}
+	const int32 No = FestSongNo % 12;
+	if (FestSongLine < 0)
+	{
+		FestSongLine = 0;
+		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_d%02d"), No + 1), 0.45f); }
+	}
+	ShowSubtitle(STBLines::Franzi, STBSongs::Fest[No].Lines[FestSongLine], 3.9f);
+	FestSongTime = STBSongs::LineSeconds;
+	if (++FestSongLine >= 4)
+	{
+		FestSongLine = -1;
+		++FestSongNo;
+		FestSongTime = 10.f; // Applaus und ein Schluck
+	}
 }
 
 bool ASTBGameMode::UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here)

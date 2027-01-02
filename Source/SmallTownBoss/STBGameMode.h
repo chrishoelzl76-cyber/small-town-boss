@@ -628,6 +628,10 @@ private:
 	int32 FranziSongIndex = 0;
 	float InnSingTime = 18.f;
 	float TownSingCooldown = 0.f;
+	int32 BusSongLine = -1, BusSongNo = 0;
+	int32 FestSongLine = -1, FestSongNo = 0;
+	float FestSongTime = 1.f;
+	void UpdateFestSong(float DeltaSeconds, const FVector& Here);
 	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
 
 	// HUD-Status, Untertitel, Banner & Kompass

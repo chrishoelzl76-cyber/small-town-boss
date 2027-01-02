@@ -1780,7 +1780,7 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		{
 			Stroll.Wave = 2.5f;
 			Stroll.Calm = 40.f;
-			if (Person.Figure == Franzi && TownSingCooldown <= 0.f && ChatWith < 0)
+			if (Person.Figure == Franzi && TownSingCooldown <= 0.f && ChatWith < 0 && FestSongLine < 0)
 			{
 				TownSingCooldown = 35.f;
 				static const TCHAR* const StreetSongs[] = {
@@ -2195,6 +2195,7 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		}
 	}
 
+	UpdateFestSong(PC->GetWorld()->GetDeltaSeconds(), Here);
 	if (ChatWith >= 0)
 	{
 		UpdateChat(PC, Here);
@@ -2581,6 +2582,7 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 		Audio->Stop(ASTBAudio::Radio);
 		Audio->Stop(ASTBAudio::Murmur);
 		Audio->Stop(ASTBAudio::Chat1);
+		Audio->Stop(ASTBAudio::Song);
 		Audio->Stop(ASTBAudio::Chat2);
 		Audio->Stop(ASTBAudio::Goat);
 		Audio->StopVoice();

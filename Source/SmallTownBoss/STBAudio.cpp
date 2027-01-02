@@ -199,6 +199,87 @@ bool ASTBAudio::GenerateSynth(const FString& Name, TArray<uint8>& Out)
 		});
 		return true;
 	}
+	if (Name.StartsWith(TEXT("lied_")) && Name.Len() >= 8)
+	{
+		// Franzis 24 Lieder: Ziehharmonika (Wirtshaus) oder Blasmusik (Dorffest), 16 Takte zu je 1 Sekunde
+		const bool bFest = Name[5] == TEXT('d');
+		const int32 No = FMath::Clamp(FCString::Atoi(*Name.Mid(6)) - 1, 0, 11);
+		const bool bWaltz = No % 3 == 1;
+		const bool bYodel = No % 4 == 3;
+		const int32 PerBar = bWaltz ? 3 : 4;
+		FRandomStream Rnd(4711 + No * 97 + (bFest ? 5003 : 0));
+		const float Keys[6] = { 261.63f, 293.66f, 246.94f, 329.63f, 220.f, 277.18f };
+		const float Root = Keys[(No + (bFest ? 2 : 0)) % 6];
+		auto Hz = [Root](int32 Semi) { return Root * FMath::Pow(2.f, Semi / 12.f); };
+		const int32 Scale[15] = { -5, -3, -1, 0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19 };
+		const int32 Chords[16] = { 0, 0, 2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 2, 2, 0, 0 }; // Tonika, Subdominante, Dominante
+		const int32 Base[3] = { 0, 5, 7 };
+		TArray<int32> Melody;
+		int32 Step = 7;
+		for (int32 Bar = 0; Bar < 16; ++Bar)
+		{
+			for (int32 n = 0; n < PerBar; ++n)
+			{
+				if (Bar >= 8 && Bar < 11) // dritte Zeile wiederholt die erste: das bleibt im Ohr
+				{
+					const int32 Again = Melody[(Bar - 8) * PerBar + n];
+					Melody.Add(Again);
+					continue;
+				}
+				const int32 Jump = bYodel && n % 2 == 1 ? 4 : 2;
+				Step = FMath::Clamp(Step + Rnd.RandRange(-Jump, Jump), 2, 13);
+				if (n == 0) // auf der Eins ein Ton aus dem Akkord
+				{
+					for (int32 Try = 0; Try < 7; ++Try)
+					{
+						const int32 s = FMath::Clamp(Step + (Try % 2 ? (Try + 1) / 2 : -Try / 2), 0, 14);
+						const int32 Rel = (Scale[s] - Base[Chords[Bar]] + 24) % 12;
+						if (Rel == 0 || Rel == 4 || Rel == 7)
+						{
+							Step = s;
+							break;
+						}
+					}
+				}
+				Melody.Add(Bar == 15 ? 3 : Step); // Schluss auf dem Grundton
+			}
+		}
+		WriteSamples(16.f, [&](float T)
+		{
+			const int32 Bar = FMath::Min(15, static_cast<int32>(T));
+			const float InBar = T - Bar;
+			const float NoteLen = 1.f / PerBar;
+			const int32 n = FMath::Min(PerBar - 1, static_cast<int32>(InBar / NoteLen));
+			const float NT = InBar - n * NoteLen;
+			const float Env = FMath::Min(1.f, NT * 60.f) * FMath::Clamp((NoteLen - NT) * 25.f, 0.f, 1.f);
+			const float F = Hz(Scale[Melody[Bar * PerBar + n]] + (bYodel && n % 2 == 1 ? 12 : 0));
+			const float W = 2.f * PI * T;
+			float Lead = FMath::Sin(W * F) + 0.5f * FMath::Sin(W * F * 2.f) + 0.25f * FMath::Sin(W * F * 3.f);
+			Lead += bFest ? 0.18f * FMath::Sin(W * F * 4.f) + 0.1f * FMath::Sin(W * F * 5.f) : 0.5f * FMath::Sin(W * F * 1.008f);
+			const int32 Chord = Base[Chords[Bar]];
+			const float BeatLen = bWaltz ? 1.f / 3.f : 0.25f;
+			const int32 Beat = FMath::Min(PerBar - 1, static_cast<int32>(InBar / BeatLen));
+			const float BT = InBar - Beat * BeatLen;
+			const bool bBass = bWaltz ? Beat == 0 : Beat % 2 == 0;
+			float Back = 0.f;
+			if (bBass)
+			{
+				const float B = Hz(Chord + (Beat == 2 ? 7 : 0) - 24);
+				Back = (FMath::Sin(W * B) + 0.4f * FMath::Sin(W * B * 2.f)) * FMath::Exp(-BT * 9.f) * 0.5f;
+			}
+			else
+			{
+				Back = (FMath::Sin(W * Hz(Chord - 12)) + FMath::Sin(W * Hz(Chord - 8)) + FMath::Sin(W * Hz(Chord - 5))) * FMath::Exp(-BT * 14.f) * 0.16f;
+			}
+			if (bFest) // große Trommel und Schellen
+			{
+				Back += bBass ? 0.55f * FMath::Sin(2.f * PI * 65.f * BT) * FMath::Exp(-BT * 25.f)
+					: 0.18f * FMath::Sin(BT * 39000.f) * FMath::Sin(BT * 23000.f) * FMath::Exp(-BT * 35.f);
+			}
+			return (Lead * Env * 0.27f + Back) * (bFest ? 0.82f : 0.95f) * FMath::Clamp((16.f - T) * 3.f, 0.f, 1.f);
+		});
+		return true;
+	}
 	if (Name.StartsWith(TEXT("franzi_lied")) && Name.Len() > 11)
 	{
 		// drei weitere Weisen: Polka, Walzer, Jodler (je 12 Noten, 3.6 Sekunden)

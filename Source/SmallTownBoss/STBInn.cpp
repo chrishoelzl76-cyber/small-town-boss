@@ -959,6 +959,7 @@ void ASTBGameMode::ClearInn()
 	HanniPhase = 0;
 	WalkingGuest = -1;
 	SongLine = -1;
+	if (Audio) { Audio->Stop(ASTBAudio::Song); }
 	TalkLine = -1;
 	bInn = false;
 	bInnOpen = false;

@@ -1,4 +1,5 @@
 #include "STBGameMode.h"
+#include "STBSongs.h"
 #include "STBHud.h"
 #include "STBDialog.h"
 #include "STBAudio.h"
@@ -3522,25 +3523,35 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 	{
 		return;
 	}
-	static const TCHAR* const BusSongs[] =
+	// Ein ganzes Lied Zeile für Zeile, abwechselnd aus Wirtshaus- und Dorffest-Liedern
+	const bool bStart = BusSongLine < 0 || (BusSongLine > 0 && Audio && !Audio->IsPlaying(ASTBAudio::Song));
+	if (bStart)
 	{
-		TEXT("♪ Der Bus, der Bus, er fahrt durch Bad Radau, vorne sitzt der Chef und hinten schaut die Frau! ♪"),
-		TEXT("♪ Oh Zenzi, liebe Goaß, im Bus da wird es hoaß, fress uns net die Fahrkartn auf! ♪"),
-		TEXT("♪ Achtzigtausend Schulden, aber mir san guat drauf, mach ma halt beim Wirten die nächste Runde auf! ♪"),
-		TEXT("♪ Übern Hauptplatz, zur Schul und wieder zruck, im alten roten Bus da find ma unser Glück! ♪"),
-		TEXT("♪ Die Pichler zählt die Zinsen, der Postler zählt die Zeit, doch wenn der Franzi singt, dann gfrein si alle Leut! ♪"),
-		TEXT("♪ Schifoan, Busfoan, durchs ganze Weinviertel, in Bad Radau da spielt die Musi im ersten Viertel! ♪"),
-	};
-	const TCHAR* Verse = BusSongs[FranziSongIndex++ % static_cast<int32>(UE_ARRAY_COUNT(BusSongs))];
-	if (Audio)
-	{
-		Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.45f);
+		BusSongLine = 0;
+		const int32 Next = FranziSongIndex++;
+		BusSongNo = (Next / 2) % 12 + (Next % 2) * 12;
+		if (Audio)
+		{
+			Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_%s%02d"), BusSongNo < 12 ? TEXT("w") : TEXT("d"), BusSongNo % 12 + 1), 0.42f);
+		}
 	}
-	ShowSubtitle(Franzi, Verse, 6.f);
+	const STBSongs::FSong& Song = BusSongNo < 12 ? STBSongs::Inn[BusSongNo] : STBSongs::Fest[BusSongNo - 12];
+	ShowSubtitle(Franzi, Song.Lines[BusSongLine], 3.9f);
+	// bis zur nächsten Zeile, nach dem Lied eine Weile Ruhe
+	Riders[FranziIndex].Chatter = STBSongs::LineSeconds;
+	if (++BusSongLine >= 4)
+	{
+		BusSongLine = -1;
+		Riders[FranziIndex].Chatter = FMath::FRandRange(45.f, 80.f);
+	}
 	Animate(FranziIndex, 1, 4.5f);
 	if (Bus)
 	{
 		Bus->Speak(Riders[FranziIndex].Seat, 3.5f);
+	}
+	if (!bStart)
+	{
+		return;
 	}
 	// Gute Laune für die Fahrgäste (außer Frau Gruber grantelt manchmal)
 	for (int32 i = 0; i < Riders.Num(); ++i)
@@ -3638,9 +3649,15 @@ void ASTBGameMode::UpdateRiders(float DeltaSeconds, APlayerController* PC, ASTBB
 		}
 		else if (Riders[FranziIndex].Chatter <= 0.f)
 		{
-			Riders[FranziIndex].Chatter = 16.f;
 			SingFranziInBus(FranziIndex, Bus);
 		}
+	}
+
+	// Steigt Franzi aus oder schläft er ein, ist das Lied vorbei
+	if (BusSongLine >= 0 && (FranziIndex == INDEX_NONE || Riders[FranziIndex].bAsleep))
+	{
+		BusSongLine = -1;
+		if (Audio) { Audio->Stop(ASTBAudio::Song); }
 	}
 
 	UpdateGoat(DeltaSeconds, Bus);

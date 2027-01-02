@@ -1,4 +1,5 @@
 ﻿// Wirtin Hanni bei der Arbeit: sichtbares Zapfen, Rühren am Herd und Tragen der Bestellung
+#include "STBSongs.h"
 #include "STBGameMode.h"
 #include "STBAudio.h"
 #include "STBLines.h"
@@ -345,30 +346,6 @@ void ASTBGameMode::MoveCarried()
 
 namespace
 {
-	struct FSong { const TCHAR* Tune; const TCHAR* Lines[4]; };
-	const FSong InnTunes[] = {
-		{ TEXT("franzi_lied"), {
-			TEXT("♪ Ein Prosit, ein Prosit der Gemütlichkeit! ♪"),
-			TEXT("♪ In Bad Radau, da hat a jeder Zeit. ♪"),
-			TEXT("♪ Der Krug ist voll, der Tisch ist rund, ♪"),
-			TEXT("♪ wer heimgeht jetzt, der ist nicht gsund! ♪") } },
-		{ TEXT("franzi_lied2"), {
-			TEXT("♪ Die Hanni zapft, die Hanni lacht, ♪"),
-			TEXT("♪ sie rennt vom Mittag bis zur Nacht. ♪"),
-			TEXT("♪ Ein Schnitzel da, ein Bier ums Eck, ♪"),
-			TEXT("♪ und schaust du weg, ist's Würstel weg! ♪") } },
-		{ TEXT("franzi_lied3"), {
-			TEXT("♪ Der Bus, der kommt, der Bus, der fährt, ♪"),
-			TEXT("♪ der Chef, der hat sich gut bewährt. ♪"),
-			TEXT("♪ Und bleibt er einmal wo im Schnee, ♪"),
-			TEXT("♪ dann schiebt ganz Radau, eins, zwei, drei, juchhe! ♪") } },
-		{ TEXT("franzi_lied4"), {
-			TEXT("♪ Holladio, der Mond steht schief, ♪"),
-			TEXT("♪ der Postler liest an fremde Brief. ♪"),
-			TEXT("♪ Der Pfarrer sagt: Nur eins noch, gell? ♪"),
-			TEXT("♪ Beim dritten Krug vergeht das schnell! ♪") } },
-	};
-
 	struct FTalk { const TCHAR* Lines[3]; }; // reihum: Sepp, Karl, Franzi
 	const FTalk InnTalks[] = {
 		{ { TEXT("Meine Kuh schaut seit gestern so komisch."), TEXT("Vielleicht hat sie dich gesehen."), TEXT("Darüber schreib ich ein Lied!") } },
@@ -412,14 +389,15 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 	InnSingTime -= DeltaSeconds;
 	if (InnSingTime <= 0.f && TalkLine < 0) // nicht mitten ins Gespräch
 	{
-		const FSong& Song = InnTunes[FranziSongIndex % UE_ARRAY_COUNT(InnTunes)];
+		const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
+		const STBSongs::FSong& Song = STBSongs::Inn[No];
 		if (SongLine < 0)
 		{
 			SongLine = 0;
 		}
-		if (Audio) { Audio->Play(ASTBAudio::Chat1, Song.Tune, 0.42f); }
-		ShowSubtitle(Franzi, Song.Lines[SongLine], 3.8f);
-		InnSingTime = 3.6f;
+		if (Audio && SongLine == 0) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
+		ShowSubtitle(Franzi, Song.Lines[SongLine], 3.9f);
+		InnSingTime = STBSongs::LineSeconds;
 		if (++SongLine >= 4) // Lied aus: Applaus, Spende, Pause
 		{
 			SongLine = -1;
