@@ -486,40 +486,47 @@ namespace
 
 void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 {
+	// Franzi stimmt immer wieder ein Lied an. Die Musik lÃ¤uft auch wÃ¤hrend eines GesprÃ¤chs weiter,
+	// darum zÃ¤hlen die Zeilen immer mit.
+	InnSingTime -= DeltaSeconds;
+	const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
+	if (SongLine >= 0)
+	{
+		for (FSTBTable& T : Tables)
+		{
+			if (T.State == 1 || T.State == 2 || T.State == 4)
+			{
+				T.Left += DeltaSeconds * 0.35f; // GÃ¤ste warten durch die Musik lÃ¤nger
+			}
+		}
+	}
+	if (InnSingTime <= 0.f && SongLine < 0 && TalkLine < 0 && ChatWith < 0) // nicht mitten ins GesprÃ¤ch
+	{
+		SongLine = 0;
+		InnSingTime = STBSongs::IntroSeconds;
+		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
+	}
+	else if (InnSingTime <= 0.f && SongLine >= 0 && SongLine < STBSongs::SungLines)
+	{
+		if (ChatWith < 0)
+		{
+			ShowSubtitle(Franzi, STBSongs::Line(STBSongs::Inn[No], SongLine), STBSongs::LineSeconds - 0.1f);
+		}
+		InnSingTime = STBSongs::LineSeconds;
+		++SongLine;
+	}
+	else if (InnSingTime <= 0.f && SongLine >= STBSongs::SungLines) // Lied aus: Applaus, Spende, Pause
+	{
+		SongLine = -1;
+		++FranziSongIndex;
+		++SongCount;
+		InnSingTime = FMath::FRandRange(45.f, 75.f);
+		BanterTime = 4.5f;
+		Money += 2; // Musik-Spende in die Kassa
+	}
 	if (ChatWith >= 0)
 	{
 		return;
-	}
-
-	// Franzi stimmt immer wieder ein Lied an, Zeile für Zeile
-	InnSingTime -= DeltaSeconds;
-	if (InnSingTime <= 0.f && TalkLine < 0) // nicht mitten ins Gespräch
-	{
-		const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
-		const STBSongs::FSong& Song = STBSongs::Inn[No];
-		if (SongLine < 0)
-		{
-			SongLine = 0;
-		}
-		if (Audio && SongLine == 0) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
-		ShowSubtitle(Franzi, Song.Lines[SongLine], 3.9f);
-		InnSingTime = STBSongs::LineSeconds;
-		if (++SongLine >= 4) // Lied aus: Applaus, Spende, Pause
-		{
-			SongLine = -1;
-			++FranziSongIndex;
-			++SongCount;
-			InnSingTime = FMath::FRandRange(18.f, 28.f);
-			BanterTime = 4.5f;
-			for (FSTBTable& T : Tables)
-			{
-				if (T.State == 1 || T.State == 2 || T.State == 4)
-				{
-					T.Left += 6.f; // Gäste warten durch die Musik länger
-				}
-			}
-			Money += 2; // Musik-Spende in die Kassa
-		}
 	}
 
 	// dazwischen wird geredet: Wortwechsel am Stammtisch und Gäste an den Tischen

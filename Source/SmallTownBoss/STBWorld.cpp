@@ -337,7 +337,7 @@ void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 		return;
 	}
 	FestSongTime -= DeltaSeconds;
-	if (FestSongTime > 0.f || ChatWith >= 0)
+	if (FestSongTime > 0.f || (FestSongLine < 0 && ChatWith >= 0))
 	{
 		return;
 	}
@@ -345,16 +345,23 @@ void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 	if (FestSongLine < 0)
 	{
 		FestSongLine = 0;
+		FestSongTime = STBSongs::IntroSeconds;
 		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_d%02d"), No + 1), 0.45f); }
+		return;
 	}
-	ShowSubtitle(STBLines::Franzi, STBSongs::Fest[No].Lines[FestSongLine], 3.9f);
-	FestSongTime = STBSongs::LineSeconds;
-	if (++FestSongLine >= 4)
+	if (FestSongLine >= STBSongs::SungLines)
 	{
 		FestSongLine = -1;
 		++FestSongNo;
-		FestSongTime = 10.f; // Applaus und ein Schluck
+		FestSongTime = 20.f; // Applaus und ein Schluck
+		return;
 	}
+	if (ChatWith < 0)
+	{
+		ShowSubtitle(STBLines::Franzi, STBSongs::Line(STBSongs::Fest[No], FestSongLine), STBSongs::LineSeconds - 0.1f);
+	}
+	FestSongTime = STBSongs::LineSeconds;
+	++FestSongLine;
 }
 
 bool ASTBGameMode::UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here)
