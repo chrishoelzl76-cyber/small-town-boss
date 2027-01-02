@@ -3760,21 +3760,11 @@ void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Titl
 	UWorld* World = GetWorld();
 	if (!World) { return; }
 
+	FSTBRaum Raum(OwnHouseAt);
 	auto Box = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 	{
-		if (AActor* A = STBShapes::Box(World, OwnHouseAt + FVector(X, Y, Z), Size, Color, false))
-		{
-			OwnHouseVisuals.Add(A);
-		}
+		Raum.Box(X, Y, Z, Size, Color);
 	};
-	auto Cyl = [&](float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
-	{
-		if (AActor* A = STBShapes::Cylinder(World, OwnHouseAt + FVector(X, Y, Z), Size, Color, false))
-		{
-			OwnHouseVisuals.Add(A);
-		}
-	};
-
 	const FLinearColor OakFloor(0.46f, 0.31f, 0.16f);
 	const FLinearColor TileFloor(0.76f, 0.80f, 0.82f);
 	const FLinearColor CreamWall(0.88f, 0.84f, 0.76f);
@@ -3785,38 +3775,8 @@ void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Titl
 	const FLinearColor Glass(0.48f, 0.76f, 0.94f);
 	const FLinearColor Black(0.03f, 0.03f, 0.04f);
 
-	// Großzügiges vollwertiges Alpen-Wohnhaus (1400 x 960 cm, Tavern-Legends-Holzboden, Putzwände, Fliesenbad & Holz-Deckenbalken!)
-	if (AActor* FloorOwn = STBShapes::Box(World, OwnHouseAt + FVector(0, 0, 0), FVector(1400, 960, 6), OakFloor, false))
-	{
-		STBShapes::ApplyMaterial(FloorOwn, TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz"));
-		OwnHouseVisuals.Add(FloorOwn);
-	}
-	Box(0, 0, 340, FVector(1400, 960, 8), White);
-	for (const float BX : { -420.f, 0.f, 420.f })
-	{
-		Box(BX, 0, 326, FVector(28, 950, 22), DarkWood); // Sichtbare Holz-Deckenbalken!
-	}
-	for (const TPair<FVector, FVector>& OW : {
-		TPair<FVector, FVector>(FVector( 695, 0, 170), FVector(10, 960, 340)),
-		TPair<FVector, FVector>(FVector(-695, 0, 170), FVector(10, 960, 340)),
-		TPair<FVector, FVector>(FVector(0, -475, 170), FVector(1400, 10, 340)),
-		TPair<FVector, FVector>(FVector(0,  475, 170), FVector(1400, 10, 340)) })
-	{
-		if (AActor* WA = STBShapes::Box(World, OwnHouseAt + OW.Key, OW.Value, CreamWall, false))
-		{
-			STBShapes::ApplyMaterial(WA, TEXT("/Game/Umgebung/M_STBWand.M_STBWand"));
-			OwnHouseVisuals.Add(WA);
-		}
-	}
-	// Haustür vorne links (-690, 0) + große Panoramafenster
-	Box(-688, 0, 115, FVector(8, 125, 228), DarkWood);
-	Box(-682, 46, 108, FVector(8, 10, 12), FLinearColor(0.90f, 0.72f, 0.14f));
-	for (const float WY : { -468.f, 468.f })
-	{
-		Box(-220, WY, 185, FVector(260, 8, 135), Glass);
-		Box( 240, WY, 185, FVector(260, 8, 135), Glass);
-	}
-	// 2 warme helle Deckenlampen
+	// Großzügiges Alpen-Wohnhaus (1400 x 960 cm) im Stil der Wirtsstube: Dielen, Vertäfelung, Balken, Fenster mit Vorhängen
+	Raum.Shell(-695.f, 695.f, 475.f, 340.f, FLinearColor(0.20f, 0.085f, 0.028f), CreamWall * 0.8f, true);	// 2 warme helle Deckenlampen
 	for (const float LX : { -240.f, 260.f })
 	{
 		if (APointLight* Lamp = World->SpawnActor<APointLight>(OwnHouseAt + FVector(LX, 0.f, 300.f), FRotator::ZeroRotator))
@@ -3834,69 +3794,103 @@ void ASTBGameMode::RebuildOwnHouseInterior(int32 StageLevel, const FString& Titl
 	// STUFE >= 3 (Wohnzimmer & Einbauküche — bei Miet-Haus & fertigen Häusern immer Stufe 5!)
 	if (StageLevel >= 3)
 	{
-		// WOHNZIMMER (vorne links: Eckcouch, Couchtisch, Teppich, TV-Lowboard & Bücherregal)
-		Box(-260, -255, 5, FVector(380, 290, 3), FLinearColor(0.62f, 0.44f, 0.28f)); // Gemütlicher Teppich
-		Box(-320, -370, 38, FVector(300, 95, 62), SofaCol);                          // Große Eckcouch
-		Box(-320, -412, 82, FVector(300, 26, 62), SofaCol);
-		Box(-445, -280, 38, FVector(95, 220, 62), SofaCol);
-		Box(-260, -240, 34, FVector(130, 82, 10), LightWood);                        // Couchtisch
-		Box(-110, -445, 36, FVector(210, 52, 64), DarkWood);                         // TV-Sideboard
-		Box(-110, -455, 118, FVector(165, 10, 96), Black);                           // Großer Flachbild-TV
-		Box(-110, -450, 118, FVector(152, 6, 84), FLinearColor(0.10f, 0.35f, 0.62f));
+		// WOHNZIMMER: Eckcouch, Couchtisch, Teppich, TV und Bücherregal
+		Raum.Rug(-260.f, -250.f, 400.f, 300.f, FLinearColor(0.28f, 0.02f, 0.015f));
+		Raum.In(TEXT("Stoff"), SofaCol, 0.95f).RoundBox(FVector(-320, -372, 34), FVector(300, 95, 48), 16.f);
+		Raum.In(TEXT("Stoff"), SofaCol, 0.95f).RoundBox(FVector(-320, -420, 82), FVector(300, 30, 66), 14.f);
+		Raum.In(TEXT("Stoff"), SofaCol, 0.95f).RoundBox(FVector(-445, -280, 34), FVector(95, 200, 48), 16.f);
+		for (const float X : { -370.f, -250.f }) { Raum.In(TEXT("Stoff"), FLinearColor(0.75f, 0.52f, 0.05f), 0.95f).Blob(FVector(X, -392, 76), FVector(26, 13, 24)); }
+		Raum.Table(-240.f, -240.f, 58.f, 50.f);
+		Box(-110, -440, 36, FVector(210, 52, 64), DarkWood);
+		Box(-110, -458, 122, FVector(165, 10, 96), Black);
+		Raum.In(TEXT("Putz"), FLinearColor(0.05f, 0.20f, 0.40f), 0.1f, 0.6f).RoundBox(FVector(-110, -451, 122), FVector(150, 4, 82), 1.f);
+		Raum.Shelf(FVector(-620.f, -440.f, 0.f), 90.f, 120.f, 200.f, FSTBRaum::Buecher, 51);
 
-		// EINBAUKÜCHE & ESSBEREICH (vorne rechts: Küchenzeile, Herd, Kühlschrank, Kaffeemaschine, Esstisch + 4 Stühle!)
-		Box(-260, 425, 48, FVector(460, 92, 92), White);                             // Moderne Küchenzeile
-		Box(-260, 425, 97, FVector(470, 98, 8), DarkWood);                           // Arbeitsplatte
-		Box(-330, 425, 103, FVector(85, 68, 6), Black);                              // Ceran-Kochfeld
-		Box(-170, 425, 118, FVector(36, 36, 36), FLinearColor(0.75f, 0.10f, 0.08f)); // Kaffeemaschine!
-		Box(-545, 425, 105, FVector(92, 92, 206), FLinearColor(0.84f, 0.86f, 0.88f));// Großer Kühlschrank
-		Box(-220, 215, 76, FVector(195, 120, 10), LightWood);                        // Esstisch
+		// KÜCHE & ESSPLATZ
+		Box(-260, 425, 44, FVector(460, 88, 84), DarkWood);
+		for (int32 i = 0; i < 6; ++i)
+		{
+			Box(-449.f + i * 75.f, 379.f, 44, FVector(64, 5, 66), LightWood * 0.6f);
+			Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.27f, 0.06f), 0.25f).Blob(FVector(-428.f + i * 75.f, 374.f, 54.f), FVector(4, 4, 4));
+		}
+		Box(-260, 422, 91, FVector(472, 100, 9), LightWood * 0.8f);
+		Box(-330, 425, 98, FVector(85, 68, 5), Black);
+		Raum.In(TEXT("Putz"), FLinearColor(0.20f, 0.22f, 0.25f), 0.2f).Lathe(FVector(-330, 425, 101), { {0, 0}, {24, 0}, {26, 26}, {28, 28}, {4, 34}, {0, 38} }, 16);
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.04f, 0.03f), 0.2f).RoundBox(FVector(-170, 425, 116), FVector(40, 40, 40), 9.f);
+		Raum.In(TEXT("Putz"), White, 0.2f).RoundBox(FVector(-545, 422, 105), FVector(92, 90, 204), 10.f);
+		Raum.Shelf(FVector(40.f, 445.f, 0.f), -90.f, 100.f, 190.f, FSTBRaum::Glaeser, 52);
+		Box(-220, 215, 76, FVector(195, 120, 9), LightWood);
+		for (const float X : { -302.f, -138.f }) { for (const float Y : { 170.f, 260.f }) { Box(X, Y, 37, FVector(11, 11, 70), DarkWood); } }
 		for (const float SX : { -270.f, -170.f })
 		{
-			Box(SX, 130, 42, FVector(44, 44, 44), DarkWood);
-			Box(SX, 300, 42, FVector(44, 44, 44), DarkWood);
+			Raum.Chair(SX, 122.f, 90.f, FLinearColor(0.30f, 0.02f, 0.015f));
+			Raum.Chair(SX, 308.f, -90.f, FLinearColor(0.30f, 0.02f, 0.015f));
+			Raum.In(TEXT("Putz"), FLinearColor(0.72f, 0.68f, 0.56f), 0.15f).Lathe(FVector(SX, 190.f, 80.f), { {0, 0}, {12, 0}, {19, 4}, {0, 3} }, 16);
 		}
+		Raum.Picture(FVector(-686.f, -250.f, 190.f), 0.f, 130.f, 90.f, FLinearColor(0.30f, 0.52f, 0.72f));
+		Raum.Clock(FVector(-686.f, 200.f, 230.f), 0.f);
 	}
-
 	// STUFE >= 4 (Schlafzimmer, Badezimmer & eigenes Büro mit Firmen-PC!)
 	if (StageLevel >= 4)
 	{
-		// Halbhohe Raumtrenner-Wand zwischen Wohnbereich und Schlaf-/Bürobereich
-		Box(105, -270, 170, FVector(16, 410, 340), CreamWall);
-		Box(105,  295, 170, FVector(16, 360, 340), CreamWall);
+		// Raumtrenner-Wand zwischen Wohnbereich und Schlaf-/Bürobereich
+		Box(105, -270, 170, FVector(16, 410, 340), CreamWall * 0.8f);
+		Box(105,  295, 170, FVector(16, 360, 340), CreamWall * 0.8f);
 
-		// SCHLAFZIMMER (hinten rechts: großes Doppelbett, 2 Nachttische & Kleiderschrank!)
-		Box(440, 250, 34, FVector(240, 210, 48), DarkWood);
-		Box(440, 250, 66, FVector(226, 198, 22), White);
-		Box(395, 250, 80, FVector(140, 202, 12), FLinearColor(0.14f, 0.34f, 0.56f)); // Tagesdecke
-		Box(525, 195, 84, FVector(45, 72, 16), White);                               // 2 Kopfkissen
-		Box(525, 305, 84, FVector(45, 72, 16), White);
-		Box(655, 250, 115, FVector(72, 240, 225), LightWood);                        // Großer Kleiderschrank
+		// SCHLAFZIMMER: Doppelbett mit Kopfteil, Kleiderschrank
+		Box(440, 250, 30, FVector(240, 210, 36), DarkWood);
+		Box(566, 250, 72, FVector(12, 220, 110), DarkWood);
+		Raum.In(TEXT("Stoff"), FLinearColor(0.72f, 0.70f, 0.64f), 0.95f).RoundBox(FVector(440, 250, 58), FVector(226, 198, 22), 9.f);
+		Raum.In(TEXT("Stoff"), FLinearColor(0.03f, 0.12f, 0.30f), 0.95f).RoundBox(FVector(395, 250, 70), FVector(140, 204, 14), 6.f);
+		for (const float Y : { 198.f, 302.f }) { Raum.In(TEXT("Stoff"), FLinearColor(0.80f, 0.78f, 0.74f), 0.95f).Blob(FVector(522, Y, 78), FVector(26, 42, 12)); }
+		Box(660, 250, 115, FVector(62, 240, 225), LightWood * 0.7f);
+		for (const float Y : { 188.f, 312.f }) { Box(626, Y, 115, FVector(6, 112, 205), LightWood * 0.9f); }
 
-		// BADEZIMMER (hinten Mitte-Links: Fliesenboden, verglaste Dusche, WC & Waschbecken + Spiegel!)
-		Box(410, -355, 4, FVector(520, 230, 4), TileFloor);
-		Box(595, -390, 110, FVector(135, 135, 220), Glass);                          // Glas-Dusche
-		Box(460, -430, 34, FVector(58, 66, 62), White);                              // Eigenes WC!
-		Box(380, -435, 82, FVector(95, 58, 24), White);                              // Waschbecken
-		Box(380, -465, 155, FVector(88, 6, 95), Glass);                              // Bad-Spiegel
+		// BADEZIMMER: Fliesen, Glasdusche, WC, Waschbecken mit Spiegel
+		for (int32 i = 0; i < 6; ++i)
+		{
+			for (int32 k = 0; k < 3; ++k)
+			{
+				Raum.In(TEXT("Stein"), (i + k) % 2 ? TileFloor * 0.6f : TileFloor * 0.8f, 0.3f).RoundBox(FVector(193.f + i * 87.f, -432.f + k * 77.f, 5.f), FVector(84, 74, 4), 1.f);
+			}
+		}
+		for (const float Z : { 20.f, 220.f }) { Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Tube({ { 528.f, -462.f, Z }, { 528.f, -322.f, Z }, { 668.f, -322.f, Z } }, 4.f); }
+		for (const FVector2D P : { FVector2D(528, -322), FVector2D(528, -462), FVector2D(668, -322) }) { Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Tube({ { static_cast<float>(P.X), static_cast<float>(P.Y), 8.f }, { static_cast<float>(P.X), static_cast<float>(P.Y), 220.f } }, 4.f); }
+		Raum.In(TEXT("Putz"), White, 0.12f).Lathe(FVector(460, -420, 6), { {0, 0}, {20, 0}, {18, 26}, {32, 40}, {32, 46}, {0, 44} }, 18);
+		Raum.In(TEXT("Putz"), White, 0.12f).RoundBox(FVector(460, -456, 68), FVector(60, 24, 48), 8.f);
+		Box(350, -436, 38, FVector(90, 56, 68), DarkWood);
+		Raum.In(TEXT("Putz"), White, 0.12f).RoundBox(FVector(350, -434, 80), FVector(96, 60, 16), 7.f);
+		Raum.In(TEXT("Maserung"), DarkWood).Blob(FVector(350, -466, 155), FVector(44, 4, 52));
+		Raum.In(TEXT("Putz"), FLinearColor(0.35f, 0.52f, 0.62f), 0.04f).Blob(FVector(350, -463, 155), FVector(38, 4, 46));
 
-		// ARBEITSZIMMER / HOME-OFFICE (mitte-hinten: Chef-Schreibtisch & dein Firmen-PC!)
+		// HOME-OFFICE: Schreibtisch, Firmen-PC, Stuhl
 		Box(460, -80, 76, FVector(95, 210, 8), DarkWood);
-		Box(495, -80, 115, FVector(10, 92, 58), Black);                              // Großer PC-Monitor
-		Box(489, -80, 115, FVector(4, 84, 50), FLinearColor(0.08f, 0.42f, 0.85f));
-		Box(445, -80, 82, FVector(22, 62, 4), Black);                                // Tastatur
-		Box(380, -80, 48, FVector(56, 56, 12), FLinearColor(0.28f, 0.08f, 0.08f));   // Chef-Bürostuhl
+		for (const float Y : { -175.f, 15.f }) { Box(460, Y, 37, FVector(80, 10, 70), DarkWood); }
+		Box(495, -80, 115, FVector(10, 92, 58), Black);
+		Raum.In(TEXT("Putz"), FLinearColor(0.08f, 0.42f, 0.85f), 0.1f, 0.8f).RoundBox(FVector(488, -80, 115), FVector(3, 84, 50), 1.f);
+		Box(495, -80, 84, FVector(14, 20, 10), Black);
+		Box(445, -80, 82, FVector(22, 62, 4), Black);
+		Raum.Chair(380.f, -80.f, 0.f, FLinearColor(0.28f, 0.04f, 0.04f));
+		Raum.Shelf(FVector(680.f, -210.f, 0.f), 180.f, 110.f, 220.f, FSTBRaum::Buecher, 53);
 	}
-
-	// STUFE >= 5 (Luxus-Kachelofen mit warmem Feuer & Zimmerpflanzen!)
+	// STUFE >= 5 (Kachelofen mit Feuer & Zimmerpflanzen)
 	if (StageLevel >= 5)
 	{
-		Box(35, -395, 95, FVector(120, 130, 190), FLinearColor(0.14f, 0.42f, 0.24f)); // Grüner Alpen-Kachelofen!
-		Box(-26, -395, 62, FVector(10, 56, 52), FLinearColor(0.98f, 0.48f, 0.06f));   // Warmes Kaminfeuer!
-		Cyl(-585, -385, 75, FVector(45, 45, 145), FLinearColor(0.14f, 0.50f, 0.16f)); // Zimmerpflanze
-		Cyl(615, -185, 75, FVector(45, 45, 145), FLinearColor(0.14f, 0.50f, 0.16f));
+		for (int32 r = 0; r < 5; ++r)
+		{
+			for (int32 k = 0; k < 3; ++k)
+			{
+				Raum.In(TEXT("Putz"), FLinearColor(0.03f, 0.20f, 0.09f) * (0.85f + (r + k) % 2 * 0.3f), 0.15f).RoundBox(FVector(35, -436.f + k * 42.f, 20.f + r * 38.f), FVector(112, 40, 36), 8.f);
+			}
+		}
+		Raum.In(TEXT("Putz"), Black, 0.9f).RoundBox(FVector(-22, -394, 58), FVector(6, 62, 56), 3.f);
+		Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.36f, 0.04f), 0.5f, 5.f).Blob(FVector(-27, -394, 48), FVector(4, 22, 16));
+		Raum.Plant(-640.f, -300.f);
+		Raum.Plant(640.f, -185.f);
+		Raum.Plant(-640.f, 420.f);
 	}
-
+	Raum.Spawn(this, &OwnHouseVisuals);
+	OwnHouseBlocks = Raum.Blockers();
 	if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(OwnHouseAt + FVector(680.f, 0.f, 265.f), FRotator(0.f, 180.f, 0.f)))
 	{
 		UTextRenderComponent* R = Label->GetTextRender();
@@ -3930,8 +3924,7 @@ void ASTBGameMode::EnterOwnHouse(int32 Slot, APlayerController* PC, ASTBWalker* 
 	const float Ox = static_cast<float>(OwnHouseAt.X);
 	const float Oy = static_cast<float>(OwnHouseAt.Y);
 	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 670.f, Oy - 455.f, Ox + 665.f, Oy + 455.f } };
-	const TArray<FSTBRect> Furn;
-	Walker->SetHome(Floor, Furn);
+	Walker->SetHome(Floor, OwnHouseBlocks);
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 480.f : 390.f;
 	Walker->SetActorLocationAndRotation(OwnHouseAt + FVector(-560.f, 0.f, 90.f), FRotator::ZeroRotator);
 }

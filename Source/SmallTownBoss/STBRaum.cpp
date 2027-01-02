@@ -298,12 +298,13 @@ void FSTBRaum::Table(float X, float Y, float Radius, float Height)
 	In(TEXT("Putz"), Leinen, 0.2f).Lathe(FVector(X + 8.f, Y - 6.f, Height + 3.f), { {0, 0}, {6, 0}, {7, 12}, {0, 11} }, 10);
 }
 
-void FSTBRaum::Spawn(ASTBGameMode* Mode) const
+void FSTBRaum::Spawn(ASTBGameMode* Mode, TArray<TWeakObjectPtr<AActor>>* Made) const
 {
 	for (const TPair<FString, FTeil>& Pair : Parts)
 	{
 		const FTeil& T = Pair.Value;
-		T.Shape.Spawn(Mode->GetWorld(), At, Mode->FarbMat(*T.Surface, T.Color, T.Rough, T.Glow));
+		AActor* Actor = T.Shape.Spawn(Mode->GetWorld(), At, Mode->FarbMat(*T.Surface, T.Color, T.Rough, T.Glow));
+		if (Made && Actor) { Made->Add(Actor); }
 	}
 }
 

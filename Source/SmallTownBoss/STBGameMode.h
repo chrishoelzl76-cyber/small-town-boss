@@ -848,6 +848,7 @@ private:
 	TArray<bool> StoreBuilt;
 	TMap<int32, TArray<struct FSTBRect>> StoreBlocks;
 	TArray<struct FSTBRect> RoomBlocks;
+	TArray<struct FSTBRect> OwnHouseBlocks;
 	int32 Goods = 0;                       // Anschaffungen: 1 Herd, 2 Sessel, 4 Kühlung
 	bool bFit = false;                     // gestärkt: heute schneller zu Fuß
 	TArray<int32> BoughtToday;             // was nur einmal am Tag wirkt

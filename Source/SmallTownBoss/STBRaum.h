@@ -47,7 +47,7 @@ struct FSTBRaum
 	void Counter(float X, float Y, float Length, const FLinearColor& Accent);
 	void Table(float X, float Y, float Radius, float Height);
 
-	void Spawn(ASTBGameMode* Mode) const;
+	void Spawn(ASTBGameMode* Mode, TArray<TWeakObjectPtr<AActor>>* Made = nullptr) const;
 	// wo Möbel stehen und man nicht durchgehen kann (Weltkoordinaten)
 	TArray<FSTBRect> Blockers() const;
 };
