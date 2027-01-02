@@ -1781,17 +1781,6 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		{
 			Stroll.Wave = 2.5f;
 			Stroll.Calm = 40.f;
-			if (Person.Figure == Franzi && TownSingCooldown <= 0.f && ChatWith < 0 && FestSongLine < 0)
-			{
-				TownSingCooldown = 35.f;
-				static const TCHAR* const StreetSongs[] = {
-					TEXT("♪ Servus Chef von Bad Radau, die Sonne lacht und der Himmel ist blau! ♪"),
-					TEXT("♪ Ob Bus, ob Wirtshaus, ob Werkstatt-Tor — der Franzi singt dir ein Ständchen vor! ♪"),
-					TEXT("♪ In Bad Radau da kennt di jedes Kind, weil deine Betriebe die besten sind! ♪"),
-				};
-				if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.38f); }
-				ShowSubtitle(Franzi, StreetSongs[FranziSongIndex++ % 3], 5.5f);
-			}
 		}
 		const bool bNear = FVector::Dist2D(Player, Pos) < 320.f;
 		if (Stroll.Angry > 0.f || Stroll.Wave > 0.f)

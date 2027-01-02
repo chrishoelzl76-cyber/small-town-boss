@@ -3723,6 +3723,22 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 	{
 		return;
 	}
+	if (BusSongLine < 0 && !bBusAsked)
+	{
+		for (int32 i = 0; i < Riders.Num(); ++i)
+		{
+			if (i != FranziIndex && !Riders[i].bAsleep && !Riders[i].bLeaving && Riders[i].Figure != Thief)
+			{
+				Speak(i, TEXT("Franzi, sing moi!"), Bus);
+				bBusAsked = true;
+				Riders[FranziIndex].Chatter = 3.5f;
+				return;
+			}
+		}
+		Riders[FranziIndex].Chatter = 20.f; // keiner da, der ihn bittet
+		return;
+	}
+	bBusAsked = false;
 	// Ein ganzes Lied Zeile für Zeile, abwechselnd aus Wirtshaus- und Dorffest-Liedern
 	const bool bStart = BusSongLine < 0 || (BusSongLine > 0 && BusSongLine < STBSongs::SungLines && Audio && !Audio->IsPlaying(ASTBAudio::Song));
 	if (bStart)
@@ -3741,14 +3757,14 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 		if (BusSongLine >= STBSongs::SungLines) // Lied aus, eine Weile Ruhe
 		{
 			BusSongLine = -1;
-			Riders[FranziIndex].Chatter = FMath::FRandRange(45.f, 80.f);
+			Riders[FranziIndex].Chatter = FMath::FRandRange(150.f, 250.f);
 			return;
 		}
 		const STBSongs::FSong& Song = BusSongNo < 12 ? STBSongs::Inn[BusSongNo] : STBSongs::Fest[BusSongNo - 12];
 		ShowSubtitle(Franzi, STBSongs::Line(Song, BusSongLine), SongStep - 0.1f);
 		++BusSongLine;
 	}
-	// bis zur nÃ¤chsten Zeile (am Anfang: Vorspiel)
+	// bis zur nächsten Zeile (am Anfang: Vorspiel)
 	Riders[FranziIndex].Chatter = bStart ? STBSongs::IntroSeconds : SongStep;
 	Animate(FranziIndex, 1, 4.5f);
 	if (Bus)

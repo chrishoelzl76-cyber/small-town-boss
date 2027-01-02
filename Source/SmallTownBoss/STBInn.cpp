@@ -954,6 +954,7 @@ void ASTBGameMode::ClearInn()
 	HanniPhase = 0;
 	WalkingGuest = -1;
 	SongLine = -1;
+	bSongWanted = false;
 	if (Audio) { Audio->Stop(ASTBAudio::Song); }
 	TalkLine = -1;
 	bInn = false;
@@ -1449,7 +1450,7 @@ void ASTBGameMode::OpenForHanni()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
-	InnSingTime = 5.f;
+	InnSingTime = 60.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(TEXT("Hanni hat offen (8 bis 23 Uhr). ENTER: selbst mitarbeiten."), FColor::Green);
 }
@@ -1478,7 +1479,7 @@ void ASTBGameMode::StartInnShift()
 	NextGuest = 2.f;
 	RoundTime = 40.f;
 	BanterTime = 14.f;
-	InnSingTime = 5.f;
+	InnSingTime = 60.f;
 	GEngine->ClearOnScreenDebugMessages();
 	Tell(FString::Printf(TEXT("Aufgesperrt! %s. Heute kommen etwa %d Gäste."), WeekMenus[WeekMenuId].Name, GuestsTotal), FColor::Green);
 }

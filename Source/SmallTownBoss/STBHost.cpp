@@ -486,8 +486,8 @@ namespace
 
 void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 {
-	// Franzi stimmt immer wieder ein Lied an. Die Musik lÃ¤uft auch wÃ¤hrend eines GesprÃ¤chs weiter,
-	// darum zÃ¤hlen die Zeilen immer mit.
+	// Franzi stimmt immer wieder ein Lied an. Die Musik läuft auch während eines Gesprächs weiter,
+	// darum zählen die Zeilen immer mit.
 	InnSingTime -= DeltaSeconds;
 	const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
 	if (SongLine >= 0)
@@ -496,16 +496,27 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 		{
 			if (T.State == 1 || T.State == 2 || T.State == 4)
 			{
-				T.Left += DeltaSeconds * 0.35f; // GÃ¤ste warten durch die Musik lÃ¤nger
+				T.Left += DeltaSeconds * 0.35f; // Gäste warten durch die Musik länger
 			}
 		}
 	}
-	if (InnSingTime <= 0.f && SongLine < 0 && TalkLine < 0 && ChatWith < 0) // nicht mitten ins GesprÃ¤ch
+	if (InnSingTime <= 0.f && SongLine < 0 && TalkLine < 0 && ChatWith < 0) // nicht mitten ins Gespräch
 	{
-		SongLine = 0;
-		InnSingTime = STBSongs::IntroSeconds;
-		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
-		SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
+		if (!bSongWanted) // erst ruft ihm jemand zu
+		{
+			GuestSays(BanterNext % 2 == 0 ? STBLines::Sepp : STBLines::Karl, TEXT("Franzi, sing moi!"));
+			bSongWanted = true;
+			InnSingTime = 3.5f;
+		}
+		else
+		{
+			bSongWanted = false;
+			FestSongLine = -1;
+			SongLine = 0;
+			InnSingTime = STBSongs::IntroSeconds;
+			if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
+			SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
+		}
 	}
 	else if (InnSingTime <= 0.f && SongLine >= 0 && SongLine < STBSongs::SungLines)
 	{
@@ -521,7 +532,7 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 		SongLine = -1;
 		++FranziSongIndex;
 		++SongCount;
-		InnSingTime = FMath::FRandRange(45.f, 75.f);
+		InnSingTime = FMath::FRandRange(150.f, 300.f);
 		BanterTime = 4.5f;
 		Money += 2; // Musik-Spende in die Kassa
 	}
@@ -532,7 +543,7 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 
 	// dazwischen wird geredet: Wortwechsel am Stammtisch und Gäste an den Tischen
 	BanterTime -= DeltaSeconds;
-	if (SongLine >= 0 || BanterTime > 0.f || !Audio || Audio->IsSpeaking())
+	if (SongLine >= 0 || (bSongWanted && TalkLine < 0) || BanterTime > 0.f || !Audio || Audio->IsSpeaking())
 	{
 		return;
 	}

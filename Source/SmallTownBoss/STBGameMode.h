@@ -629,6 +629,10 @@ private:
 
 	// Sänger Franzi singt regelmäßig
 	int32 FranziSongIndex = 0;
+	// Franzi singt nur, wenn ihn jemand darum bittet
+	bool bSongWanted = false, bFestAsked = false, bBusAsked = false, bStreetSong = false;
+	int32 OutSongNo = 0;          // laufendes Lied im Freien: 0-11 Wirtshaus, 12-23 Dorffest
+	FVector SongAt = FVector::ZeroVector; // wo er auf der Straße angestimmt hat
 	float InnSingTime = 18.f;
 	float TownSingCooldown = 0.f;
 	int32 BusSongLine = -1, BusSongNo = 0;

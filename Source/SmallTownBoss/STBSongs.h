@@ -11,7 +11,7 @@ namespace STBSongs
 	constexpr float OutroSeconds = 6.f;
 	constexpr int32 SungLines = 24;      // S1, R, S2, R, S3, R
 
-	// Zeit je Zeile, passend zur LÃ¤nge der Aufnahme (sie sind nicht alle gleich lang)
+	// Zeit je Zeile, passend zur Länge der Aufnahme (sie sind nicht alle gleich lang)
 	inline float Step(float Total)
 	{
 		return FMath::Clamp((Total - IntroSeconds - OutroSeconds) / SungLines, 3.5f, 5.f);
