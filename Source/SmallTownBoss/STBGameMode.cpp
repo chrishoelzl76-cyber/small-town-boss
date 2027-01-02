@@ -363,11 +363,6 @@ void ASTBGameMode::BuildTown()
 		const float TrunkR = FMath::Clamp(46.f * Scale, 38.f, 72.f);
 		AddSolid(Base, -TrunkR, -TrunkR, TrunkR, TrunkR);
 		const int32 VarIdx = TreeVariantIdx++;
-		const TCHAR* TreeKey = (ColorKind == 0) ? TEXT("Tanne") : TEXT("Baum");
-		if (SpawnPropMesh(TreeKey, Base, static_cast<float>((VarIdx * 53) % 360), 460.f * Scale, VarIdx))
-		{
-			return;
-		}
 		const FLinearColor Bark(0.24f, 0.14f, 0.06f);
 		// Natürliche, warme Tavern-Legends-Waldfarben mit gemalter Blatt-Textur (NIEMALS glatte Plastik-Kugeln!)
 		const FLinearColor Leaves[4] = {
@@ -377,8 +372,22 @@ void ASTBGameMode::BuildTown()
 			FLinearColor(0.46f, 0.18f, 0.07f)  // Edles Herbst-Weinrot
 		};
 		const FLinearColor Col = Leaves[FMath::Clamp(ColorKind, 0, 3)];
-		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, Base + FVector(0.f, 0.f, 110.f * Scale), FVector(34.f * Scale, 34.f * Scale, 220.f * Scale), Bark, false), MatBark);
-		if (AddLeafCrown(Base, Scale, ColorKind, ColorKind == 0 || (VarIdx % 3 == 0)))
+		// Natürlicher Stamm: Wurzelanlauf, Verjüngung und Äste, die in die Krone greifen (statt Klotz-Modell)
+		{
+			FRandomStream Zufall(300 + VarIdx);
+			FSTBShape Holz;
+			Holz.Lathe(FVector::ZeroVector, { {0, 0}, {30, 0}, {20, 16}, {16, 60}, {13, 170}, {8, 300}, {0, 330} }, 12, FVector(Scale));
+			const float Dreh = Zufall.FRandRange(0.f, 360.f);
+			for (int32 i = 0; i < 5; ++i)
+			{
+				const FVector Richtung = FRotator(0.f, Dreh + i * 72.f + Zufall.FRandRange(-20.f, 20.f), 0.f).Vector();
+				const float H = 150.f + i * 24.f;
+				Holz.Tube({ FVector(0, 0, H) * Scale, (Richtung * 34.f + FVector(0, 0, H + 38.f)) * Scale, (Richtung * 68.f + FVector(0, 0, H + 100.f)) * Scale }, 5.f * Scale, 6);
+			}
+			Holz.Spawn(World, Base, LoadObject<UMaterialInterface>(nullptr, MatBark));
+		}
+		const bool bFichte = ColorKind == 0 || (ColorKind == 1 && VarIdx % 3 == 0);
+		if (AddLeafCrown(Base, Scale, ColorKind, bFichte))
 		{
 			return;
 		}

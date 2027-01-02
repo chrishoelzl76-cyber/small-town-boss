@@ -618,7 +618,7 @@ bool ASTBGameMode::AddLeafCrown(const FVector& Base, float Scale, int32 ColorKin
 		};
 		if (bFir)
 		{
-			for (int32 i = 0; i < 900; ++i) // Fichte: Zweige in Etagen, nach oben schmaler
+			for (int32 i = 0; i < 3200; ++i) // Fichte: Zweige in Etagen, nach oben schmaler
 			{
 				const float T = Rand.FRand();
 				const float Tier = FMath::Frac(T * 5.f); // 5 Etagen
@@ -626,7 +626,8 @@ bool ASTBGameMode::AddLeafCrown(const FVector& Base, float Scale, int32 ColorKin
 				const float A = Rand.FRandRange(0.f, 2.f * PI);
 				const float D = Radius * FMath::Sqrt(Rand.FRandRange(0.35f, 1.f));
 				const FVector3f Out(FMath::Cos(A), FMath::Sin(A), 0.f);
-				Leaf(Out * D + FVector3f(0.f, 0.f, 150.f + T * 370.f - (D / Radius) * 18.f), Out, Rand.FRandRange(13.f, 22.f));
+				const float Zacke = 1.f + 0.22f * FMath::Sin(A * 7.f + T * 41.f); // unruhiger Umriss statt glatter Kegel
+				Leaf(Out * (D * Zacke) + FVector3f(0.f, 0.f, 150.f + T * 370.f - (D / Radius) * 30.f + Rand.FRandRange(-9.f, 9.f)), Out, Rand.FRandRange(6.f, 12.f));
 			}
 		}
 		else
@@ -636,10 +637,10 @@ bool ASTBGameMode::AddLeafCrown(const FVector& Base, float Scale, int32 ColorKin
 				FVector4f(24.f, -62.f, 272.f, 60.f), FVector4f(-44.f, -40.f, 310.f, 54.f), FVector4f(10.f, 8.f, 356.f, 56.f) };
 			for (const FVector4f& Blob : Blobs)
 			{
-				for (int32 i = 0; i < 190; ++i)
+				for (int32 i = 0; i < 520; ++i)
 				{
 					const FVector3f Out = FVector3f(Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f), Rand.FRandRange(-1.f, 1.f)).GetSafeNormal();
-					Leaf(FVector3f(Blob.X, Blob.Y, Blob.Z) + Out * (Blob.W * Rand.FRandRange(0.72f, 1.08f)), Out, Rand.FRandRange(11.f, 19.f));
+					Leaf(FVector3f(Blob.X, Blob.Y, Blob.Z) + Out * (Blob.W * Rand.FRandRange(0.5f, 1.22f)), Out, Rand.FRandRange(5.f, 10.f));
 				}
 			}
 		}
