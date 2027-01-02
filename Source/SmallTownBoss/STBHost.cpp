@@ -283,15 +283,29 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 		}
 		else // rechte Hand zieht den Hahn, linke wartet beim Krug
 		{
-			Reach(Pose, TEXT("Right"), At(36.f, 15.f, 148.f + 4.f * FMath::Sin(WorkClock * 4.f)), At(-5.f, 45.f, 105.f));
 			Reach(Pose, TEXT("Left"), At(27.f, -9.f, 124.f), At(-5.f, -45.f, 105.f));
-			Grasp(Pose, TEXT("Right"), Ahead, -Right - Ahead * 0.3f);
+			// die Finger legen sich von oben um den Knauf am Zapfhebel: Handgelenk nachführen, bis sie dort sitzen
+			const FVector Knob = Room + FVector(301.f, -111.f, 154.f);
+			FVector Wrist = At(30.f, 15.f, 154.f);
+			for (int32 Pass = 0; Pass < 3; ++Pass)
+			{
+				Reach(Pose, TEXT("Right"), Wrist, At(-5.f, 45.f, 105.f));
+				Wrist += Knob - Grasp(Pose, TEXT("Right"), Ahead, -FVector(0.f, 0.f, 1.f) + Ahead * 0.2f);
+			}
 		}
 	}	if (bFood)
 	{
 		const FVector Stir = Room + PanSpot + FVector(FMath::Cos(WorkClock * 6.f) * 9.f, FMath::Sin(WorkClock * 6.f) * 9.f, -2.f);
 		const FName Wrist = Pose ? FindBone(Pose, TEXT("RightHandIndex2")) : NAME_None;
-		const FVector Grip = Wrist.IsNone() ? Stir + FVector(25, 0, 25) : Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace);
+		// der Stiel liegt in der Faust, knapp neben dem Fingerglied, nicht mitten hindurch
+		FVector Curl(0.f, 0.f, -1.f);
+		if (Pose)
+		{
+			FVector Front, Side;
+			Sides(Pose, Actor->GetActorRotation().Yaw + 90.f, Front, Side);
+			Curl = (-Side - FVector(0.f, 0.f, 0.5f)).GetSafeNormal();
+		}
+		const FVector Grip = Wrist.IsNone() ? Stir + FVector(25, 0, 25) : Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace) + Curl * 2.8f;
 		Stretch(HanniSpoon.Get(), Grip + (Grip - Stir).GetSafeNormal() * 7.f, Stir, 2.6f);
 		for (int32 i = 0; i < HanniSteam.Num(); ++i)
 		{
@@ -299,7 +313,7 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 			{
 				const float Up = FMath::Frac(WorkClock * 0.55f + i / 6.f);
 				Puff->SetActorLocation(Room + PanSpot + FVector(FMath::Sin(i * 2.1f + WorkClock) * 12.f, FMath::Cos(i * 3.7f) * 14.f, 6.f + Up * 85.f));
-				Puff->SetActorScale3D(FVector(0.06f + Up * 0.22f));
+				Puff->SetActorScale3D(FVector(0.025f + Up * 0.06f)); // feine Dampfwölkchen statt weißer Bälle
 			}
 		}
 	}

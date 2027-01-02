@@ -527,6 +527,8 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		if (UAnimSequence* Start = bSitting ? Look->Sit : Look->Idle)
 		{
 			Body->PlayAnimation(Start, true);
+			Body->TickAnimation(0.f, false); // sofort in Haltung, nie kurz mit ausgestreckten Armen auf der Bank
+			Body->RefreshBoneTransforms();
 		}
 		Puppet.Parts.Add(Actor);
 	}
