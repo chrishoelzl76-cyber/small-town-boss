@@ -3595,15 +3595,15 @@ void ASTBGameMode::RefreshAllPlots()
 	if (!RentSignRef.IsValid() && GetWorld())
 	{
 		UWorld* World = GetWorld();
-		const FVector SPos(2810.f, -960.f, 0.f);
+		const FVector SPos(2985.f, -960.f, 0.f); // an der Hausecke, nicht vor Tür und Fenstern
 		const FRotator SRot(0.f, 90.f, 0.f);
-		RentSignRef = STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), SRot, FLinearColor(0.24f, 0.13f, 0.05f), false);
-		STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 170.f), FVector(16.f, 260.f, 92.f), SRot, FLinearColor(0.10f, 0.42f, 0.62f), false);
-		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(SPos + SRot.RotateVector(FVector(12.f, 0.f, 172.f)), SRot))
+		RentSignRef = STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 50.f), FVector(8.f, 8.f, 100.f), SRot, FLinearColor(0.24f, 0.13f, 0.05f), false);
+		STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 105.f), FVector(8.f, 120.f, 52.f), SRot, FLinearColor(0.22f, 0.10f, 0.03f), false);
+		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(SPos + SRot.RotateVector(FVector(6.f, 0.f, 105.f)), SRot))
 		{
 			UTextRenderComponent* R = Label->GetTextRender();
 			R->SetText(FText::FromString(TEXT("MIET-HAUS\n85 €/Tag (E)")));
-			R->SetWorldSize(22.f);
+			R->SetWorldSize(15.f);
 			R->SetHorizontalAlignment(EHTA_Center);
 			R->SetVerticalAlignment(EVRTA_TextCenter);
 			R->SetTextRenderColor(FColor::White);
@@ -3735,7 +3735,7 @@ void ASTBGameMode::RebuildPlotVisual(int32 PlotIndex)
 		}
 
 		const FVector PlaquePos = SignPos + LotRot.RotateVector(FVector(45.f, 340.f, 0.f));
-		Track(STBShapes::BoxRot(World, PlaquePos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), LotRot, WoodPost, false));
+		Track(STBShapes::BoxRot(World, PlaquePos + FVector(0.f, 0.f, 50.f), FVector(8.f, 8.f, 100.f), LotRot, WoodPost, false));
 		Track(STBShapes::BoxRot(World, PlaquePos + FVector(0.f, 0.f, 168.f), FVector(16.f, 260.f, 82.f), LotRot, HomeSlot == PlotIndex ? FLinearColor(0.68f, 0.42f, 0.06f) : FLinearColor(0.08f, 0.34f, 0.16f), false));
 		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(PlaquePos + LotRot.RotateVector(FVector(12.f, 0.f, 170.f)), LotRot))
 		{

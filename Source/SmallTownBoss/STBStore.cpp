@@ -891,7 +891,6 @@ void ASTBGameMode::BuildStore(int32 Which)
 				Ring(FVector(408.f, Y - 14.f, 262.f), 17.f, 6.f, { 0.30f, 0.11f, 0.02f });
 				Ring(FVector(408.f, Y + 14.f, 262.f), 17.f, 6.f, { 0.30f, 0.11f, 0.02f });
 			}
-			for (int32 i = 0; i < 5; ++i) { Haengt(-165.f, -240.f + i * 120.f, { 0.55f, 0.38f, 0.08f }, FVector(9, 9, 22)); }
 			break;
 		case 2: // große Bahnhofsuhr, Banklampen auf dem Schalter
 			for (const float Y : { -190.f, 190.f })
@@ -917,15 +916,6 @@ void ASTBGameMode::BuildStore(int32 Which)
 		case 5: // Leuchtschild und Wimpel
 			Raum.In(TEXT("Putz"), { 1.f, 0.16f, 0.03f }, 0.4f, 2.5f).Tube({ { 406.f, -70.f, 286.f }, { 406.f, 70.f, 286.f }, { 406.f, 92.f, 300.f }, { 406.f, -92.f, 300.f }, { 406.f, -70.f, 286.f } }, 3.f);
 			for (int32 i = 0; i < 12; ++i) { Putz(i % 3 == 0 ? FLinearColor(0.6f, 0.03f, 0.02f) : i % 3 == 1 ? Papier : FLinearColor(0.03f, 0.22f, 0.07f), 0.7f).Lathe(FVector(-60.f, -330.f + i * 60.f, 284.f), { {0, 0}, {11, 24}, {0, 25} }, 3); }
-			break;
-		case 6: // Würste, Zwiebeln und Kräuter an der Decke
-			for (int32 i = 0; i < 9; ++i)
-			{
-				const float Y = -240.f + i * 60.f;
-				if (i % 3 == 0) { Haengt(95.f, Y, { 0.22f, 0.04f, 0.02f }, FVector(6, 6, 26)); }
-				else if (i % 3 == 1) { Haengt(95.f, Y, { 0.48f, 0.20f, 0.05f }, FVector(12, 12, 13)); }
-				else { Haengt(95.f, Y, { 0.07f, 0.16f, 0.04f }, FVector(13, 13, 20)); }
-			}
 			break;
 		case 7: // Sägeblätter, Seilrolle, Leiter an der Wand
 			for (const float Y : { -130.f, 130.f }) { Ring(FVector(352.f, Y, 270.f), 24.f, 5.f, { 0.45f, 0.47f, 0.50f }); }
