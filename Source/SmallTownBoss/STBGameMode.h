@@ -830,6 +830,7 @@ private:
 	bool SpawnVehicleMesh(const TCHAR* Key, TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, float TargetLength, float TargetWidth, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	bool SpawnPropMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
 	AActor* SpawnPropActor(const TCHAR* Key, const FVector& Base, float Yaw, float TargetHeight, int32 VariantIndex = 0); // STBModels.cpp
+	static void SitDown(AActor* Actor, const FVector& Seat);
 	AActor* SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword = TEXT("Idle")); // STBModels.cpp
 	bool SpawnStrollingVillager(const TCHAR* Token, const FVector& StartPos, const FVector& EndPos, float WantedHeight, float WalkSpeed, FSTBExtraWalker& OutWalker); // STBModels.cpp
 	USkeletalMesh* FindAnimalMesh(const TCHAR* Key); // STBModels.cpp

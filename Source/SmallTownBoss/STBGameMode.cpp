@@ -7,6 +7,7 @@
 #include "STBBus.h"
 #include "STBWalker.h"
 #include "STBShapes.h"
+#include "STBProps.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
 #include "Components/DirectionalLightComponent.h"
@@ -362,17 +363,31 @@ void ASTBGameMode::BuildTown()
 		{
 			return;
 		}
-		const FLinearColor WoodCol(0.32f, 0.16f, 0.05f);
-		const FLinearColor IronCol(0.08f, 0.08f, 0.10f);
+		// Parkbank aus gerundeten Latten mit geschwungenen Gusseisen-Füßen, Sitzhöhe 46
 		const FRotator Rot(0.f, Yaw, 0.f);
-		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& C)
+		auto P = [&](float X, float Y, float Z) { return Base + Rot.RotateVector(FVector(X, Y, Z)); };
+		FSTBShape Wood, Iron;
+		for (int32 i = 0; i < 4; ++i)
 		{
-			STBShapes::BoxRot(World, Base + Rot.RotateVector(Off), Sz, Rot, C, false);
-		};
-		Put(FVector(0.f, 0.f, 42.f), FVector(175.f, 48.f, 10.f), WoodCol);
-		Put(FVector(0.f, -21.f, 76.f), FVector(175.f, 10.f, 42.f), WoodCol);
-		Put(FVector(-68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
-		Put(FVector(68.f, 0.f, 21.f), FVector(10.f, 42.f, 42.f), IronCol);
+			Wood.RoundBox(P(0.f, -17.f + i * 11.8f, 44.f), FVector(172.f, 10.5f, 4.f), 1.8f, Rot);
+		}
+		for (int32 i = 0; i < 3; ++i)
+		{
+			Wood.RoundBox(P(0.f, -24.f - i * 2.6f, 58.f + i * 13.f), FVector(172.f, 3.6f, 10.5f), 1.6f, Rot);
+		}
+		for (const float X : { -74.f, 0.f, 74.f })
+		{
+			Iron.Tube({ P(X, -30.f, 0.f), P(X, -22.f, 12.f), P(X, -18.f, 30.f), P(X, -20.f, 41.f), P(X, -26.f, 55.f), P(X, -31.f, 88.f) }, 2.6f);
+			Iron.Tube({ P(X, 24.f, 0.f), P(X, 19.f, 12.f), P(X, 17.f, 28.f), P(X, 21.f, 41.f) }, 2.6f);
+			Iron.Tube({ P(X, -20.f, 40.f), P(X, 0.f, 40.f), P(X, 24.f, 40.f) }, 2.2f);
+		}
+		for (const float X : { -80.f, 80.f }) // Armlehnen
+		{
+			Iron.Tube({ P(X, 20.f, 44.f), P(X, 24.f, 58.f), P(X, 18.f, 66.f), P(X, -2.f, 67.f), P(X, -27.f, 66.f) }, 2.2f);
+			Wood.RoundBox(P(X, 0.f, 69.f), FVector(6.f, 44.f, 3.4f), 1.4f, Rot);
+		}
+		Wood.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.30f, 0.15f, 0.05f), 0.55f, 0.f));
+		Iron.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.02f, 0.025f, 0.03f), 0.35f, 0.f));
 	};
 
 	auto SpawnParasol = [&](const FVector& Base, const FLinearColor& CanopyCol, bool bWithTable)
@@ -550,9 +565,9 @@ void ASTBGameMode::BuildTown()
 	SpawnBench(PlazaCenter + FVector( 820.f, 0.f, 0.f),  90.f); // Rückenlehne rechts (+X), Sitz schaut nach Westen (-X) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector(0.f, -820.f, 0.f),   0.f); // Rückenlehne südlich (-Y), Sitz schaut nach Norden (+Y) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector(0.f,  820.f, 0.f), 180.f); // Rückenlehne nördlich (+Y), Sitz schaut nach Süden (-Y) zum Brunnen!
-	SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charakterer"), PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charaktersie"), PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit"));
+	SitDown(SpawnExtraCharacter(TEXT("fahrgast"), PlazaCenter + FVector(-798.f, 0.f, 18.f),   0.f, 172.f, TEXT("Sit")), PlazaCenter + FVector(-820.f, 0.f, 46.f));
+	SitDown(SpawnExtraCharacter(TEXT("charakterer"), PlazaCenter + FVector( 798.f, 0.f, 18.f), 180.f, 175.f, TEXT("Sit")), PlazaCenter + FVector( 820.f, 0.f, 46.f));
+	SitDown(SpawnExtraCharacter(TEXT("charaktersie"), PlazaCenter + FVector(   0.f, -798.f, 18.f), 90.f, 168.f, TEXT("Sit")), PlazaCenter + FVector(0.f, -820.f, 46.f));
 
 	// 2 gemütliche Wirtshaus-Biertische in echter Tischhöhe (76 cm, Bankhöhe 46 cm — genau passend für Personen & zum Hinsetzen mit E!)
 	Maibaum = SpawnPropActor(TEXT("Maibaum"), FVector(7550.f, 6650.f, 0.f), 0.f, 1450.f, 0);
@@ -563,8 +578,8 @@ void ASTBGameMode::BuildTown()
 	SpawnPropMesh(TEXT("Biertisch"), FVector(6180.f, 3560.f, 0.f), 0.f, 64.f, 0); // niedriger, damit Sitzende die Fuesse am Boden haben
 	AddSolid(FVector(6180.f, 3560.f, 0.f), -105.f, -75.f, 105.f, 75.f);
 	// Zwei gemütliche Stammgäste sitzen ordentlich auf den Bierbänken am Wirtshaus!
-	SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 5.f),  90.f, 174.f, TEXT("Sit"));
-	SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 5.f), -90.f, 168.f, TEXT("Sit"));
+	SitDown(SpawnExtraCharacter(TEXT("charakterer"),  FVector(6160.f, 2882.f, 5.f),  90.f, 174.f, TEXT("Sit")), FVector(6160.f, 2893.f, 38.f));
+	SitDown(SpawnExtraCharacter(TEXT("charaktersie"), FVector(6160.f, 3618.f, 5.f), -90.f, 168.f, TEXT("Sit")), FVector(6160.f, 3607.f, 38.f));
 
 	// Winter-Highlights am Dorfplatz (ein einziger großer Christbaum + 2 Schneemänner — nur im Winter / bei Schneefall mit F6!)
 	if (AActor* XmasTree = SpawnPropActor(TEXT("Weihnachtsbaum"), FVector(8600.f, 6450.f, 0.f), -90.f, 980.f, 0))

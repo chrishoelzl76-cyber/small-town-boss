@@ -935,6 +935,28 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 	return Actor;
 }
 
+// Setzt eine sitzende Figur wirklich auf die Sitzfläche: das Becken kommt an die Stelle, egal wie die Figur gebaut ist
+void ASTBGameMode::SitDown(AActor* Actor, const FVector& Seat)
+{
+	ASkeletalMeshActor* Model = Cast<ASkeletalMeshActor>(Actor);
+	if (!Model)
+	{
+		return;
+	}
+	USkeletalMeshComponent* Body = Model->GetSkeletalMeshComponent();
+	Body->TickAnimation(0.f, false);
+	Body->RefreshBoneTransforms();
+	for (int32 b = 0; b < Body->GetNumBones(); ++b)
+	{
+		const FName Bone = Body->GetBoneName(b);
+		if (Bone.ToString().EndsWith(TEXT("Hips")))
+		{
+			Model->AddActorWorldOffset(Seat + FVector(0.f, 0.f, 9.f) - Body->GetBoneLocation(Bone));
+			return;
+		}
+	}
+}
+
 // Spawnt einen lebendigen Spaziergänger / Touristen / Einkäufer mit echter Walk- & Idle-Animation für belebte Straßen & Dorfplatz!
 bool ASTBGameMode::SpawnStrollingVillager(const TCHAR* Token, const FVector& StartPos, const FVector& EndPos, float WantedHeight, float WalkSpeed, FSTBExtraWalker& OutWalker)
 {
