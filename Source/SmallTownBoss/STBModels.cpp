@@ -861,6 +861,26 @@ USkeletalMesh* ASTBGameMode::FindAnimalMesh(const TCHAR* Key)
 	return nullptr;
 }
 
+// Unbekannte Dorfbewohner gibt es mehrfach: jede bekommt reihum eine andere Kleiderfarbe
+static void DressUp(USkeletalMeshComponent* Body, const TCHAR* Token)
+{
+	const FString Who = FString(Token).ToLower();
+	if (!Who.Contains(TEXT("fahrgast")) && !Who.Contains(TEXT("charakter")))
+	{
+		return;
+	}
+	static int32 Next = 0;
+	const float Turns[6] = { 0.f, 0.36f, 0.72f, 0.18f, 0.54f, 0.88f };
+	const float Turn = Turns[Next++ % 6];
+	for (int32 m = 0; m < Body->GetNumMaterials(); ++m)
+	{
+		if (UMaterialInstanceDynamic* Mid = Body->CreateAndSetMaterialInstanceDynamic(m))
+		{
+			Mid->SetScalarParameterValue(TEXT("Kleidfarbe"), Turn);
+		}
+	}
+}
+
 // Stellt eine zusätzliche animierte 3D-Figur auf (z. B. Inspektor Hannes, Schulbub Lukas, Schulmädl Lina, Dorffest-Tänzer!)
 AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Base, float Yaw, float WantedHeight, const TCHAR* AnimKeyword)
 {
@@ -897,6 +917,7 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 	Body->SetMobility(EComponentMobility::Movable);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetSkeletalMeshAsset(Mesh);
+	DressUp(Body, Token);
 	Actor->SetActorScale3D(FVector(Scale));
 
 	const FString WantedAnim = FString(AnimKeyword).ToLower();
@@ -957,6 +978,7 @@ bool ASTBGameMode::SpawnStrollingVillager(const TCHAR* Token, const FVector& Sta
 	Body->SetMobility(EComponentMobility::Movable);
 	Body->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Body->SetSkeletalMeshAsset(Mesh);
+	DressUp(Body, Token);
 	Actor->SetActorScale3D(FVector(Scale));
 	if (Found->Walk)
 	{
