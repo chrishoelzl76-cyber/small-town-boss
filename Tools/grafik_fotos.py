@@ -154,6 +154,25 @@ SHOTS = [
 ]
 
 
+# Rundgang: jede Hausfront einmal von vorn (v..) und der Ort in Kacheln von oben (w..)
+def front(name, x, y, yaw, dist=1150, high=360):
+    dx, dy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return look(name, (x + dx * dist - dy * 200, y + dy * dist + dx * 200, high), (x, y, 210), "tag")
+
+
+SHOTS += [
+    front("v01_baeckerei", 5420, 5650, 0), front("v02_wirtshaus", 5420, 3250, 0), front("v03_bank", 11680, 6200, 180),
+    front("v04_trafik", 6200, 7380, -90), front("v05_friseur", 3600, -920, 90), front("v06_imbiss", 7350, 2320, 90),
+    front("v07_greisslerei", 11680, 4100, 180), front("v08_baumarkt", 24200, 16920, -90), front("v09_tankstelle", 19600, 940, -90),
+    front("v10_werkstatt", 23200, 920, -90), front("v11_autohaus", 23200, -1260, 90), front("v12_kirche", 8975, 8680, -90, 1900, 700),
+    front("v13_gemeinde", 11480, 7750, 180), front("v14_arzt", 11800, -900, 90), front("v15_polizei", 10850, 1540, -90),
+    front("v16_feuerwehr", 13800, 940, -90), front("v17_pfand", 5800, -900, 90), front("v18_therme", 20200, 8220, -90, 2300, 900),
+    front("v19_schule", 19600, 28920, -90, 1500, 500), front("v20_saegewerk", 26520, 8300, -90, 1600, 600),
+    front("v21_depot", -3200, 0, 0, 1600, 600),
+]
+SHOTS += [look("w%02d_oben" % (i * 4 + j + 1), (x, y - 1700, 2300), (x, y, 0), "tag")
+          for i, x in enumerate((3500, 7000, 10500, 14000)) for j, y in enumerate((-900, 2200, 5300, 8400))]
+
 def face(w, key):
     """Nahaufnahme vom Gesicht einer Figur draussen (Figuren schauen nach +Y)."""
     for actor in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.SkeletalMeshActor):

@@ -561,15 +561,20 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
 
+	// Maße aus dem 3D-Modell: Wasserspiegel 87, Beckenrand ab Radius 270, Schalen bei Höhe 258 und 400.
+	// Alle Strahlen starten und landen innerhalb des Beckens.
 	for (int32 i = 0; i < 12; ++i)
 	{
 		const FVector Out = FRotator(0.f, i * 30.f + 15.f, 0.f).Vector();
-		AddJet(PlazaCenter + Out * 360.f + FVector(0.f, 0.f, 95.f), PlazaCenter + Out * 150.f + FVector(0.f, 0.f, 90.f), 200.f);
+		AddJet(PlazaCenter + Out * 250.f + FVector(0.f, 0.f, 90.f), PlazaCenter + Out * 200.f + FVector(0.f, 0.f, 86.f), 95.f);
+		const FVector Drip = FRotator(0.f, i * 30.f, 0.f).Vector(); // Überlauf der großen Schale
+		AddJet(PlazaCenter + Drip * 180.f + FVector(0.f, 0.f, 254.f), PlazaCenter + Drip * 222.f + FVector(0.f, 0.f, 86.f), 6.f);
 	}
 	for (int32 i = 0; i < 8; ++i)
 	{
 		const FVector Out = FRotator(0.f, i * 45.f, 0.f).Vector();
-		AddJet(PlazaCenter + FVector(0.f, 0.f, 525.f), PlazaCenter + Out * 130.f + FVector(0.f, 0.f, 330.f), 110.f);
+		AddJet(PlazaCenter + Out * 102.f + FVector(0.f, 0.f, 396.f), PlazaCenter + Out * 142.f + FVector(0.f, 0.f, 256.f), 5.f);
+		AddJet(PlazaCenter + FVector(0.f, 0.f, 535.f), PlazaCenter + Out * 68.f + FVector(0.f, 0.f, 402.f), 45.f);
 	}
 	// 4 Holzbänke rund um den großen Brunnen (alle 4 schauen EXAKT NACH INNEN zum Brunnen!) + 3 echte Dorfbewohner sitzen sauber AUF der Sitzfläche (Rückenlehne immer HINTER dem Rücken!)
 	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), -90.f); // Rückenlehne links (-X), Sitz schaut nach Osten (+X) zum Brunnen!
@@ -630,8 +635,8 @@ void ASTBGameMode::BuildTown()
 	SpawnParasol(FVector(5850.f, 3850.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
 	SpawnParasol(FVector(6200.f, 4150.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
 	SpawnParasol(FVector(6450.f, 3800.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
-	SpawnParasol(FVector(5800.f, 5350.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
-	SpawnParasol(FVector(5800.f, 5950.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
+	SpawnParasol(FVector(5960.f, 5060.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
+	SpawnParasol(FVector(5960.f, 6240.f, 0.f), FLinearColor(0.94f, 0.90f, 0.78f), true);
 	SpawnParasol(FVector(10250.f, 3450.f, 0.f), FLinearColor(0.86f, 0.36f, 0.06f), true);
 	SpawnParasol(FVector(10620.f, 3550.f, 0.f), FLinearColor(0.86f, 0.36f, 0.06f), true);
 
@@ -914,7 +919,13 @@ void ASTBGameMode::BuildTown()
 			for (int32 c = 0; c < Count; ++c)
 			{
 				const float OffsetY = (c - (Count - 1) * 0.5f) * 78.f;
-				STBShapes::Cylinder(World, MillAt + FVector(-480.f, PY + OffsetY, 40.f + Row * 68.f), FVector(72.f, 72.f, 780.f), LogBark, false, FRotator(90.f, 0.f, 0.f));
+				const FVector LogAt = MillAt + FVector(-480.f, PY + OffsetY, 40.f + Row * 68.f);
+				STBShapes::ApplyMaterial(STBShapes::Cylinder(World, LogAt, FVector(72.f, 72.f, 780.f), LogBark, false, FRotator(90.f, 0.f, 0.f)), TEXT("/Game/Umgebung/M_STBBark.M_STBBark"));
+				for (const float End : { -391.f, 391.f })
+				{
+					STBShapes::Cylinder(World, LogAt + FVector(End, 0.f, 0.f), FVector(60.f, 60.f, 4.f), CutWood, false, FRotator(90.f, 0.f, 0.f));
+					STBShapes::Cylinder(World, LogAt + FVector(End * 1.004f, 0.f, 0.f), FVector(20.f, 20.f, 4.f), CutWood * 0.6f, false, FRotator(90.f, 0.f, 0.f));
+				}
 			}
 		}
 	}
@@ -928,7 +939,7 @@ void ASTBGameMode::BuildTown()
 	for (const float WY : { 5600.f, 6750.f, 7900.f })
 	{
 		STBShapes::Box(World, FVector(RailX, WY, 72.f), FVector(190.f, 840.f, 56.f), FLinearColor(0.32f, 0.12f, 0.05f), false);
-		STBShapes::Cylinder(World, FVector(RailX - 44.f, WY, 134.f), FVector(64.f, 64.f, 760.f), LogBark, false, FRotator(0.f, 0.f, 90.f));
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, FVector(RailX - 44.f, WY, 134.f), FVector(64.f, 64.f, 760.f), LogBark, false, FRotator(0.f, 0.f, 90.f)), TEXT("/Game/Umgebung/M_STBBark.M_STBBark"));
 		STBShapes::Cylinder(World, FVector(RailX + 44.f, WY, 134.f), FVector(64.f, 64.f, 760.f), CutWood, false, FRotator(0.f, 0.f, 90.f));
 	}
 	AddSolid(MillAt, -1480.f, 60.f, 120.f, 1240.f);
@@ -1106,7 +1117,7 @@ void ASTBGameMode::BuildTown()
 		const float HY = (Len * 0.5f) * SA + (Wid * 0.5f) * CA + 20.f;
 		AddSolid(At, -HX, -HY, HX, HY);
 	};
-	SpawnParkedVehicle(TEXT("Feuerwehr"),      FVector(14080.f,   820.f, 0.f), -90.f, 520.f, 190.f, 235.f, 8);
+	SpawnParkedVehicle(TEXT("Feuerwehr"),      FVector(14080.f,   690.f, 0.f), -90.f, 520.f, 190.f, 235.f, 8);
 	SpawnParkedVehicle(TEXT("Abschleppwagen"), FVector(23480.f,   820.f, 0.f), -90.f, 460.f, 180.f, 215.f, 9);
 
 	// ------------------------------------------------------------------ SCHICKER VERKAUFSPLATZ VOR AUTOHAUS MARIO!
@@ -1210,9 +1221,9 @@ void ASTBGameMode::BuildTown()
 	struct FHouseLot { float X; float Y; float Yaw; bool bBalcony; };
 	const FHouseLot ResidentialLots[] = {
 		// Südseite Hauptstraße — 1. Reihe schaut nach NORDEN (+90) zur Hauptstraße!
-		{  1650.f, -1480.f,  90.f, true },
-		{  2680.f, -1480.f,  90.f, false },
-		{  4750.f, -1480.f,  90.f, true },
+		{  1330.f, -1480.f,  90.f, true },
+		{  2460.f, -1480.f,  90.f, false },
+		{  4660.f, -1480.f,  90.f, true },
 		{  7320.f, -1480.f,  90.f, false },
 		{ 10320.f, -1480.f,  90.f, true },
 		{ 13350.f, -1480.f,  90.f, true },
@@ -1368,7 +1379,7 @@ void ASTBGameMode::BuildTown()
 		// Gepflasterter Hof & Zugangsweg bis zur Straße mit echtem Kopfsteinpflaster!
 		const FRotator LotRot(0.f, Lot.Yaw, 0.f);
 		STBShapes::ApplyMaterial(STBShapes::BoxRot(World, FVector(Lot.X, Lot.Y, -2.f) + LotRot.RotateVector(FVector(150.f, 0.f, 0.f)), FVector(1080.f, 1060.f, 4.f), LotRot, YardStone, false), MatPflaster);
-		BuildAlpineHouse(Lot.X, Lot.Y, 740.f, 940.f, H, Lot.Yaw, WCol, RCol, Lot.bBalcony);
+		BuildAlpineHouse(Lot.X, Lot.Y, 740.f, Lot.X == 4660.f ? 820.f : 940.f, H, Lot.Yaw, WCol, RCol, Lot.bBalcony);
 	}
 
 	// ------------------------------------------------------------------ 9. BÄUME SAUBER AM DORFRAND, AN DER KIRCHE & IM GRÜNEN (KEIN BAUM MEHR MITTEN AM GEPFLASTERTEN DORFPLATZ!)
@@ -1378,6 +1389,18 @@ void ASTBGameMode::BuildTown()
 	SpawnTree(FVector( 4550.f,  7350.f, 0.f), 1.15f, 1); // Baum hinter der Bäckerei im Grünen
 	SpawnTree(FVector( 4550.f,  2050.f, 0.f), 1.15f, 2); // Baum hinter dem Wirtshaus im Grünen
 
+	// Steht hinter dem Baum eine Haustür?
+	auto BlocksDoor = [&](float X, float RowY)
+	{
+		for (const FHouseLot& Lot : ResidentialLots)
+		{
+			if (FMath::Abs(Lot.Y - RowY) < 100.f && FMath::Abs(Lot.X - X) < 380.f)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
 	for (float TX = 2000.f; TX <= 30000.f; TX += 2800.f)
 	{
 		if (FMath::Abs(TX - Mid) < 1100.f || (TX >= 5200.f && TX <= 11800.f))
@@ -1387,13 +1410,13 @@ void ASTBGameMode::BuildTown()
 		// Nord-Bäume: Feuerwehr-, Tankstellen- & Werkstatt-Vorplätze 100 % frei lassen!
 		if (!(TX >= 13000.f && TX <= 14600.f) && !(TX >= 18400.f && TX <= 20700.f) && !(TX >= 22200.f && TX <= 24200.f))
 		{
-			SpawnTree(FVector(TX, 740.f, 0.f), 0.98f, static_cast<int32>(TX / 2800.f) % 4);
+			if (!BlocksDoor(TX, 1480.f)) SpawnTree(FVector(TX, 740.f, 0.f), 0.98f, static_cast<int32>(TX / 2800.f) % 4);
 		}
 		// Süd-Bäume: Salon Nicole, Pfandleihe/Gemeindeamt/Arzt & Autohaus-Verkaufsplatz 100 % frei lassen!
 		const float SX = TX + 700.f;
 		if (!(SX >= 3000.f && SX <= 4300.f) && !(SX >= 5100.f && SX <= 12500.f) && !(SX >= 21800.f && SX <= 24600.f))
 		{
-			SpawnTree(FVector(SX, -760.f, 0.f), 1.02f, (static_cast<int32>(TX / 2800.f) + 2) % 4);
+			if (!BlocksDoor(SX, -1480.f)) SpawnTree(FVector(SX, -760.f, 0.f), 1.02f, (static_cast<int32>(TX / 2800.f) + 2) % 4);
 		}
 	}
 	const FVector ParkTrees[] = {
@@ -1628,8 +1651,8 @@ void ASTBGameMode::BuildTown()
 	for (const FVector& PLamp : {
 		FVector(6850.f, 3250.f, 0.f), FVector(10350.f, 3250.f, 0.f),
 		FVector(6850.f, 6550.f, 0.f), FVector(10350.f, 6550.f, 0.f),
-		FVector(8975.f, 7750.f, 0.f), FVector(5900.f, 1750.f, 0.f),
-		FVector(8600.f, 4950.f, 0.f), FVector(10850.f, 1550.f, 0.f) })
+		FVector(8420.f, 7750.f, 0.f), FVector(5900.f, 1750.f, 0.f),
+		FVector(11520.f, 1500.f, 0.f) })
 	{
 		STBShapes::Cylinder(World, PLamp + FVector(0.f, 0.f, 195.f), FVector(16.f, 16.f, 390.f), PoleColor, false);
 		// Altstadt-Laterne: Sockel, Ringe, Glaskasten mit Streben und spitzes Dach
@@ -5392,7 +5415,7 @@ void ASTBGameMode::AddJet(const FVector& From, const FVector& To, float Rise)
 
 void ASTBGameMode::UpdateFountains(float DeltaSeconds)
 {
-	const int32 Drops = 46;
+	const int32 Drops = 60;
 	if (Jets.Num() == 0 || GetWorld()->IsPaused())
 	{
 		return;
@@ -5403,7 +5426,8 @@ void ASTBGameMode::UpdateFountains(float DeltaSeconds)
 		UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
 		Holder->SetRootComponent(Comp);
 		Comp->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
-		Comp->SetMaterial(0, FarbMat(TEXT("Putz"), FLinearColor(0.55f, 0.75f, 0.85f), 0.08f, 0.12f));
+		UMaterialInterface* Water = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBStrahl.M_STBStrahl"));
+		Comp->SetMaterial(0, Water ? Water : FarbMat(TEXT("Putz"), FLinearColor(0.55f, 0.75f, 0.85f), 0.08f, 0.12f));
 		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Comp->SetCastShadow(false);
 		Comp->RegisterComponent();
@@ -5424,9 +5448,9 @@ void ASTBGameMode::UpdateFountains(float DeltaSeconds)
 			const float T = FMath::Fmod(SprayClock + (i + Wobble * 0.6f) * Jet.Time / Drops, Jet.Time);
 			const FVector Speed = Jet.Velocity - FVector(0.f, 0.f, 980.f * T);
 			const FVector At = Jet.From + Jet.Velocity * T - FVector(0.f, 0.f, 490.f * T * T)
-				+ FVector(Wobble - 0.5f, FMath::Frac(Wobble * 7.f) - 0.5f, 0.f) * 9.f * (T / Jet.Time);
-			const float Size = 0.034f + 0.022f * Wobble;
-			Now.Emplace(FRotationMatrix::MakeFromZ(Speed).ToQuat(), At, FVector(Size, Size, Size * 3.2f));
+				+ FVector(Wobble - 0.5f, FMath::Frac(Wobble * 7.f) - 0.5f, 0.f) * 4.f * (T / Jet.Time);
+			const float Size = 0.022f + 0.012f * Wobble;
+			Now.Emplace(FRotationMatrix::MakeFromZ(Speed).ToQuat(), At, FVector(Size, Size, Size * 4.5f));
 		}
 	}
 	Spray->BatchUpdateInstancesTransforms(0, Now, true, true, true);

@@ -133,7 +133,7 @@ namespace
 		{ TEXT("Therme Bad Radau"), Lisa, 20200.f, 8220.f, -90.f, FLinearColor(0.08f, 0.56f, 0.68f), 2, {
 			{ TEXT("Thermalbad & Sauna (Tageskarte)"), 35, FitAndRuf, TEXT("Ruf +3 & heute topfit zu Fuß") },
 			{ TEXT("VIP-Wellness & Massage"), 90, FitAndRuf, TEXT("Ruf +5 & maximale Erholung") } } },
-		{ TEXT("Volksschule Bad Radau"), Sabine, 19600.f, 30080.f, 90.f, FLinearColor(0.68f, 0.48f, 0.10f), 2, {
+		{ TEXT("Volksschule Bad Radau"), Sabine, 19600.f, 28720.f, -90.f, FLinearColor(0.68f, 0.48f, 0.10f), 2, {
 			{ TEXT("Spende für neue Schulbücher"), 40, DonateHeart, TEXT("Ruf +3, Lehrerin Sabine mag dich mehr") },
 			{ TEXT("Schulbus-Sicherheitstag sponsern"), 75, DonateRuf, TEXT("Ruf +5, alle Eltern sind begeistert") } } },
 	};
@@ -320,7 +320,8 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Raum.Shelf(FVector(392.f, 0.f, 0.f), 180.f, 190.f, 200.f, FSTBRaum::Flaschen, 8);
 		for (int32 i = 0; i < 4; ++i) { Raum.In(TEXT("Stoff"), i % 2 ? FLinearColor(0.70f, 0.66f, 0.62f) : FLinearColor(0.55f, 0.12f, 0.28f), 0.95f).RoundBox(FVector(150.f, -110.f, 110.f + i * 9.f), FVector(48, 60, 9), 4.f); }
 		Raum.Chair(-200.f, 310.f, -90.f, FLinearColor(0.45f, 0.06f, 0.20f));
-		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.57f, 0.60f), 0.2f).Blob(FVector(-200.f, 322.f, 150.f), FVector(34, 34, 28));
+		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.57f, 0.60f), 0.2f).Lathe(FVector(-200.f, 318.f, 132.f), { {21, 0}, {25, 3}, {24, 16}, {19, 28}, {9, 35}, {0, 37} }, 24);
+		Raum.In(TEXT("Putz"), FLinearColor(0.45f, 0.06f, 0.20f), 0.3f).Lathe(FVector(-200.f, 318.f, 130.f), { {22, 0}, {27, 2}, {25, 6}, {22, 4} }, 24);
 		Raum.In(TEXT("Putz"), FLinearColor(0.2f, 0.2f, 0.22f), 0.3f).Tube({ { -200.f, 362.f, 10.f }, { -200.f, 362.f, 150.f }, { -200.f, 335.f, 165.f } }, 4.f);
 		break;
 	case 5: // Imbiss: Getränke, Soßen, Speisetafel, Hocker
@@ -532,7 +533,18 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Raum.Shelf(FVector(392.f, -225.f + i * 150.f, 0.f), 180.f, 130.f, 225.f, FSTBRaum::Flaschen, 44 + i);
 		}
 		Raum.Counter(-150, -315, 120, FLinearColor(0.10f, 0.05f, 0.02f));
-		Raum.In(TEXT("Putz"), FLinearColor(0.08f, 0.08f, 0.09f), 0.2f).RoundBox(FVector(-150, -315, 140), FVector(50, 60, 66), 10.f);
+		{
+			const FLinearColor Black(0.03f, 0.03f, 0.035f), Chrome(0.55f, 0.57f, 0.60f), Red(0.45f, 0.02f, 0.01f);
+			Raum.In(TEXT("Putz"), Black, 0.25f).RoundBox(FVector(-150, -332, 134), FVector(46, 22, 54), 4.f);  // Rückwand
+			Raum.In(TEXT("Putz"), Red, 0.2f).RoundBox(FVector(-150, -316, 160), FVector(48, 52, 20), 6.f);     // Kopf
+			Raum.In(TEXT("Putz"), Chrome, 0.08f).RoundBox(FVector(-150, -310, 110), FVector(46, 40, 5), 2.f);  // Tropfblech
+			for (const float DX : { -10.f, 10.f })
+			{
+				Raum.In(TEXT("Putz"), Chrome, 0.08f).Tube({ { -150.f + DX, -304.f, 150.f }, { -150.f + DX, -304.f, 138.f } }, 3.f);
+				Raum.In(TEXT("Putz"), Leinen, 0.15f).Lathe(FVector(-150.f + DX, -304.f, 112.f), { {0, 0}, {5, 0}, {7, 12}, {6, 12}, {4, 2}, {0, 2} }, 14);
+				Raum.In(TEXT("Putz"), Chrome, 0.08f).Blob(FVector(-150.f + DX, -289.f, 161.f), FVector(6, 4, 6));
+			}
+		}
 		Raum.In(TEXT("Putz"), Leinen, 0.2f).RoundBox(FVector(-210, 330, 45), FVector(60, 50, 80), 14.f);
 	}
 	else if (Which == 10) // AUTOHAUS MARIO: Beratungstisch und Ausstellungsauto

@@ -201,11 +201,11 @@ namespace
 		{ 15, TEXT("Feuerwehrhaus Bad Radau"), 13800.f,   940.f },
 		{ 16, TEXT("Pfandleihe Ziegler"),       5800.f,  -900.f },
 		{ 17, TEXT("Therme Bad Radau"),        20200.f,  8220.f },
-		{ 18, TEXT("Volksschule Bad Radau"),   19600.f, 30080.f },
+		{ 18, TEXT("Volksschule Bad Radau"),   19600.f, 28720.f },
 	};
 
 	// Sofort bezugsfertiges Miet-Haus (Hauptstraße Süd direkt gegenüber von Daheim, 85 €/Tag!)
-	const FVector RentHouseDoor(2680.f, -900.f, 90.f);
+	const FVector RentHouseDoor(2460.f, -900.f, 90.f);
 	const FVector OwnHouseAt(-7000.f, 2000.f, 0.f);
 
 	struct FSelfBuildStage
@@ -3595,7 +3595,7 @@ void ASTBGameMode::RefreshAllPlots()
 	if (!RentSignRef.IsValid() && GetWorld())
 	{
 		UWorld* World = GetWorld();
-		const FVector SPos(2680.f, -960.f, 0.f);
+		const FVector SPos(2810.f, -960.f, 0.f);
 		const FRotator SRot(0.f, 90.f, 0.f);
 		RentSignRef = STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), SRot, FLinearColor(0.24f, 0.13f, 0.05f), false);
 		STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 170.f), FVector(16.f, 260.f, 92.f), SRot, FLinearColor(0.10f, 0.42f, 0.62f), false);
