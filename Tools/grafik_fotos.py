@@ -173,6 +173,11 @@ SHOTS += [
 SHOTS += [look("w%02d_oben" % (i * 4 + j + 1), (x, y - 1700, 2300), (x, y, 0), "tag")
           for i, x in enumerate((3500, 7000, 10500, 14000)) for j, y in enumerate((-900, 2200, 5300, 8400))]
 
+# Nahaufnahmen der Hausfronten (c..)
+SHOTS += [front("c1_baeckerei", 5420, 5650, 0, 750, 260), front("c2_wirtshaus", 5420, 3250, 0, 750, 260),
+          front("c3_gemeinde", 11480, 7750, 180, 750, 260), front("c4_friseur", 3600, -920, 90, 650, 240)]
+
+
 def face(w, key):
     """Nahaufnahme vom Gesicht einer Figur draussen (Figuren schauen nach +Y)."""
     for actor in unreal.GameplayStatics.get_all_actors_of_class(w, unreal.SkeletalMeshActor):

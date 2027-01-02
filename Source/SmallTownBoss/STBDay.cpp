@@ -1625,7 +1625,7 @@ void ASTBGameMode::BuildStreetLife()
 			TEXT("AUTOHAUS MARIO")
 		};
 		const float PlaqueSideY = (i == 8) ? -320.f : (i == 9) ? -320.f : 0.f;
-		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 26.f, PlaqueSideY, 0.f));
+		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + (i == 1 ? 72.f : 26.f), PlaqueSideY, 0.f));
 		AActor* PlaqueSign = SpawnShopPlaque(World, PlaqueAt, Place.FaceYaw, ShopTitles[i], Place.Color);
 		if (i == 1)
 		{

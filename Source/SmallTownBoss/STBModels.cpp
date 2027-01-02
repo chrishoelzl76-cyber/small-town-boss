@@ -713,10 +713,7 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
-	if (SpawnInnStyleHouse(Key, Base, Yaw, TargetDepth, TargetWidth, TargetHeight, VariantIndex, bWithCollision, OutSpawned))
-	{
-		return true;
-	}
+	// Häuser sehen außen wie die 3D-Vorlagen aus (Christopher, 2027-01-02), nicht wie die gebauten Wirtsstuben-Häuser
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
 	if (!Mesh)
 	{
@@ -740,12 +737,14 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	const float ScaleD = TargetDepth / FootprintDepth;
 	const float ScaleW = TargetWidth / FootprintWidth;
 	const float ScaleH = TargetHeight / SizeZ;
-	const float UniformScale = FMath::Min(FMath::Min(ScaleD, ScaleW), ScaleH * 1.35f);
+	const float UniformScale = FMath::Min(FMath::Min(ScaleD * 1.3f, ScaleW), ScaleH * 1.35f); // hinten darf das Haus tiefer werden
 	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
 
 	const FRotator WorldRot(0.f, Yaw + ExtraYaw, 0.f);
 	const FVector CenterOffset = WorldRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale);
-	const FVector SpawnLoc = Base + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
+	// Wird das Haus tiefer als der Platz, wächst es nach hinten: Fassade, Tür und Schild bleiben an ihrem Ort
+	const FVector Back = FRotator(0.f, Yaw, 0.f).Vector() * FMath::Max(0.f, (FootprintDepth * UniformScale - TargetDepth) * 0.5f);
+	const FVector SpawnLoc = Base - Back + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
 
 	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
 	if (!Actor)
