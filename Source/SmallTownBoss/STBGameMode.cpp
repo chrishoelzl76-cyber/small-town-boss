@@ -1,4 +1,4 @@
-#include "STBGameMode.h"
+﻿#include "STBGameMode.h"
 #include "STBSongs.h"
 #include "STBHud.h"
 #include "STBDialog.h"
@@ -10,6 +10,7 @@
 #include "STBProps.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SkeletalMeshActor.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PointLightComponent.h"
@@ -560,6 +561,16 @@ void ASTBGameMode::BuildTown()
 	}
 	AddSolid(PlazaCenter, -460.f, -460.f, 460.f, 460.f);
 
+	for (int32 i = 0; i < 12; ++i)
+	{
+		const FVector Out = FRotator(0.f, i * 30.f + 15.f, 0.f).Vector();
+		AddJet(PlazaCenter + Out * 360.f + FVector(0.f, 0.f, 95.f), PlazaCenter + Out * 150.f + FVector(0.f, 0.f, 90.f), 200.f);
+	}
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const FVector Out = FRotator(0.f, i * 45.f, 0.f).Vector();
+		AddJet(PlazaCenter + FVector(0.f, 0.f, 525.f), PlazaCenter + Out * 130.f + FVector(0.f, 0.f, 330.f), 110.f);
+	}
 	// 4 Holzbänke rund um den großen Brunnen (alle 4 schauen EXAKT NACH INNEN zum Brunnen!) + 3 echte Dorfbewohner sitzen sauber AUF der Sitzfläche (Rückenlehne immer HINTER dem Rücken!)
 	SpawnBench(PlazaCenter + FVector(-820.f, 0.f, 0.f), -90.f); // Rückenlehne links (-X), Sitz schaut nach Osten (+X) zum Brunnen!
 	SpawnBench(PlazaCenter + FVector( 820.f, 0.f, 0.f),  90.f); // Rückenlehne rechts (+X), Sitz schaut nach Westen (-X) zum Brunnen!
@@ -595,20 +606,25 @@ void ASTBGameMode::BuildTown()
 	}
 	RefreshWinterProps();
 
-	// Kleiner runder Eck-Brunnen & niedrige Blumenbeete am Süd-Zugang (sauber abseits der Bushaltestelle — keine klobigen grünen Kisten mehr!)
-	const FVector MiniFountain(8850.f, 1080.f, 0.f);
-	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 26.f), FVector(210.f, 210.f, 52.f), PlinthCol, false);
-	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 44.f), FVector(165.f, 165.f, 22.f), WaterBlue, false), MatWasser);
-	STBShapes::Cylinder(World, MiniFountain + FVector(0.f, 0.f, 102.f), FVector(42.f, 42.f, 118.f), CurbCol, false);
+	// Niedrige Blumenbeete am Süd-Zugang (der kleine Brunnen vor der Haltestelle ist weg)
 	for (const float BedX : { 8240.f, 9460.f })
 	{
-		STBShapes::Box(World, FVector(BedX, 1080.f, 18.f), FVector(340.f, 92.f, 36.f), StoneWallCol, false);
+		FSTBShape Rim;
+		for (int32 i = 0; i < 7; ++i)
+		{
+			Rim.RoundBox(FVector(BedX - 147.f + i * 49.f, 1036.f, 16.f), FVector(46.f, 20.f, 32.f), 9.f);
+			Rim.RoundBox(FVector(BedX - 147.f + i * 49.f, 1124.f, 16.f), FVector(46.f, 20.f, 32.f), 9.f);
+		}
+		for (const float EndX : { -164.f, 164.f })
+		{
+			Rim.RoundBox(FVector(BedX + EndX, 1080.f, 16.f), FVector(20.f, 86.f, 32.f), 9.f);
+		}
+		Rim.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Stein"), FLinearColor(0.4f, 0.36f, 0.3f), 0.85f, 0.f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX - 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX,        1080.f, 52.f), FVector(118.f, 92.f, 62.f), HedgeGreen, false), MatLeaves, FLinearColor(0.18f, 0.48f, 0.14f));
 		STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, FVector(BedX + 90.f, 1080.f, 48.f), FVector(110.f, 88.f, 56.f), HedgeGreen, false), MatLeaves, FLinearColor(0.14f, 0.42f, 0.12f));
 		AddSolid(FVector(BedX, 1080.f, 0.f), -175.f, -52.f, 175.f, 52.f);
 	}
-	AddSolid(MiniFountain, -115.f, -115.f, 115.f, 115.f);
 
 	// Weiße Café-Sonnenschirme vor Wirtshaus & Bäckerei (links am Platz) + 2 orange Schirme bei der Polizei (rechts wie im Foto!)
 	SpawnParasol(FVector(5850.f, 3850.f, 0.f), FLinearColor(0.95f, 0.93f, 0.86f), true);
@@ -680,17 +696,53 @@ void ASTBGameMode::BuildTown()
 	// ------------------------------------------------------------------ 3. WEISSE BAROCK-DORFKIRCHE MIT KIRCHHOFMAUER, TREPPE & FRIEDHOF (oben am Foto!)
 	const FVector ChurchBase(9400.f, 9850.f, 0.f);
 	// Umfassende niedrige Kirchhof-Steinmauer mit breiter Steintreppe & echter Mauer-Kollision (Eingangstor X=8600..9350 bleibt offen!)
-	STBShapes::Box(World, FVector(7820.f, 8250.f, 68.f), FVector(1560.f, 54.f, 136.f), StoneWallCol, false);
-	AddSolid(FVector(7820.f, 8250.f, 0.f), -785.f, -35.f, 785.f, 35.f);
-	STBShapes::Box(World, FVector(10480.f, 8250.f, 68.f), FVector(2260.f, 54.f, 136.f), StoneWallCol, false);
-	AddSolid(FVector(10480.f, 8250.f, 0.f), -1135.f, -35.f, 1135.f, 35.f);
-	STBShapes::Box(World, FVector(7060.f, 9900.f, 68.f), FVector(54.f, 3350.f, 136.f), StoneWallCol, false);
-	AddSolid(FVector(7060.f, 9900.f, 0.f), -35.f, -1680.f, 35.f, 1680.f);
-	STBShapes::Box(World, FVector(11600.f, 9900.f, 68.f), FVector(54.f, 3350.f, 136.f), StoneWallCol, false);
-	AddSolid(FVector(11600.f, 9900.f, 0.f), -35.f, -1680.f, 35.f, 1680.f);
-	// Zwei gemauerte Torpfeiler + 3 breite Steinstufen am Kirchhof-Eingang (X = 8600..9350)
-	STBShapes::Box(World, FVector(8600.f, 8250.f, 118.f), FVector(110.f, 110.f, 236.f), CurbCol, false);
-	STBShapes::Box(World, FVector(9350.f, 8250.f, 118.f), FVector(110.f, 110.f, 236.f), CurbCol, false);
+	{
+		// Bruchsteinmauer: jeder Stein einzeln, gerundet, mit Deckplatten
+		FSTBShape Light, Dark, Cap;
+		FRandomStream Rnd(1809);
+		auto Wall = [&](const FVector& From, const FVector& To)
+		{
+			const FVector Dir = (To - From).GetSafeNormal();
+			const float Length = static_cast<float>(FVector::Dist(From, To));
+			const FRotator Rot = Dir.Rotation();
+			for (int32 Row = 0; Row < 4; ++Row)
+			{
+				for (float D = 0.f; D < Length - 5.f;)
+				{
+					const float W = FMath::Min(Rnd.FRandRange(38.f, 78.f), Length - D);
+					FSTBShape& S = Rnd.FRand() < 0.6f ? Light : Dark;
+					S.RoundBox(From + Dir * (D + W * 0.5f) + FVector(0.f, 0.f, 15.f + Row * 30.f), FVector(W - 2.f, Rnd.FRandRange(46.f, 56.f), 28.f), 8.f, Rot);
+					D += W;
+				}
+			}
+			for (float D = 0.f; D < Length - 5.f;)
+			{
+				const float W = FMath::Min(110.f, Length - D);
+				Cap.RoundBox(From + Dir * (D + W * 0.5f) + FVector(0.f, 0.f, 128.f), FVector(W - 3.f, 70.f, 16.f), 7.f, Rot);
+				D += W;
+			}
+		};
+		Wall(FVector(7040.f, 8250.f, 0.f), FVector(8600.f, 8250.f, 0.f));
+		Wall(FVector(9350.f, 8250.f, 0.f), FVector(11610.f, 8250.f, 0.f));
+		Wall(FVector(7060.f, 8225.f, 0.f), FVector(7060.f, 11575.f, 0.f));
+		Wall(FVector(11600.f, 8225.f, 0.f), FVector(11600.f, 11575.f, 0.f));
+		for (const float PX : { 8600.f, 9350.f }) // gemauerte Torpfeiler mit Kugel
+		{
+			for (int32 Row = 0; Row < 7; ++Row)
+			{
+				(Row % 2 ? Dark : Light).RoundBox(FVector(PX, 8250.f, 16.f + Row * 31.f), FVector(104.f - Row % 2 * 8.f, 104.f - Row % 2 * 8.f, 29.f), 9.f);
+			}
+			Cap.RoundBox(FVector(PX, 8250.f, 228.f), FVector(126.f, 126.f, 22.f), 9.f);
+			Cap.Blob(FVector(PX, 8250.f, 262.f), FVector(30.f, 30.f, 30.f));
+		}
+		AddSolid(FVector(7820.f, 8250.f, 0.f), -785.f, -35.f, 785.f, 35.f);
+		AddSolid(FVector(10480.f, 8250.f, 0.f), -1135.f, -35.f, 1135.f, 35.f);
+		AddSolid(FVector(7060.f, 9900.f, 0.f), -35.f, -1680.f, 35.f, 1680.f);
+		AddSolid(FVector(11600.f, 9900.f, 0.f), -35.f, -1680.f, 35.f, 1680.f);
+		Light.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Stein"), FLinearColor(0.42f, 0.38f, 0.32f), 0.9f, 0.f));
+		Dark.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Stein"), FLinearColor(0.27f, 0.25f, 0.22f), 0.9f, 0.f));
+		Cap.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Stein"), FLinearColor(0.5f, 0.46f, 0.4f), 0.85f, 0.f));
+	}
 	for (int32 st = 0; st < 3; ++st)
 	{
 		STBShapes::Box(World, FVector(8975.f, 8040.f + st * 95.f, 12.f + st * 14.f), FVector(720.f, 110.f, 24.f), PlazaLight, false);
@@ -734,15 +786,40 @@ void ASTBGameMode::BuildTown()
 		STBShapes::Box(World, TowerBase + FVector(0.f, 0.f, 2770.f), FVector(135.f, 26.f, 26.f), GoldMetal, false);
 	}
 	// Kleiner Dorffriedhof mit Grabsteinen neben der Kirche (rechts im Kirchhof wie am Foto!)
-	for (int32 gx = 0; gx < 3; ++gx)
 	{
-		for (int32 gy = 0; gy < 3; ++gy)
+		FSTBShape Stone, Earth, Leaves, Red, White;
+		for (int32 gx = 0; gx < 3; ++gx)
 		{
-			const FVector GPos(10050.f + gx * 420.f, 8650.f + gy * 440.f, 0.f);
-			if (GPos.X < 10750.f && GPos.Y > 9300.f) { continue; }
-			STBShapes::Box(World, GPos + FVector(0.f, 0.f, 52.f), FVector(66.f, 24.f, 104.f), StoneWallCol, false);
-			STBShapes::Box(World, GPos + FVector(0.f, -55.f, 12.f), FVector(84.f, 110.f, 24.f), HedgeGreen, false);
+			for (int32 gy = 0; gy < 3; ++gy)
+			{
+				const FVector G(10050.f + gx * 420.f, 8650.f + gy * 440.f, 0.f);
+				if (G.X < 10750.f && G.Y > 9300.f) { continue; }
+				Stone.RoundBox(G + FVector(0.f, 0.f, 8.f), FVector(80.f, 34.f, 16.f), 5.f);
+				if ((gx + gy) % 3 == 2) // Steinkreuz
+				{
+					Stone.RoundBox(G + FVector(0.f, 0.f, 62.f), FVector(16.f, 14.f, 100.f), 6.f);
+					Stone.RoundBox(G + FVector(0.f, 0.f, 88.f), FVector(58.f, 14.f, 15.f), 6.f);
+				}
+				else
+				{
+					Stone.RoundBox(G + FVector(0.f, 0.f, 50.f), FVector(62.f, 16.f, 74.f), 7.f);
+					Stone.Blob(G + FVector(0.f, 0.f, 86.f), FVector(31.f, 8.f, 22.f));
+				}
+				Earth.Blob(G + FVector(0.f, -68.f, 0.f), FVector(36.f, 56.f, 13.f));
+				FRandomStream Rnd(gx * 31 + gy);
+				for (int32 i = 0; i < 12; ++i)
+				{
+					const FVector At = G + FVector(Rnd.FRandRange(-22.f, 22.f), -68.f + Rnd.FRandRange(-36.f, 36.f), 13.f);
+					Leaves.Blob(At, FVector(8.f, 8.f, 5.f));
+					(i % 2 ? Red : White).Blob(At + FVector(0.f, 0.f, 6.f), FVector(3.5f, 3.5f, 3.f));
+				}
+			}
 		}
+		Stone.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Stein"), FLinearColor(0.34f, 0.33f, 0.31f), 0.75f, 0.f));
+		Earth.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.07f, 0.035f, 0.015f), 1.f, 0.f));
+		Leaves.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.04f, 0.14f, 0.02f), 0.8f, 0.f));
+		Red.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.45f, 0.01f, 0.02f), 0.6f, 0.f));
+		White.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), FLinearColor(0.8f, 0.72f, 0.5f), 0.6f, 0.f));
 	}
 	AddSolid(ChurchBase, -940.f, -380.f, 1480.f, 700.f);
 
@@ -770,6 +847,13 @@ void ASTBGameMode::BuildTown()
 	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 20.f), FVector(1030.f, 1030.f, 16.f), WaterBright, false), MatWasser);
 	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 38.f), FVector(95.f, 95.f, 34.f), CurbCol, false), MatTilePool);
 	STBShapes::ApplyMaterial(STBShapes::Cylinder(World, ThermeAt + FVector(960.f, -520.f, 76.f), FVector(28.f, 28.f, 72.f), WaterBright, false), MatWasser);
+	for (int32 i = 0; i < 10; ++i)
+	{
+		const FVector Out = FRotator(0.f, i * 36.f, 0.f).Vector();
+		const FVector Top = ThermeAt + FVector(960.f, -520.f, 114.f);
+		AddJet(Top, Top + Out * 210.f - FVector(0.f, 0.f, 88.f), 95.f);
+	}
+	AddJet(ThermeAt + FVector(960.f, -520.f, 114.f), ThermeAt + FVector(962.f, -520.f, 112.f), 190.f);
 	// Sonnenschirme + gemütliche Holz-Sonnenliegen (benutzbar mit E!) & Wellness-Gäste im Thermengarten!
 	for (const FVector& Umb : { FVector(-1380.f, -1380.f, 0.f), FVector(-520.f, -1380.f, 0.f), FVector(380.f, -1380.f, 0.f), FVector(1220.f, -1380.f, 0.f) })
 	{
@@ -777,13 +861,29 @@ void ASTBGameMode::BuildTown()
 		for (const float SideX : { -110.f, 110.f })
 		{
 			const FVector Lounger = ThermeAt + Umb + FVector(SideX, 65.f, 0.f);
-			STBShapes::ApplyMaterial(STBShapes::Box(World, Lounger + FVector(0.f, 0.f, 22.f), FVector(80.f, 212.f, 16.f), TimberCol, false), MatWoodTL);
-			STBShapes::Box(World, Lounger + FVector(0.f, 0.f, 34.f), FVector(70.f, 202.f, 8.f), SideX < 0.f ? FLinearColor(0.95f, 0.94f, 0.88f) : FLinearColor(0.14f, 0.64f, 0.72f), false);
-			// Kissen am Kopfende (weg vom Becken)
-			STBShapes::Box(World, Lounger + FVector(0.f, -72.f, 40.f), FVector(50.f, 34.f, 7.f), FLinearColor(0.96f, 0.95f, 0.90f), false);
-			for (const float LegY : { -90.f, 90.f })
 			{
-				STBShapes::Box(World, Lounger + FVector(0.f, LegY, 7.f), FVector(72.f, 12.f, 16.f), TimberCol, false);
+				// Holzliege mit Latten, schräger Lehne und weicher Auflage
+				FSTBShape Wood, Soft;
+				for (const float LY : { -80.f, 60.f })
+				{
+					for (const float LX : { -32.f, 32.f })
+					{
+						Wood.Lathe(Lounger + FVector(LX, LY, 0.f), { {4.5f, 0}, {4.f, 20} }, 8);
+					}
+				}
+				for (const float LX : { -36.f, 36.f })
+				{
+					Wood.RoundBox(Lounger + FVector(LX, -10.f, 22.f), FVector(8.f, 192.f, 8.f), 3.f);
+				}
+				for (int32 i = 0; i < 9; ++i)
+				{
+					Wood.RoundBox(Lounger + FVector(0.f, -98.f + i * 20.f, 26.f), FVector(74.f, 15.f, 5.f), 2.f);
+				}
+				Soft.RoundBox(Lounger + FVector(0.f, -22.f, 33.f), FVector(68.f, 150.f, 12.f), 6.f);
+				Soft.RoundBox(Lounger + FVector(0.f, 74.f, 51.f), FVector(68.f, 62.f, 12.f), 6.f, FRotator(0.f, 0.f, 35.f));
+				Soft.Blob(Lounger + FVector(0.f, 88.f, 68.f), FVector(26.f, 13.f, 9.f), FRotator(0.f, 0.f, 35.f));
+				Wood.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.24f, 0.12f, 0.04f), 0.7f, 0.f));
+				Soft.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), SideX < 0.f ? FLinearColor(0.85f, 0.82f, 0.72f) : FLinearColor(0.04f, 0.36f, 0.42f), 0.95f, 0.f));
 			}
 		}
 	}
@@ -890,23 +990,31 @@ void ASTBGameMode::BuildTown()
 		const float CX = 0.5f * (X0 + X1), CY = 0.5f * (Y0 + Y1);
 		const float W = X1 - X0, D = Y1 - Y0;
 		// 4 Zaunseiten mit 2 Querbalken + Eck- & Zwischenpfosten + Kollision
-		STBShapes::Box(World, FVector(CX, Y0, 52.f), FVector(W, 10.f, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(CX, Y0, 92.f), FVector(W, 10.f, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(CX, Y1, 52.f), FVector(W, 10.f, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(CX, Y1, 92.f), FVector(W, 10.f, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(X0, CY, 52.f), FVector(10.f, D, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(X0, CY, 92.f), FVector(10.f, D, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(X1, CY, 52.f), FVector(10.f, D, 12.f), FenceW, false);
-		STBShapes::Box(World, FVector(X1, CY, 92.f), FVector(10.f, D, 12.f), FenceW, false);
-		for (float PX = X0; PX <= X1 + 1.f; PX += 220.f)
 		{
-			STBShapes::Box(World, FVector(PX, Y0, 58.f), FVector(14.f, 14.f, 116.f), FenceW, false);
-			STBShapes::Box(World, FVector(PX, Y1, 58.f), FVector(14.f, 14.f, 116.f), FenceW, false);
-		}
-		for (float PY = Y0 + 220.f; PY < Y1 - 40.f; PY += 220.f)
-		{
-			STBShapes::Box(World, FVector(X0, PY, 58.f), FVector(14.f, 14.f, 116.f), FenceW, false);
-			STBShapes::Box(World, FVector(X1, PY, 58.f), FVector(14.f, 14.f, 116.f), FenceW, false);
+			FSTBShape Posts, Rails;
+			FRandomStream Rnd(static_cast<int32>(X0 + Y0));
+			auto Run = [&](const FVector& From, const FVector& To)
+			{
+				const int32 Fields = FMath::Max(1, FMath::RoundToInt(static_cast<float>(FVector::Dist(From, To)) / 220.f));
+				for (int32 i = 0; i <= Fields; ++i)
+				{
+					const FVector At = FMath::Lerp(From, To, static_cast<float>(i) / Fields);
+					const float H = 112.f + Rnd.FRandRange(-5.f, 7.f);
+					Posts.Lathe(At, { {8.5f, 0}, {8.f, H - 6.f}, {6.f, H}, {0, H + 3.f} }, 10);
+					if (i == Fields) { break; }
+					const FVector Next = FMath::Lerp(From, To, static_cast<float>(i + 1) / Fields);
+					for (const float Z : { 52.f, 90.f })
+					{
+						Rails.Tube({ At + FVector(0.f, 0.f, Z + Rnd.FRandRange(-3.f, 3.f)), (At + Next) * 0.5f + FVector(0.f, 0.f, Z + Rnd.FRandRange(-5.f, 2.f)), Next + FVector(0.f, 0.f, Z + Rnd.FRandRange(-3.f, 3.f)) }, 5.f, 8);
+					}
+				}
+			};
+			Run(FVector(X0, Y0, 0.f), FVector(X1, Y0, 0.f));
+			Run(FVector(X0, Y1, 0.f), FVector(X1, Y1, 0.f));
+			Run(FVector(X0, Y0, 0.f), FVector(X0, Y1, 0.f));
+			Run(FVector(X1, Y0, 0.f), FVector(X1, Y1, 0.f));
+			Posts.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.2f, 0.1f, 0.035f), 0.8f, 0.f));
+			Rails.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.3f, 0.16f, 0.06f), 0.8f, 0.f));
 		}
 		AddSolid(FVector(CX, Y0, 0.f), -W * 0.5f, -18.f, W * 0.5f, 18.f);
 		AddSolid(FVector(CX, Y1, 0.f), -W * 0.5f, -18.f, W * 0.5f, 18.f);
@@ -916,11 +1024,47 @@ void ASTBGameMode::BuildTown()
 		{
 			// Kleiner gemütlicher Holz-Unterstand & Futtertrog an der Rückseite der Koppel!
 			const float BY = Y0 + 170.f;
-			STBShapes::Box(World, FVector(CX, BY - 135.f, 130.f), FVector(W * 0.65f, 18.f, 260.f), FenceW, false);
-			STBShapes::Box(World, FVector(CX - W * 0.32f, BY, 130.f), FVector(18.f, 270.f, 260.f), FenceW, false);
-			STBShapes::Box(World, FVector(CX + W * 0.32f, BY, 130.f), FVector(18.f, 270.f, 260.f), FenceW, false);
-			STBShapes::BoxRot(World, FVector(CX, BY, 275.f), FVector(W * 0.72f, 340.f, 22.f), FRotator(0.f, 0.f, -12.f), BarnRoof, false);
-			STBShapes::Box(World, FVector(CX, BY - 70.f, 36.f), FVector(W * 0.45f, 54.f, 44.f), HayGold, false); // Heutrog
+			// Bretterstall: einzelne Bretter, runde Eckpfosten, Schindeldach und Heu
+			FSTBShape Plank, Dark, Shingle, Hay;
+			FRandomStream Rnd(static_cast<int32>(X1 - Y1));
+			const float Half = W * 0.32f;
+			for (float BX = -Half + 16.f; BX < Half - 8.f; BX += 32.f)
+			{
+				(Rnd.FRand() < 0.6f ? Plank : Dark).RoundBox(FVector(CX + BX, BY - 135.f, 128.f + Rnd.FRandRange(-4.f, 4.f)), FVector(30.f, 14.f, 256.f), 5.f);
+			}
+			for (const float Side : { -1.f, 1.f })
+			{
+				for (float PY = -120.f; PY < 130.f; PY += 32.f)
+				{
+					(Rnd.FRand() < 0.6f ? Plank : Dark).RoundBox(FVector(CX + Side * Half, BY + PY, 118.f - PY * 0.1f), FVector(14.f, 30.f, 236.f - PY * 0.2f), 5.f);
+				}
+				for (const float PY : { -138.f, 140.f })
+				{
+					Dark.Lathe(FVector(CX + Side * Half, BY + PY, 0.f), { {14, 0}, {12, PY < 0.f ? 280.f : 240.f}, {0, PY < 0.f ? 284.f : 244.f} }, 10);
+				}
+			}
+			const FRotator Slope(0.f, 0.f, -12.f);
+			for (int32 Row = 0; Row < 7; ++Row)
+			{
+				const FVector Step = Slope.RotateVector(FVector(0.f, -150.f + Row * 50.f, 8.f + (Row % 2) * 1.5f));
+				for (float SX = -W * 0.36f + (Row % 2) * 20.f; SX < W * 0.36f - 30.f; SX += 42.f)
+				{
+					Shingle.RoundBox(FVector(CX + SX + 20.f, BY, 268.f) + Step, FVector(40.f, 62.f, 9.f), 3.f, Slope);
+				}
+			}
+			Shingle.RoundBox(FVector(CX, BY, 268.f), FVector(W * 0.71f, 350.f, 10.f), 3.f, Slope);
+			for (int32 i = 0; i < 40; ++i)
+			{
+				Hay.Blob(FVector(CX + Rnd.FRandRange(-W * 0.2f, W * 0.2f), BY - 72.f + Rnd.FRandRange(-16.f, 16.f), 40.f + Rnd.FRandRange(-4.f, 14.f)), FVector(24.f, 14.f, 11.f), FRotator(Rnd.FRandRange(-20.f, 20.f), Rnd.FRandRange(0.f, 360.f), 0.f));
+			}
+			for (const float TY : { -100.f, -42.f })
+			{
+				Dark.RoundBox(FVector(CX, BY + TY, 22.f), FVector(W * 0.46f, 10.f, 34.f), 4.f);
+			}
+			Plank.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.26f, 0.13f, 0.045f), 0.85f, 0.f));
+			Dark.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.15f, 0.07f, 0.025f), 0.85f, 0.f));
+			Shingle.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), BarnRoof, 0.75f, 0.f));
+			Hay.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.62f, 0.42f, 0.08f), 0.9f, 0.f));
 		}
 	};
 	// 1) Kuhstall & Kuhweide (Südwest)
@@ -2750,26 +2894,6 @@ void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius
 			const float FwdCoord = static_cast<float>(FVector::DotProduct(Loc - FVector(MidX, MidY, BMinZ), FwdVec));
 			const float SideCoord = static_cast<float>(FVector::DotProduct(Loc - FVector(MidX, MidY, BMinZ), Animal.SideAxis));
 
-			// Bein-Wurzeln: Knochen im mittleren Höhenbereich, deren Kinder bis fast zum Boden reichen!
-			const bool bReachesGround = (MinDescZ[b] - BMinZ) < SpanZ * 0.25f;
-			const bool bIsUpperLeg = bReachesGround && NormZ > 0.28f && NormZ < 0.68f && FMath::Abs(SideCoord) > FMath::Min(SpanX, SpanY) * 0.08f;
-			if (bIsUpperLeg)
-			{
-				const int32 P = Animal.ParentIdx[b];
-				const bool bParentIsAlsoLeg = (P > 0) && ((MinDescZ[P] - BMinZ) < SpanZ * 0.25f) && (((static_cast<float>(CompRef[P].GetLocation().Z) - BMinZ) / SpanZ) < 0.68f)
-					&& (FMath::Abs(FVector::DotProduct(CompRef[P].GetLocation() - FVector(MidX, MidY, BMinZ), Animal.SideAxis)) > FMath::Min(SpanX, SpanY) * 0.08f);
-				if (!bParentIsAlsoLeg)
-				{
-					if (FwdCoord >= 0.f)
-					{
-						if (SideCoord < 0.f) { Animal.LegFL.Add(b); } else { Animal.LegFR.Add(b); }
-					}
-					else
-					{
-						if (SideCoord < 0.f) { Animal.LegBL.Add(b); } else { Animal.LegBR.Add(b); }
-					}
-				}
-			}
 
 			if (NormZ > 0.56f && FwdCoord > 0.f && FMath::Abs(SideCoord) < FMath::Min(SpanX, SpanY) * 0.25f)
 			{
@@ -2780,7 +2904,7 @@ void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius
 					Animal.NeckBone = b;
 				}
 			}
-			if (!bReachesGround && FwdCoord < -FMath::Max(SpanX, SpanY) * 0.18f && FMath::Abs(SideCoord) < FMath::Min(SpanX, SpanY) * 0.22f)
+			if ((MinDescZ[b] - BMinZ) >= SpanZ * 0.25f && FwdCoord < -FMath::Max(SpanX, SpanY) * 0.18f && FMath::Abs(SideCoord) < FMath::Min(SpanX, SpanY) * 0.22f)
 			{
 				const float TailScore = -FwdCoord;
 				if (TailScore > BestTail)
@@ -2791,6 +2915,63 @@ void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius
 			}
 		}
 
+		{
+			const float GroundZ = BMinZ + SpanZ * 0.15f;
+			TArray<TArray<int32>> Kids;
+			Kids.SetNum(NumBones);
+			for (int32 b = 1; b < NumBones; ++b)
+			{
+				if (MinDescZ[b] < GroundZ) { Kids[Animal.ParentIdx[b]].Add(b); }
+			}
+			// Gabelungen weit über dem Boden gehören zum Rumpf, darunter sind es Zehen
+			TArray<bool> Body;
+			Body.Init(false, NumBones);
+			for (int32 b = NumBones - 1; b >= 0; --b)
+			{
+				Body[b] = Body[b] || b == 0 || (Kids[b].Num() > 1 && CompRef[b].GetLocation().Z > BMinZ + SpanZ * 0.3f);
+				if (Body[b] && b > 0) { Body[Animal.ParentIdx[b]] = true; }
+			}
+			TArray<FVector> Feet;
+			for (int32 b = 1; b < NumBones; ++b)
+			{
+				if (Body[b] || !Body[Animal.ParentIdx[b]] || MinDescZ[b] >= GroundZ) { continue; }
+				TArray<int32> Chain = { b };
+				while (Kids[Chain.Last()].Num() > 0) { Chain.Add(Kids[Chain.Last()][0]); }
+				const float Mid = 0.48f * static_cast<float>(CompRef[b].GetLocation().Z - BMinZ) + BMinZ;
+				int32 Knee = Chain.Last();
+				float Best = 1e9f;
+				for (int32 i = 1; i < Chain.Num(); ++i)
+				{
+					const float Off = FMath::Abs(static_cast<float>(CompRef[Chain[i]].GetLocation().Z) - Mid);
+					if (Off < Best) { Best = Off; Knee = Chain[i]; }
+				}
+				Animal.Legs.Add(b);
+				Animal.Knees.Add(Knee);
+				Feet.Add(CompRef[Chain.Last()].GetLocation());
+				Animal.LegLength = static_cast<float>(CompRef[b].GetLocation().Z - BMinZ) * UniformScale;
+			}
+			// Schrittfolge: Vierbeiner hinten links, vorne links, hinten rechts, vorne rechts; Vögel abwechselnd
+			FVector Center = FVector::ZeroVector;
+			for (const FVector& F : Feet) { Center += F / Feet.Num(); }
+			for (int32 i = 0; i < Feet.Num(); ++i)
+			{
+				const bool bFront = FVector::DotProduct(Feet[i] - Center, FwdVec) > 0.f;
+				float OtherSide = 0.f;
+				int32 Count = 0;
+				for (const FVector& F : Feet)
+				{
+					if (Feet.Num() < 3 || (FVector::DotProduct(F - Center, FwdVec) > 0.f) == bFront) { OtherSide += static_cast<float>(FVector::DotProduct(F, Animal.SideAxis)); ++Count; }
+				}
+				const bool bRight = FVector::DotProduct(Feet[i], Animal.SideAxis) > OtherSide / FMath::Max(1, Count);
+				Animal.LegShift.Add(Feet.Num() < 3 ? (bRight ? 0.5f : 0.f) : (bRight ? 0.5f : 0.f) + (bFront ? 0.25f : 0.f));
+			}
+			Animal.BoneLeg.Init(-1, NumBones);
+			for (int32 i = 0; i < Animal.Legs.Num(); ++i)
+			{
+				Animal.BoneLeg[Animal.Legs[i]] = static_cast<int8>(i * 2);
+				Animal.BoneLeg[Animal.Knees[i]] = static_cast<int8>(i * 2 + 1);
+			}
+		}
 		Animal.Actor = Actor;
 		Animal.PoseComp = PoseComp;
 		Animal.Home = Actor->GetActorLocation();
@@ -2799,8 +2980,8 @@ void ASTBGameMode::SpawnTownAnimal(int32 Kind, const FVector& Home, float Radius
 		Animal.BaseZ = static_cast<float>(Animal.Home.Z);
 		Animal.Yaw = StartYaw;
 		TownAnimals.Add(Animal);
-		UE_LOG(LogTemp, Display, TEXT("STB: Animiertes 3D-Tier [%s] (%d Knochen, FL=%d FR=%d BL=%d BR=%d Neck=%d Tail=%d)"),
-			Key, NumBones, Animal.LegFL.Num(), Animal.LegFR.Num(), Animal.LegBL.Num(), Animal.LegBR.Num(), Animal.NeckBone, Animal.TailBone);
+		UE_LOG(LogTemp, Display, TEXT("STB: Animiertes 3D-Tier [%s] (%d Knochen, %d Beine, Neck=%d Tail=%d)"),
+			Key, NumBones, Animal.Legs.Num(), Animal.NeckBone, Animal.TailBone);
 		return;
 	}
 
@@ -2947,8 +3128,8 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 				}
 				else
 				{
-					BodyBounceZ = FMath::Abs(FMath::Sin(A.Phase * GaitFreq)) * (bHasSkeleton ? 1.8f : 1.5f);
-					BodyRoll = FMath::Sin(A.Phase * GaitFreq) * (bHasSkeleton ? 2.0f : 4.2f);
+					BodyBounceZ = bHasSkeleton ? 0.f : FMath::Abs(FMath::Sin(A.Phase * GaitFreq)) * 1.5f;
+					BodyRoll = bHasSkeleton ? 0.f : FMath::Sin(A.Phase * GaitFreq) * 4.2f;
 				}
 			}
 		}
@@ -2967,9 +3148,13 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 			UPoseableMeshComponent* PoseComp = A.PoseComp.Get();
 			const int32 NumBones = A.RefLocal.Num();
 			const float GaitFreq = (A.Kind == 4 || A.Kind == 5) ? 4.8f : (bHen ? 9.0f : 6.8f);
-			const float SwingAmpRad = FMath::DegreesToRadians((bHen ? 24.f : (bDuck ? 16.f : 22.f)) * WalkBlend);
-			const float SwingA = FMath::Sin(A.Phase * GaitFreq) * SwingAmpRad;
-			const float SwingB = -SwingA;
+			// Schritt passend zum Tempo: Fuß bleibt 65 % der Zeit am Boden, dann schwingt er mit gebeugtem Knie nach vorn
+			const float Amp = FMath::DegreesToRadians(bHen ? 24.f : 19.f);
+			const float Pace = (A.Kind == 4) ? 55.f : (A.Kind == 5) ? 62.f : (A.Kind == 6) ? 105.f : (A.Kind == 3) ? 75.f : (A.Kind == 1) ? 88.f : (A.Kind == 7) ? 52.f : 58.f;
+			A.Stride = FMath::FInterpConstantTo(A.Stride, WalkBlend, DeltaSeconds, 3.f);
+			if (A.Stride > 0.f) { A.Gait = FMath::Frac(A.Gait + DeltaSeconds * Pace * 0.65f / FMath::Max(8.f, 2.f * A.LegLength * FMath::Sin(Amp))); }
+			const FVector Fwd = FVector::CrossProduct(A.SideAxis, FVector::UpVector);
+			const float Forward = FVector::DotProduct(FQuat(A.SideAxis, 0.2f).RotateVector(-FVector::UpVector), Fwd) > 0.f ? 1.f : -1.f;
 
 			TArray<FTransform> CompPose;
 			CompPose.SetNum(NumBones);
@@ -2978,16 +3163,16 @@ void ASTBGameMode::UpdateAnimals(float DeltaSeconds)
 				const int32 P = A.ParentIdx[b];
 				FTransform T = (P >= 0) ? (A.RefLocal[b] * CompPose[P]) : A.RefLocal[b];
 
-				if (WalkBlend > 0.01f)
+				const int32 Leg = A.BoneLeg.IsValidIndex(b) ? A.BoneLeg[b] : -1;
+				if (Leg >= 0 && A.Stride > 0.01f)
 				{
-					if (A.LegFL.Contains(b) || A.LegBR.Contains(b))
-					{
-						T.SetRotation(FQuat(A.SideAxis, SwingA) * T.GetRotation());
-					}
-					else if (A.LegFR.Contains(b) || A.LegBL.Contains(b))
-					{
-						T.SetRotation(FQuat(A.SideAxis, SwingB) * T.GetRotation());
-					}
+					const float U = FMath::Frac(A.Gait + A.LegShift[Leg / 2]);
+					const bool bLifted = U >= 0.65f;
+					const float S = bLifted ? (U - 0.65f) / 0.35f : U / 0.65f;
+					const float Angle = (Leg % 2 == 0)
+						? (bLifted ? -Amp * FMath::Cos(S * PI) : Amp * (1.f - 2.f * S))           // positiv = Fuß vorne
+						: (bLifted ? -FMath::DegreesToRadians(34.f) * FMath::Sin(S * PI) : 0.f); // Knie beugt: Fuß nach hinten oben
+					T.SetRotation(FQuat(A.SideAxis, Forward * Angle * A.Stride) * T.GetRotation());
 				}
 				if (b == A.NeckBone)
 				{
@@ -4952,6 +5137,7 @@ void ASTBGameMode::UpdateExtraCrowd(float DeltaSeconds)
 				W.bWalking = false;
 				if (W.IdleAnim.IsValid()) { Actor->GetSkeletalMeshComponent()->PlayAnimation(W.IdleAnim.Get(), true); }
 			}
+			KeepFeetOnFloor(Actor, 1.5f);
 			continue;
 		}
 		const FVector Goal = W.bToEnd ? W.End : W.Start;
@@ -5042,6 +5228,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 	MoveTown(DeltaSeconds);
 	UpdateExtraCrowd(DeltaSeconds);
+	UpdateFountains(DeltaSeconds);
 	UpdateBeacons(DeltaSeconds);
 	UpdateAnimals(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
@@ -5154,4 +5341,59 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 
 	UpdateBreakdown(DeltaSeconds, PC, Bus);
+}
+
+// Ein Wasserstrahl als Wurfbahn von From nach To, Scheitel Rise über dem Start
+void ASTBGameMode::AddJet(const FVector& From, const FVector& To, float Rise)
+{
+	const float Gravity = 980.f;
+	const float Up = FMath::Sqrt(2.f * Rise / Gravity);
+	const float Down = FMath::Sqrt(2.f * FMath::Max(1.f, static_cast<float>(From.Z - To.Z) + Rise) / Gravity);
+	FSTBJet Jet;
+	Jet.From = From;
+	Jet.Time = Up + Down;
+	Jet.Velocity = FVector((To.X - From.X) / Jet.Time, (To.Y - From.Y) / Jet.Time, Gravity * Up);
+	Jets.Add(Jet);
+}
+
+void ASTBGameMode::UpdateFountains(float DeltaSeconds)
+{
+	const int32 Drops = 46;
+	if (Jets.Num() == 0 || GetWorld()->IsPaused())
+	{
+		return;
+	}
+	if (!Spray.IsValid())
+	{
+		AActor* Holder = GetWorld()->SpawnActor<AActor>();
+		UInstancedStaticMeshComponent* Comp = NewObject<UInstancedStaticMeshComponent>(Holder);
+		Holder->SetRootComponent(Comp);
+		Comp->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
+		Comp->SetMaterial(0, FarbMat(TEXT("Putz"), FLinearColor(0.55f, 0.75f, 0.85f), 0.08f, 0.12f));
+		Comp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Comp->SetCastShadow(false);
+		Comp->RegisterComponent();
+		TArray<FTransform> Start;
+		Start.Init(FTransform(FQuat::Identity, FVector(0.f, 0.f, -5000.f), FVector(0.01f)), Jets.Num() * Drops);
+		Comp->AddInstances(Start, false, true);
+		Spray = Comp;
+	}
+	SprayClock = FMath::Fmod(SprayClock + DeltaSeconds, 3600.f);
+	TArray<FTransform> Now;
+	Now.Reserve(Jets.Num() * Drops);
+	for (int32 j = 0; j < Jets.Num(); ++j)
+	{
+		const FSTBJet& Jet = Jets[j];
+		for (int32 i = 0; i < Drops; ++i)
+		{
+			const float Wobble = FMath::Frac(i * 0.618f + j * 0.37f);
+			const float T = FMath::Fmod(SprayClock + (i + Wobble * 0.6f) * Jet.Time / Drops, Jet.Time);
+			const FVector Speed = Jet.Velocity - FVector(0.f, 0.f, 980.f * T);
+			const FVector At = Jet.From + Jet.Velocity * T - FVector(0.f, 0.f, 490.f * T * T)
+				+ FVector(Wobble - 0.5f, FMath::Frac(Wobble * 7.f) - 0.5f, 0.f) * 9.f * (T / Jet.Time);
+			const float Size = 0.034f + 0.022f * Wobble;
+			Now.Emplace(FRotationMatrix::MakeFromZ(Speed).ToQuat(), At, FVector(Size, Size, Size * 3.2f));
+		}
+	}
+	Spray->BatchUpdateInstancesTransforms(0, Now, true, true, true);
 }

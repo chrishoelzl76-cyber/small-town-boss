@@ -102,10 +102,13 @@ struct FSTBAnimal
 	TArray<FTransform> RefLocal;
 	TArray<int32> ParentIdx;
 	TArray<FName> BoneNames;
-	TArray<int32> LegFL;
-	TArray<int32> LegFR;
-	TArray<int32> LegBL;
-	TArray<int32> LegBR;
+	TArray<int32> Legs;      // Hüfte/Schulter je Bein
+	TArray<int32> Knees;     // Knie/Sprunggelenk je Bein
+	TArray<float> LegShift;  // Versatz im Schritt (0..1)
+	TArray<int8> BoneLeg;    // je Knochen: -1 oder Bein*2 (+1 = Knie)
+	float LegLength = 30.f;
+	float Gait = 0.f;
+	float Stride = 0.f;      // 0 steht, 1 geht (weich überblendet)
 	int32 NeckBone = INDEX_NONE;
 	int32 TailBone = INDEX_NONE;
 	FVector SideAxis = FVector(1.f, 0.f, 0.f);
@@ -837,6 +840,13 @@ private:
 	TArray<FSTBExtraWalker> ExtraWalkers;
 	void SpawnExtraCrowd();
 	void UpdateExtraCrowd(float DeltaSeconds);
+	// Springbrunnen: Wasserstrahlen aus vielen Tropfen
+	struct FSTBJet { FVector From; FVector Velocity; float Time = 1.f; };
+	TArray<FSTBJet> Jets;
+	TWeakObjectPtr<class UInstancedStaticMeshComponent> Spray;
+	float SprayClock = 0.f;
+	void AddJet(const FVector& From, const FVector& To, float Rise);
+	void UpdateFountains(float DeltaSeconds);
 	void AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind);
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
@@ -1022,6 +1032,8 @@ private:
 	void PlayGuest(int32 Index, bool bWalk);
 	void WalkGuest(int32 Index, float DeltaSeconds);
 	void TakeOrder(int32 Index);
+public:
+	static float FootGap(const class USkeletalMeshComponent* Mesh, float FloorZ); // Abstand der Sohle zum Boden
 	static void KeepFeetOnFloor(AActor* Actor, float FootHeight); // Füße beim Stehen und Gehen auf den Boden
 	void ServeTable(int32 Index);
 	void UpdateHanni(float DeltaSeconds);

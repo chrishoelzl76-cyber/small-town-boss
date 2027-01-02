@@ -729,6 +729,13 @@ void ASTBWalker::Tick(float DeltaSeconds)
 		}
 	}
 
+	// Auch die eigene Figur steht mit den Sohlen auf dem Boden (die Figur selbst bleibt, nur das Modell rückt)
+	if (PlayerMesh && PlayerMesh->IsVisible() && RestKind == 0 && !bSwimming)
+	{
+		const float Gap = ASTBGameMode::FootGap(PlayerMesh, static_cast<float>(GetActorLocation().Z) - 89.f);
+		PlayerMesh->AddRelativeLocation(FVector(0.f, 0.f, -FMath::Clamp(Gap, -20.f, 20.f)));
+	}
+
 	SwingTime = FMath::Max(0.f, SwingTime - DeltaSeconds);
 	Shoulder->SetRelativeRotation(FRotator(SwingTime > 0.f ? FMath::Sin(SwingTime / 0.3f * PI) * 40.f : 0.f, 0.f, 0.f));
 }
