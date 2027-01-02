@@ -21,7 +21,12 @@ namespace
 
 FSTBShape& FSTBRaum::In(const TCHAR* Surface, const FLinearColor& Color, float Rough, float Glow)
 {
-	FTeil& Teil = Parts.FindOrAdd(FString::Printf(TEXT("%s|%s|%.1f"), Surface, *Color.ToString(), Glow));
+	TSharedPtr<FTeil>& Zeiger = Parts.FindOrAdd(FString::Printf(TEXT("%s|%s|%.1f"), Surface, *Color.ToString(), Glow));
+	if (!Zeiger)
+	{
+		Zeiger = MakeShared<FTeil>();
+	}
+	FTeil& Teil = *Zeiger;
 	Teil.Surface = Surface;
 	Teil.Color = Color;
 	Teil.Rough = Rough;
@@ -472,9 +477,9 @@ void FSTBRaum::Table(float X, float Y, float Radius, float Height)
 
 void FSTBRaum::Spawn(ASTBGameMode* Mode, TArray<TWeakObjectPtr<AActor>>* Made) const
 {
-	for (const TPair<FString, FTeil>& Pair : Parts)
+	for (const TPair<FString, TSharedPtr<FTeil>>& Pair : Parts)
 	{
-		const FTeil& T = Pair.Value;
+		const FTeil& T = *Pair.Value;
 		AActor* Actor = T.Shape.Spawn(Mode->GetWorld(), At, Mode->FarbMat(*T.Surface, T.Color, T.Rough, T.Glow));
 		if (Made && Actor) { Made->Add(Actor); }
 	}
@@ -485,9 +490,9 @@ TArray<FSTBRect> FSTBRaum::Blockers() const
 	// alles zwischen Knöchel und Brust in ein Raster eintragen, Zeilen zu Rechtecken zusammenfassen
 	const float Cell = 20.f, Margin = 14.f;
 	TSet<FIntPoint> Taken;
-	for (const TPair<FString, FTeil>& Pair : Parts)
+	for (const TPair<FString, TSharedPtr<FTeil>>& Pair : Parts)
 	{
-		const FSTBShape& S = Pair.Value.Shape;
+		const FSTBShape& S = Pair.Value->Shape;
 		for (int32 i = 0; i + 2 < S.Tris.Num(); i += 3)
 		{
 			FBox Box(ForceInit);

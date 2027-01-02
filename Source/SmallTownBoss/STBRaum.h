@@ -39,7 +39,8 @@ struct FSTBRaum
 	};
 
 	FVector At = FVector::ZeroVector;
-	TMap<FString, FTeil> Parts;
+	// Zeiger, damit ein mit In() geholtes Teil gültig bleibt, wenn weitere dazukommen (sonst Absturz)
+	TMap<FString, TSharedPtr<FTeil>> Parts;
 
 	explicit FSTBRaum(const FVector& InAt) : At(InAt) {}
 

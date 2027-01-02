@@ -353,7 +353,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 	// Gemeinsame Deko: Uhr, Bilder, Pflanzen, Teppich vor der Tür
 	if (Which != 17)
 	{
-		if (Which != 2) { Raum.Clock(FVector(414.f, -150.f, 262.f), 180.f); } // die Bank hat ihre eigene große Uhr
+		Raum.Clock(FVector(-414.f, 0.f, 292.f), 0.f); // Uhr über der Tür: hinten verdecken sie sonst Lampen und Wandschmuck
 		Raum.Picture(FVector(-414.f, -230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.30f, 0.52f, 0.72f));
 		Raum.Picture(FVector(-414.f, 230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.72f, 0.50f, 0.24f));
 		Raum.Plant(-375.f, -320.f);
@@ -894,9 +894,6 @@ void ASTBGameMode::BuildStore(int32 Which)
 			for (int32 i = 0; i < 5; ++i) { Haengt(-165.f, -240.f + i * 120.f, { 0.55f, 0.38f, 0.08f }, FVector(9, 9, 22)); }
 			break;
 		case 2: // große Bahnhofsuhr, Banklampen auf dem Schalter
-			Ring(FVector(408.f, -20.f, 250.f), 46.f, 6.f, Messing);
-			Putz(Papier, 0.4f).Blob(FVector(412.f, -20.f, 250.f), FVector(4, 42, 42));
-			Putz(Eisen, 0.3f).Tube({ { 406.f, -20.f, 282.f }, { 406.f, -20.f, 250.f }, { 406.f, 2.f, 250.f } }, 2.5f);
 			for (const float Y : { -190.f, 190.f })
 			{
 				Putz(Messing, 0.25f).Tube({ { 122.f, Y, 106.f }, { 122.f, Y, 138.f } }, 2.5f);
@@ -994,14 +991,6 @@ void ASTBGameMode::BuildStore(int32 Which)
 	// Ansprechpartner-3D-Figur im Raum platzieren
 	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(1060.f, 260.f, 0.f) : FVector(265.f, 0.f, 0.f);
 	SpawnPuppet(At + KeeperPos, 180.f, Shop.Keeper, false);
-	if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At + KeeperPos + FVector(-5.f, 0.f, 225.f), FRotator(0.f, 180.f, 0.f)))
-	{
-		UTextRenderComponent* Render = Label->GetTextRender();
-		Render->SetText(FText::FromString(Figures[Shop.Keeper].Name));
-		Render->SetWorldSize(26.f);
-		Render->SetHorizontalAlignment(EHTA_Center);
-		Render->SetTextRenderColor(FColor::White);
-	}
 }
 
 void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Walker)
