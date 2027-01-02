@@ -275,12 +275,11 @@ void ASTBGameMode::BuildStore(int32 Which)
 	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 305.f), FRotator::ZeroRotator))
 	{
 		Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
-		Lamp->PointLightComponent->SetIntensity(6500.f);
+		Lamp->PointLightComponent->SetIntensity(5200.f);
 		Lamp->PointLightComponent->SetAttenuationRadius(1250.f);
-		Lamp->PointLightComponent->SetLightColor(Which == 17 ? FLinearColor(0.85f, 0.96f, 1.f) : FLinearColor(1.f, 0.94f, 0.82f));
+		Lamp->PointLightComponent->SetLightColor(Which == 17 ? FLinearColor(0.85f, 0.96f, 1.f) : FLinearColor(1.f, 0.74f, 0.47f));
 		Lamp->PointLightComponent->SetCastShadows(false);
 	}
-	Box(20, 0, 330, FVector(90, 90, 12), FLinearColor(1.f, 0.95f, 0.75f));
 
 	// Gemeinsame Deko: Uhr, Bilder, Pflanzen, Teppich vor der Tür
 	if (Which != 17)

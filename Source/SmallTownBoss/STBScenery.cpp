@@ -552,6 +552,24 @@ void ASTBGameMode::BuildVegetation()
 			Plant(C + FVector2D(Rand.FRandRange(-130.f, 130.f), Rand.FRandRange(-130.f, 130.f)), Bloomy);
 		}
 	}
+	// 4) Hohe Grasstauden mit Blumen auf den freien Wiesen, mit Abstand zu Wegen und Häusern
+	for (int32 i = 0; i < 700; ++i)
+	{
+		const FVector2D C(Rand.FRandRange(-1800.f, 31000.f), Rand.FRandRange(-4600.f, 31000.f));
+		if (!Free(C) || !Free(C + FVector2D(220.f, 0.f)) || !Free(C - FVector2D(220.f, 0.f)) || !Free(C + FVector2D(0.f, 220.f)) || !Free(C - FVector2D(0.f, 220.f)))
+		{
+			continue;
+		}
+		for (int32 k = 0; k < 7; ++k)
+		{
+			const FVector At(C.X + Rand.FRandRange(-75.f, 75.f), C.Y + Rand.FRandRange(-75.f, 75.f), -5.f);
+			Tufts[Rand.RandRange(0, Tufts.Num() - 1)]->AddInstance(FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(Rand.FRandRange(2.0f, 3.1f))), true);
+		}
+		for (int32 k = 0; k < 9; ++k)
+		{
+			Plant(C + FVector2D(Rand.FRandRange(-150.f, 150.f), Rand.FRandRange(-150.f, 150.f)), 0.8f);
+		}
+	}
 	UE_LOG(LogTemp, Display, TEXT("STB: %d Grasbueschel und Blumen gepflanzt (%d Belagsflaechen)"), Planted, Flats.Num());
 	RefreshWinterProps();
 }
