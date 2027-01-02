@@ -314,36 +314,22 @@ namespace
 	// Edles, direkt an der Hausfassade/Gasse montiertes österreichisches Emaille-Wandschild (kein störender Pfosten in der Wiese!)
 	AActor* SpawnShopPlaque(UWorld* World, const FVector& At, float FaceYaw, const TCHAR* Title, const FLinearColor& AccentColor)
 	{
+		// geschnitztes Holzschild wie in der Wirtsstube: helles Brett, dunkler Rahmen, dunkle Schrift
 		const FRotator Rot(0.f, FaceYaw, 0.f);
-		const FLinearColor IronDark(0.08f, 0.08f, 0.09f);
-		const FLinearColor GoldBrass(0.76f, 0.58f, 0.16f);
-		const FLinearColor BoardBg(
-			FMath::Clamp(AccentColor.R * 0.36f + 0.05f, 0.05f, 0.34f),
-			FMath::Clamp(AccentColor.G * 0.36f + 0.05f, 0.05f, 0.32f),
-			FMath::Clamp(AccentColor.B * 0.36f + 0.06f, 0.06f, 0.34f));
-
 		const int32 Len = FCString::Strlen(Title);
-		const float BoardW = FMath::Clamp(92.f + Len * 8.2f, 132.f, 218.f);
-		const float TextSz = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
-
-		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col, const FRotator& LocalR = FRotator::ZeroRotator)
+		const float BoardW = FMath::Clamp(70.f + Len * 15.f, 180.f, 340.f);
+		const float TextSz = FMath::Min(34.f, (BoardW - 30.f) / (Len * 0.55f));
+		auto Put = [&](const FVector& Off, const FVector& Sz, const FLinearColor& Col)
 		{
-			const FQuat Q = Rot.Quaternion() * LocalR.Quaternion();
-			STBShapes::BoxRot(World, At + Rot.RotateVector(Off), Sz, Q.Rotator(), Col, false);
+			AActor* Part = STBShapes::BoxRot(World, At + Rot.RotateVector(Off), Sz, Rot, Col, false);
+			STBShapes::ApplyMaterialColor(Part, TEXT("/Game/Umgebung/MI_STBFarbe_Maserung.MI_STBFarbe_Maserung"), Col);
 		};
-
-		// Zwei schmale Schmiedeeisen-Wandhalterungen direkt nach hinten an die Hauswand (-X lokal)
-		Put(FVector(-16.f, -BoardW * 0.36f, 232.f), FVector(32.f, 5.f, 5.f), IronDark);
-		Put(FVector(-16.f,  BoardW * 0.36f, 232.f), FVector(32.f, 5.f, 5.f), IronDark);
-		// Sauber gestufte kompakte Emaille-Fassadentafel (null Z-Fighting!)
-		Put(FVector(0.f, 0.f, 232.f), FVector(5.f, BoardW + 8.f, 40.f), GoldBrass);
-		Put(FVector(0.f, 0.f, 232.f), FVector(7.f, BoardW,       32.f), BoardBg);
-
-		// Gestochen scharfe warm-cremeweiße Schrift zur Straße/Gasse (+X lokal)
-		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(5.2f, 0.f, 224.f)), FaceYaw, Title, TextSz);
+		Put(FVector(-17.f, 0.f, 256.f), FVector(8.f, BoardW + 14.f, 56.f), FLinearColor(0.09f, 0.035f, 0.01f));
+		Put(FVector(-13.f, 0.f, 256.f), FVector(8.f, BoardW, 44.f), FLinearColor(0.50f, 0.27f, 0.075f));
+		AActor* FrontLbl = SpawnLabel(World, At + Rot.RotateVector(FVector(-8.f, 0.f, 256.f - TextSz * 0.38f)), FaceYaw, Title, TextSz);
 		if (ATextRenderActor* F = Cast<ATextRenderActor>(FrontLbl))
 		{
-			F->GetTextRender()->SetTextRenderColor(FColor(250, 242, 218));
+			F->GetTextRender()->SetTextRenderColor(FColor(45, 20, 6));
 		}
 		return FrontLbl;
 	}
@@ -1071,10 +1057,10 @@ void ASTBGameMode::RefreshCompanySigns()
 			}
 			else
 			{
-				// Wirtshaus-Auslegerschild am Eingang: warm-cremeweiß auf dunkler Tafel!
-				const float SignSize = Len > 18 ? 11.5f : Len > 14 ? 13.0f : 15.0f;
+				// Wirtshaus: dunkle Schrift auf dem Holzschild über der Tür
+				const float SignSize = FMath::Min(34.f, (FMath::Clamp(70.f + Len * 15.f, 180.f, 340.f) - 30.f) / (FMath::Max(1, Len) * 0.55f));
 				Render->SetWorldSize(SignSize);
-				Render->SetTextRenderColor(FColor(250, 242, 218));
+				Render->SetTextRenderColor(FColor(45, 20, 6));
 				LabelActor->SetActorHiddenInGame(false);
 			}
 		}

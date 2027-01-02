@@ -928,6 +928,12 @@ private:
 	static constexpr float InnOpensAt = 8.f, InnClosesAt = 23.f;
 	bool IsInnHours() const { return WorldClockHours >= InnOpensAt && WorldClockHours < InnClosesAt; }
 	void OpenForHanni();
+	// Häuser im Stil der Wirtsstube
+	bool SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, float Yaw, float Depth, float Width, float TargetHeight, int32 Variant, bool bSolid, AActor** OutSpawned);
+	UFUNCTION()
+	void DropHouseWall(AActor* House);
+	TMap<FString, class UMaterialInstanceDynamic*> HouseMaterials;
+	TArray<TWeakObjectPtr<class UMaterialInstanceDynamic>> HouseGlow;
 	// Stammtisch: sitzt nur bei offenem Wirtshaus da und spielt Karten
 	TArray<TWeakObjectPtr<AActor>> StammProps, StammPoses, StammFans, StammPlayed;
 	float CardClock = 0.f;

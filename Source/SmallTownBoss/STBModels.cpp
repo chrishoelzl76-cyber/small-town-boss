@@ -689,6 +689,10 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
+	if (SpawnInnStyleHouse(Key, Base, Yaw, TargetDepth, TargetWidth, TargetHeight, VariantIndex, bWithCollision, OutSpawned))
+	{
+		return true;
+	}
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
 	if (!Mesh)
 	{

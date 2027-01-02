@@ -2503,6 +2503,10 @@ void ASTBGameMode::UpdateDayNight(float DeltaSeconds, APlayerController* PC, AST
 		}
 	}
 
+	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& Window : HouseGlow) // Fenster und Laternen der Häuser
+	{
+		if (Window.IsValid()) { Window->SetScalarParameterValue(TEXT("Glow"), 0.6f + LampPower * 3.5f); }
+	}
 	// Warmes Abend-Fensterlicht + Regen-Glanz auf allen 3D-Gebäuden aktualisieren!
 	const float WetVal = (DailyWeather == 2) ? 1.f : 0.f;
 	for (const TWeakObjectPtr<UMaterialInstanceDynamic>& MidPtr : BuildingWindowMIDs)
