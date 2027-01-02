@@ -169,9 +169,9 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 	}
 	else
 	{
-		for (const float X : { -170.f, 170.f })
+		for (const float X : { Mid - Len * 0.2f, Mid + Len * 0.2f })
 		{
-			for (const float Y : { -160.f, 160.f })
+			for (const float Y : { -HalfY * 0.43f, HalfY * 0.43f })
 			{
 				In(TEXT("Putz"), FLinearColor(0.8f, 0.82f, 0.85f), 0.4f).RoundBox(FVector(X, Y, Height - 6.f), FVector(116, 66, 10), 3.f);
 				In(TEXT("Putz"), FLinearColor(1.f, 0.95f, 0.85f), 0.4f, 1.6f).RoundBox(FVector(X, Y, Height - 12.f), FVector(102, 52, 3), 1.f);

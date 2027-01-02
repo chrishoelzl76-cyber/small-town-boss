@@ -337,7 +337,9 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Stil.Schirm = { 0.75f, 0.72f, 0.62f }; Stil.Vorhang = { 0.05f, 0.20f, 0.45f }; Licht = { 1.f, 0.88f, 0.68f }; break;
 	}
 
-	Raum.Shell(-425.f, 425.f, 375.f, 340.f, FloorCol, WallCol, bPlanks, Stil);
+	// Die Therme ist eine große Halle, alle anderen Räume sind gleich groß
+	const float HalbX = Which == 17 ? 800.f : 425.f, HalbY = Which == 17 ? 650.f : 375.f;
+	Raum.Shell(-HalbX, HalbX, HalbY, Which == 17 ? 460.f : 340.f, FloorCol, WallCol, bPlanks, Stil);
 	// Deckenbeleuchtung (echtes PointLight!)
 	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 240.f), FRotator::ZeroRotator))
 	{
@@ -719,78 +721,88 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Raum.In(TEXT("Putz"), FLinearColor(0.80f, 0.55f, 0.08f), 0.15f).Blob(FVector(148, -150.f + g * 60.f, 119), FVector(11, 11, g % 2 ? 11.f : 5.f));
 		}
 		Raum.Picture(FVector(414.f, 0.f, 200.f), 180.f, 170.f, 110.f, FLinearColor(0.08f, 0.18f, 0.32f));
-	}	else if (Which == 17) // THERME BAD RADAU: Luxuriöse Alpen-Wellnesshalle (Mosaik-Thermalbecken, Holz-Sauna, Sprudel-Whirlpool, Massage, Ruheliegen & WC!)
+	}	else if (Which == 17) // THERME BAD RADAU: große Wellnesshalle mit Becken, Säulen, Sauna, Whirlpool, Liegen und WC
 	{
-		const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
 		const TCHAR* MatTile = TEXT("/Game/Umgebung/M_STBTilePool.M_STBTilePool");
 		const TCHAR* MatWat  = TEXT("/Game/Umgebung/M_STBBecken.M_STBBecken");
-		// Warme Zedernholz-Deckenbalken, Holz-Wandvertäfelung & sanfte Spa-Säulen (Tavern-Legends-Alpen-Spa!)
-		for (const float BX : { -240.f, 0.f, 240.f })
+		auto Fliese = [&](const FVector& C, const FVector& Size) { STBShapes::ApplyMaterial(STBShapes::Box(World, At + C, Size, White, false), MatTile); };
+		auto Wasser = [&](const FVector& C, const FVector& Size) { STBShapes::ApplyMaterial(STBShapes::Box(World, At + C, Size, FLinearColor(0.08f, 0.72f, 0.86f), false), MatWat); };
+		// zusätzliche warme Lichter für die große Halle
+		for (const FVector& Wo : { FVector(-380.f, -250.f, 390.f), FVector(420.f, 260.f, 390.f) })
 		{
-			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(BX, 0, 326), FVector(22, 748, 22), Wood, false), MatHolz);
+			if (APointLight* SpaLight = World->SpawnActor<APointLight>(At + Wo, FRotator::ZeroRotator))
+			{
+				SpaLight->PointLightComponent->SetMobility(EComponentMobility::Movable);
+				SpaLight->PointLightComponent->SetIntensity(5600.f);
+				SpaLight->PointLightComponent->SetAttenuationRadius(1300.f);
+				SpaLight->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.88f, 0.66f));
+				SpaLight->PointLightComponent->SetCastShadows(false);
+			}
 		}
-		for (const float WY : { -368.f, 368.f })
+		// 1. Großes Becken: flacher Fliesenrand, Wasser, Einstiegsstufen, Handlauf
+		Fliese(FVector(80, 20, 5), FVector(800, 660, 8));
+		Wasser(FVector(80, 20, 18), FVector(730, 590, 24));
+		for (const float Y : { -322.f, 362.f }) { Fliese(FVector(80, Y, 20), FVector(800, 36, 34)); }
+		for (const float X : { -302.f, 462.f }) { Fliese(FVector(X, 20, 20), FVector(36, 660, 34)); }
+		for (int32 st = 0; st < 3; ++st) { Fliese(FVector(-360.f + st * 20.f, 20.f, 22.f - st * 6.f), FVector(22, 160, 12)); }
+		for (const float Y : { -60.f, 100.f })
 		{
-			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(0, WY, 58), FVector(840, 10, 116), Wood, false), MatHolz);
+			Raum.In(TEXT("Putz"), Steel, 0.15f).Tube({ FVector(-350, Y, 8), FVector(-348, Y, 96), FVector(-318, Y, 104), FVector(-268, Y, 40) }, 4.f);
 		}
-		// Zweites warmes Wellness-Licht über dem Becken
-		if (APointLight* SpaLight = World->SpawnActor<APointLight>(At + FVector(-140.f, -120.f, 290.f), FRotator::ZeroRotator))
+		// Wasserfall am hinteren Beckenrand
+		Fliese(FVector(492, 20, 90), FVector(44, 190, 170));
+		Wasser(FVector(466, 20, 76), FVector(10, 150, 140));
+		// 2. Vier geflieste Säulen mit Holzkapitell
+		for (const float X : { -370.f, 520.f })
 		{
-			SpaLight->PointLightComponent->SetMobility(EComponentMobility::Movable);
-			SpaLight->PointLightComponent->SetIntensity(5200.f);
-			SpaLight->PointLightComponent->SetAttenuationRadius(1100.f);
-			SpaLight->PointLightComponent->SetLightColor(FLinearColor(1.0f, 0.88f, 0.66f));
-			SpaLight->PointLightComponent->SetCastShadows(false);
+			for (const float Y : { -345.f, 385.f })
+			{
+				Raum.In(TEXT("Putz"), FLinearColor(0.60f, 0.66f, 0.66f), 0.25f).Lathe(FVector(X, Y, 0), { {0, 0}, {42, 0}, {42, 16}, {30, 30}, {27, 420}, {40, 440}, {0, 442} }, 20);
+				Raum.In(TEXT("Maserung"), Wood, 0.5f).Lathe(FVector(X, Y, 440), { {0, 0}, {44, 0}, {48, 18}, {0, 18} }, 20);
+			}
 		}
-		// 1. Großes gefliestes Innen-Thermalbecken mit Einstiegstreppe, Chrom-Geländer & Wasserfall-Säule!
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(20, 10, 12), FVector(430, 370, 24), White, false), MatTile);
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(20, 10, 22), FVector(385, 325, 16), FLinearColor(0.08f, 0.72f, 0.86f), false), MatWat);
-		// Einstiegstufen & Chrom-Handlauf links am Becken
-		for (int32 st = 0; st < 3; ++st)
+		// 3. Holzsauna aus einzelnen Brettern, mit Glastür, Dach, Ofen und Dampf
+		for (int32 i = 0; i < 16; ++i)
 		{
-			STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-160.f + st * 24.f, 10.f, 18.f - st * 4.f), FVector(24, 96, 12), White, false), MatTile);
+			const float X = -668.f + i * 27.f;
+			const FLinearColor Brett = LightWood * (0.75f + (i % 3) * 0.13f);
+			if (i < 5 || i > 9) { Raum.In(TEXT("Maserung"), Brett, 0.6f).RoundBox(FVector(X, -478, 132), FVector(25, 12, 260), 4.f); }
 		}
-		Cyl(-178, -32, 48, FVector(6, 6, 72), Steel);
-		Cyl(-178,  52, 48, FVector(6, 6, 72), Steel);
-		// Sprudelnder Spa-Wasserfall am Beckenrand
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(215, 10, 74), FVector(34, 92, 130), White, false), MatTile);
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(196, 10, 62), FVector(16, 64, 92), FLinearColor(0.28f, 0.86f, 0.96f), false), MatWat);
-
-		// 2. Große begehbare Alpen-Holzsauna (links) mit Glasfront, 2 Bänken, heißem Ofen & Dampfwolken!
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-180, -312, 130), FVector(270, 125, 255), LightWood, false), MatHolz);
-		Box(-180, -248, 130, FVector(210, 6, 210), Glass); // Sauna-Glasfront
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-175, -335, 42), FVector(220, 56, 16), LightWood, false), MatHolz);
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-175, -350, 84), FVector(220, 44, 16), LightWood, false), MatHolz);
-		Box(-270, -300, 44, FVector(54, 54, 78), FLinearColor(0.18f, 0.18f, 0.20f)); // Sauna-Ofen
-		Box(-270, -300, 86, FVector(46, 46, 18), FLinearColor(0.98f, 0.32f, 0.04f)); // Glühende Steine
-		SpawnSoftPuff(At + FVector(-270.f, -300.f, 132.f), FVector(48, 48, 44), FLinearColor(0.80f, 0.82f, 0.85f), 0.22f);
-		SpawnSoftPuff(At + FVector(-248.f, -288.f, 174.f), FVector(62, 58, 50), FLinearColor(0.80f, 0.82f, 0.85f), 0.14f);
-
-		// 3. Sprudel-Whirlpool (hinten links!)
-		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(245, -245, 26), FVector(210, 210, 52), White, false), MatTile);
-		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(245, -245, 48), FVector(176, 176, 14), FLinearColor(0.24f, 0.84f, 0.95f), false), MatWat);
-		for (int32 b = 0; b < 5; ++b)
+		for (int32 i = 0; i < 6; ++i) { Raum.In(TEXT("Maserung"), LightWood * (0.75f + (i % 3) * 0.13f), 0.6f).RoundBox(FVector(-252, -490.f - i * 27.f, 132), FVector(12, 25, 260), 4.f); }
+		Raum.In(TEXT("Maserung"), Wood, 0.5f).RoundBox(FVector(-465, -560, 276), FVector(460, 190, 26), 8.f);
+		Raum.In(TEXT("Maserung"), Wood * 1.3f, 0.5f).RoundBox(FVector(-465, -474, 122), FVector(122, 9, 240), 5.f);
+		Raum.In(TEXT("Putz"), FLinearColor(0.10f, 0.16f, 0.18f), 0.06f).RoundBox(FVector(-465, -467, 168), FVector(62, 4, 84), 8.f);
+		Raum.In(TEXT("Maserung"), Wood, 0.5f).Tube({ FVector(-420, -466, 100), FVector(-420, -466, 150) }, 5.f);
+		Raum.In(TEXT("Maserung"), LightWood, 0.7f).RoundBox(FVector(-520, -610, 45), FVector(280, 60, 16), 5.f);
+		Raum.In(TEXT("Maserung"), LightWood, 0.7f).RoundBox(FVector(-520, -632, 96), FVector(280, 34, 16), 5.f);
+		Box(-640, -540, 44, FVector(54, 54, 78), FLinearColor(0.18f, 0.18f, 0.20f));
+		for (int32 i = 0; i < 7; ++i) { Raum.In(TEXT("Stein"), FLinearColor(0.35f, 0.10f, 0.04f), 0.9f).Blob(FVector(-652.f + (i % 3) * 13.f, -550.f + (i / 3) * 13.f, 88.f), FVector(10, 10, 8)); }
+		SpawnSoftPuff(At + FVector(-630.f, -540.f, 150.f), FVector(60, 60, 54), FLinearColor(0.80f, 0.82f, 0.85f), 0.2f);
+		// 4. Sprudel-Whirlpool
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(610, -460, 26), FVector(300, 300, 52), White, false), MatTile);
+		STBShapes::ApplyMaterial(STBShapes::Cylinder(World, At + FVector(610, -460, 48), FVector(256, 256, 14), FLinearColor(0.24f, 0.84f, 0.95f), false), MatWat);
+		for (int32 b = 0; b < 14; ++b)
 		{
-			const float Ang = b * 1.25f;
-			STBShapes::Sphere(World, At + FVector(245.f + FMath::Cos(Ang) * 48.f, -245.f + FMath::Sin(Ang) * 48.f, 58.f), FVector(26, 26, 16), FLinearColor(0.92f, 0.98f, 1.0f), false);
+			const float Ang = b * 2.4f, R = 30.f + (b % 4) * 22.f;
+			Raum.In(TEXT("Putz"), FLinearColor(0.85f, 0.93f, 0.95f), 0.1f).Blob(FVector(610.f + FMath::Cos(Ang) * R, -460.f + FMath::Sin(Ang) * R, 56.f), FVector(7, 7, 4));
 		}
-
-		// 4. Wellness-Massage-Liege + 2 gemütliche Holz-Ruheliegen mit weißen Handtüchern (rechts!)
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(190, 285, 40), FVector(195, 86, 22), LightWood, false), MatHolz);
-		Box(190, 285, 56, FVector(184, 78, 14), FLinearColor(0.92f, 0.90f, 0.84f)); // Massage-Auflage
-		Box(266, 285, 66, FVector(30, 52, 8), FLinearColor(0.14f, 0.62f, 0.68f));  // Handtuch-Kissen
-		STBShapes::ApplyMaterial(STBShapes::Box(World, At + FVector(-25, 285, 26), FVector(196, 72, 16), LightWood, false), MatHolz);
-		Box(-25, 285, 38, FVector(188, 64, 10), White);
-		Box(-98, 285, 46, FVector(32, 48, 7), FLinearColor(0.70f, 0.86f, 0.88f)); // Kissen
-
-		// 5. Therme-WC & Spa-Pflanzen + entspannter Thermen-Gast!
-		Box(-240, 315, 42, FVector(70, 56, 72), White);
-		for (const FVector& Pl : { FVector(360.f, -310.f, 0.f), FVector(360.f, 310.f, 0.f), FVector(-340.f, 290.f, 0.f) })
+		// 5. Massageliege und Ruheliegen mit Handtüchern
+		for (const float X : { -280.f, -40.f, 200.f, 500.f })
 		{
-			Cyl(Pl.X, Pl.Y, 26, FVector(46, 46, 52), FLinearColor(0.56f, 0.30f, 0.14f));
-			STBShapes::ApplyMaterialColor(STBShapes::Sphere(World, At + Pl + FVector(0, 0, 86), FVector(86, 86, 94), FLinearColor(0.14f, 0.48f, 0.14f), false), TEXT("/Game/Umgebung/M_STBLaub.M_STBLaub"), FLinearColor(0.14f, 0.48f, 0.14f));
+			for (const float E : { -82.f, 82.f }) { for (const float F : { -26.f, 26.f }) { Raum.In(TEXT("Maserung"), Wood).Tube({ FVector(X + E, 525 + F, 0), FVector(X + E, 525 + F, 28) }, 4.f); } }
+			Raum.In(TEXT("Maserung"), LightWood, 0.6f).RoundBox(FVector(X, 525, 32), FVector(200, 76, 14), 5.f);
+			Raum.In(TEXT("Stoff"), X > 400.f ? FLinearColor(0.08f, 0.36f, 0.42f) : FLinearColor(0.80f, 0.78f, 0.72f), 0.95f).RoundBox(FVector(X, 525, 43), FVector(190, 70, 12), 6.f);
+			Raum.In(TEXT("Stoff"), FLinearColor(0.45f, 0.66f, 0.70f), 0.95f).Blob(FVector(X - 76.f, 525, 54), FVector(18, 28, 9));
 		}
-		SpawnLyingCharacter(TEXT("fahrgast"), At + FVector(-25.f, 285.f, 43.f), FVector(-1.f, 0.f, 0.f), 168.f);
+		// 6. WC in der Ecke hinter einer Holzwand, Pflanzen, ruhender Gast
+		for (int32 i = 0; i < 5; ++i) { Raum.In(TEXT("Maserung"), LightWood * (0.75f + (i % 3) * 0.13f), 0.6f).RoundBox(FVector(-560, 470.f + i * 29.f, 110), FVector(12, 27, 216), 4.f); }
+		Raum.In(TEXT("Putz"), White, 0.2f).Lathe(FVector(-690, 575, 0), { {0, 0}, {16, 0}, {14, 22}, {27, 40}, {28, 46}, {0, 46} }, 18);
+		Raum.In(TEXT("Putz"), White, 0.2f).RoundBox(FVector(-690, 620, 66), FVector(54, 22, 52), 8.f);
+		for (const FVector& Pl : { FVector(720.f, 580.f, 0.f), FVector(720.f, 270.f, 0.f), FVector(-740.f, -400.f, 0.f), FVector(-740.f, 380.f, 0.f), FVector(380.f, -580.f, 0.f), FVector(0.f, -580.f, 0.f) })
+		{
+			Raum.Plant(Pl.X, Pl.Y);
+		}
+		SpawnLyingCharacter(TEXT("fahrgast"), At + FVector(-40.f, 525.f, 49.f), FVector(-1.f, 0.f, 0.f), 168.f);
 	}
 	else if (Which == 18) // VOLKSSCHULE: Grüne Schultafel, 6 Schulbänke + Lukas & Lina!
 	{
@@ -922,10 +934,19 @@ void ASTBGameMode::BuildStore(int32 Which)
 	}
 
 	Raum.Spawn(this);
-	StoreBlocks.Add(Which, Raum.Blockers());
+	TArray<FSTBRect> Sperren = Raum.Blockers();
+	if (Which == 17)
+	{
+		const float Ax = static_cast<float>(At.X), Ay = static_cast<float>(At.Y);
+		for (const FSTBRect& R : { FSTBRect{ -700.f, -650.f, -240.f, -465.f }, FSTBRect{ 460.f, -610.f, 760.f, -310.f }, FSTBRect{ 465.f, -80.f, 520.f, 120.f } })
+		{
+			Sperren.Add(FSTBRect{ Ax + R.X0, Ay + R.Y0, Ax + R.X1, Ay + R.Y1 });
+		}
+	}
+	StoreBlocks.Add(Which, Sperren);
 
 	// Ansprechpartner-3D-Figur im Raum platzieren
-	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(325.f, 0.f, 0.f) : FVector(265.f, 0.f, 0.f);
+	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(620.f, 180.f, 0.f) : FVector(265.f, 0.f, 0.f);
 	SpawnPuppet(At + KeeperPos, 180.f, Shop.Keeper, false);
 	if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(At + KeeperPos + FVector(-5.f, 0.f, 225.f), FRotator(0.f, 180.f, 0.f)))
 	{
@@ -965,10 +986,11 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	const FVector At = StoreAt(Which);
 	const float Ox = static_cast<float>(At.X);
 	const float Oy = static_cast<float>(At.Y);
-	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 405.f, Oy - 355.f, Ox + 395.f, Oy + 355.f } };
+	const float Lang = Which == 17 ? 375.f : 0.f, Breit = Which == 17 ? 275.f : 0.f; // Therme: große Halle
+	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 405.f - Lang, Oy - 355.f - Breit, Ox + 395.f + Lang, Oy + 355.f + Breit } };
 	Walker->SetHome(Floor, StoreBlocks.FindRef(Which));
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
-	Walker->SetActorLocationAndRotation(At + FVector(-305.f, 0.f, 90.f), FRotator::ZeroRotator);
+	Walker->SetActorLocationAndRotation(At + FVector(-305.f - Lang, 0.f, 90.f), FRotator::ZeroRotator);
 	SetCursor(PC, false);
 	Walker->bNoLook = false;
 
@@ -1295,7 +1317,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 	}
 
 	const FVector Here = Walker->GetActorLocation() - StoreAt(Store);
-	const bool bAtDoor = Here.X < -345.f && FMath::Abs(Here.Y) < 130.f;
+	const bool bAtDoor = Here.X < (Store == 17 ? -720.f : -345.f) && FMath::Abs(Here.Y) < 130.f;
 
 	if (bStoreBrowse)
 	{
@@ -1321,7 +1343,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		auto DailyDone = [&](int32 CodeId) { return BoughtToday.IndexOfByPredicate([CodeId](int32 Had) { return Had == CodeId; }) != INDEX_NONE; };
 		auto MarkDaily = [&](int32 CodeId) { BoughtToday.Add(CodeId); };
 
-		const FVector KeeperLocal = Store == 10 ? FVector(285.f, -220.f, 0.f) : Store == 17 ? FVector(325.f, 0.f, 0.f) : FVector(220.f, 0.f, 0.f);
+		const FVector KeeperLocal = Store == 10 ? FVector(285.f, -220.f, 0.f) : Store == 17 ? FVector(620.f, 180.f, 0.f) : FVector(220.f, 0.f, 0.f);
 		const bool bAtKeeper = FVector::Dist2D(Here, KeeperLocal) < 235.f;
 
 		// Konkrete interaktive Stationen direkt im Raum je nach Gebäude!
@@ -1399,17 +1421,17 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		else if (Store == 17)
 		{
-			if (FVector::Dist2D(Here, FVector(20.f, 10.f, 0.f)) < 240.f)
+			if (FVector::Dist2D(Here, FVector(80.f, 20.f, 0.f)) < 460.f)
 			{
 				StationId = 1;
 				StationPrompt = Walker->bSwimming
 					? TEXT("Du schwimmst im warmen Thermalwasser!  WASD: Schwimmen  |  E: Aus dem Becken steigen")
 					: TEXT("E: Ins warme Innen-Thermalbecken springen & echt schwimmen! (+Energie & Ruf)");
 			}
-			else if (FVector::Dist2D(Here, FVector(-180.f, -260.f, 0.f)) < 210.f) { StationId = 2; StationPrompt = TEXT("E: In die heiße Alpen-Holzsauna — Aufguss & Dampf! (Energie 100 %, topfit & Ruf +2)"); }
-			else if (FVector::Dist2D(Here, FVector(-240.f, 290.f, 0.f)) < 190.f)  { StationId = 3; StationPrompt = TEXT("Therme-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
-			else if (FVector::Dist2D(Here, FVector(245.f, -245.f, 0.f)) < 200.f) { StationId = 4; StationPrompt = TEXT("E: Im heißen Sprudel-Whirlpool entspannen! (Energie 100 % & Ruf +2)"); }
-			else if (FVector::Dist2D(Here, FVector(190.f, 285.f, 0.f)) < 200.f)  { StationId = 5; StationPrompt = TEXT("E: Alpen-Aroma-Massage & Wellness genießen (35 € -> Energie 100 %, Sprint-Boost & Ruf +4!)"); }
+			else if (FVector::Dist2D(Here, FVector(-465.f, -420.f, 0.f)) < 200.f) { StationId = 2; StationPrompt = TEXT("E: In die heiße Alpen-Holzsauna — Aufguss & Dampf! (Energie 100 %, topfit & Ruf +2)"); }
+			else if (FVector::Dist2D(Here, FVector(-660.f, 540.f, 0.f)) < 190.f)  { StationId = 3; StationPrompt = TEXT("Therme-WC:  E: Pinkeln  |  G: Kacken (+ Zeitung lesen!)"); }
+			else if (FVector::Dist2D(Here, FVector(610.f, -460.f, 0.f)) < 240.f) { StationId = 4; StationPrompt = TEXT("E: Im heißen Sprudel-Whirlpool entspannen! (Energie 100 % & Ruf +2)"); }
+			else if (FVector::Dist2D(Here, FVector(500.f, 525.f, 0.f)) < 200.f)  { StationId = 5; StationPrompt = TEXT("E: Alpen-Aroma-Massage & Wellness genießen (35 € -> Energie 100 %, Sprint-Boost & Ruf +4!)"); }
 		}
 		else if (Store == 18 && FVector::Dist2D(Here, FVector(320.f, 0.f, 0.f)) < 240.f)
 		{
@@ -1565,7 +1587,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 				if (Audio) { Audio->Play(ASTBAudio::Door, TEXT("wasser"), 0.6f); }
 				if (Walker->bSwimming)
 				{
-					Walker->SetActorLocation(StoreAt(17) + FVector(40.f, 0.f, 54.f));
+					Walker->SetActorLocation(StoreAt(17) + FVector(80.f, 20.f, 54.f));
 					NeedEnergy = 100.f;
 					bFit = true;
 					if (!DailyDone(DailyCode)) { MarkDaily(DailyCode); AddRuf(3); SaveGame(); }
@@ -1573,7 +1595,7 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 				}
 				else
 				{
-					Walker->SetActorLocation(StoreAt(17) + FVector(-200.f, 0.f, 90.f));
+					Walker->SetActorLocation(StoreAt(17) + FVector(-440.f, 0.f, 90.f));
 					Tell(TEXT("Frisch abgetrocknet aus dem Thermalbecken gestiegen!"), FColor::Green);
 				}
 			}
