@@ -429,9 +429,9 @@ void ASTBGameMode::BuildInn()
 				const int32 Shade = Rand.RandRange(0, 3);
 				const float Off = At + Inward * Depth * 0.5f;
 				const FVector Center = bAlongX ? FVector(U + W * 0.5f, Off, Z + H * 0.5f) : FVector(Off, U + W * 0.5f, Z + H * 0.5f);
-				const FVector Size = bAlongX ? FVector(W - 2.f, Depth, H - 2.f) : FVector(Depth, W - 2.f, H - 2.f);
+				const FVector Size = bAlongX ? FVector(W - 1.f, Depth + Rand.FRandRange(0.f, 5.f), H - 1.f) : FVector(Depth + Rand.FRandRange(0.f, 5.f), W - 1.f, H - 1.f);
 				const float Tilt = Rand.FRandRange(-2.f, 2.f);
-				WallStone[Shade].RoundBox(Center, Size, 6.f, bAlongX ? FRotator(Tilt, 0.f, 0.f) : FRotator(0.f, 0.f, Tilt));
+				WallStone[Shade].RoundBox(Center, Size, 11.f, bAlongX ? FRotator(Tilt, 0.f, 0.f) : FRotator(0.f, 0.f, Tilt));
 				U += W;
 			}
 			Z += H;

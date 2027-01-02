@@ -48,7 +48,7 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 	// ---- Boden: Dielen in drei Tönen oder Steinfliesen
 	In(TEXT("Putz"), Floor * 0.25f).RoundBox(FVector(Mid, 0, -3), FVector(Len, HalfY * 2.f, 6), 1.f);
 	FRandomStream Rand(static_cast<int32>(At.Y));
-	const float Platz = Stil.bSteinboden ? 86.f : 58.f;
+	const float Platz = Stil.bSteinboden ? 86.f : Len > 1500.f ? 96.f : 58.f; // große Hallen: größere Fliesen (weniger Teile)
 	const float StepY = bPlanks ? 44.f : Platz, StepX = bPlanks ? 260.f : Platz;
 	int32 Row = 0;
 	for (float Y = -HalfY; Y < HalfY - 5.f; Y += StepY, ++Row)
@@ -110,7 +110,7 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 	};
 	switch (Stil.Rueckwand)
 	{
-	case FSTBStil::Bruchstein: Reihen(TEXT("Stein"), 34.f, 48.f, 104.f, 4.f, 4.f, 0.9f, 0.28f); break;
+	case FSTBStil::Bruchstein: Reihen(TEXT("Stein"), 34.f, 40.f, 92.f, 2.f, 13.f, 0.9f, 0.28f); break;
 	case FSTBStil::Ziegel:     Reihen(TEXT("Stein"), 22.f, 52.f, 52.f, 3.f, 2.f, 0.9f, 0.22f); break;
 	case FSTBStil::Kacheln:    Reihen(TEXT("Putz"), 30.f, 30.f, 30.f, 2.f, 2.f, 0.18f, 0.04f); break;
 	case FSTBStil::Bretter:
@@ -318,11 +318,24 @@ void FSTBRaum::Shelf(const FVector& Foot, float Yaw, float Width, float Height, 
 void FSTBRaum::Plant(float X, float Y)
 {
 	In(TEXT("Putz"), FLinearColor(0.28f, 0.09f, 0.035f), 0.75f).Lathe(FVector(X, Y, 3), { {0, 0}, {18, 0}, {25, 42}, {28, 44}, {28, 50}, {0, 50} }, 14);
+	// Zimmerpflanze mit einzelnen Blättern an Stielen (statt Kugeln)
 	FRandomStream Rand(static_cast<int32>(X * 7.f + Y));
-	for (int32 i = 0; i < 16; ++i)
+	FSTBShape& Stiel = In(TEXT("Putz"), FLinearColor(0.05f, 0.10f, 0.02f), 0.8f);
+	for (int32 s = 0; s < 11; ++s)
 	{
-		const FVector At2(X + Rand.FRandRange(-20.f, 20.f), Y + Rand.FRandRange(-20.f, 20.f), 62.f + Rand.FRandRange(0.f, 55.f));
-		In(TEXT("Putz"), FLinearColor(0.035f, 0.14f, 0.025f) * Rand.FRandRange(0.7f, 1.4f), 0.6f).Blob(At2, FVector(14, 14, 10));
+		const float Dreh = s * 137.5f, Neig = Rand.FRandRange(0.15f, 0.75f), Lang = Rand.FRandRange(48.f, 82.f);
+		const FVector Aus = FRotator(0.f, Dreh, 0.f).Vector();
+		const FVector Fuss(X, Y, 50.f), Mitte = Fuss + Aus * (Lang * Neig * 0.35f) + FVector(0, 0, Lang * 0.65f), Spitze = Fuss + Aus * (Lang * Neig) + FVector(0, 0, Lang * (1.1f - Neig * 0.5f));
+		Stiel.Tube({ Fuss, Mitte, Spitze }, 1.1f, 5);
+		FSTBShape& Blatt = In(TEXT("Putz"), FLinearColor(0.035f, 0.15f, 0.025f) * (0.75f + (s % 3) * 0.3f), 0.45f);
+		for (int32 k = 0; k < 5; ++k)
+		{
+			const float T = 0.35f + k * 0.16f;
+			const FVector Punkt = T < 0.65f ? FMath::Lerp(Fuss, Mitte, T / 0.65f) : FMath::Lerp(Mitte, Spitze, (T - 0.65f) / 0.35f);
+			const float Seite = k % 2 ? 58.f : -58.f, Gross = 12.f - k * 0.8f;
+			const FRotator Lage(Rand.FRandRange(-10.f, 35.f), Dreh + (k == 4 ? 0.f : Seite), Rand.FRandRange(-22.f, 22.f));
+			Blatt.Blob(Punkt + Lage.Vector() * Gross, FVector(Gross, Gross * 0.52f, 0.9f), Lage);
+		}
 	}
 }
 
