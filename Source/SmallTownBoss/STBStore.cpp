@@ -609,6 +609,12 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	{
 		return;
 	}
+	if (!IsStoreOpen(Which))
+	{
+		Tell(FString::Printf(TEXT("%s ist geschlossen. Offen: %s."), Shops[Which].Name, *StoreHoursText(Which)), FColor::Yellow);
+		return;
+	}
+	StoreChatTimer = 14.f;
 	if (StoreBuilt.Num() < static_cast<int32>(UE_ARRAY_COUNT(Shops)))
 	{
 		StoreBuilt.Init(false, static_cast<int32>(UE_ARRAY_COUNT(Shops)));
@@ -634,7 +640,7 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	Walker->bNoLook = false;
 
 	const int32 Keeper = Shops[Which].Keeper;
-	const TCHAR* Hello = Greet[Keeper].Lines[FMath::RandRange(0, Greet[Keeper].Num - 1)];
+	const TCHAR* Hello = StoreLine(Which, 0);
 	ShowSubtitle(Keeper, Hello, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
@@ -938,7 +944,7 @@ void ASTBGameMode::BuyItem(int32 Item, ASTBWalker* Walker)
 	}
 	SaveGame();
 	Tell(Done, FColor::Green);
-	const TCHAR* Thanks = Figures[Keeper].Happy[FMath::RandRange(0, 1)];
+	const TCHAR* Thanks = StoreLine(Store, 1);
 	ShowSubtitle(Keeper, Thanks, 5.f);
 	if (Audio && !Audio->IsSpeaking())
 	{
@@ -966,6 +972,13 @@ void ASTBGameMode::UpdateStore(APlayerController* PC, ASTBWalker* Walker)
 		}
 		SetCursor(PC, false);
 		Walker->bNoLook = false;
+
+		StoreChatTimer -= GetWorld()->GetDeltaSeconds();
+		if (StoreChatTimer <= 0.f)
+		{
+			StoreChatTimer = FMath::FRandRange(16.f, 26.f);
+			ShowSubtitle(Shop.Keeper, StoreLine(Store, 2), 5.f);
+		}
 
 		if (BoughtDay != Day)
 		{

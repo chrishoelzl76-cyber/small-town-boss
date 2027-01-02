@@ -90,6 +90,8 @@ SHOTS = [
     look("90_traegt", (-7045, 6960, 145), (-6940, 6960, 105), "traegt"),
     look("91_traegt", (-6990, 6875, 145), (-6945, 6960, 105), "traegt"),
     look("92_traegt", (-7045, 6960, 145), (-6940, 6960, 105), "traegtessen"),
+    look("95_feuerwehr", (6350, -150, 420), (6050, 560, 180), "einsatz"),
+    look("96_polizei", (8750, 2150, 330), (9120, 2760, 120), "polizei"),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),

@@ -866,6 +866,15 @@ void ASTBGameMode::STBFoto(const FString& What)
 		MoveHanni(FVector2D(60.f, -40.f) - HanniPos, 180.f);
 		CarryHanni(What == TEXT("traegt") ? 0 : 3);
 	}
+	else if (What == TEXT("einsatz")) // Feuerwehr mit Blaulicht zeigen
+	{
+		TriggerFireCall(0);
+	}
+	else if (What == TEXT("polizei")) // Streifenwagen mit Blaulicht zeigen
+	{
+		CallPolice(FVector(8600.f, 2600.f, 0.f));
+		PoliceTimer = 60.f;
+	}
 	else if (What == TEXT("sperrstunde"))
 	{
 		WorldClockHours = 22.9f; // kurz vor Sperrstunde

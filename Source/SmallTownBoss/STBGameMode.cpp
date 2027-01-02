@@ -5006,6 +5006,7 @@ void ASTBGameMode::Tick(float DeltaSeconds)
 	}
 	MoveTown(DeltaSeconds);
 	UpdateExtraCrowd(DeltaSeconds);
+	UpdateBeacons(DeltaSeconds);
 	UpdateAnimals(DeltaSeconds);
 	UpdateTraffic(DeltaSeconds, Bus);
 	UpdateDayNight(DeltaSeconds, PC, Bus);

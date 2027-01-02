@@ -928,6 +928,17 @@ private:
 	static constexpr float InnOpensAt = 8.f, InnClosesAt = 23.f;
 	bool IsInnHours() const { return WorldClockHours >= InnOpensAt && WorldClockHours < InnClosesAt; }
 	void OpenForHanni();
+	bool IsStoreOpen(int32 Which) const;
+	FString StoreHoursText(int32 Which) const;
+	const TCHAR* StoreLine(int32 Which, int32 Kind) const; // 0 Begrüßung, 1 Dank, 2 Gerede
+	float StoreChatTimer = 0.f;
+	struct FBeacon { TWeakObjectPtr<AActor> Owner, Lamp; TWeakObjectPtr<class UPointLightComponent> Light; float Phase = 0.f; };
+	TArray<FBeacon> Beacons;
+	float BeaconClock = 0.f, PoliceTimer = 0.f;
+	TArray<TWeakObjectPtr<AActor>> PoliceVisuals;
+	AActor* SpawnBeacon(const FVector& At, float Yaw);
+	void UpdateBeacons(float DeltaSeconds);
+	void CallPolice(const FVector& At);
 	void CloseForHanni();
 	bool bInnBuilt = false;
 	FSTBTable Tables[3];

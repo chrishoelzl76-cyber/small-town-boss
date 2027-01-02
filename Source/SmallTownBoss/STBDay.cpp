@@ -2202,6 +2202,10 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 		Prompt = Place == 1 ? ((OwnedBranches & 2) != 0 ? FString::Printf(TEXT("E: in dein %s"), *GetCompanyName(1)) : FString::Printf(TEXT("E: ins %s (bei Hanni aushelfen)"), *GetCompanyName(1)))
 			: Place == 9 ? ((OwnedBranches & 4) != 0 ? FString::Printf(TEXT("E: in deine %s"), *GetCompanyName(2)) : FString::Printf(TEXT("E: in die %s (beim Toni aushelfen)"), *GetCompanyName(2)))
 			: FString::Printf(TEXT("E: %s betreten"), Places[Place].Sign);
+		if (Place != 1 && Place != 9 && !IsStoreOpen(Place))
+		{
+			Prompt = FString::Printf(TEXT("%s: geschlossen (offen %s)"), Places[Place].Sign, *StoreHoursText(Place));
+		}
 	}
 
 	if (ChatWith >= 0)
@@ -4497,7 +4501,7 @@ void ASTBGameMode::TryWildPee(ASTBWalker* Walker)
 		Ruf = FMath::Max(0, Ruf - 3);
 		++Offences;
 		LastHeadline = TEXT("SKANDAL AM DORFPLATZ: Wildpinkler von Inspektor Hubert & Hannes auf frischer Tat ertappt!");
-		if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("martinshorn"), 0.45f); }
+		CallPolice(Pos);
 		SaveGame();
 		Tell(TEXT("ERWISCHT! Inspektor Hubert & Hannes haben dich beim Wildpinkeln gesehen! (-35 € Strafe, Ruf -3)"), FColor::Red);
 	}
@@ -4595,6 +4599,33 @@ void ASTBGameMode::UpdateNeedsAndLife(float DeltaSeconds, APlayerController* PC,
 	}
 }
 
+void ASTBGameMode::CallPolice(const FVector& At)
+{
+	for (const TWeakObjectPtr<AActor>& Part : PoliceVisuals)
+	{
+		if (Part.IsValid()) { Part->Destroy(); }
+	}
+	PoliceVisuals.Reset();
+	PoliceTimer = 12.f;
+	const FVector CarAt(At.X + 520.f, At.Y + 160.f, 0.f);
+	TArray<TWeakObjectPtr<AActor>> Parts;
+	TArray<FVector> Offs;
+	TArray<float> Yaws;
+	if (SpawnVehicleMesh(TEXT("Polizei"), Parts, Offs, Yaws, 320.f, 145.f, 148.f, 0) && Parts.Num() > 0)
+	{
+		for (int32 p = 0; p < Parts.Num(); ++p)
+		{
+			if (Parts[p].IsValid())
+			{
+				Parts[p]->SetActorLocationAndRotation(CarAt + Offs[p], FRotator(0.f, Yaws[p], 0.f));
+				PoliceVisuals.Add(Parts[p]);
+			}
+		}
+	}
+	PoliceVisuals.Add(SpawnBeacon(CarAt + FVector(0.f, 0.f, 150.f), 0.f));
+	if (Audio) { Audio->Play(ASTBAudio::Horn, TEXT("martinshorn_polizei"), 0.6f); }
+}
+
 void ASTBGameMode::OfferFireCall(int32 Kind)
 {
 	if (ActiveFireCall >= 0) { return; }
@@ -4643,7 +4674,7 @@ void ASTBGameMode::TriggerFireCall(int32 Kind)
 		FParts[0]->SetActorLocationAndRotation(TruckAt + FOffs[0], FRotator(0.f, FYaws[0], 0.f));
 		Track(FParts[0].Get());
 		// Leuchtendes Blaulicht auf dem Dach!
-		Track(STBShapes::Sphere(World, TruckAt + FVector(120.f, 0.f, 245.f), FVector(38, 38, 38), FLinearColor(0.08f, 0.45f, 1.f), false));
+		Track(SpawnBeacon(TruckAt + FVector(178.f, 0.f, 226.f), 0.f));
 	}
 	Track(SpawnExtraCharacter(TEXT("Ferdl"), FireCallPos + FVector(-220.f, 180.f, 0.f), -25.f, 178.f, TEXT("Wave")));
 

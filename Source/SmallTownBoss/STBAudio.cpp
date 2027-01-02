@@ -120,63 +120,58 @@ bool ASTBAudio::GenerateSynth(const FString& Name, TArray<uint8>& Out)
 	}
 	if (Name == TEXT("sirene"))
 	{
-		// Österreichischer Samstag-12-Uhr Zivilschutz-Probealarm (Anlaufen -> Dauerton 420 Hz -> Auslaufen!)
-		WriteSamples(9.0f, [](float T)
+		// Samstag-Probealarm: Motorsirene läuft an, 15 Sekunden Dauerton, läuft aus
+		WriteSamples(19.5f, [](float T)
 		{
-			float Freq = 420.f;
-			float Env = 1.f;
-			if (T < 2.2f)
-			{
-				const float K = T / 2.2f;
-				Freq = FMath::Lerp(110.f, 420.f, K * K);
-				Env = FMath::Min(1.f, T * 1.5f);
-			}
-			else if (T > 6.8f)
-			{
-				const float K = (T - 6.8f) / 2.2f;
-				Freq = FMath::Lerp(420.f, 95.f, K);
-				Env = FMath::Clamp(1.f - K, 0.f, 1.f);
-			}
-			const float Phase = 2.f * PI * Freq * T;
-			const float S = 0.60f * FMath::Sin(Phase) + 0.25f * FMath::Sin(Phase * 2.f) + 0.15f * FMath::Sin(Phase * 3.f);
-			return S * Env * 0.42f;
+			const float Low = 90.f, High = 420.f, Tau = 0.9f, Stop = 15.f, Fall = 72.f;
+			auto Turns = [=](float X) { return High * X + (Low - High) * Tau * (1.f - FMath::Exp(-X / Tau)); };
+			const float D = T - Stop;
+			const float Cycles = T < Stop ? Turns(T) : Turns(Stop) + High * D - 0.5f * Fall * D * D;
+			const float Env = FMath::Min(1.f, T * 1.2f) * (T < Stop ? 1.f : FMath::Clamp(1.f - D / 4.5f, 0.f, 1.f));
+			const float P = 2.f * PI * Cycles;
+			const float S = 0.5f * FMath::Sin(P) + 0.24f * FMath::Sin(2.f * P) + 0.16f * FMath::Sin(3.f * P) + 0.1f * FMath::Sin(5.f * P) + 0.12f * FMath::Sin(P * 1.189f);
+			return S * Env * 0.46f;
 		});
 		return true;
 	}
 	if (Name == TEXT("glocken"))
 	{
-		// Warme österreichische Kirchenglocken (3 volle Bronzeschläge über Bad Radau!)
-		WriteSamples(4.8f, [](float T)
+		// Geläut mit zwei Bronzeglocken: Schlagton, kleine Terz, Quint, Oktave und langer Nachhall
+		WriteSamples(11.f, [](float T)
 		{
+			static const float Ratio[7] = { 0.5f, 1.f, 1.19f, 1.5f, 2.f, 2.66f, 3.01f };
+			static const float Level[7] = { 0.4f, 0.8f, 0.5f, 0.25f, 0.6f, 0.2f, 0.12f };
+			static const float Decay[7] = { 0.35f, 0.75f, 0.9f, 1.4f, 1.2f, 2.2f, 2.8f };
 			float OutS = 0.f;
-			const float Strikes[3] = { 0.0f, 1.45f, 2.90f };
-			const float BaseF[3] = { 220.f, 277.18f, 329.63f };
-			for (int32 i = 0; i < 3; ++i)
+			for (int32 k = 0; k < 9; ++k)
 			{
-				const float Dt = T - Strikes[i];
-				if (Dt >= 0.f)
+				const float Dt = T - k * 0.95f;
+				if (Dt < 0.f) { break; }
+				const float F = (k % 2 == 0) ? 262.f : 329.6f;
+				for (int32 p = 0; p < 7; ++p)
 				{
-					const float Env = FMath::Exp(-Dt * 1.35f) * FMath::Min(1.f, Dt * 60.f);
-					const float F = BaseF[i];
-					OutS += (0.52f * FMath::Sin(2.f * PI * F * Dt)
-						+ 0.28f * FMath::Sin(2.f * PI * F * 2.01f * Dt)
-						+ 0.20f * FMath::Sin(2.f * PI * F * 2.76f * Dt)) * Env;
+					OutS += Level[p] * FMath::Exp(-Dt * Decay[p]) * FMath::Sin(2.f * PI * F * Ratio[p] * Dt) * FMath::Min(1.f, Dt * 300.f);
 				}
 			}
-			return FMath::Clamp(OutS * 0.48f, -1.f, 1.f);
+			return FMath::Clamp(OutS * 0.17f, -1.f, 1.f) * FMath::Clamp((11.f - T) * 0.8f, 0.f, 1.f);
 		});
 		return true;
 	}
-	if (Name == TEXT("martinshorn"))
+	if (Name == TEXT("martinshorn") || Name == TEXT("martinshorn_polizei"))
 	{
-		// Echtes österreichisches Feuerwehr-Folgetonhorn (Tatü-Tata!)
-		WriteSamples(2.8f, [](float T)
+		// Folgetonhorn mit zwei Tönen im Quartabstand; die Polizei klingt höher als die Feuerwehr
+		const float Base = Name == TEXT("martinshorn") ? 410.f : 450.f;
+		WriteSamples(6.f, [Base](float T)
 		{
-			const int32 Step = static_cast<int32>(T / 0.45f);
-			const float Freq = (Step % 2 == 0) ? 440.f : 587.33f;
-			const float Env = FMath::Min(1.f, T * 20.f) * FMath::Clamp((2.8f - T) * 8.f, 0.f, 1.f);
-			const float S = 0.55f * FMath::Sin(2.f * PI * Freq * T) + 0.30f * FMath::Sin(4.f * PI * Freq * T) + 0.15f * FMath::Sin(6.f * PI * Freq * T);
-			return S * Env * 0.50f;
+			const float Step = FMath::Fmod(T, 0.75f);
+			const float F = (static_cast<int32>(T / 0.75f) % 2 == 0) ? Base : Base * 4.f / 3.f;
+			const float Env = FMath::Min(1.f, Step * 40.f) * FMath::Clamp((0.75f - Step) * 30.f, 0.f, 1.f);
+			float S = 0.f;
+			for (int32 h = 1; h <= 6; ++h)
+			{
+				S += (FMath::Sin(2.f * PI * F * h * T) + FMath::Sin(2.f * PI * F * 1.006f * h * T)) / (h + 0.4f);
+			}
+			return FMath::Clamp(S * 0.17f, -1.f, 1.f) * Env;
 		});
 		return true;
 	}
