@@ -47,6 +47,30 @@ namespace
 		float Seed;
 	};
 
+	// Höchste erlaubte Hanghöhe: dicht unter der Bergstraße, nach außen als felsige Böschung ansteigend
+	float STBBelowRoad(float X, float Y)
+	{
+		const FVector2D P(X, Y);
+		const float Rough = STBRidgeNoise(X / 900.f, Y / 900.f) - 0.5f;
+		float Limit = UE_BIG_NUMBER;
+		auto Apply = [&](float Dist, float RoadZ)
+		{
+			const float Out = FMath::Max(0.f, Dist);
+			Limit = FMath::Min(Limit, RoadZ - 120.f + Out * 1.25f + Rough * 700.f * FMath::Min(1.f, Out / 500.f));
+		};
+		const TArray<FVector>& Pts = STBShapes::GetMountainRoadPoints();
+		for (int32 i = 0; i + 1 < Pts.Num(); ++i)
+		{
+			const FVector2D A(Pts[i].X, Pts[i].Y);
+			const FVector2D AB = FVector2D(Pts[i + 1].X, Pts[i + 1].Y) - A;
+			const float Alpha = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / FMath::Max(1.f, float(AB.SizeSquared())), 0.f, 1.f);
+			Apply(FVector2D::Distance(P, A + AB * Alpha) - 820.f, FMath::Lerp(float(Pts[i].Z), float(Pts[i + 1].Z), Alpha));
+		}
+		const FVector Summit = STBShapes::GetMountainSummit();
+		Apply(FVector2D::Distance(P, FVector2D(Summit.X, Summit.Y)) - STBShapes::GetMountainSummitRadius() - 500.f, Summit.Z);
+		return Limit;
+	}
+
 	// Baut aus einem Gitter (Columns x Rows Punkte) eine Fläche mit weichen Normalen.
 	// Das Berg-Material rechnet Fels, Wald und Schnee: Farbe R = Dunst, B = Schneegrenze / 2; UV = (Höhe 0..1, Waldgrenze).
 	void STBTerrain(UProceduralMeshComponent* Mesh, int32 Section, const TArray<FVector>& Grid, int32 Columns, int32 Rows,
@@ -173,8 +197,8 @@ void ASTBGameMode::AddMound(const FVector2D& Center, float Radius, float Height,
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->RegisterComponent();
 
-	const int32 Around = 160;
-	const int32 Rings = 40;
+	const int32 Around = 320;
+	const int32 Rings = 90;
 	auto Point = [&](int32 a, int32 r) -> FVector
 	{
 		const float Angle = (a % Around) / float(Around) * 2.f * PI;
@@ -184,13 +208,8 @@ void ASTBGameMode::AddMound(const FVector2D& Center, float Radius, float Height,
 		const float Y = Center.Y + FMath::Sin(Angle) * Radius * T * Wobble;
 		const float Crag = STBRidgeNoise(X / 3800.f, Y / 3800.f) - 0.55f;
 		float Z = Height * (1.f - FMath::Pow(T, bRock ? 1.15f : 1.7f)) * (1.f + Crag * (bRock ? 0.65f : 0.3f));
-		float RoadZ = 0.f;
-		if (STBShapes::SampleRoadElevation(FVector2D(X, Y), RoadZ, 700.f))
-		{
-			// Felswand unter der Straße zerklüftet statt glatt
-			Z = FMath::Min(Z, RoadZ - 120.f - 520.f * STBRidgeNoise(X / 900.f, Y / 900.f));
-		}
-		return FVector(X, Y, r == Rings ? -300.f : FMath::Max(-200.f, Z));
+		Z = FMath::Min(Z, STBBelowRoad(X, Y));
+		return FVector(X, Y, r == Rings ? -40.f : FMath::Max(-200.f, Z));
 	};
 
 	TArray<FVector> Grid;

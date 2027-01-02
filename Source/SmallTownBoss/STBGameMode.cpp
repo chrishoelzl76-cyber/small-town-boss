@@ -1,4 +1,5 @@
 ﻿#include "STBGameMode.h"
+#include "ProceduralMeshComponent.h"
 #include "STBSongs.h"
 #include "STBHud.h"
 #include "STBDialog.h"
@@ -62,6 +63,51 @@ APawn* ASTBGameMode::SpawnDefaultPawnFor_Implementation(AController* NewPlayer, 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	return GetWorld()->SpawnActor<APawn>(ASTBBus::StaticClass(), BusParkingLocation(), FRotator(0.f, BusParkingYaw(), 0.f), Params);
+}
+
+// Senkrechte Steinmauer entlang einer Linie: UV.x = Länge in cm, das Material setzt die Steine
+static void SpawnStoneWall(UWorld* World, const TArray<FVector>& Top, float BottomZ)
+{
+	AActor* Holder = World->SpawnActor<AActor>(FVector::ZeroVector, FRotator::ZeroRotator);
+	if (!Holder)
+	{
+		return;
+	}
+	UProceduralMeshComponent* Mesh = NewObject<UProceduralMeshComponent>(Holder);
+	Holder->SetRootComponent(Mesh);
+	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Mesh->RegisterComponent();
+
+	TArray<FVector> Verts;
+	TArray<int32> Tris;
+	TArray<FVector> Normals;
+	TArray<FVector2D> UVs;
+	float Length = 0.f;
+	for (int32 i = 0; i < Top.Num(); ++i)
+	{
+		if (i > 0)
+		{
+			Length += FVector::Dist2D(Top[i - 1], Top[i]);
+		}
+		const FVector Along = (Top[FMath::Min(i + 1, Top.Num() - 1)] - Top[FMath::Max(i - 1, 0)]).GetSafeNormal2D();
+		const FVector Normal(-Along.Y, Along.X, 0.f);
+		for (const float Z : { float(Top[i].Z), BottomZ })
+		{
+			Verts.Add(FVector(Top[i].X, Top[i].Y, Z));
+			Normals.Add(Normal);
+			UVs.Add(FVector2D(Length, Z));
+		}
+		if (i > 0)
+		{
+			const int32 V = i * 2 - 2;
+			Tris.Append({ V, V + 1, V + 3, V, V + 3, V + 2 });
+		}
+	}
+	Mesh->CreateMeshSection(0, Verts, Tris, Normals, UVs, TArray<FColor>(), TArray<FProcMeshTangent>(), false);
+	if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBStuetzmauer.M_STBStuetzmauer")))
+	{
+		Mesh->SetMaterial(0, Mat);
+	}
 }
 
 void ASTBGameMode::StartPlay()
@@ -1485,6 +1531,18 @@ void ASTBGameMode::BuildTown()
 		// DIE ECHTE BEFAHRBARE ALPEN-SERPENTINE (3D-Passstraße mit Stützmauern, Leitplanken & Kehren wie am Foto!)
 		const TArray<FVector>& RoadPts = STBShapes::GetMountainRoadPoints();
 		const float RoadWidth = 1240.f;
+		// Natursteinmauern unter beiden Straßenrändern: eine durchgehende Fläche, Oberkante folgt der Steigung
+		for (const float SideS : { -1.f, 1.f })
+		{
+			TArray<FVector> Edge;
+			for (int32 i = 0; i < RoadPts.Num(); ++i)
+			{
+				const FVector Along = RoadPts[FMath::Min(i + 1, RoadPts.Num() - 1)] - RoadPts[FMath::Max(i - 1, 0)];
+				const FVector Right = FRotationMatrix(FRotator(0.f, Along.Rotation().Yaw, 0.f)).GetUnitAxis(EAxis::Y);
+				Edge.Add(RoadPts[i] + Right * (SideS * (RoadWidth * 0.5f + 45.f)) - FVector(0.f, 0.f, 14.f));
+			}
+			SpawnStoneWall(World, Edge, -220.f);
+		}
 		for (int32 i = 0; i < RoadPts.Num() - 1; ++i)
 		{
 			const FVector& A = RoadPts[i];
@@ -1508,11 +1566,6 @@ void ASTBGameMode::BuildTown()
 			{
 				STBShapes::BoxRot(World, MidPt + FVector(0.f, 0.f, 1.5f), FVector(SegLen * 0.55f, 20.f, 4.f), SegRot, StripeCol, false);
 			}
-			// Naturstein-Stützmauer unter der Bergstraße bis tief in den Hang
-			const float WallH = FMath::Max(160.f, static_cast<float>(MidPt.Z) + 80.f);
-			STBShapes::BoxRot(World, FVector(MidPt.X, MidPt.Y, MidPt.Z - WallH * 0.5f - 20.f),
-				FVector(SegLen + 140.f, RoadWidth + 90.f, WallH), FRotator(0.f, SegRot.Yaw, 0.f), BridgeDark, false);
-
 			// Alpen-Leitplanken & rot-weiße Begrenzungspfosten an beiden Seiten der Serpentine
 			if (i >= 4)
 			{
@@ -1534,6 +1587,13 @@ void ASTBGameMode::BuildTown()
 		// Massiver sanft gerundeter Alpen-Bergsockel unter dem Gipfelplateau (keine spitzen Kegel!)
 		AddMound(FVector2D(Summit.X + 400.f, Summit.Y + 400.f), 11500.f, 3400.f, false);
 		STBShapes::Cylinder(World, FVector(Summit.X, Summit.Y, Summit.Z * 0.5f - 20.f), FVector(SummitDia + 340.f, SummitDia + 340.f, Summit.Z), BridgeDark, false);
+		TArray<FVector> Ring;
+		for (int32 i = 0; i <= 96; ++i)
+		{
+			const float Angle = (i % 96) / 96.f * 2.f * PI;
+			Ring.Add(FVector(Summit.X, Summit.Y, Summit.Z - 24.f) + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * (SummitDia * 0.5f + 182.f));
+		}
+		SpawnStoneWall(World, Ring, -220.f);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 16.f), FVector(SummitDia, SummitDia, 32.f), Road, false);
 		STBShapes::Cylinder(World, Summit - FVector(0.f, 0.f, 12.f), FVector(SummitDia - 420.f, SummitDia - 420.f, 26.f), PlazaBase, false);
 

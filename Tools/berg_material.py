@@ -43,8 +43,8 @@ float fine = F.tri(P, w, 360.0);
 // Fels: helle und dunkle Baender, senkrechte Rinnen
 float3 rock = lerp(float3(0.085, 0.082, 0.082), float3(0.36, 0.33, 0.28), smoothstep(0.28, 0.72, mid));
 rock *= 0.78 + 0.45 * F.n(float2(P.z / 520.0 + big * 7.0, 0.5));
-float gully = F.fbm(float2((P.x + P.y) / 420.0 + mid * 2.0, P.z / 1100.0));
-rock *= 1.0 - 0.32 * smoothstep(0.52, 0.72, gully);
+float gully = F.fbm(float2((P.x + P.y) / 600.0 + mid * 5.0 + fine * 2.0, P.z / 520.0 + big * 3.0));
+rock *= 1.0 - 0.22 * smoothstep(0.52, 0.72, gully);
 rock *= 0.8 + 0.4 * fine;
 
 // Wald mit einzelnen Wipfeln, dazwischen Almwiesen
@@ -121,3 +121,49 @@ for value, prop, y in ((1.0, unreal.MaterialProperty.MP_ROUGHNESS, 700), (0.0, u
 mel.recompile_material(mat)
 eal.save_asset(PATH)
 unreal.log("BM Berg fertig")
+
+# ---------------- Natursteinmauer der Bergstraße: Quader in versetzten Reihen, UV = (Länge, Höhe) in cm
+STONE = NOISE + """
+float v = UV.y / 62.0;
+float row = floor(v);
+float u = UV.x / 132.0 + F.h(float2(row, 3.1));
+u += 0.28 * sin(u * 2.4 + row * 1.7);
+float2 id = float2(floor(u), row);
+float2 f = float2(frac(u), frac(v));
+float2 edge = min(f, 1.0 - f) * float2(132.0, 62.0) + (F.n(UV / 23.0) - 0.5) * 9.0;
+float stone = smoothstep(2.0, 7.0, min(edge.x, edge.y));
+float tone = F.h(id * 7.13 + 1.7);
+float grain = F.fbm(UV / 31.0);
+"""
+WALLCOLOR = STONE + """
+float3 col = lerp(float3(0.105, 0.097, 0.085), float3(0.285, 0.250, 0.200), tone) * (0.7 + 0.6 * grain);
+col = lerp(col, float3(0.055, 0.085, 0.030), smoothstep(0.62, 0.78, F.fbm(UV / 210.0)) * 0.7);
+return lerp(float3(0.060, 0.056, 0.050), col, stone);
+"""
+WALLNORMAL = STONE + """
+float3 side = normalize(cross(float3(0, 0, 1), N));
+float2 bulge = (f - 0.5) * (1.0 - smoothstep(6.0, 22.0, edge));
+float2 rough = float2(F.n(UV / 17.0), F.n(UV / 17.0 + 41.0)) - 0.5;
+return normalize(N + side * (bulge.x * 1.4 + rough.x * 0.6) + float3(0, 0, 1) * (bulge.y * 1.4 + rough.y * 0.6));
+"""
+path = "/Game/Umgebung/M_STBStuetzmauer"
+if eal.does_asset_exist(path):
+    mat = eal.load_asset(path)
+    mel.delete_all_material_expressions(mat)
+else:
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_STBStuetzmauer", "/Game/Umgebung", unreal.Material, unreal.MaterialFactoryNew())
+mat.set_editor_property("two_sided", True)
+mat.set_editor_property("tangent_space_normal", False)
+sources = {
+    "N": node(unreal.MaterialExpressionVertexNormalWS, -900, 150),
+    "UV": node(unreal.MaterialExpressionTextureCoordinate, -900, 450),
+}
+custom(WALLCOLOR, ["N", "UV"], unreal.MaterialProperty.MP_BASE_COLOR, 0)
+custom(WALLNORMAL, ["N", "UV"], unreal.MaterialProperty.MP_NORMAL, 400)
+for value, prop, y in ((0.95, unreal.MaterialProperty.MP_ROUGHNESS, 700), (0.1, unreal.MaterialProperty.MP_SPECULAR, 800)):
+    c = node(unreal.MaterialExpressionConstant, -400, y)
+    c.set_editor_property("r", value)
+    mel.connect_material_property(c, "", prop)
+mel.recompile_material(mat)
+eal.save_asset(path)
+unreal.log("BM Mauer fertig")
