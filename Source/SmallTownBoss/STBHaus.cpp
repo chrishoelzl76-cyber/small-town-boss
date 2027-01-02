@@ -82,6 +82,23 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 	const int32 Tone = Name.Contains(TEXT("WIRTSHAUS")) ? 0 : Name.Contains(TEXT("CKEREI")) ? 1 : Look;
 
 	FSTBShape S[HausTeile];
+	const bool bReal = Name.Contains(TEXT("WIRTSHAUS"));
+	// Blüte: beim Musterhaus viele kleine Blütenblätter statt eines eckigen Knopfs
+	auto Bloom = [&](FSTBShape& Into, const FVector& At, float R)
+	{
+		if (!bReal || (&Into != &S[Rot] && &Into != &S[Gruen]))
+		{
+			Bud(Into, At, R);
+			return;
+		}
+		const bool bLeaf = &Into == &S[Gruen];
+		for (int32 k = 0; k < (bLeaf ? 5 : 6); ++k)
+		{
+			const float A = k * (bLeaf ? 2.4f : PI / 3.f) + static_cast<float>(At.Y) * 0.13f;
+			const FVector Out(FMath::Sin(A * 1.7f) * R * 0.35f, FMath::Cos(A) * R * 0.65f, FMath::Sin(A) * R * 0.65f);
+			Into.Blob(At + Out, bLeaf ? FVector(R * 0.25f, R * 0.7f, R * 0.4f) : FVector(R * 0.38f, R * 0.45f, R * 0.45f), FRotator(0.f, 0.f, bLeaf ? A * 57.f : 0.f));
+		}
+	};
 	const float Hx = Depth * 0.5f, Hy = Width * 0.5f;
 	const float WallH = TargetHeight >= 800.f ? 540.f : 470.f;
 	const float Floor2 = 300.f;
@@ -117,6 +134,17 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 		const FRotator R(0.f, Turn, 0.f);
 		auto P = [&](float Out, float Side, float Up) { return At + R.RotateVector(FVector(Out, Side, Up)); };
 		Block(S[bLit ? Licht : Glas], P(2, 0, 0), FVector(4, W, H), R);
+		if (bReal) // Vorhänge hinter den Sprossen
+		{
+			for (const float E : { -1.f, 1.f })
+			{
+				for (int32 f = 0; f < 3; ++f)
+				{
+					Block(S[Rahmen], P(3.f + (f % 2), E * (W * 0.47f - f * W * 0.07f), H * 0.06f * f), FVector(2, W * 0.08f, H * (0.98f - 0.12f * f)), R);
+				}
+			}
+			Block(S[Rahmen], P(8, 0, -H * 0.5f - 6.f), FVector(16, W + 22.f, 7), R); // Fensterbank
+		}
 		for (const float E : { -0.5f, 0.f, 0.5f })
 		{
 			Block(S[Rahmen], P(5, E * W, 0), FVector(6, E == 0.f ? 5.f : 10.f, H + 8.f), R);
@@ -136,8 +164,8 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 			Block(S[Tuer], P(17, 0, -H * 0.5f - 18.f), FVector(28, W + 14.f, 22), R);
 			for (float Y = -W * 0.5f; Y <= W * 0.5f; Y += 17.f)
 			{
-				Bud(S[Gruen], P(20, Y + 5.f, -H * 0.5f - 5.f), 9.f);
-				Bud(S[Rot], P(24, Y, -H * 0.5f + 1.f), 7.5f);
+				Bloom(S[Gruen], P(20, Y + 5.f, -H * 0.5f - 5.f), 9.f);
+				Bloom(S[Rot], P(24, Y, -H * 0.5f + 1.f), 7.5f);
 			}
 		}
 	};
@@ -219,8 +247,8 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 		}
 		for (float Y = -Width * 0.45f; Y <= Width * 0.45f; Y += 26.f)
 		{
-			Bud(S[Gruen], FVector(Hx + 100.f, Y + 9.f, Z + 92.f), 12.f);
-			Bud(S[Rot], FVector(Hx + 104.f, Y, Z + 97.f), 9.f);
+			Bloom(S[Gruen], FVector(Hx + 100.f, Y + 9.f, Z + 92.f), 12.f);
+			Bloom(S[Rot], FVector(Hx + 104.f, Y, Z + 97.f), 9.f);
 		}
 	}
 
@@ -297,10 +325,10 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 		{ TEXT("Putz"), FLinearColor(0.022f, 0.115f, 0.032f), 0.55f },
 		{ TEXT("Putz"), FLinearColor(0.72f, 0.68f, 0.56f), 0.6f },
 		{ TEXT("Putz"), FLinearColor(0.012f, 0.028f, 0.065f), 0.08f },
-		{ TEXT("Putz"), FLinearColor(1.f, 0.55f, 0.18f), 0.4f },
+		{ TEXT("Putz"), bReal ? FLinearColor(0.42f, 0.27f, 0.12f) : FLinearColor(1.f, 0.55f, 0.18f), bReal ? 0.08f : 0.4f },
 		{ TEXT("Stein"), FLinearColor(0.36f, 0.28f, 0.18f), 0.8f },
 		{ TEXT("Stein"), FLinearColor(0.20f, 0.155f, 0.10f), 0.8f },
-		{ TEXT("Putz"), Roofs[(Look + Variant) % 3], 0.6f },
+		{ TEXT("Putz"), bReal ? FLinearColor(0.36f, 0.085f, 0.03f) : Roofs[(Look + Variant) % 3], 0.6f },
 		{ TEXT("Putz"), FLinearColor(0.55f, 0.012f, 0.012f), 0.45f },
 		{ TEXT("Putz"), FLinearColor(0.025f, 0.13f, 0.018f), 0.6f },
 		{ TEXT("Putz"), FLinearColor(0.02f, 0.018f, 0.016f), 0.35f },
@@ -317,16 +345,23 @@ bool ASTBGameMode::SpawnInnStyleHouse(const TCHAR* Key, const FVector& Base, flo
 			continue;
 		}
 		Mesh->CreateMeshSection_LinearColor(Section, S[i].Verts, S[i].Tris, S[i].Normals, TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
-		const FString MatName = FString::Printf(TEXT("%s|%s"), Looks[i].Surface, *Looks[i].Color.ToString());
+		// Musterhaus: echt wirkende Oberflächen mit Relief (zuerst nur am Wirtshaus zum Anschauen)
+		const TCHAR* Real = !bReal ? nullptr
+			: i == Ziegel ? TEXT("Dach") : i == Putz ? TEXT("Putz")
+			: (i == Balken || i == Tuer || i == Laden) ? TEXT("Maserung")
+			: (i == SteinHell || i == SteinDunkel) ? TEXT("Putz") : nullptr;
+		const FString Family = Real ? TEXT("Echt") : TEXT("Farbe");
+		const TCHAR* Surface = Real ? Real : Looks[i].Surface;
+		const FString MatName = FString::Printf(TEXT("%s|%s|%s"), *Family, Surface, *Looks[i].Color.ToString());
 		UMaterialInstanceDynamic*& Mid = HouseMaterials.FindOrAdd(MatName);
 		if (!Mid)
 		{
-			const FString Path = FString::Printf(TEXT("/Game/Umgebung/MI_STBFarbe_%s.MI_STBFarbe_%s"), Looks[i].Surface, Looks[i].Surface);
+			const FString Path = FString::Printf(TEXT("/Game/Umgebung/MI_STB%s_%s.MI_STB%s_%s"), *Family, Surface, *Family, Surface);
 			if (UMaterialInterface* Parent = LoadObject<UMaterialInterface>(nullptr, *Path))
 			{
 				Mid = UMaterialInstanceDynamic::Create(Parent, this);
 				Mid->SetVectorParameterValue(TEXT("Color"), Looks[i].Color);
-				Mid->SetScalarParameterValue(TEXT("Rough"), Looks[i].Rough);
+				if (!Real) { Mid->SetScalarParameterValue(TEXT("Rough"), Looks[i].Rough); }
 				LookAssets.Add(Mid);
 				if (i == Licht)
 				{
