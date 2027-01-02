@@ -31,7 +31,7 @@ FSTBShape& FSTBRaum::In(const TCHAR* Surface, const FLinearColor& Color, float R
 
 void FSTBRaum::Box(float X, float Y, float Z, const FVector& Size, const FLinearColor& Color)
 {
-	const float Bevel = FMath::Min(5.f, static_cast<float>(Size.GetMin()) * 0.25f);
+	const float Bevel = FMath::Min(9.f, static_cast<float>(Size.GetMin()) * 0.3f);
 	In(IsWood(Color) ? TEXT("Maserung") : TEXT("Putz"), Color).RoundBox(FVector(X, Y, Z), Size, Bevel);
 }
 
@@ -48,7 +48,8 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 	// ---- Boden: Dielen in drei Tönen oder Steinfliesen
 	In(TEXT("Putz"), Floor * 0.25f).RoundBox(FVector(Mid, 0, -3), FVector(Len, HalfY * 2.f, 6), 1.f);
 	FRandomStream Rand(static_cast<int32>(At.Y));
-	const float StepY = bPlanks ? 44.f : 86.f, StepX = bPlanks ? 260.f : 86.f;
+	const float Platz = Stil.bSteinboden ? 86.f : 58.f;
+	const float StepY = bPlanks ? 44.f : Platz, StepX = bPlanks ? 260.f : Platz;
 	int32 Row = 0;
 	for (float Y = -HalfY; Y < HalfY - 5.f; Y += StepY, ++Row)
 	{
@@ -59,7 +60,7 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 			const int32 Tone = bPlanks ? Rand.RandRange(0, 2) : (Row + static_cast<int32>((X - MinX) / StepX)) & 1;
 			const float F = bPlanks ? 0.82f + Tone * 0.2f : 0.85f + Tone * 0.25f;
 			const FLinearColor Platte = !bPlanks && Tone == 1 && Stil.Boden2.A > 0.f ? Stil.Boden2 : Floor * F;
-			In(bPlanks ? TEXT("Maserung") : TEXT("Stein"), Platte, bPlanks ? 0.45f : 0.35f).RoundBox(FVector((From + To) * 0.5f, Y + W * 0.5f, 1.f), FVector(To - From - 2.f, W - 2.f, 5.f), 1.5f);
+			In(bPlanks ? TEXT("Maserung") : Stil.bSteinboden ? TEXT("Stein") : TEXT("Putz"), Platte, bPlanks ? 0.45f : Stil.bSteinboden ? 0.6f : 0.2f).RoundBox(FVector((From + To) * 0.5f, Y + W * 0.5f, 1.f), FVector(To - From - 2.f, W - 2.f, 5.f), 1.5f);
 		}
 	}
 	// ---- Wände, Holzvertäfelung unten, Fachwerk, Deckenbalken
@@ -355,19 +356,62 @@ void FSTBRaum::Clock(const FVector& Center, float Yaw)
 
 void FSTBRaum::Chair(float X, float Y, float Yaw, const FLinearColor& Seat)
 {
+	// Wirtshaussessel: gedrechselte Beine, runder Sitz, gebogene Lehne
 	const FRotator R(0.f, Yaw, 0.f);
 	auto P = [&](float Out, float Side, float Up) { return FVector(X, Y, 0) + R.RotateVector(FVector(Out, Side, Up)); };
-	for (const float A : { -19.f, 19.f })
+	FSTBShape& Dunkel = In(TEXT("Maserung"), DunkelHolz, 0.45f);
+	for (const float A : { -1.f, 1.f })
 	{
-		for (const float B : { -19.f, 19.f })
+		for (const float B : { -1.f, 1.f })
 		{
-			In(TEXT("Maserung"), DunkelHolz).RoundBox(P(A, B, 24), FVector(7, 7, 46), 2.f, R);
+			Dunkel.Tube({ P(A * 20.f, B * 20.f, 3.f), P(A * 16.f, B * 16.f, 47.f) }, 3.2f);
 		}
-		In(TEXT("Maserung"), DunkelHolz).RoundBox(P(-20, A, 74), FVector(7, 7, 56), 2.f, R);
+		Dunkel.Tube({ P(A * 18.f, -18.f, 18.f), P(A * 18.f, 18.f, 18.f) }, 1.8f);
 	}
-	In(TEXT("Maserung"), Holz).RoundBox(P(0, 0, 48), FVector(48, 48, 7), 3.f, R);
-	In(TEXT("Stoff"), Seat, 0.9f).RoundBox(P(1, 0, 53), FVector(40, 40, 7), 3.f, R);
-	In(TEXT("Maserung"), Holz).RoundBox(P(-20, 0, 92), FVector(8, 46, 24), 3.f, R);
+	In(TEXT("Maserung"), Holz, 0.4f).Lathe(P(0, 0, 45.f), { {0, 0}, {21, 0}, {25, 3}, {24, 6}, {0, 6} }, 24);
+	In(TEXT("Stoff"), Seat, 0.9f).Blob(P(0, 0, 52.f), FVector(20, 20, 4.5f), R);
+	// Lehne: zwei geschwungene Holme, Bogen oben, Mittelsprosse
+	for (const float B : { -1.f, 1.f })
+	{
+		Dunkel.Tube({ P(-18.f, B * 17.f, 48.f), P(-22.f, B * 18.f, 70.f), P(-26.f, B * 17.f, 92.f) }, 3.f);
+	}
+	TArray<FVector> Bogen;
+	for (int32 k = 0; k <= 8; ++k)
+	{
+		const float T = k / 8.f * 2.f - 1.f;
+		Bogen.Add(P(-26.f - 4.f * (1.f - T * T), T * 17.f, 92.f + 9.f * (1.f - T * T)));
+	}
+	Dunkel.Tube(Bogen, 3.4f);
+	Dunkel.Tube({ P(-21.f, 0.f, 50.f), P(-26.f, 0.f, 76.f), P(-29.f, 0.f, 99.f) }, 2.6f);
+}
+
+void FSTBRaum::Sofa(float X, float Y, float Yaw, float Length, const FLinearColor& Color)
+{
+	const FRotator R(0.f, Yaw, 0.f);
+	auto P = [&](float Out, float Side, float Up) { return FVector(X, Y, 0) + R.RotateVector(FVector(Out, Side, Up)); };
+	FSTBShape& Polster = In(TEXT("Stoff"), Color, 0.92f);
+	for (const float A : { -24.f, 24.f })
+	{
+		for (const float B : { -1.f, 1.f })
+		{
+			In(TEXT("Maserung"), DunkelHolz).Lathe(P(A, B * (Length * 0.5f - 12.f), 2.f), { {0, 0}, {3, 0}, {5, 13}, {0, 13} }, 10);
+		}
+	}
+	Polster.RoundBox(P(0, 0, 26.f), FVector(66, Length, 24), 9.f, R);
+	const int32 Sitze = FMath::Max(1, FMath::RoundToInt((Length - 30.f) / 70.f));
+	const float W = (Length - 30.f) / Sitze;
+	for (int32 i = 0; i < Sitze; ++i)
+	{
+		const float Side = -(Length - 30.f) * 0.5f + W * (i + 0.5f);
+		Polster.RoundBox(P(5, Side, 44.f), FVector(54, W - 2.f, 17), 8.f, R);
+		Polster.RoundBox(P(-23, Side, 70.f), FVector(20, W - 3.f, 44), 10.f, R);
+	}
+	for (const float B : { -1.f, 1.f })
+	{
+		Polster.RoundBox(P(0, B * (Length * 0.5f - 8.f), 42.f), FVector(66, 17, 30), 8.f, R);
+		Polster.Tube({ P(-30.f, B * (Length * 0.5f - 8.f), 58.f), P(30.f, B * (Length * 0.5f - 8.f), 58.f) }, 10.f);
+		Polster.Blob(P(31.f, B * (Length * 0.5f - 8.f), 58.f), FVector(4, 10, 10), R);
+	}
 }
 
 void FSTBRaum::Crate(float X, float Y, float Z, const FLinearColor& Fruit)

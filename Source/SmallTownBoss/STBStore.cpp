@@ -307,7 +307,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Stil.Rueckwand = S::Kassetten; Stil.RueckFarbe = { 0.16f, 0.07f, 0.025f }; Stil.Vertaefelung = { 0.16f, 0.07f, 0.025f };
 		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Deckenfelder; Stil.bVorhang = false; Licht = { 1.f, 0.93f, 0.85f }; break;
 	case 11: // Kirche: Steinboden, Kalkweiß, Kerzen
-		Fliesen({ 0.26f, 0.23f, 0.19f }, { 0.32f, 0.29f, 0.24f }); WallCol = { 0.82f, 0.78f, 0.66f };
+		Fliesen({ 0.26f, 0.23f, 0.19f }, { 0.32f, 0.29f, 0.24f }); Stil.bSteinboden = true; WallCol = { 0.82f, 0.78f, 0.66f };
 		Stil.RueckFarbe = { 0.34f, 0.29f, 0.21f }; Stil.bHolzdecke = false; Stil.bVorhang = false; Hell = 4300.f; break;
 	case 12: // Gemeindeamt: Parkett, Salbeigrün, Holzkassetten
 		FloorCol = { 0.28f, 0.14f, 0.045f }; WallCol = { 0.38f, 0.46f, 0.32f };
@@ -345,7 +345,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 		Lamp->PointLightComponent->SetIntensity(Hell);
 		Lamp->PointLightComponent->SetAttenuationRadius(1250.f);
 		Lamp->PointLightComponent->SetLightColor(Licht);
-		Lamp->PointLightComponent->SetCastShadows(false);
+		Lamp->PointLightComponent->SetCastShadows(true);
 	}
 	// Gemeinsame Deko: Uhr, Bilder, Pflanzen, Teppich vor der Tür
 	if (Which != 17)
@@ -537,8 +537,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 		for (int32 k = 0; k <= 16; ++k) { Rad.Add(FVector(336.f, 140.f + FMath::Cos(k * PI / 8.f) * 30.f, 130.f + FMath::Sin(k * PI / 8.f) * 30.f)); }
 		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).Tube(Rad, 5.f);
 		Raum.In(TEXT("Putz"), FLinearColor(0.55f, 0.36f, 0.08f), 0.2f).Tube({ { 336.f, 110.f, 130.f }, { 336.f, 170.f, 130.f } }, 4.f);
-		Raum.In(TEXT("Stoff"), Blau, 0.9f).RoundBox(FVector(-160, -322, 40), FVector(180, 70, 40), 14.f);
-		Raum.In(TEXT("Stoff"), Blau, 0.9f).RoundBox(FVector(-160, -350, 82), FVector(180, 24, 66), 10.f);
+		Raum.Sofa(-160.f, -328.f, 90.f, 180.f, Blau);
 	}
 	else if (Which == 3) // TRAFIK GERTI: Theke, Tabakregal, Lotto-Ecke
 	{
@@ -559,8 +558,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 			Raum.In(TEXT("Putz"), FLinearColor(0.25f, 0.27f, 0.30f), 0.2f).Lathe(FVector(300, SY, 3), { {0, 0}, {30, 0}, {26, 6}, {7, 10}, {7, 36}, {0, 36} });
 			Raum.Chair(300, SY, 0.f, FLinearColor(0.45f, 0.06f, 0.20f));
 		}
-		Raum.In(TEXT("Stoff"), FLinearColor(0.45f, 0.06f, 0.20f), 0.9f).RoundBox(FVector(-150, -322, 40), FVector(200, 70, 40), 14.f);
-		Raum.In(TEXT("Stoff"), FLinearColor(0.45f, 0.06f, 0.20f), 0.9f).RoundBox(FVector(-150, -350, 82), FVector(200, 24, 66), 10.f);
+		Raum.Sofa(-150.f, -328.f, 90.f, 200.f, FLinearColor(0.45f, 0.06f, 0.20f));
 	}
 	else if (Which == 5) // MEHMETS IMBISS: Theke, Döner-Spieß, Grillplatte, Stehtische
 	{
@@ -586,7 +584,20 @@ void ASTBGameMode::BuildStore(int32 Which)
 	else if (Which == 7) // BAUMARKT WALTER: Theke, Bretterstapel, Werkzeugwand, Farbdosen
 	{
 		Raum.Counter(155, 0, 380, FLinearColor(0.55f, 0.22f, 0.01f));
-		for (int32 i = 0; i < 10; ++i) { Raum.Box(-120.f + (i % 2) * 14.f, -300.f + (i % 3) * 8.f, 10.f + i * 11.f, FVector(300, 70, 9), FLinearColor(0.50f, 0.30f, 0.09f)); }
+		{
+			// Bretterstapel: einzelne Bretter mit Lagerhölzern, unterschiedlich lang und schief
+			FRandomStream Zufall(77);
+			for (const float X : { -225.f, -120.f, -15.f }) { Raum.Box(X, -300.f, 8.f, FVector(14, 92, 12), FLinearColor(0.12f, 0.05f, 0.016f)); }
+			for (int32 Lage = 0; Lage < 6; ++Lage)
+			{
+				for (int32 i = 0; i < 3; ++i)
+				{
+					const FLinearColor Ton = FLinearColor(0.46f, 0.27f, 0.09f) * (0.75f + Zufall.RandRange(0, 3) * 0.14f);
+					Raum.In(TEXT("Maserung"), Ton, 0.8f).RoundBox(FVector(-120.f + Zufall.FRandRange(-14.f, 14.f), -328.f + i * 28.f + Zufall.FRandRange(-1.5f, 1.5f), 19.f + Lage * 10.f),
+						FVector(270.f + Zufall.FRandRange(-20.f, 30.f), 25, 8), 2.f, FRotator(0.f, Zufall.FRandRange(-1.2f, 1.2f), 0.f));
+				}
+			}
+		}
 		Raum.Box(392, 0, 165, FVector(16, 600, 150), FLinearColor(0.20f, 0.085f, 0.028f));
 		for (int32 i = 0; i < 6; ++i) { Raum.In(TEXT("Putz"), i % 2 ? FLinearColor(0.05f, 0.18f, 0.40f) : FLinearColor(0.70f, 0.45f, 0.03f), 0.2f).Lathe(FVector(-140.f + i * 55.f, 295, 3), { {0, 0}, {18, 0}, {18, 42}, {20, 44}, {20, 48}, {0, 48} }, 14); }
 	}

@@ -19,6 +19,7 @@ struct FSTBStil
 	ELicht Licht = Kerzenrad;
 	FLinearColor Schirm = FLinearColor(0.45f, 0.27f, 0.06f);   // Lampenschirme
 	FLinearColor Vertaefelung = FLinearColor(0.28f, 0.125f, 0.04f);
+	bool bSteinboden = false; // raue Steinplatten statt glatter Fliesen
 	bool bVorhang = true;
 	FLinearColor Vorhang = FLinearColor(0.30f, 0.02f, 0.015f);
 	FLinearColor Boden2 = FLinearColor(0.f, 0.f, 0.f, 0.f);    // zweite Fliesenfarbe (Schachbrett), Alpha 0 = nur Helligkeit
@@ -60,6 +61,8 @@ struct FSTBRaum
 	void Picture(const FVector& Center, float Yaw, float W, float H, const FLinearColor& Color);
 	void Clock(const FVector& Center, float Yaw);
 	void Chair(float X, float Y, float Yaw, const FLinearColor& Seat);
+	// Polstersofa; Yaw = Richtung, in die man sitzt
+	void Sofa(float X, float Y, float Yaw, float Length, const FLinearColor& Color);
 	void Crate(float X, float Y, float Z, const FLinearColor& Fruit);
 	// Theke mit Holzkassetten, Farbstreifen und Platte; Länge entlang Y
 	void Counter(float X, float Y, float Length, const FLinearColor& Accent);
