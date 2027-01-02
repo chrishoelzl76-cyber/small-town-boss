@@ -117,16 +117,40 @@ namespace
 		return Mesh->GetBoneLocationByName(Mid.IsNone() ? Wrist : Mid, EBoneSpaces::WorldSpace);
 	}
 
+	// Farbzeichen einer Spielkarte (0 Herz, 1 Pik, 2 Karo, 3 Kreuz) flach auf der Karte:
+	// Mid = Mitte, U = rechts, V = oben, N = aus der Karte heraus
+	void Pip(FSTBShape& Ink, int32 Suit, const FVector& Mid, const FVector& U, const FVector& V, const FVector& N, float Size)
+	{
+		auto At = [&](float X, float Y) { return Mid + (U * X + V * Y) * Size + N * 0.04f; };
+		auto Dot = [&](float X, float Y, float R)
+		{
+			const FVector Radii = (U.GetAbs() + V.GetAbs()) * (R * Size) + N.GetAbs() * 0.07f;
+			Ink.Blob(At(X, Y), Radii);
+		};
+		auto Square = [&](float X, float Y, float Side)
+		{
+			const FMatrix Basis = FRotationMatrix::MakeFromXY((U + V).GetSafeNormal(), (V - U).GetSafeNormal());
+			const FVector Thin = FVector(Side * Size, Side * Size, 0.1f);
+			Ink.RoundBox(At(X, Y), Thin, 0.03f, Basis.Rotator());
+		};
+		if (Suit == 0) { Dot(-0.22f, 0.14f, 0.27f); Dot(0.22f, 0.14f, 0.27f); Square(0.f, -0.08f, 0.6f); }
+		else if (Suit == 1) { Dot(-0.22f, -0.1f, 0.27f); Dot(0.22f, -0.1f, 0.27f); Square(0.f, 0.12f, 0.6f); Dot(0.f, -0.42f, 0.11f); }
+		else if (Suit == 2) { Square(0.f, 0.f, 0.68f); }
+		else { Dot(0.f, 0.24f, 0.25f); Dot(-0.26f, -0.12f, 0.25f); Dot(0.26f, -0.12f, 0.25f); Dot(0.f, -0.42f, 0.11f); }
+	}
+
 	// blaue Ringe und Henkel wie bei den Krügen auf den Tischen; der Henkel zeigt nach vorne (+X)
 	void SteinTrim(FSTBShape& Glaze, FSTBShape& Handle)
 	{
 		Glaze.Lathe(FVector::ZeroVector, { {6.2f, 3.4f}, {7.05f, 3.9f}, {6.35f, 4.8f} });
 		Glaze.Lathe(FVector::ZeroVector, { {6.35f, 12.4f}, {7.05f, 13.2f}, {6.25f, 14} });
-		for (int32 i = 0; i <= 8; ++i)
+		TArray<FVector> Bow; // glatter Henkel in einem Stück
+		for (int32 i = 0; i <= 16; ++i)
 		{
-			const float A = PI * i / 8.f;
-			Handle.Blob(FVector(6.4f + 5.f * FMath::Sin(A), 0.f, 9.f + 5.f * FMath::Cos(A)), FVector(1.5f, 1.5f, 1.5f));
+			const float A = PI * i / 16.f;
+			Bow.Add(FVector(6.2f + 5.2f * FMath::Sin(A), 0.f, 9.f + 5.f * FMath::Cos(A)));
 		}
+		Handle.Tube(Bow, 1.4f, 10);
 	}
 
 	// Stab zwischen zwei Punkten (Bierstrahl, Kochlöffel)
@@ -259,15 +283,29 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 		}
 		else // rechte Hand zieht den Hahn, linke wartet beim Krug
 		{
-			Reach(Pose, TEXT("Right"), At(36.f, 15.f, 148.f + 4.f * FMath::Sin(WorkClock * 4.f)), At(-5.f, 45.f, 105.f));
 			Reach(Pose, TEXT("Left"), At(27.f, -9.f, 124.f), At(-5.f, -45.f, 105.f));
-			Grasp(Pose, TEXT("Right"), Ahead, -Right - Ahead * 0.3f);
+			// die Finger legen sich von oben um den Knauf am Zapfhebel: Handgelenk nachführen, bis sie dort sitzen
+			const FVector Knob = Room + FVector(301.f, -111.f, 154.f);
+			FVector Wrist = At(30.f, 15.f, 154.f);
+			for (int32 Pass = 0; Pass < 3; ++Pass)
+			{
+				Reach(Pose, TEXT("Right"), Wrist, At(-5.f, 45.f, 105.f));
+				Wrist += Knob - Grasp(Pose, TEXT("Right"), Ahead, -FVector(0.f, 0.f, 1.f) + Ahead * 0.2f);
+			}
 		}
 	}	if (bFood)
 	{
 		const FVector Stir = Room + PanSpot + FVector(FMath::Cos(WorkClock * 6.f) * 9.f, FMath::Sin(WorkClock * 6.f) * 9.f, -2.f);
 		const FName Wrist = Pose ? FindBone(Pose, TEXT("RightHandIndex2")) : NAME_None;
-		const FVector Grip = Wrist.IsNone() ? Stir + FVector(25, 0, 25) : Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace);
+		// der Stiel liegt in der Faust, knapp neben dem Fingerglied, nicht mitten hindurch
+		FVector Curl(0.f, 0.f, -1.f);
+		if (Pose)
+		{
+			FVector Front, Side;
+			Sides(Pose, Actor->GetActorRotation().Yaw + 90.f, Front, Side);
+			Curl = (-Side - FVector(0.f, 0.f, 0.5f)).GetSafeNormal();
+		}
+		const FVector Grip = Wrist.IsNone() ? Stir + FVector(25, 0, 25) : Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace) + Curl * 2.8f;
 		Stretch(HanniSpoon.Get(), Grip + (Grip - Stir).GetSafeNormal() * 7.f, Stir, 2.6f);
 		for (int32 i = 0; i < HanniSteam.Num(); ++i)
 		{
@@ -275,7 +313,7 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 			{
 				const float Up = FMath::Frac(WorkClock * 0.55f + i / 6.f);
 				Puff->SetActorLocation(Room + PanSpot + FVector(FMath::Sin(i * 2.1f + WorkClock) * 12.f, FMath::Cos(i * 3.7f) * 14.f, 6.f + Up * 85.f));
-				Puff->SetActorScale3D(FVector(0.06f + Up * 0.22f));
+				Puff->SetActorScale3D(FVector(0.025f + Up * 0.06f)); // feine Dampfwölkchen statt weißer Bälle
 			}
 		}
 	}
@@ -382,21 +420,30 @@ void ASTBGameMode::MoveCarried()
 	FVector Ahead, Right;
 	Sides(Pose, Facing.Yaw, Ahead, Right);
 	const FVector At = FVector(Body->GetActorLocation().X, Body->GetActorLocation().Y, Room.Z + 108.f) + Ahead * 25.f;
-	// beim Krug liegen die Hände eng an, beim Teller am Rand
-	const float Wide = bCarriesPlate ? 17.f : 10.f;
-	const float Lift = bCarriesPlate ? -6.f : 6.f;
-	Reach(Pose, TEXT("Right"), At - Ahead * 6.f + Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f + Right * 35.f - FVector(0.f, 0.f, 20.f));
-	Reach(Pose, TEXT("Left"), At - Ahead * 6.f - Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f - Right * 35.f - FVector(0.f, 0.f, 20.f));
-	// die Finger schließen sich um den Krug bzw. greifen unter den Tellerrand
-	const float In = bCarriesPlate ? 1.f : 0.75f;
+	// Die Hände werden so nachgeführt, dass die Fingermitte genau auf dem Griff liegt
+	const float Wide = bCarriesPlate ? 17.f : 11.f;
+	const float Lift = bCarriesPlate ? -6.f : 7.f;
 	const FVector Under(0.f, 0.f, bCarriesPlate ? 0.25f : 0.f);
-	Grasp(Pose, TEXT("Right"), Ahead + Under, -Right * In);
-	Grasp(Pose, TEXT("Left"), Ahead + Under, Right * In);
+	for (const float E : { 1.f, -1.f }) // 1 = rechts, -1 = links
+	{
+		const TCHAR* Side = E > 0.f ? TEXT("Right") : TEXT("Left");
+		const FVector Elbow = At - Ahead * 25.f + Right * (E * 35.f) - FVector(0.f, 0.f, 20.f);
+		FVector Wrist = At - Ahead * 6.f + Right * (E * Wide) + FVector(0.f, 0.f, Lift);
+		// Krug: rechts durch den Henkel, links außen an den Bauch des Krugs. Teller: unter den Rand.
+		const FVector Hold = bCarriesPlate ? At + Right * (E * 14.f) - FVector(0.f, 0.f, 4.f)
+			: At + Right * (E > 0.f ? 9.f : -7.2f) + Ahead * (E > 0.f ? 0.f : 1.5f) + FVector(0.f, 0.f, 9.f);
+		for (int32 Pass = 0; Pass < 3; ++Pass)
+		{
+			Reach(Pose, Side, Wrist, Elbow);
+			const FVector Fingers = Grasp(Pose, Side, Ahead + Under, -Right * (E * (bCarriesPlate ? 1.f : E > 0.f ? 1.1f : 0.8f)));
+			Wrist += Hold - Fingers;
+		}
+	}
 	for (const TWeakObjectPtr<AActor>& Part : HanniCarried)
 	{
 		if (Part.IsValid())
 		{
-			Part->SetActorLocationAndRotation(At + FVector(0.f, 0.f, bCarriesPlate ? -4.f : 0.f), Facing);
+			Part->SetActorLocationAndRotation(At + FVector(0.f, 0.f, bCarriesPlate ? -4.f : 0.f), bCarriesPlate ? Facing : Right.Rotation()); // Henkel zur rechten Hand
 		}
 	}
 }
@@ -439,45 +486,64 @@ namespace
 
 void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 {
+	// Franzi stimmt immer wieder ein Lied an. Die Musik läuft auch während eines Gesprächs weiter,
+	// darum zählen die Zeilen immer mit.
+	InnSingTime -= DeltaSeconds;
+	const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
+	if (SongLine >= 0)
+	{
+		for (FSTBTable& T : Tables)
+		{
+			if (T.State == 1 || T.State == 2 || T.State == 4)
+			{
+				T.Left += DeltaSeconds * 0.35f; // Gäste warten durch die Musik länger
+			}
+		}
+	}
+	if (InnSingTime <= 0.f && SongLine < 0 && TalkLine < 0 && ChatWith < 0) // nicht mitten ins Gespräch
+	{
+		if (!bSongWanted) // erst ruft ihm jemand zu
+		{
+			GuestSays(BanterNext % 2 == 0 ? STBLines::Sepp : STBLines::Karl, TEXT("Franzi, sing moi!"));
+			bSongWanted = true;
+			InnSingTime = 3.5f;
+		}
+		else
+		{
+			bSongWanted = false;
+			FestSongLine = -1;
+			SongLine = 0;
+			InnSingTime = STBSongs::IntroSeconds;
+			if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
+			SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
+		}
+	}
+	else if (InnSingTime <= 0.f && SongLine >= 0 && SongLine < STBSongs::SungLines)
+	{
+		if (ChatWith < 0)
+		{
+			ShowSubtitle(Franzi, STBSongs::Line(STBSongs::Inn[No], SongLine), SongStep - 0.1f);
+		}
+		InnSingTime = SongStep;
+		++SongLine;
+	}
+	else if (InnSingTime <= 0.f && SongLine >= STBSongs::SungLines) // Lied aus: Applaus, Spende, Pause
+	{
+		SongLine = -1;
+		++FranziSongIndex;
+		++SongCount;
+		InnSingTime = FMath::FRandRange(150.f, 300.f);
+		BanterTime = 4.5f;
+		Money += 2; // Musik-Spende in die Kassa
+	}
 	if (ChatWith >= 0)
 	{
 		return;
 	}
 
-	// Franzi stimmt immer wieder ein Lied an, Zeile für Zeile
-	InnSingTime -= DeltaSeconds;
-	if (InnSingTime <= 0.f && TalkLine < 0) // nicht mitten ins Gespräch
-	{
-		const int32 No = FranziSongIndex % UE_ARRAY_COUNT(STBSongs::Inn);
-		const STBSongs::FSong& Song = STBSongs::Inn[No];
-		if (SongLine < 0)
-		{
-			SongLine = 0;
-		}
-		if (Audio && SongLine == 0) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
-		ShowSubtitle(Franzi, Song.Lines[SongLine], 3.9f);
-		InnSingTime = STBSongs::LineSeconds;
-		if (++SongLine >= 4) // Lied aus: Applaus, Spende, Pause
-		{
-			SongLine = -1;
-			++FranziSongIndex;
-			++SongCount;
-			InnSingTime = FMath::FRandRange(18.f, 28.f);
-			BanterTime = 4.5f;
-			for (FSTBTable& T : Tables)
-			{
-				if (T.State == 1 || T.State == 2 || T.State == 4)
-				{
-					T.Left += 6.f; // Gäste warten durch die Musik länger
-				}
-			}
-			Money += 2; // Musik-Spende in die Kassa
-		}
-	}
-
 	// dazwischen wird geredet: Wortwechsel am Stammtisch und Gäste an den Tischen
 	BanterTime -= DeltaSeconds;
-	if (SongLine >= 0 || BanterTime > 0.f || !Audio || Audio->IsSpeaking())
+	if (SongLine >= 0 || (bSongWanted && TalkLine < 0) || BanterTime > 0.f || !Audio || Audio->IsSpeaking())
 	{
 		return;
 	}
@@ -541,10 +607,13 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 	{
 		UMaterialInterface* Paper = Surface(this, FLinearColor(0.75f, 0.72f, 0.62f), 0.6f);
 		UMaterialInterface* Back = Surface(this, FLinearColor(0.35f, 0.02f, 0.02f), 0.5f);
+		UMaterialInterface* Red = Surface(this, FLinearColor(0.5f, 0.004f, 0.004f), 0.5f);
+		UMaterialInterface* Black = Surface(this, FLinearColor(0.004f, 0.004f, 0.006f), 0.5f);
+		UMaterialInterface* Gold = Surface(this, FLinearColor(0.62f, 0.4f, 0.06f), 0.35f);
 		for (int32 k = 0; k < 3; ++k)
 		{
-			// Fächer aus fünf Karten: weiße Seite zum Spieler, roter Rücken zur Tischmitte
-			FSTBShape Front, Rear;
+			// Fächer aus fünf Karten: Bildseite zum Spieler, roter Rücken mit Goldmuster zur Tischmitte
+			FSTBShape Front, Rear, RedInk, BlackInk, Ornament;
 			for (int32 i = 0; i < 5; ++i)
 			{
 				const float A = (i - 2) * 13.f;
@@ -552,12 +621,49 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 				const FVector Mid = Fan.RotateVector(FVector(0.f, 0.f, 9.f)) + FVector(i * 0.45f, 0.f, 0.f);
 				Front.RoundBox(Mid, FVector(0.35f, 8.4f, 13.f), 0.12f, Fan);
 				Rear.RoundBox(Mid + FVector(0.2f, 0.f, 0.f), FVector(0.2f, 7.8f, 12.4f), 0.06f, Fan);
+				const FVector U = Fan.RotateVector(FVector(0.f, -1.f, 0.f)), V = Fan.RotateVector(FVector(0.f, 0.f, 1.f)), N(-1.f, 0.f, 0.f);
+				const int32 Suit = (i + k) % 4;
+				FSTBShape& Ink = Suit % 2 == 0 ? RedInk : BlackInk;
+				const FVector Face = Mid + FVector(-0.2f, 0.f, 0.f);
+				Pip(Ink, Suit, Face - U * 2.7f + V * 4.6f, U, V, N, 2.2f);
+				Pip(Ink, Suit, Face + U * 0.4f, U, V, N, 4.2f);
+				// Rücken: Goldrand und Raute
+				const FVector Rim = Mid + FVector(0.34f, 0.f, 0.f);
+				for (const float E : { -1.f, 1.f })
+				{
+					Ornament.RoundBox(Rim + Fan.RotateVector(FVector(0.f, E * 3.1f, 0.f)), FVector(0.06f, 0.3f, 11.2f), 0.02f, Fan);
+					Ornament.RoundBox(Rim + V * (E * 5.6f), FVector(0.06f, 6.5f, 0.3f), 0.02f, Fan);
+				}
+				Pip(Ornament, 2, Rim, -U, V, FVector(1.f, 0.f, 0.f), 3.6f);
 			}
 			StammFans.Add(Front.Spawn(World, Table, Paper));
 			StammFans.Add(Rear.Spawn(World, Table, Back));
-			FSTBShape Card;
+			StammFans.Add(RedInk.Spawn(World, Table, Red));
+			StammFans.Add(BlackInk.Spawn(World, Table, Black));
+			StammFans.Add(Ornament.Spawn(World, Table, Gold));
+
+			// ausgespielte Karte: große Bildseite nach oben mit Ecken und Farbzeichen
+			FSTBShape Card, Face;
 			Card.RoundBox(FVector::ZeroVector, FVector(12.f, 8.f, 0.4f), 0.18f);
+			const FVector U(0.f, 1.f, 0.f), V(1.f, 0.f, 0.f), N(0.f, 0.f, 1.f);
+			const FVector Top(0.f, 0.f, 0.2f);
+			const int32 Suit = k == 0 ? 0 : k == 1 ? 1 : 2;
+			Pip(Face, Suit, Top + V * 4.3f - U * 2.5f, U, V, N, 2.f);
+			Pip(Face, Suit, Top - V * 4.3f + U * 2.5f, -U, -V, N, 2.f);
+			if (k == 1)
+			{
+				Pip(Face, Suit, Top, U, V, N, 5.f);
+			}
+			else
+			{
+				const int32 Count = k == 0 ? 3 : 2;
+				for (int32 i = 0; i < Count; ++i)
+				{
+					Pip(Face, Suit, Top + V * ((i - (Count - 1) * 0.5f) * 3.4f), U, V, N, 2.8f);
+				}
+			}
 			StammPlayed.Add(Card.Spawn(World, Table, Paper));
+			StammPlayed.Add(Face.Spawn(World, Table, Suit % 2 == 0 ? Red : Black));
 		}
 	}
 	const float Turn = CardClock / 3.2f;
@@ -579,12 +685,15 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 		}
 		// Karte liegt, sobald sie ausgespielt ist; nach einer Runde wird abgeräumt
 		const bool bLies = k < Active || (k == Active && Part > 0.5f);
-		if (AActor* Card = StammPlayed.IsValidIndex(k) ? StammPlayed[k].Get() : nullptr)
+		for (int32 c = k * 2; c < k * 2 + 2 && c < StammPlayed.Num(); ++c)
 		{
-			Card->SetActorHiddenInGame(!bInnOpen || !bLies);
-			Card->SetActorLocationAndRotation(Table + Seat[k] * 13.f + FVector(0.f, 0.f, 79.2f + k * 0.4f), Seat[k].Rotation() + FRotator(0.f, k * 17.f - 14.f, 0.f));
+			if (AActor* Card = StammPlayed[c].Get())
+			{
+				Card->SetActorHiddenInGame(!bInnOpen || !bLies);
+				Card->SetActorLocationAndRotation(Table + Seat[k] * 13.f + FVector(0.f, 0.f, 79.2f + k * 0.4f), Seat[k].Rotation() + FRotator(0.f, k * 17.f - 14.f, 0.f));
+			}
 		}
-		for (int32 f = k * 2; f < k * 2 + 2 && f < StammFans.Num(); ++f)
+		for (int32 f = k * 5; f < k * 5 + 5 && f < StammFans.Num(); ++f)
 		{
 			if (StammFans[f].IsValid()) { StammFans[f]->SetActorHiddenInGame(!bInnOpen || !Body); }
 		}
@@ -620,9 +729,9 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 		Sides(Pose, (-Seat[k]).Rotation().Yaw, Ahead, Right);
 		auto At = [&](float Out, float Side, float Height) { return Table + Seat[k] * Out + Right * Side + FVector(0.f, 0.f, Height); };
 		const float Play = k == Active ? FMath::Sin(PI * Part) : 0.f;
-		const FVector Rest = At(64.f, 20.f, 86.f);
+		const FVector Rest = At(64.f, 20.f, 89.f);
 		Reach(Pose, TEXT("Left"), At(52.f, -13.f, 86.f), At(105.f, -48.f, 70.f));
-		Reach(Pose, TEXT("Right"), FMath::Lerp(Rest, At(30.f, 6.f, 88.f), Play) + FVector(0.f, 0.f, 10.f * Play), At(105.f, 48.f, 70.f));
+		Reach(Pose, TEXT("Right"), FMath::Lerp(Rest, At(30.f, 6.f, 92.f), Play) + FVector(0.f, 0.f, 10.f * Play), At(105.f, 48.f, 70.f));
 		// Die Finger stehen hinter den Karten: Fächer zwischen Fingern und Spieler, nichts geht durch die Hand
 		const FName Wrist = FindBone(Pose, TEXT("LeftHand"));
 		if (!Wrist.IsNone())
@@ -630,13 +739,13 @@ void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
 			const FVector Up(0.f, 0.f, 1.f);
 			const FVector Fingers = Grasp(Pose, TEXT("Left"), Up - Seat[k] * 0.25f + Right * 0.35f, Right - Seat[k] * 0.2f);
 			const FVector Grip = Fingers + Seat[k] * 2.6f - Up * 2.f;
-			for (int32 f = k * 2; f < k * 2 + 2 && f < StammFans.Num(); ++f)
+			for (int32 f = k * 5; f < k * 5 + 5 && f < StammFans.Num(); ++f)
 			{
 				if (StammFans[f].IsValid()) { StammFans[f]->SetActorLocationAndRotation(Grip, FRotator(22.f, (-Seat[k]).Rotation().Yaw, 0.f)); }
 			}
 		}
 		// die ausspielende Hand greift flach
-		Grasp(Pose, TEXT("Right"), -Seat[k] - FVector(0.f, 0.f, 0.15f), -FVector(0.f, 0.f, 0.35f) - Seat[k] * 0.1f);
+		Grasp(Pose, TEXT("Right"), -Seat[k] - FVector(0.f, 0.f, 0.05f), -FVector(0.f, 0.f, 0.25f) - Seat[k] * 0.1f);
 	}
 }
 

@@ -102,10 +102,13 @@ struct FSTBAnimal
 	TArray<FTransform> RefLocal;
 	TArray<int32> ParentIdx;
 	TArray<FName> BoneNames;
-	TArray<int32> LegFL;
-	TArray<int32> LegFR;
-	TArray<int32> LegBL;
-	TArray<int32> LegBR;
+	TArray<int32> Legs;      // Hüfte/Schulter je Bein
+	TArray<int32> Knees;     // Knie/Sprunggelenk je Bein
+	TArray<float> LegShift;  // Versatz im Schritt (0..1)
+	TArray<int8> BoneLeg;    // je Knochen: -1 oder Bein*2 (+1 = Knie)
+	float LegLength = 30.f;
+	float Gait = 0.f;
+	float Stride = 0.f;      // 0 steht, 1 geht (weich überblendet)
 	int32 NeckBone = INDEX_NONE;
 	int32 TailBone = INDEX_NONE;
 	FVector SideAxis = FVector(1.f, 0.f, 0.f);
@@ -626,11 +629,16 @@ private:
 
 	// Sänger Franzi singt regelmäßig
 	int32 FranziSongIndex = 0;
+	// Franzi singt nur, wenn ihn jemand darum bittet
+	bool bSongWanted = false, bFestAsked = false, bBusAsked = false, bStreetSong = false;
+	int32 OutSongNo = 0;          // laufendes Lied im Freien: 0-11 Wirtshaus, 12-23 Dorffest
+	FVector SongAt = FVector::ZeroVector; // wo er auf der Straße angestimmt hat
 	float InnSingTime = 18.f;
 	float TownSingCooldown = 0.f;
 	int32 BusSongLine = -1, BusSongNo = 0;
 	int32 FestSongLine = -1, FestSongNo = 0;
 	float FestSongTime = 1.f;
+	float SongStep = 4.4f; // Sekunden je Liedzeile (ein Lied zur selben Zeit)
 	void UpdateFestSong(float DeltaSeconds, const FVector& Here);
 	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
 
@@ -837,6 +845,13 @@ private:
 	TArray<FSTBExtraWalker> ExtraWalkers;
 	void SpawnExtraCrowd();
 	void UpdateExtraCrowd(float DeltaSeconds);
+	// Springbrunnen: Wasserstrahlen aus vielen Tropfen
+	struct FSTBJet { FVector From; FVector Velocity; float Time = 1.f; };
+	TArray<FSTBJet> Jets;
+	TWeakObjectPtr<class UInstancedStaticMeshComponent> Spray;
+	float SprayClock = 0.f;
+	void AddJet(const FVector& From, const FVector& To, float Rise);
+	void UpdateFountains(float DeltaSeconds);
 	void AddVehicleInterior(TArray<TWeakObjectPtr<AActor>>& OutParts, TArray<FVector>& OutOffsets, TArray<float>& OutYawOffsets, int32 Kind);
 	TArray<FSTBAnimal> TownAnimals;
 	TArray<TWeakObjectPtr<AActor>> WinterProps;
@@ -1022,6 +1037,8 @@ private:
 	void PlayGuest(int32 Index, bool bWalk);
 	void WalkGuest(int32 Index, float DeltaSeconds);
 	void TakeOrder(int32 Index);
+public:
+	static float FootGap(const class USkeletalMeshComponent* Mesh, float FloorZ); // Abstand der Sohle zum Boden
 	static void KeepFeetOnFloor(AActor* Actor, float FootHeight); // Füße beim Stehen und Gehen auf den Boden
 	void ServeTable(int32 Index);
 	void UpdateHanni(float DeltaSeconds);

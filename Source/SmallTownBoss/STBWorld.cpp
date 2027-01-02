@@ -325,36 +325,61 @@ void ASTBGameMode::WorldMorning()
 
 void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 {
-	// Am Dorffest singt Franzi bei der Musikbühne, solange man auf der Festwiese ist
-	if (!IsFestDay() || FVector::Dist2D(Here, FVector(10250.f, 6500.f, 0.f)) > 2600.f)
+	// Draußen singt Franzi, wenn man ihn bittet; am Dorffest ruft ihm auch jemand aus der Menge zu
+	const bool bAtFest = !bInn && IsFestDay() && FVector::Dist2D(Here, FVector(10250.f, 6500.f, 0.f)) <= 2600.f;
+	if (FestSongLine >= 0 && (bStreetSong ? bInn || FVector::Dist2D(Here, SongAt) > 900.f : !bAtFest))
 	{
-		if (FestSongLine >= 0 && Audio)
-		{
-			Audio->Stop(ASTBAudio::Song);
-		}
+		if (Audio) { Audio->Stop(ASTBAudio::Song); }
 		FestSongLine = -1;
 		FestSongTime = 1.f;
-		return;
 	}
 	FestSongTime -= DeltaSeconds;
-	if (FestSongTime > 0.f || ChatWith >= 0)
+	if (FestSongLine < 0)
+	{
+		if (!bAtFest)
+		{
+			bFestAsked = false;
+		}
+		if (bInn || ChatWith >= 0 || (!bSongWanted && (!bAtFest || FestSongTime > 0.f)))
+		{
+			return;
+		}
+		if (!bSongWanted && !bFestAsked)
+		{
+			ShowSubtitle(STBLines::Sepp, TEXT("Franzi, sing moi!"), 3.f);
+			if (Audio) { Audio->Say(STBLines::Sepp, TEXT("Franzi, sing moi!")); }
+			bFestAsked = true;
+			FestSongTime = 3.5f;
+			return;
+		}
+		bSongWanted = false;
+		bFestAsked = false;
+		bStreetSong = !bAtFest;
+		SongAt = Here;
+		OutSongNo = bStreetSong ? FranziSongIndex++ % 12 : 12 + FestSongNo++ % 12;
+		FestSongLine = 0;
+		FestSongTime = STBSongs::IntroSeconds;
+		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_%s%02d"), bStreetSong ? TEXT("w") : TEXT("d"), OutSongNo % 12 + 1), 0.45f); }
+		SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
+		return;
+	}
+	if (FestSongTime > 0.f)
 	{
 		return;
 	}
-	const int32 No = FestSongNo % 12;
-	if (FestSongLine < 0)
-	{
-		FestSongLine = 0;
-		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_d%02d"), No + 1), 0.45f); }
-	}
-	ShowSubtitle(STBLines::Franzi, STBSongs::Fest[No].Lines[FestSongLine], 3.9f);
-	FestSongTime = STBSongs::LineSeconds;
-	if (++FestSongLine >= 4)
+	if (FestSongLine >= STBSongs::SungLines)
 	{
 		FestSongLine = -1;
-		++FestSongNo;
-		FestSongTime = 10.f; // Applaus und ein Schluck
+		FestSongTime = FMath::FRandRange(60.f, 120.f); // Applaus und ein Schluck
+		return;
 	}
+	if (ChatWith < 0)
+	{
+		const STBSongs::FSong& Song = OutSongNo < 12 ? STBSongs::Inn[OutSongNo] : STBSongs::Fest[OutSongNo - 12];
+		ShowSubtitle(STBLines::Franzi, STBSongs::Line(Song, FestSongLine), SongStep - 0.1f);
+	}
+	FestSongTime = SongStep;
+	++FestSongLine;
 }
 
 bool ASTBGameMode::UpdateFest(APlayerController* PC, ASTBWalker* Walker, const FVector& Here)

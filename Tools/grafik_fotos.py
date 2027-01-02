@@ -29,6 +29,21 @@ def look(name, cam, target, cmd=None):
 SHOTS = [
     look("01_dorfplatz", (8600, 900, 950), (8600, 5200, 100), "tag"),
     look("02_berge", (8600, -2500, 1500), (8600, 30000, 3500)),
+    look("m1_mauer", (8000, 7600, 260), (8800, 8300, 80)),
+    look("m2_graeber", (10300, 8150, 330), (10450, 8900, 40)),
+    look("m3_brunnen", (8600, 750, 220), (8850, 1080, 70)),
+    look("m4_zaun", (-3100, -600, 260), (-3300, -1300, 60)),
+    look("m5_grund", (3700, 900, 260), (4400, 1500, 90)),
+    look("f1_brunnen", (7700, 4200, 420), (8600, 4950, 250)),
+    look("f2_therme", (20600, 6400, 330), (21160, 7280, 90)),
+    look("f3_ziege", (-3100, -900, 130), (-3250, -1300, 40)),
+    look("f4_ziege", (-3100, -900, 130), (-3250, -1300, 40)),
+    look("g1_fuesse", (7690, 4950, 40), (7780, 4950, 25)),
+    look("g2_fuesse", (-6850, 7130, 45), (-6650, 7040, 20), "wirtshaus"),
+    look("g3_fuesse", (6160, 2450, 60), (6160, 2900, 30)),
+    look("g4_brunnen", (8150, 4450, 330), (8600, 4950, 230)),
+    look("h1_haus", (6750, 3150, 260), (5280, 3250, 260), "tag"),
+    look("h2_haus", (6000, 3750, 330), (5450, 3150, 380), "tag"),
     look("03_wiese", (3300, 150, 280), (4400, 1500, 0)),
     look("04_therme_liegen", (20900, 5800, 420), (19900, 6600, 40)),
     look("05_liege_nah", (19200, 6200, 200), (19640, 6500, 50)),
@@ -49,6 +64,8 @@ SHOTS = [
     look("20_tiere", (-2500, -100, 550), (-3300, -1400, 0)),
     look("21_kirche", (7600, 7600, 500), (8400, 9800, 250)),
     look("22_bergpass", (27000, 12000, 2600), (39000, 30000, 2500)),
+    look("b1_wand", (33500, 14500, 1300), (37500, 24000, 1500)),
+    look("b2_mauer", (27500, 24000, 2600), (37000, 27500, 2000)),
     look("26_wegweiser", (12550, 60, 300), (12550, 640, 210), "tag"),
     look("27_gehsteig", (15300, 2600, 650), (16100, 4300, 0)),
     look("28_baum", (6850, 8550, 420), (7450, 9200, 280)),
@@ -120,16 +137,47 @@ SHOTS = [
     look("h2_wohnen", (-7340, -6760, 240), (-7800, -7120, 70), "tag"),
     look("k1_karten", (-7290, 6815, 150), (-7345, 6745, 92), "schicht"),
     look("k2_karten", (-7280, 6660, 150), (-7340, 6735, 90)),
+    look("k4_karten", (-7306, 6788, 134), (-7354, 6728, 80)),
     look("k3_karten", (-7255, 6735, 175), (-7360, 6730, 85)),
     look("p1_bank", (7800, 5170, 110), (7795, 4950, 60), "tag"),
     look("p2_bank", (9405, 5170, 110), (9405, 4950, 60)),
     look("p3_bank", (8830, 4145, 110), (8600, 4145, 60)),
     look("p4_biertisch", (6400, 2880, 130), (6170, 2895, 55)),
     look("p5_biertisch", (6400, 3620, 130), (6170, 3605, 55)),
+    look("u1_sitz", (-7060, 6570, 105), (-7060, 6750, 60), "wirtshaus"),
+    look("u2_sitz", (-7060, 7430, 105), (-7060, 7250, 60)),
+    look("u3_sitz", (-7360, 7440, 105), (-7360, 7260, 60)),
+    look("u4_stamm", (-7170, 6860, 95), (-7350, 6730, 55)),
+    look("u5_stamm", (-7500, 6880, 95), (-7350, 6730, 55)),
+    look("u1_spaeter", (-7060, 6570, 105), (-7060, 6750, 60)),
     ("23_traktor", "Traktor", 0, 0, None),
     ("24_limo", "Limo", 0, 0, None),
     ("25_lieferwagen", "Lieferwagen", 0, 0, None),
 ]
+
+
+# Rundgang: jede Hausfront einmal von vorn (v..) und der Ort in Kacheln von oben (w..)
+def front(name, x, y, yaw, dist=1150, high=360):
+    dx, dy = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+    return look(name, (x + dx * dist - dy * 200, y + dy * dist + dx * 200, high), (x, y, 210), "tag")
+
+
+SHOTS += [
+    front("v01_baeckerei", 5420, 5650, 0), front("v02_wirtshaus", 5420, 3250, 0), front("v03_bank", 11680, 6200, 180),
+    front("v04_trafik", 6200, 7380, -90), front("v05_friseur", 3600, -920, 90), front("v06_imbiss", 7350, 2320, 90),
+    front("v07_greisslerei", 11680, 4100, 180), front("v08_baumarkt", 24200, 16920, -90), front("v09_tankstelle", 19600, 940, -90),
+    front("v10_werkstatt", 23200, 920, -90), front("v11_autohaus", 23200, -1260, 90), front("v12_kirche", 8975, 8680, -90, 1900, 700),
+    front("v13_gemeinde", 11480, 7750, 180), front("v14_arzt", 11800, -900, 90), front("v15_polizei", 10850, 1540, -90),
+    front("v16_feuerwehr", 13800, 940, -90), front("v17_pfand", 5800, -900, 90), front("v18_therme", 20200, 8220, -90, 2300, 900),
+    front("v19_schule", 19600, 28920, -90, 1500, 500), front("v20_saegewerk", 26520, 8300, -90, 1600, 600),
+    front("v21_depot", -3200, 0, 0, 1600, 600),
+]
+SHOTS += [look("w%02d_oben" % (i * 4 + j + 1), (x, y - 1700, 2300), (x, y, 0), "tag")
+          for i, x in enumerate((3500, 7000, 10500, 14000)) for j, y in enumerate((-900, 2200, 5300, 8400))]
+
+# Nahaufnahmen der Hausfronten (c..)
+SHOTS += [front("c1_baeckerei", 5420, 5650, 0, 750, 260), front("c2_wirtshaus", 5420, 3250, 0, 750, 260),
+          front("c3_gemeinde", 11480, 7750, 180, 750, 260), front("c4_friseur", 3600, -920, 90, 650, 240)]
 
 
 def face(w, key):

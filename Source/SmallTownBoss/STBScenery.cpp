@@ -46,8 +46,76 @@ namespace
 		float Snow;      // ab diesem Höhenanteil Schnee
 		float Seed;
 	};
-}
 
+	// Höchste erlaubte Hanghöhe: dicht unter der Bergstraße, nach außen als felsige Böschung ansteigend
+	float STBBelowRoad(float X, float Y)
+	{
+		const FVector2D P(X, Y);
+		const float Rough = STBRidgeNoise(X / 900.f, Y / 900.f) - 0.5f;
+		float Limit = UE_BIG_NUMBER;
+		auto Apply = [&](float Dist, float RoadZ)
+		{
+			const float Out = FMath::Max(0.f, Dist);
+			Limit = FMath::Min(Limit, RoadZ - 120.f + Out * 1.25f + Rough * 700.f * FMath::Min(1.f, Out / 500.f));
+		};
+		const TArray<FVector>& Pts = STBShapes::GetMountainRoadPoints();
+		for (int32 i = 0; i + 1 < Pts.Num(); ++i)
+		{
+			const FVector2D A(Pts[i].X, Pts[i].Y);
+			const FVector2D AB = FVector2D(Pts[i + 1].X, Pts[i + 1].Y) - A;
+			const float Alpha = FMath::Clamp(FVector2D::DotProduct(P - A, AB) / FMath::Max(1.f, float(AB.SizeSquared())), 0.f, 1.f);
+			Apply(FVector2D::Distance(P, A + AB * Alpha) - 820.f, FMath::Lerp(float(Pts[i].Z), float(Pts[i + 1].Z), Alpha));
+		}
+		const FVector Summit = STBShapes::GetMountainSummit();
+		Apply(FVector2D::Distance(P, FVector2D(Summit.X, Summit.Y)) - STBShapes::GetMountainSummitRadius() - 500.f, Summit.Z);
+		return Limit;
+	}
+
+	// Baut aus einem Gitter (Columns x Rows Punkte) eine Fläche mit weichen Normalen.
+	// Das Berg-Material rechnet Fels, Wald und Schnee: Farbe R = Dunst, B = Schneegrenze / 2; UV = (Höhe 0..1, Waldgrenze).
+	void STBTerrain(UProceduralMeshComponent* Mesh, int32 Section, const TArray<FVector>& Grid, int32 Columns, int32 Rows,
+		float Height, float Haze, float Snow, float Treeline)
+	{
+		TArray<FVector> Normals;
+		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
+		TArray<FProcMeshTangent> Tangents;
+		TArray<int32> Tris;
+		Normals.SetNum(Grid.Num());
+		UVs.SetNum(Grid.Num());
+		Colors.Init(FLinearColor(Haze, 0.f, Snow * 0.5f).ToFColor(false), Grid.Num());
+		Tangents.Init(FProcMeshTangent(1.f, 0.f, 0.f), Grid.Num());
+		for (int32 a = 0; a < Columns; ++a)
+		{
+			// Erste und letzte Spalte liegen aufeinander: Nachbarn über die Naht hinweg nehmen
+			const int32 Prev = a > 0 ? a - 1 : Columns - 2;
+			const int32 Next = a < Columns - 1 ? a + 1 : 1;
+			for (int32 c = 0; c < Rows; ++c)
+			{
+				const int32 i = a * Rows + c;
+				const FVector Around = Grid[Next * Rows + c] - Grid[Prev * Rows + c];
+				const FVector Across = Grid[a * Rows + FMath::Min(c + 1, Rows - 1)] - Grid[a * Rows + FMath::Max(c - 1, 0)];
+				FVector N = FVector::CrossProduct(Around, Across).GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+				if (N.Z < 0.f)
+				{
+					N = -N;
+				}
+				Normals[i] = N;
+				UVs[i] = FVector2D(FMath::Clamp(Grid[i].Z / Height, 0.f, 1.f), Treeline);
+			}
+		}
+		for (int32 a = 0; a + 1 < Columns; ++a)
+		{
+			for (int32 c = 0; c + 1 < Rows; ++c)
+			{
+				const int32 P00 = a * Rows + c;
+				const int32 P10 = P00 + Rows;
+				Tris.Append({ P00, P00 + 1, P10 + 1, P00, P10 + 1, P10 });
+			}
+		}
+		Mesh->CreateMeshSection(Section, Grid, Tris, Normals, UVs, Colors, Tangents, false);
+	}
+}
 void ASTBGameMode::BuildMountains()
 {
 	UWorld* World = GetWorld();
@@ -64,24 +132,19 @@ void ASTBGameMode::BuildMountains()
 	Mesh->RegisterComponent();
 
 	const FVector2D Mid(16000.f, 16000.f);
-	// Vorberge (Wald), Felskette, ferne Schneegipfel
+	// Vorberge (Wald), Felskette, ferne Schneegipfel: Abstand, halbe Breite, Höhe, Dunst, Schnee ab, Zufall
 	const FSTBRange Ranges[] = {
-		{ 52000.f, 11000.f,  6800.f, 0.12f, 2.00f, 3.7f },
-		{ 66000.f, 15000.f, 12500.f, 0.28f, 0.76f, 11.9f },
-		{ 84000.f, 18000.f, 19000.f, 0.52f, 0.66f, 23.4f },
+		{ 52000.f, 12000.f,  7200.f, 0.10f, 1.60f, 3.7f },
+		{ 66000.f, 16000.f, 13500.f, 0.24f, 0.70f, 11.9f },
+		{ 84000.f, 19000.f, 20500.f, 0.44f, 0.56f, 23.4f },
 	};
-	const FLinearColor Meadow(0.075f, 0.17f, 0.045f);
-	const FLinearColor Forest(0.022f, 0.075f, 0.035f);
-	const FLinearColor Rock(0.17f, 0.165f, 0.17f);
-	const FLinearColor RockLight(0.33f, 0.31f, 0.29f);
-	const FLinearColor Snow(0.80f, 0.84f, 0.90f);
-	const FLinearColor Mist(0.22f, 0.38f, 0.62f);
+	const float Treelines[] = { 0.86f, 0.42f, 0.30f };
 
 	int32 Section = 0;
 	for (const FSTBRange& R : Ranges)
 	{
-		const int32 Around = 520;
-		const int32 Across = 16;
+		const int32 Around = 900;
+		const int32 Across = 44;
 		TArray<FVector> Grid;
 		Grid.SetNum((Around + 1) * (Across + 1));
 		for (int32 a = 0; a <= Around; ++a)
@@ -91,7 +154,8 @@ void ASTBGameMode::BuildMountains()
 			const float SinA = FMath::Sin(Angle);
 			// Gipfel und Sättel rund um den Horizont (auf dem Kreis abgetastet, damit die Naht schließt)
 			const float Peaks = STBRidgeNoise(CosA * 3.6f + R.Seed, SinA * 3.6f - R.Seed);
-			const float Crest = R.Height * FMath::Clamp(0.18f + 1.05f * (Peaks - 0.25f), 0.28f, 1.f);
+			const float Teeth = STBRidgeNoise(CosA * 13.f - R.Seed, SinA * 13.f + R.Seed) - 0.5f;
+			const float Crest = R.Height * FMath::Clamp(0.18f + 1.05f * (Peaks - 0.25f) + Teeth * 0.22f, 0.26f, 1.f);
 			const float Wander = FMath::PerlinNoise2D(FVector2D(CosA * 5.f - R.Seed, SinA * 5.f + R.Seed)) * R.HalfWidth * 0.7f;
 			for (int32 c = 0; c <= Across; ++c)
 			{
@@ -100,74 +164,17 @@ void ASTBGameMode::BuildMountains()
 				const float X = Mid.X + CosA * Rad;
 				const float Y = Mid.Y + SinA * Rad;
 				const float Slope = FMath::Pow(FMath::Max(0.f, 1.f - FMath::Abs(T)), 1.15f);
-				const float Crag = STBRidgeNoise(X / 11000.f + R.Seed, Y / 11000.f) - 0.55f;
-				float Z = Crest * Slope * (1.f + Crag * 0.55f);
+				// Verbogene Grate und Rinnen, damit keine glatten Rampen entstehen
+				const float WX = X + FMath::PerlinNoise2D(FVector2D(X / 9000.f, Y / 9000.f + R.Seed)) * 5200.f;
+				const float WY = Y + FMath::PerlinNoise2D(FVector2D(X / 9000.f + R.Seed, Y / 9000.f)) * 5200.f;
+				const float Crag = STBRidgeNoise(WX / 11000.f + R.Seed, WY / 11000.f) - 0.55f;
+				const float Fine = STBRidgeNoise(WX / 3600.f - R.Seed, WY / 3600.f) - 0.55f;
+				float Z = Crest * Slope * (1.f + Crag * 0.62f + Fine * 0.24f);
 				Z = (c == 0 || c == Across) ? -300.f : FMath::Max(-200.f, Z);
 				Grid[a * (Across + 1) + c] = FVector(X, Y, Z);
 			}
 		}
-
-		TArray<FVector> Verts;
-		TArray<int32> Tris;
-		TArray<FVector> Normals;
-		TArray<FVector2D> UVs;
-		TArray<FColor> Colors;
-		TArray<FProcMeshTangent> Tangents;
-		auto Face = [&](const FVector& A, const FVector& B, const FVector& C)
-		{
-			FVector N = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
-			if (N.Z < 0.f)
-			{
-				N = -N;
-			}
-			const FVector Center = (A + B + C) / 3.f;
-			const float Rel = FMath::Clamp(Center.Z / R.Height, 0.f, 1.f);
-			const float Patch = FMath::PerlinNoise2D(FVector2D(Center.X / 2600.f, Center.Y / 2600.f));
-			const float ForestLine = 0.34f + Patch * 0.14f;
-			FLinearColor Col;
-			if (R.Snow > 1.f)
-			{
-				Col = FMath::Lerp(Forest, Meadow, FMath::Clamp(Patch * 1.8f + 0.15f, 0.f, 1.f));
-				if (Rel > 0.62f && N.Z < 0.7f) { Col = Rock; }
-			}
-			else if (Rel < ForestLine)
-			{
-				Col = FMath::Lerp(Forest, Meadow, FMath::Clamp(Patch * 1.5f, 0.f, 1.f));
-			}
-			else
-			{
-				Col = FMath::Lerp(Rock, RockLight, FMath::Clamp(0.5f + Patch + (N.Z - 0.6f), 0.f, 1.f));
-				if (Rel > R.Snow + Patch * 0.12f && N.Z > 0.42f) { Col = Snow; }
-			}
-			// Blauer Dunst: am Talboden stärker als am Gipfel
-			const float Haze = FMath::Clamp(R.Haze + (1.f - Rel) * 0.14f, 0.f, 0.8f);
-			Col = FMath::Lerp(Col, Mist, Haze);
-			const FVector Quad[3] = { A, B, C };
-			const bool bFlip = FVector::CrossProduct(B - A, C - A).Z > 0.f; // von oben sichtbar
-			for (int32 k = 0; k < 3; ++k)
-			{
-				const int32 Pick = bFlip && k > 0 ? 3 - k : k;
-				Tris.Add(Verts.Num());
-				Verts.Add(Quad[Pick]);
-				Normals.Add(N);
-				UVs.Add(FVector2D(Quad[Pick].X / 6000.f, Quad[Pick].Y / 6000.f));
-				Colors.Add(Col.ToFColor(false));
-				Tangents.Add(FProcMeshTangent(1.f, 0.f, 0.f));
-			}
-		};
-		for (int32 a = 0; a < Around; ++a)
-		{
-			for (int32 c = 0; c < Across; ++c)
-			{
-				const FVector& P00 = Grid[a * (Across + 1) + c];
-				const FVector& P01 = Grid[a * (Across + 1) + c + 1];
-				const FVector& P10 = Grid[(a + 1) * (Across + 1) + c];
-				const FVector& P11 = Grid[(a + 1) * (Across + 1) + c + 1];
-				Face(P00, P10, P11);
-				Face(P00, P11, P01);
-			}
-		}
-		Mesh->CreateMeshSection(Section, Verts, Tris, Normals, UVs, Colors, Tangents, false);
+		STBTerrain(Mesh, Section, Grid, Around + 1, Across + 1, R.Height, R.Haze, R.Snow, Treelines[Section]);
 		if (Mat)
 		{
 			Mesh->SetMaterial(Section, Mat);
@@ -175,7 +182,6 @@ void ASTBGameMode::BuildMountains()
 		++Section;
 	}
 }
-
 // Bewaldeter oder felsiger Berghang beim Bergpass (bleibt immer unter der Bergstraße)
 void ASTBGameMode::AddMound(const FVector2D& Center, float Radius, float Height, bool bRock)
 {
@@ -191,8 +197,8 @@ void ASTBGameMode::AddMound(const FVector2D& Center, float Radius, float Height,
 	Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Mesh->RegisterComponent();
 
-	const int32 Around = 72;
-	const int32 Rings = 22;
+	const int32 Around = 320;
+	const int32 Rings = 90;
 	auto Point = [&](int32 a, int32 r) -> FVector
 	{
 		const float Angle = (a % Around) / float(Around) * 2.f * PI;
@@ -202,60 +208,20 @@ void ASTBGameMode::AddMound(const FVector2D& Center, float Radius, float Height,
 		const float Y = Center.Y + FMath::Sin(Angle) * Radius * T * Wobble;
 		const float Crag = STBRidgeNoise(X / 3800.f, Y / 3800.f) - 0.55f;
 		float Z = Height * (1.f - FMath::Pow(T, bRock ? 1.15f : 1.7f)) * (1.f + Crag * (bRock ? 0.65f : 0.3f));
-		float RoadZ = 0.f;
-		if (STBShapes::SampleRoadElevation(FVector2D(X, Y), RoadZ, 700.f))
-		{
-			Z = FMath::Min(Z, RoadZ - 120.f);
-		}
-		return FVector(X, Y, r == Rings ? -300.f : FMath::Max(-200.f, Z));
+		Z = FMath::Min(Z, STBBelowRoad(X, Y));
+		return FVector(X, Y, r == Rings ? -40.f : FMath::Max(-200.f, Z));
 	};
 
-	TArray<FVector> Verts;
-	TArray<int32> Tris;
-	TArray<FVector> Normals;
-	TArray<FVector2D> UVs;
-	TArray<FColor> Colors;
-	TArray<FProcMeshTangent> Tangents;
-	auto Face = [&](const FVector& A, const FVector& B, const FVector& C)
+	TArray<FVector> Grid;
+	Grid.Reserve((Around + 1) * (Rings + 1));
+	for (int32 a = 0; a <= Around; ++a)
 	{
-		FVector N = FVector::CrossProduct(C - A, B - A).GetSafeNormal();
-		if (N.Z < 0.f)
+		for (int32 r = 0; r <= Rings; ++r)
 		{
-			N = -N;
-		}
-		const FVector Mid = (A + B + C) / 3.f;
-		const float Patch = FMath::PerlinNoise2D(FVector2D(Mid.X / 1700.f, Mid.Y / 1700.f));
-		FLinearColor Col = FMath::Lerp(FLinearColor(0.022f, 0.075f, 0.035f), FLinearColor(0.075f, 0.17f, 0.045f), FMath::Clamp(Patch * 1.8f + 0.25f, 0.f, 1.f));
-		if (bRock && (Mid.Z > Height * (0.34f + Patch * 0.18f) || N.Z < 0.55f))
-		{
-			Col = FMath::Lerp(FLinearColor(0.15f, 0.145f, 0.15f), FLinearColor(0.30f, 0.28f, 0.26f), FMath::Clamp(0.5f + Patch + (N.Z - 0.6f), 0.f, 1.f));
-		}
-		Col = FMath::Lerp(Col, FLinearColor(0.22f, 0.38f, 0.62f), 0.08f);
-		const bool bFlip = FVector::CrossProduct(B - A, C - A).Z > 0.f;
-		const FVector Corner[3] = { A, B, C };
-		for (int32 k = 0; k < 3; ++k)
-		{
-			const int32 Pick = bFlip && k > 0 ? 3 - k : k;
-			Tris.Add(Verts.Num());
-			Verts.Add(Corner[Pick]);
-			Normals.Add(N);
-			UVs.Add(FVector2D(Corner[Pick].X / 6000.f, Corner[Pick].Y / 6000.f));
-			Colors.Add(Col.ToFColor(false));
-			Tangents.Add(FProcMeshTangent(1.f, 0.f, 0.f));
-		}
-	};
-	for (int32 a = 0; a < Around; ++a)
-	{
-		for (int32 r = 0; r < Rings; ++r)
-		{
-			if (r > 0)
-			{
-				Face(Point(a, r), Point(a + 1, r), Point(a + 1, r + 1));
-			}
-			Face(Point(a, r), Point(a + 1, r + 1), Point(a, r + 1));
+			Grid.Add(Point(a, r));
 		}
 	}
-	Mesh->CreateMeshSection(0, Verts, Tris, Normals, UVs, Colors, Tangents, false);
+	STBTerrain(Mesh, 0, Grid, Around + 1, Rings + 1, Height, 0.05f, 1.6f, bRock ? 0.36f : 1.2f);
 	if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Umgebung/M_STBBerg.M_STBBerg")))
 	{
 		Mesh->SetMaterial(0, Mat);
@@ -584,6 +550,24 @@ void ASTBGameMode::BuildVegetation()
 		for (int32 k = 0; k < 6; ++k)
 		{
 			Plant(C + FVector2D(Rand.FRandRange(-130.f, 130.f), Rand.FRandRange(-130.f, 130.f)), Bloomy);
+		}
+	}
+	// 4) Hohe Grasstauden mit Blumen auf den freien Wiesen, mit Abstand zu Wegen und Häusern
+	for (int32 i = 0; i < 700; ++i)
+	{
+		const FVector2D C(Rand.FRandRange(-1800.f, 31000.f), Rand.FRandRange(-4600.f, 31000.f));
+		if (!Free(C) || !Free(C + FVector2D(220.f, 0.f)) || !Free(C - FVector2D(220.f, 0.f)) || !Free(C + FVector2D(0.f, 220.f)) || !Free(C - FVector2D(0.f, 220.f)))
+		{
+			continue;
+		}
+		for (int32 k = 0; k < 7; ++k)
+		{
+			const FVector At(C.X + Rand.FRandRange(-75.f, 75.f), C.Y + Rand.FRandRange(-75.f, 75.f), -5.f);
+			Tufts[Rand.RandRange(0, Tufts.Num() - 1)]->AddInstance(FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(Rand.FRandRange(2.0f, 3.1f))), true);
+		}
+		for (int32 k = 0; k < 9; ++k)
+		{
+			Plant(C + FVector2D(Rand.FRandRange(-150.f, 150.f), Rand.FRandRange(-150.f, 150.f)), 0.8f);
 		}
 	}
 	UE_LOG(LogTemp, Display, TEXT("STB: %d Grasbueschel und Blumen gepflanzt (%d Belagsflaechen)"), Planted, Flats.Num());

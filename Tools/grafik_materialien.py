@@ -261,17 +261,7 @@ for name, tex, tile, contrast, rough in (
     mel.set_material_instance_scalar_parameter_value(mi, "Rough", rough)
     eal.save_asset(path, only_if_is_dirty=False)
 
-# ---------------------------------------------------------------- 2. Berge (Farbe aus den Eckpunkten + Felsstruktur)
-m, mp = new_material("M_STBBerg")
-m.set_editor_property("two_sided", True)
-vc = node(m, unreal.MaterialExpressionVertexColor)
-detail = triplanar(m, node(m, unreal.MaterialExpressionWorldPosition), node(m, unreal.MaterialExpressionVertexNormalWS),
-                   tex_object(m, plaster), const(m, 7000.0))
-shade = lerp(m, const(m, 1.0), detail, const(m, 0.5))
-out(mul(m, vc, shade), "MP_BASE_COLOR")
-out(const(m, 1.0), "MP_ROUGHNESS")
-out(const(m, 0.0), "MP_SPECULAR")
-finish(m, mp)
+# 2. Berge: eigenes Skript Tools/berg_material.py
 
 # ---------------------------------------------------------------- 3. Grasbueschel & Blumen
 m, mp = new_material("M_STBPflanze")

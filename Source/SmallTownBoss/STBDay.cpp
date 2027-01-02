@@ -8,6 +8,7 @@
 #include "STBLines.h"
 #include "STBBus.h"
 #include "STBShapes.h"
+#include "STBProps.h"
 #include "STBWalker.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -200,11 +201,11 @@ namespace
 		{ 15, TEXT("Feuerwehrhaus Bad Radau"), 13800.f,   940.f },
 		{ 16, TEXT("Pfandleihe Ziegler"),       5800.f,  -900.f },
 		{ 17, TEXT("Therme Bad Radau"),        20200.f,  8220.f },
-		{ 18, TEXT("Volksschule Bad Radau"),   19600.f, 30080.f },
+		{ 18, TEXT("Volksschule Bad Radau"),   19600.f, 28720.f },
 	};
 
 	// Sofort bezugsfertiges Miet-Haus (Hauptstraße Süd direkt gegenüber von Daheim, 85 €/Tag!)
-	const FVector RentHouseDoor(2680.f, -900.f, 90.f);
+	const FVector RentHouseDoor(2460.f, -900.f, 90.f);
 	const FVector OwnHouseAt(-7000.f, 2000.f, 0.f);
 
 	struct FSelfBuildStage
@@ -1624,7 +1625,7 @@ void ASTBGameMode::BuildStreetLife()
 			TEXT("AUTOHAUS MARIO")
 		};
 		const float PlaqueSideY = (i == 8) ? -320.f : (i == 9) ? -320.f : 0.f;
-		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + 26.f, PlaqueSideY, 0.f));
+		const FVector PlaqueAt = Base + Rot.RotateVector(FVector(FrontX + (i == 1 ? 72.f : 26.f), PlaqueSideY, 0.f));
 		AActor* PlaqueSign = SpawnShopPlaque(World, PlaqueAt, Place.FaceYaw, ShopTitles[i], Place.Color);
 		if (i == 1)
 		{
@@ -1780,17 +1781,6 @@ void ASTBGameMode::MoveTown(float DeltaSeconds)
 		{
 			Stroll.Wave = 2.5f;
 			Stroll.Calm = 40.f;
-			if (Person.Figure == Franzi && TownSingCooldown <= 0.f && ChatWith < 0 && FestSongLine < 0)
-			{
-				TownSingCooldown = 35.f;
-				static const TCHAR* const StreetSongs[] = {
-					TEXT("♪ Servus Chef von Bad Radau, die Sonne lacht und der Himmel ist blau! ♪"),
-					TEXT("♪ Ob Bus, ob Wirtshaus, ob Werkstatt-Tor — der Franzi singt dir ein Ständchen vor! ♪"),
-					TEXT("♪ In Bad Radau da kennt di jedes Kind, weil deine Betriebe die besten sind! ♪"),
-				};
-				if (Audio) { Audio->Play(ASTBAudio::Chat1, TEXT("franzi_lied"), 0.38f); }
-				ShowSubtitle(Franzi, StreetSongs[FranziSongIndex++ % 3], 5.5f);
-			}
 		}
 		const bool bNear = FVector::Dist2D(Player, Pos) < 320.f;
 		if (Stroll.Angry > 0.f || Stroll.Wave > 0.f)
@@ -2199,6 +2189,11 @@ void ASTBGameMode::UpdateTown(APlayerController* PC, ASTBWalker* Walker, ASTBBus
 	if (ChatWith >= 0)
 	{
 		UpdateChat(PC, Here);
+		if (StammProps.Num() > 0) // auch während wir reden, wird am Stammtisch weitergespielt
+		{
+			UpdateStammtisch(PC->GetWorld()->GetDeltaSeconds());
+			UpdateSeatedArms();
+		}
 		return;
 	}
 	if (UpdateHome(PC, Walker, Here) || UpdateFest(PC, Walker, Here) || UpdatePolice(PC, Walker, Here))
@@ -3600,7 +3595,7 @@ void ASTBGameMode::RefreshAllPlots()
 	if (!RentSignRef.IsValid() && GetWorld())
 	{
 		UWorld* World = GetWorld();
-		const FVector SPos(2680.f, -960.f, 0.f);
+		const FVector SPos(2810.f, -960.f, 0.f);
 		const FRotator SRot(0.f, 90.f, 0.f);
 		RentSignRef = STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 95.f), FVector(14.f, 14.f, 190.f), SRot, FLinearColor(0.24f, 0.13f, 0.05f), false);
 		STBShapes::BoxRot(World, SPos + FVector(0.f, 0.f, 170.f), FVector(16.f, 260.f, 92.f), SRot, FLinearColor(0.10f, 0.42f, 0.62f), false);
@@ -3667,18 +3662,35 @@ void ASTBGameMode::RebuildPlotVisual(int32 PlotIndex)
 			FVector(-430.f, -510.f, 50.f), FVector(430.f, -510.f, 50.f),
 			FVector( 430.f,  510.f, 50.f), FVector(-430.f,  510.f, 50.f)
 		};
-		for (int32 c = 0; c < 4; ++c)
 		{
-			Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(Corners[c]), FVector(22.f, 22.f, 105.f), LotRot, WoodPost, false));
+			auto OnLot = [&](float X, float Y, float Z) { return Center + LotRot.RotateVector(FVector(X, Y, Z)); };
+			FSTBShape Wood, Tape, Board, Frame;
+			for (int32 c = 0; c < 4; ++c)
+			{
+				const FVector Foot = OnLot(static_cast<float>(Corners[c].X), static_cast<float>(Corners[c].Y), 0.f);
+				Wood.Lathe(Foot, { {9, 0}, {8.5f, 98}, {6, 104}, {0, 107} }, 10);
+				const FVector& N = Corners[(c + 1) % 4];
+				if (c == 1) { continue; } // Zufahrt bleibt offen
+				const FVector From = Foot + FVector(0.f, 0.f, 82.f);
+				const FVector To = OnLot(static_cast<float>(N.X), static_cast<float>(N.Y), 82.f);
+				Tape.Tube({ From, FMath::Lerp(From, To, 0.25f) - FVector(0, 0, 9), (From + To) * 0.5f - FVector(0, 0, 13), FMath::Lerp(From, To, 0.75f) - FVector(0, 0, 9), To }, 2.6f, 6);
+			}
+			const FVector Sign = SignPos;
+			for (const float Y : { -128.f, 128.f })
+			{
+				Wood.Lathe(Sign + LotRot.RotateVector(FVector(0.f, Y, 0.f)), { {10, 0}, {9, 236}, {12, 242}, {0, 256} }, 10);
+			}
+			for (int32 i = 0; i < 4; ++i) // Tafel aus vier Brettern
+			{
+				Board.RoundBox(Sign + FVector(0.f, 0.f, 119.f + i * 33.f), FVector(12.f, 250.f, 32.f), 4.f, LotRot);
+			}
+			Frame.RoundBox(Sign + FVector(0.f, 0.f, 100.f), FVector(20.f, 272.f, 10.f), 4.f, LotRot);
+			Frame.RoundBox(Sign + FVector(0.f, 0.f, 237.f), FVector(20.f, 272.f, 10.f), 4.f, LotRot);
+			Track(Wood.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.16f, 0.08f, 0.028f), 0.8f, 0.f)));
+			Track(Frame.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), FLinearColor(0.12f, 0.055f, 0.018f), 0.7f, 0.f)));
+			Track(Board.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Maserung"), State == 0 ? FLinearColor(0.62f, 0.4f, 0.14f) : FLinearColor(0.07f, 0.2f, 0.09f), 0.65f, 0.f)));
+			Track(Tape.Spawn(World, FVector::ZeroVector, FarbMat(TEXT("Putz"), TapeCol, 0.5f, 0.f)));
 		}
-		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(-430.f, 0.f, 75.f)), FVector(12.f, 1020.f, 12.f), LotRot, TapeCol, false));
-		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(0.f, -510.f, 75.f)), FVector(860.f, 12.f, 12.f), LotRot, TapeCol, false));
-		Track(STBShapes::BoxRot(World, Center + LotRot.RotateVector(FVector(0.f,  510.f, 75.f)), FVector(860.f, 12.f, 12.f), LotRot, TapeCol, false));
-
-		Track(STBShapes::BoxRot(World, SignPos + LotRot.RotateVector(FVector(0.f, -95.f, 105.f)), FVector(18.f, 18.f, 210.f), LotRot, WoodPost, false));
-		Track(STBShapes::BoxRot(World, SignPos + LotRot.RotateVector(FVector(0.f,  95.f, 105.f)), FVector(18.f, 18.f, 210.f), LotRot, WoodPost, false));
-		const FLinearColor BoardCol = State == 0 ? FLinearColor(0.86f, 0.64f, 0.08f) : FLinearColor(0.10f, 0.45f, 0.22f);
-		Track(STBShapes::BoxRot(World, SignPos + FVector(0.f, 0.f, 168.f), FVector(18.f, 280.f, 130.f), LotRot, BoardCol, false));
 		if (ATextRenderActor* Label = World->SpawnActor<ATextRenderActor>(SignPos + LotRot.RotateVector(FVector(14.f, 0.f, 174.f)), LotRot))
 		{
 			UTextRenderComponent* R = Label->GetTextRender();

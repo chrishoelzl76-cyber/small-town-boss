@@ -1,4 +1,5 @@
 ﻿// Echte 3D-Modelle: Figuren (/Game/Figuren), Gebäude (/Game/Gebaeude), Fahrzeuge (/Game/Fahrzeuge) und Deko (/Game/Deko).
+#include "ReferenceSkeleton.h"
 #include "STBGameMode.h"
 #include "STBLines.h"
 #include "STBShapes.h"
@@ -526,6 +527,8 @@ bool ASTBGameMode::SpawnModel(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 		if (UAnimSequence* Start = bSitting ? Look->Sit : Look->Idle)
 		{
 			Body->PlayAnimation(Start, true);
+			Body->TickAnimation(0.f, false); // sofort in Haltung, nie kurz mit ausgestreckten Armen auf der Bank
+			Body->RefreshBoneTransforms();
 		}
 		Puppet.Parts.Add(Actor);
 	}
@@ -627,7 +630,39 @@ namespace
 	}
 }
 
-// Manche Bewegungen ziehen die Figur in den Boden: deshalb den tiefsten Fußknochen auf Bodenhöhe halten
+// Manche Bewegungen ziehen die Figur in den Boden. Der Fußknochen sitzt über der Sohle: dieser Abstand
+// (aus der Grundhaltung des Modells) bleibt erhalten, so dass die Schuhsohle genau auf dem Boden steht.
+float ASTBGameMode::FootGap(const USkeletalMeshComponent* Mesh, float FloorZ)
+{
+	const USkeletalMesh* Asset = Mesh ? Mesh->GetSkeletalMeshAsset() : nullptr;
+	if (!Asset)
+	{
+		return 0.f;
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	const FBoxSphereBounds Bounds = Asset->GetBounds();
+	const float MeshLow = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
+	const float Scale = static_cast<float>(Mesh->GetComponentScale().Z);
+	float Gap = TNumericLimits<float>::Max();
+	for (int32 b = 0; b < Ref.GetNum(); ++b)
+	{
+		const FName Bone = Ref.GetBoneName(b);
+		const FString Name = Bone.ToString();
+		if (!Name.Contains(TEXT("Foot")) && !Name.Contains(TEXT("Toe")))
+		{
+			continue;
+		}
+		FTransform T = Ref.GetRefBonePose()[b];
+		for (int32 P = Ref.GetParentIndex(b); P >= 0; P = Ref.GetParentIndex(P))
+		{
+			T *= Ref.GetRefBonePose()[P];
+		}
+		const float Sole = (static_cast<float>(T.GetLocation().Z) - MeshLow) * Scale;
+		Gap = FMath::Min(Gap, static_cast<float>(Mesh->GetSocketLocation(Bone).Z) - Sole - FloorZ);
+	}
+	return Gap < TNumericLimits<float>::Max() ? Gap : 0.f;
+}
+
 void ASTBGameMode::KeepFeetOnFloor(AActor* Actor, float FootHeight)
 {
 	const ASkeletalMeshActor* Body = Cast<ASkeletalMeshActor>(Actor);
@@ -635,23 +670,12 @@ void ASTBGameMode::KeepFeetOnFloor(AActor* Actor, float FootHeight)
 	{
 		return;
 	}
-	const USkeletalMeshComponent* Mesh = Body->GetSkeletalMeshComponent();
-	float Low = TNumericLimits<float>::Max();
-	for (int32 b = 0; b < Mesh->GetNumBones(); ++b)
+	const float Gap = FootGap(Body->GetSkeletalMeshComponent(), FootHeight - 1.f);
+	if (FMath::Abs(Gap) > 0.3f)
 	{
-		const FName Bone = Mesh->GetBoneName(b);
-		const FString Name = Bone.ToString();
-		if (Name.Contains(TEXT("Foot")) || Name.Contains(TEXT("Toe")))
-		{
-			Low = FMath::Min(Low, static_cast<float>(Mesh->GetSocketLocation(Bone).Z));
-		}
-	}
-	if (Low < TNumericLimits<float>::Max() && FMath::Abs(FootHeight - Low) > 0.3f)
-	{
-		Actor->AddActorWorldOffset(FVector(0.f, 0.f, FMath::Clamp(FootHeight - Low, -25.f, 25.f)));
+		Actor->AddActorWorldOffset(FVector(0.f, 0.f, FMath::Clamp(-Gap, -25.f, 25.f)));
 	}
 }
-
 // Stellt eine Figur woanders hin und wechselt zwischen Stehen und Gehen
 void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw, int32 Motion)
 {
@@ -689,10 +713,7 @@ void ASTBGameMode::PosePuppet(FSTBPuppet& Puppet, const FVector& Base, float Yaw
 bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Yaw, float TargetDepth, float TargetWidth, float TargetHeight, int32 VariantIndex, bool bWithCollision, AActor** OutSpawned)
 {
 	EnsureAssetCaches(this, LookAssets);
-	if (SpawnInnStyleHouse(Key, Base, Yaw, TargetDepth, TargetWidth, TargetHeight, VariantIndex, bWithCollision, OutSpawned))
-	{
-		return true;
-	}
+	// Häuser sehen außen wie die 3D-Vorlagen aus (Christopher, 2027-01-02), nicht wie die gebauten Wirtsstuben-Häuser
 	UStaticMesh* Mesh = PickStaticMesh(CachedBuildings, Key, VariantIndex);
 	if (!Mesh)
 	{
@@ -716,12 +737,14 @@ bool ASTBGameMode::SpawnTownMesh(const TCHAR* Key, const FVector& Base, float Ya
 	const float ScaleD = TargetDepth / FootprintDepth;
 	const float ScaleW = TargetWidth / FootprintWidth;
 	const float ScaleH = TargetHeight / SizeZ;
-	const float UniformScale = FMath::Min(FMath::Min(ScaleD, ScaleW), ScaleH * 1.35f);
+	const float UniformScale = FMath::Min(FMath::Min(ScaleD * 1.3f, ScaleW), ScaleH * 1.35f); // hinten darf das Haus tiefer werden
 	const float MinZ = static_cast<float>(Bounds.Origin.Z - Bounds.BoxExtent.Z);
 
 	const FRotator WorldRot(0.f, Yaw + ExtraYaw, 0.f);
 	const FVector CenterOffset = WorldRot.RotateVector(FVector(-Bounds.Origin.X, -Bounds.Origin.Y, 0.0) * UniformScale);
-	const FVector SpawnLoc = Base + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
+	// Wird das Haus tiefer als der Platz, wächst es nach hinten: Fassade, Tür und Schild bleiben an ihrem Ort
+	const FVector Back = FRotator(0.f, Yaw, 0.f).Vector() * FMath::Max(0.f, (FootprintDepth * UniformScale - TargetDepth) * 0.5f);
+	const FVector SpawnLoc = Base - Back + CenterOffset + FVector(0.f, 0.f, -MinZ * UniformScale);
 
 	AStaticMeshActor* Actor = GetWorld()->SpawnActor<AStaticMeshActor>(SpawnLoc, WorldRot);
 	if (!Actor)
@@ -931,6 +954,12 @@ AActor* ASTBGameMode::SpawnExtraCharacter(const TCHAR* Token, const FVector& Bas
 	if (Clip)
 	{
 		Body->PlayAnimation(Clip, true);
+	}
+	if (!WantedAnim.Contains(TEXT("sit")))
+	{
+		Body->TickAnimation(0.f, false);
+		Body->RefreshBoneTransforms();
+		KeepFeetOnFloor(Actor, static_cast<float>(Base.Z) + 0.5f);
 	}
 	return Actor;
 }

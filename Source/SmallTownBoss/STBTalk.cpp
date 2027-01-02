@@ -104,6 +104,11 @@ void ASTBGameMode::GetChatHudInfo(FString& OutName, int32& OutHearts, int32& Out
 		OutOptions.Add(Err.Mid(Pos).Replace(TEXT("8:"), TEXT("8  ")));
 		OutCodes.Add(ASTBHud::ChatButton + 8);
 	}
+	if (Figure == STBLines::Franzi || (bInn && (Figure == STBLines::Sepp || Figure == STBLines::Karl)))
+	{
+		OutOptions.Add(TEXT("9   Franzi, sing moi!"));
+		OutCodes.Add(ASTBHud::ChatButton + 10);
+	}
 	OutOptions.Add(TEXT("E   Tschüss (Gespräch beenden)"));
 	OutCodes.Add(ASTBHud::ChatButton + 9);
 }
@@ -173,6 +178,25 @@ void ASTBGameMode::UpdateChat(APlayerController* PC, const FVector& Here)
 		return;
 	}
 
+	const bool bCanAsk = Figure == STBLines::Franzi || (bInn && (Figure == STBLines::Sepp || Figure == STBLines::Karl));
+	if (bCanAsk && !bBusy && (Code == ASTBHud::ChatButton + 10 || PC->WasInputKeyJustPressed(EKeys::Nine)))
+	{
+		if (SongLine >= 0 || FestSongLine >= 0)
+		{
+			Tell(TEXT("Franzi singt gerade schon."), FColor::Yellow);
+			return;
+		}
+		SayAsDriver(TEXT("Franzi, sing moi!"));
+		bSongWanted = true;
+		InnSingTime = 1.5f;
+		ChatWith = -1; // Gespräch zu, damit man die Liedzeilen sieht
+		SetCursor(PC, false);
+		if (ASTBWalker* Walker = HomeWalker.Get())
+		{
+			Walker->bNoLook = false;
+		}
+		return;
+	}
 	if (Key == 6)
 	{
 		GiveGift(Figure);

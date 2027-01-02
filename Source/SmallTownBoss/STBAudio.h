@@ -26,6 +26,7 @@ public:
 	void SetPitch(EChannel Channel, float Pitch);
 	void SetMaster(float Volume); // Regler in den Einstellungen
 	bool IsPlaying(EChannel Channel) const;
+	float Remaining(EChannel Channel) const { return Left[Channel]; } // Sekunden bis zum Ende
 
 	// Sätze nacheinander sprechen (Figur 0.., 90 = du, 91 = Radio). Gibt die Länge in Sekunden zurück.
 	float Say(int32 VoiceId, const FString& Text);
