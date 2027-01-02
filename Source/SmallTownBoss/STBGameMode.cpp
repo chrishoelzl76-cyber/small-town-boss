@@ -3725,15 +3725,27 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 	}
 	if (BusSongLine < 0 && !bBusAsked)
 	{
+		const TCHAR* const Call = TEXT("Franzi, sing moi!");
+		const auto HasVoice = [Call](int32 Figure)
+		{
+			return FPaths::FileExists(FPaths::ProjectDir() / TEXT("Audio") / (ASTBAudio::FileName(Figure, Call) + TEXT(".wav")));
+		};
+		int32 Caller = INDEX_NONE;
 		for (int32 i = 0; i < Riders.Num(); ++i)
 		{
-			if (i != FranziIndex && !Riders[i].bAsleep && !Riders[i].bLeaving && Riders[i].Figure != Thief)
+			if (i != FranziIndex && !Riders[i].bAsleep && !Riders[i].bLeaving && Riders[i].Figure != Thief && (Caller == INDEX_NONE || HasVoice(Riders[i].Figure)))
 			{
-				Speak(i, TEXT("Franzi, sing moi!"), Bus);
-				bBusAsked = true;
-				Riders[FranziIndex].Chatter = 3.5f;
-				return;
+				Caller = i;
+				if (HasVoice(Riders[i].Figure)) { break; }
 			}
+		}
+		if (Caller != INDEX_NONE)
+		{
+			Speak(Caller, Call, Bus);
+			if (Audio && !HasVoice(Riders[Caller].Figure)) { Audio->Say(80, Call); } // Stimme aus der Menge
+			bBusAsked = true;
+			Riders[FranziIndex].Chatter = 3.5f;
+			return;
 		}
 		Riders[FranziIndex].Chatter = 20.f; // keiner da, der ihn bittet
 		return;

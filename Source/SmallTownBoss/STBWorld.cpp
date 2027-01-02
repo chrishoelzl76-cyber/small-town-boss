@@ -347,6 +347,7 @@ void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 		if (!bSongWanted && !bFestAsked)
 		{
 			ShowSubtitle(STBLines::Sepp, TEXT("Franzi, sing moi!"), 3.f);
+			if (Audio) { Audio->Say(STBLines::Sepp, TEXT("Franzi, sing moi!")); }
 			bFestAsked = true;
 			FestSongTime = 3.5f;
 			return;
