@@ -842,7 +842,7 @@ void ASTBGameMode::STBFoto(const FString& What)
 		const bool bFood = What == TEXT("kocht");
 		if (!bInnOpen) { StartInnShift(); }
 		NextGuest = 9999.f;
-		EndHanniWork();
+		CarryHanni(-1);
 		HanniTable = 0;
 		Tables[0].Order = bFood ? 3 : 0;
 		Tables[0].State = 2;
@@ -861,6 +861,8 @@ void ASTBGameMode::STBFoto(const FString& What)
 		HanniPath.Reset();
 		HanniPhase = 0;
 		bInnOpen = false;
+		bHanniRuns = false;
+		bWantShift = true;
 		MoveHanni(FVector2D(60.f, -40.f) - HanniPos, 180.f);
 		CarryHanni(What == TEXT("traegt") ? 0 : 3);
 	}

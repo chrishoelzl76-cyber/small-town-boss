@@ -578,6 +578,8 @@ void ASTBGameMode::BuildInn()
 	BrassS.Lathe(FVector(266, -120, 112), { {0, 0}, {9, 0}, {9, 2}, {4, 4}, {4, 30}, {6, 33}, {3, 37}, {0, 37} }, 16);
 	BrassS.Tube(Arc(FVector(266, -117, 140), FVector(266, -95, 143), FVector(266, -95, 131)), 1.8f);
 	BrassS.RoundBox(FVector(266, -120, 154), FVector(13, 4, 4), 1.5f);
+	BrassS.Tube({ FVector(266, -119, 148), FVector(284, -114, 149), FVector(300, -111, 150) }, 1.6f); // Hebel zur Wirtin hin
+	BrassS.Blob(FVector(301, -111, 150), FVector(3.5f, 3.5f, 3.5f));
 	// große Fässer hinten an der Wand auf einem Gestell
 	for (const float KY : { -266.f, -198.f })
 	{

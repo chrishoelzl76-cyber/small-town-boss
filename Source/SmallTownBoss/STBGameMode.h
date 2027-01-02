@@ -952,6 +952,7 @@ private:
 	int32 SongLine = -1, SongCount = 0;  // Franzis Lied: laufende Zeile, wie viele schon gesungen
 	int32 TalkLine = -1, TalkCount = 0;  // Wortwechsel am Stammtisch
 	void UpdateInnTalk(float DeltaSeconds);
+	bool bCarriesPlate = false;
 	void MoveCarried();
 	class UPoseableMeshComponent* MakeHanniPose();
 	TArray<int32> Tray;                    // was du gerade trägst

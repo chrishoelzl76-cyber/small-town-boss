@@ -62,6 +62,37 @@ namespace
 		Mesh->RefreshBoneTransforms();
 	}
 
+	// führt das Handgelenk genau an eine Stelle im Raum; der Ellbogen weicht nach außen unten aus
+	void Reach(UPoseableMeshComponent* Mesh, const TCHAR* Side, const FVector& Target, const FVector& Elbow)
+	{
+		const FString Upper = FString(Side) + TEXT("Arm"), Fore = FString(Side) + TEXT("ForeArm"), Hand = FString(Side) + TEXT("Hand");
+		const FName A = FindBone(Mesh, *Upper), B = FindBone(Mesh, *Fore), C = FindBone(Mesh, *Hand);
+		if (A.IsNone() || B.IsNone() || C.IsNone())
+		{
+			return;
+		}
+		const FVector S = Mesh->GetBoneLocationByName(A, EBoneSpaces::WorldSpace);
+		const float La = static_cast<float>(FVector::Dist(S, Mesh->GetBoneLocationByName(B, EBoneSpaces::WorldSpace)));
+		const float Lb = static_cast<float>(FVector::Dist(Mesh->GetBoneLocationByName(B, EBoneSpaces::WorldSpace), Mesh->GetBoneLocationByName(C, EBoneSpaces::WorldSpace)));
+		const FVector Way = (Target - S).GetSafeNormal();
+		const float D = FMath::Clamp(static_cast<float>(FVector::Dist(S, Target)), FMath::Abs(La - Lb) + 1.f, La + Lb - 0.5f);
+		const float Cos = FMath::Clamp((La * La + D * D - Lb * Lb) / (2.f * La * D), -1.f, 1.f);
+		const FVector Out = FVector::VectorPlaneProject(Elbow - S, Way).GetSafeNormal();
+		const FVector Bend = S + Way * La * Cos + Out * La * FMath::Sqrt(1.f - Cos * Cos);
+		const FTransform& Frame = Mesh->GetComponentTransform();
+		Aim(Mesh, *Upper, *Fore, Frame.InverseTransformVector(Bend - S));
+		Aim(Mesh, *Fore, *Hand, Frame.InverseTransformVector(S + Way * D - Bend));
+	}
+
+	// Blickrichtung und rechte Seite der Figur
+	void Sides(UPoseableMeshComponent* Mesh, float Yaw, FVector& Ahead, FVector& Right)
+	{
+		Ahead = FRotator(0.f, Yaw, 0.f).Vector();
+		const FName A = FindBone(Mesh, TEXT("RightArm")), B = FindBone(Mesh, TEXT("LeftArm"));
+		Right = A.IsNone() || B.IsNone() ? FVector(-Ahead.Y, Ahead.X, 0.f)
+			: (Mesh->GetBoneLocationByName(A, EBoneSpaces::WorldSpace) - Mesh->GetBoneLocationByName(B, EBoneSpaces::WorldSpace)).GetSafeNormal2D();
+	}
+
 	// Stab zwischen zwei Punkten (Bierstrahl, Kochlöffel)
 	void Stretch(AActor* Actor, const FVector& From, const FVector& To, float Thickness)
 	{
@@ -167,24 +198,21 @@ void ASTBGameMode::AnimateHanniWork(float DeltaSeconds, bool bFood, float Done)
 	UPoseableMeshComponent* Pose = Actor ? Cast<UPoseableMeshComponent>(Actor->GetRootComponent()) : nullptr;
 	if (Pose)
 	{
-		const FName Shoulder = FindBone(Pose, TEXT("RightArm"));
-		const float R = !Shoulder.IsNone() && Pose->GetBoneLocationByName(Shoulder, EBoneSpaces::ComponentSpace).X > 0.f ? 1.f : -1.f;
-		if (bFood) // rechte Hand rührt, linke hält die Pfanne
+		FVector Ahead, Right;
+		Sides(Pose, Actor->GetActorRotation().Yaw + 90.f, Ahead, Right);
+		const FVector Me(Actor->GetActorLocation().X, Actor->GetActorLocation().Y, Room.Z);
+		auto At = [&](float Forward, float Side, float Height) { return Me + Ahead * Forward + Right * Side + FVector(0.f, 0.f, Height); };
+		if (bFood) // rechte Hand rührt über der Pfanne, linke liegt daneben; beide über der Platte
 		{
-			Aim(Pose, TEXT("RightArm"), TEXT("RightForeArm"), FVector(R * 0.2f, 0.6f, -0.75f));
-			Aim(Pose, TEXT("RightForeArm"), TEXT("RightHand"), FVector(R * 0.1f + 0.45f * FMath::Cos(WorkClock * 6.f), 1.f, 0.45f * FMath::Sin(WorkClock * 6.f)));
-			Aim(Pose, TEXT("LeftArm"), TEXT("LeftForeArm"), FVector(-R * 0.25f, 0.4f, -0.85f));
-			Aim(Pose, TEXT("LeftForeArm"), TEXT("LeftHand"), FVector(R * 0.1f, 1.f, -0.25f));
+			Reach(Pose, TEXT("Right"), At(30.f + 5.f * FMath::Sin(WorkClock * 6.f), 10.f + 5.f * FMath::Cos(WorkClock * 6.f), 134.f), At(-5.f, 45.f, 105.f));
+			Reach(Pose, TEXT("Left"), At(24.f, -20.f, 128.f), At(-5.f, -45.f, 105.f));
 		}
-		else // rechte Hand zieht den Hahn, linke hält den Krug
+		else // rechte Hand zieht den Hahn, linke wartet beim Krug
 		{
-			Aim(Pose, TEXT("RightArm"), TEXT("RightForeArm"), FVector(R * 0.25f, 0.5f, -0.65f));
-			Aim(Pose, TEXT("RightForeArm"), TEXT("RightHand"), FVector(-R * 0.15f, 1.f, 0.55f + 0.2f * FMath::Sin(WorkClock * 4.f)));
-			Aim(Pose, TEXT("LeftArm"), TEXT("LeftForeArm"), FVector(-R * 0.15f, 0.5f, -0.75f));
-			Aim(Pose, TEXT("LeftForeArm"), TEXT("LeftHand"), FVector(R * 0.25f, 1.f, -0.15f));
+			Reach(Pose, TEXT("Right"), At(36.f, 15.f, 148.f + 4.f * FMath::Sin(WorkClock * 4.f)), At(-5.f, 45.f, 105.f));
+			Reach(Pose, TEXT("Left"), At(27.f, -9.f, 124.f), At(-5.f, -45.f, 105.f));
 		}
-	}
-	if (bFood)
+	}	if (bFood)
 	{
 		const FVector Stir = Room + PanSpot + FVector(FMath::Cos(WorkClock * 6.f) * 9.f, FMath::Sin(WorkClock * 6.f) * 9.f, -2.f);
 		const FName Wrist = Pose ? FindBone(Pose, TEXT("RightHand")) : NAME_None;
@@ -262,6 +290,7 @@ void ASTBGameMode::CarryHanni(int32 Kind)
 	{
 		HanniCarried.Add(Shape.Spawn(World, Room, Surface(this, Color, Rough)));
 	};
+	bCarriesPlate = Kind >= 3;
 	FSTBShape Body, Top, Food;
 	if (Kind < 3) // Getränk mit Schaum
 	{
@@ -294,24 +323,20 @@ void ASTBGameMode::MoveCarried()
 	Pose->GetOwner()->SetActorTransform(Body->GetActorTransform());
 	Pose->CopyPoseFromSkeletalComponent(Body->GetSkeletalMeshComponent());
 	Pose->RefreshBoneTransforms();
-	const FName Shoulder = FindBone(Pose, TEXT("RightArm"));
-	const float R = !Shoulder.IsNone() && Pose->GetBoneLocationByName(Shoulder, EBoneSpaces::ComponentSpace).X > 0.f ? 1.f : -1.f;
-	Aim(Pose, TEXT("RightArm"), TEXT("RightForeArm"), FVector(R * 0.15f, 0.3f, -0.9f));
-	Aim(Pose, TEXT("RightForeArm"), TEXT("RightHand"), FVector(-R * 0.3f, 1.f, 0.15f));
-	Aim(Pose, TEXT("LeftArm"), TEXT("LeftForeArm"), FVector(-R * 0.15f, 0.3f, -0.9f));
-	Aim(Pose, TEXT("LeftForeArm"), TEXT("LeftHand"), FVector(R * 0.3f, 1.f, 0.15f));
-
 	const FRotator Facing(0.f, Body->GetActorRotation().Yaw + 90.f, 0.f);
-	const FName Right = FindBone(Pose, TEXT("RightHand"));
-	const FName Left = FindBone(Pose, TEXT("LeftHand"));
-	const FVector Hands = Right.IsNone() || Left.IsNone()
-		? FVector(Body->GetActorLocation().X, Body->GetActorLocation().Y, Room.Z + 103.f) + Facing.Vector() * 30.f
-		: (Pose->GetBoneLocationByName(Right, EBoneSpaces::WorldSpace) + Pose->GetBoneLocationByName(Left, EBoneSpaces::WorldSpace)) * 0.5f + Facing.Vector() * 9.f;
+	FVector Ahead, Right;
+	Sides(Pose, Facing.Yaw, Ahead, Right);
+	const FVector At = FVector(Body->GetActorLocation().X, Body->GetActorLocation().Y, Room.Z + 108.f) + Ahead * 25.f;
+	// beim Krug liegen die Hände eng an, beim Teller am Rand
+	const float Wide = bCarriesPlate ? 14.f : 7.5f;
+	const float Lift = bCarriesPlate ? 0.f : 6.f;
+	Reach(Pose, TEXT("Right"), At - Ahead * 6.f + Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f + Right * 35.f - FVector(0.f, 0.f, 20.f));
+	Reach(Pose, TEXT("Left"), At - Ahead * 6.f - Right * Wide + FVector(0.f, 0.f, Lift), At - Ahead * 25.f - Right * 35.f - FVector(0.f, 0.f, 20.f));
 	for (const TWeakObjectPtr<AActor>& Part : HanniCarried)
 	{
 		if (Part.IsValid())
 		{
-			Part->SetActorLocationAndRotation(Hands + FVector(0.f, 0.f, -3.f), Facing);
+			Part->SetActorLocationAndRotation(At + FVector(0.f, 0.f, bCarriesPlate ? -4.f : 0.f), Facing);
 		}
 	}
 }
