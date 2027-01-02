@@ -928,6 +928,12 @@ private:
 	static constexpr float InnOpensAt = 8.f, InnClosesAt = 23.f;
 	bool IsInnHours() const { return WorldClockHours >= InnOpensAt && WorldClockHours < InnClosesAt; }
 	void OpenForHanni();
+	// Stammtisch: sitzt nur bei offenem Wirtshaus da und spielt Karten
+	TArray<TWeakObjectPtr<AActor>> StammProps, StammPoses, StammFans, StammPlayed;
+	float CardClock = 0.f;
+	void UpdateStammtisch(float DeltaSeconds);
+	TWeakObjectPtr<AActor> SeatPoses[3];
+	void UpdateSeatedArms();
 	bool IsStoreOpen(int32 Which) const;
 	FString StoreHoursText(int32 Which) const;
 	const TCHAR* StoreLine(int32 Which, int32 Kind) const; // 0 Begrüßung, 1 Dank, 2 Gerede

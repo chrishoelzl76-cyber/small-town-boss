@@ -471,3 +471,193 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 		BanterTime = 8.f;
 	}
 }
+
+// ------------------------------------------------------------------ Stammtisch: Kartenrunde, nur solange offen ist
+
+void ASTBGameMode::UpdateStammtisch(float DeltaSeconds)
+{
+	const int32 Players[3] = { STBLines::Sepp, STBLines::Karl, STBLines::Franzi };
+	const FVector Seat[3] = { FVector(1.f, 0.f, 0.f), FVector(0.f, -1.f, 0.f), FVector(0.f, 1.f, 0.f) };
+	const FVector Table = Room + FVector(-350.f, -270.f, 0.f);
+	UWorld* World = GetWorld();
+	CardClock += DeltaSeconds;
+	for (const TWeakObjectPtr<AActor>& Prop : StammProps)
+	{
+		if (Prop.IsValid()) { Prop->SetActorHiddenInGame(!bInnOpen); }
+	}
+	StammPoses.SetNum(3);
+	if (StammFans.Num() == 0)
+	{
+		UMaterialInterface* Paper = Surface(this, FLinearColor(0.75f, 0.72f, 0.62f), 0.6f);
+		UMaterialInterface* Back = Surface(this, FLinearColor(0.35f, 0.02f, 0.02f), 0.5f);
+		for (int32 k = 0; k < 3; ++k)
+		{
+			// Fächer aus fünf Karten: weiße Seite zum Spieler, roter Rücken zur Tischmitte
+			FSTBShape Front, Rear;
+			for (int32 i = 0; i < 5; ++i)
+			{
+				const float A = (i - 2) * 13.f;
+				const FRotator Fan(0.f, 0.f, A);
+				const FVector Mid = Fan.RotateVector(FVector(0.f, 0.f, 9.f)) + FVector(i * 0.45f, 0.f, 0.f);
+				Front.RoundBox(Mid, FVector(0.35f, 8.4f, 13.f), 0.12f, Fan);
+				Rear.RoundBox(Mid + FVector(0.2f, 0.f, 0.f), FVector(0.2f, 7.8f, 12.4f), 0.06f, Fan);
+			}
+			StammFans.Add(Front.Spawn(World, Table, Paper));
+			StammFans.Add(Rear.Spawn(World, Table, Back));
+			FSTBShape Card;
+			Card.RoundBox(FVector::ZeroVector, FVector(12.f, 8.f, 0.4f), 0.18f);
+			StammPlayed.Add(Card.Spawn(World, Table, Paper));
+		}
+	}
+	const float Turn = CardClock / 3.2f;
+	const int32 Active = static_cast<int32>(Turn) % 3;
+	const float Part = FMath::Frac(Turn);
+	for (int32 k = 0; k < 3; ++k)
+	{
+		ASkeletalMeshActor* Body = nullptr;
+		for (const FSTBPuppet& Puppet : Puppets)
+		{
+			if (Puppet.Figure != Players[k] || FVector::Dist2D(Puppet.Base, Table) > 150.f)
+			{
+				continue;
+			}
+			for (const TWeakObjectPtr<AActor>& Piece : Puppet.Parts)
+			{
+				Body = Body ? Body : Cast<ASkeletalMeshActor>(Piece.Get());
+			}
+		}
+		// Karte liegt, sobald sie ausgespielt ist; nach einer Runde wird abgeräumt
+		const bool bLies = k < Active || (k == Active && Part > 0.5f);
+		if (AActor* Card = StammPlayed.IsValidIndex(k) ? StammPlayed[k].Get() : nullptr)
+		{
+			Card->SetActorHiddenInGame(!bInnOpen || !bLies);
+			Card->SetActorLocationAndRotation(Table + Seat[k] * 13.f + FVector(0.f, 0.f, 79.2f + k * 0.4f), Seat[k].Rotation() + FRotator(0.f, k * 17.f - 14.f, 0.f));
+		}
+		for (int32 f = k * 2; f < k * 2 + 2 && f < StammFans.Num(); ++f)
+		{
+			if (StammFans[f].IsValid()) { StammFans[f]->SetActorHiddenInGame(!bInnOpen || !Body); }
+		}
+		AActor* Double = StammPoses[k].Get();
+		if (!Body || !bInnOpen)
+		{
+			if (Double) { Double->Destroy(); }
+			if (Body) { Body->SetActorHiddenInGame(!bInnOpen); }
+			continue;
+		}
+		USkeletalMeshComponent* Source = Body->GetSkeletalMeshComponent();
+		if (!Double)
+		{
+			Double = World->SpawnActor<AActor>();
+			UPoseableMeshComponent* Fresh = NewObject<UPoseableMeshComponent>(Double);
+			Double->SetRootComponent(Fresh);
+			Fresh->SetSkinnedAssetAndUpdate(Source->GetSkeletalMeshAsset());
+			for (int32 m = 0; m < Source->GetNumMaterials(); ++m)
+			{
+				Fresh->SetMaterial(m, Source->GetMaterial(m));
+			}
+			Fresh->RegisterComponent();
+			Source->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			StammPoses[k] = Double;
+		}
+		UPoseableMeshComponent* Pose = Cast<UPoseableMeshComponent>(Double->GetRootComponent());
+		Body->SetActorHiddenInGame(true);
+		Double->SetActorTransform(Body->GetActorTransform());
+		Pose->CopyPoseFromSkeletalComponent(Source);
+		Pose->RefreshBoneTransforms();
+
+		FVector Ahead, Right;
+		Sides(Pose, (-Seat[k]).Rotation().Yaw, Ahead, Right);
+		auto At = [&](float Out, float Side, float Height) { return Table + Seat[k] * Out + Right * Side + FVector(0.f, 0.f, Height); };
+		const float Play = k == Active ? FMath::Sin(PI * Part) : 0.f;
+		const FVector Rest = At(64.f, 20.f, 86.f);
+		Reach(Pose, TEXT("Left"), At(68.f, -16.f, 94.f), At(105.f, -48.f, 70.f));
+		Reach(Pose, TEXT("Right"), FMath::Lerp(Rest, At(30.f, 6.f, 88.f), Play) + FVector(0.f, 0.f, 10.f * Play), At(105.f, 48.f, 70.f));
+		const FName Wrist = FindBone(Pose, TEXT("LeftHand"));
+		if (!Wrist.IsNone())
+		{
+			const FVector Grip = Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace) - Seat[k] * 13.f + FVector(0.f, 0.f, 5.f);
+			for (int32 f = k * 2; f < k * 2 + 2 && f < StammFans.Num(); ++f)
+			{
+				if (StammFans[f].IsValid()) { StammFans[f]->SetActorLocationAndRotation(Grip, FRotator(22.f, (-Seat[k]).Rotation().Yaw, 0.f)); }
+			}
+		}
+	}
+}
+
+// Sitzende Gäste legen die Hände auf den Tisch statt in die Platte
+void ASTBGameMode::UpdateSeatedArms()
+{
+	const FVector2D Tables2D[3] = { FVector2D(-60.f, -250.f), FVector2D(-60.f, 250.f), FVector2D(-360.f, 260.f) };
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FSTBTable& T = Tables[i];
+		const FVector Middle = Room + FVector(Tables2D[i].X, Tables2D[i].Y, 0.f);
+		ASkeletalMeshActor* Body = nullptr;
+		if (T.State > 0 && T.bSeated)
+		{
+			for (const FSTBPuppet& Puppet : Puppets)
+			{
+				if (Puppet.Figure != T.Figure || FVector::Dist2D(Puppet.Base, Middle) > 130.f)
+				{
+					continue;
+				}
+				for (const TWeakObjectPtr<AActor>& Piece : Puppet.Parts)
+				{
+					Body = Body ? Body : Cast<ASkeletalMeshActor>(Piece.Get());
+				}
+			}
+		}
+		AActor* Double = SeatPoses[i].Get();
+		// alte Doppelgängerin gehört zu einem anderen Gast
+		if (Double && (!Body || Double->GetOwner() != Body))
+		{
+			Double->Destroy();
+			Double = nullptr;
+			SeatPoses[i].Reset();
+		}
+		if (!Body)
+		{
+			continue;
+		}
+		USkeletalMeshComponent* Source = Body->GetSkeletalMeshComponent();
+		if (!Double)
+		{
+			Source->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+			FActorSpawnParameters Params;
+			Params.Owner = Body;
+			Double = GetWorld()->SpawnActor<AActor>(Params);
+			UPoseableMeshComponent* Fresh = NewObject<UPoseableMeshComponent>(Double);
+			Double->SetRootComponent(Fresh);
+			Fresh->SetSkinnedAssetAndUpdate(Source->GetSkeletalMeshAsset());
+			for (int32 m = 0; m < Source->GetNumMaterials(); ++m)
+			{
+				Fresh->SetMaterial(m, Source->GetMaterial(m));
+			}
+			Fresh->RegisterComponent();
+			SeatPoses[i] = Double;
+		}
+		UPoseableMeshComponent* Pose = Cast<UPoseableMeshComponent>(Double->GetRootComponent());
+		Body->SetActorHiddenInGame(true);
+		Double->SetActorTransform(Body->GetActorTransform());
+		Pose->CopyPoseFromSkeletalComponent(Source);
+		Pose->RefreshBoneTransforms();
+		for (const TCHAR* Side : { TEXT("Left"), TEXT("Right") })
+		{
+			const FName Wrist = FindBone(Pose, *(FString(Side) + TEXT("Hand")));
+			const FName Arm = FindBone(Pose, *(FString(Side) + TEXT("Arm")));
+			if (Wrist.IsNone() || Arm.IsNone())
+			{
+				continue;
+			}
+			const FVector Grip = Pose->GetBoneLocationByName(Wrist, EBoneSpaces::WorldSpace);
+			const FVector Off = Grip - Middle;
+			if (FMath::Abs(Off.X) > 62.f || FMath::Abs(Off.Y) > 64.f || Off.Z > 83.f || Off.Z < 58.f)
+			{
+				continue;
+			}
+			const FVector Shoulder = Pose->GetBoneLocationByName(Arm, EBoneSpaces::WorldSpace);
+			const FVector Out = Grip + (Shoulder - Middle).GetSafeNormal2D() * 40.f;
+			Reach(Pose, Side, FVector(Grip.X, Grip.Y, Room.Z + 84.f), FVector(Out.X, Shoulder.Y + (Shoulder.Y - Grip.Y), Room.Z + 70.f));
+		}
+	}
+}

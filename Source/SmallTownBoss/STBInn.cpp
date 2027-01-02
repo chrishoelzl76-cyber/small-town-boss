@@ -724,13 +724,7 @@ void ASTBGameMode::BuildInn()
 			LegWood.Tube({ At + Dir * 11.f + FVector(0, 0, 31), At + Dir * 19.f + FVector(0, 0, 1) }, 3.f);
 		}
 	}
-	Candle(RoundAt.X, RoundAt.Y, 78.6f);
-	Plate(RoundAt.X - 24.f, RoundAt.Y - 18.f, 79, true);
-	Jug(RoundAt.X - 20.f, RoundAt.Y + 22.f, 79, 1.1f);
-	for (const FVector2D& Off : { FVector2D(50.f, 12.f), FVector2D(14.f, -50.f), FVector2D(-12.f, 52.f) })
-	{
-		Mug(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 78);
-	}
+	Candle(RoundAt.X - 44.f, RoundAt.Y + 2.f, 78.6f); // die Mitte bleibt für die Karten frei
 	// ---- Kronleuchter und Wandkerzen
 	const float Lx = -170.f;
 	for (int32 i = 0; i < 28; ++i)
@@ -847,6 +841,27 @@ void ASTBGameMode::BuildInn()
 			}
 		}
 	}
+	// ---- Gedeck am Stammtisch: eigene Teile, damit es nach der Sperrstunde weggeräumt ist
+	{
+		Stone = BlueGlaze = ClayS = FoamS = PorcelainS = CrustS = BreadS = SausageS = LeafS = FSTBShape();
+		Plate(RoundAt.X - 24.f, RoundAt.Y - 20.f, 79, true);
+		Jug(RoundAt.X - 22.f, RoundAt.Y + 26.f, 79, 1.1f);
+		for (const FVector2D& Off : { FVector2D(44.f, -42.f), FVector2D(44.f, 42.f), FVector2D(-30.f, 52.f) })
+		{
+			Mug(RoundAt.X + Off.X, RoundAt.Y + Off.Y, 78);
+		}
+		auto Keep = [this, World](const FSTBShape& Shape, UMaterialInterface* Material)
+		{
+			if (AActor* Part = Shape.Spawn(World, InnAt, Material)) { StammProps.Add(Part); }
+		};
+		Keep(Stone, Mat(TEXT("Putz"), FLinearColor(0.38f, 0.35f, 0.29f), 0.28f));
+		Keep(BlueGlaze, Mat(TEXT("Putz"), FLinearColor(0.012f, 0.035f, 0.16f), 0.22f));
+		Keep(ClayS, Mat(TEXT("Putz"), Clay, 0.3f));
+		Keep(FoamS, Mat(TEXT("Putz"), FLinearColor(0.88f, 0.82f, 0.64f), 0.9f));
+		Keep(PorcelainS, Mat(TEXT("Putz"), FLinearColor(0.62f, 0.58f, 0.5f), 0.25f));
+		Keep(CrustS, Mat(TEXT("Putz"), FLinearColor(0.2f, 0.07f, 0.012f), 0.45f));
+		Keep(BreadS, Mat(TEXT("Putz"), FLinearColor(0.46f, 0.21f, 0.045f), 0.65f));
+	}
 	// ---- Warme Abendstimmung nur in diesem Raum
 	if (AActor* Mood = World->SpawnActor<AActor>())
 	{
@@ -878,13 +893,13 @@ void ASTBGameMode::BuildInn()
 	}
 
 	// ---- Figuren und Beschriftungen
-	InnLabel(World, OnFloor(RoundAt, 118.f), TEXT("STAMMTISCH"), 12.f);
+	StammProps.Add(InnLabel(World, OnFloor(RoundAt, 128.f), TEXT("STAMMTISCH"), 12.f));
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(100.f, 0.f), -3.f), 180.f, Regulars[0], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, -100.f), -3.f), 90.f, Regulars[1], true);
 	SpawnPuppet(OnFloor(RoundAt + FVector2D(0.f, 100.f), -3.f), -90.f, Regulars[2], true);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 13.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 13.f);
-	InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 13.f);
+	StammProps.Add(InnLabel(World, OnFloor(RoundAt + FVector2D(100.f, 0.f), 190.f), Figures[Regulars[0]].Name, 13.f));
+	StammProps.Add(InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, -100.f), 190.f), Figures[Regulars[1]].Name, 13.f));
+	StammProps.Add(InnLabel(World, OnFloor(RoundAt + FVector2D(0.f, 100.f), 190.f), Figures[Regulars[2]].Name, 13.f));
 
 	// Wirtin hinter der Theke
 	SpawnPuppet(OnFloor(FVector2D(350.f, 40.f), 0.f), 180.f, Hanni, false);
@@ -1201,7 +1216,7 @@ void ASTBGameMode::UpdateHanni(float DeltaSeconds)
 			HanniJob = 1;
 			HanniTable = i;
 			const bool bFood = Tables[i].Order >= 3;
-			HanniPath = { bFood ? FVector2D(328.f, 250.f) : FVector2D(338.f, -96.f) };
+			HanniPath = { bFood ? FVector2D(334.f, 250.f) : FVector2D(338.f, -96.f) };
 			HanniBusy = HanniBusyFull = bFood ? 8.f : 4.f;
 			HanniPhase = 1;
 			AnimateHanni(true);
@@ -1511,7 +1526,8 @@ void ASTBGameMode::UpdateTables(float DeltaSeconds, APlayerController* PC)
 			T.Pos = Door;
 			T.bSeated = false;
 			const FVector2D Seat = TableAt[i] + FVector2D(72.f, 0.f);
-			T.Path = i < 2 ? TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(70.f, Seat.Y), Seat } : TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(-220.f, 0.f), Seat };
+			const float Front = static_cast<float>(TableAt[i].X) + 115.f; // vor der Bank, nicht hindurch
+			T.Path = i < 2 ? TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(70.f, Seat.Y), FVector2D(Front, Seat.Y) } : TArray<FVector2D>{ FVector2D(70.f, 0.f), FVector2D(Front, 0.f), FVector2D(Front, Seat.Y) };
 			SpawnPuppet(OnFloor(Door, -3.f), 0.f, Figure, false);
 			Puppets.Last().Label = InnLabel(GetWorld(), OnFloor(Door, 190.f), Figures[Figure].Name, 16.f);
 			++GuestsCome;
@@ -1702,6 +1718,8 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 		}
 	}
 
+	UpdateStammtisch(DeltaSeconds);
+	UpdateSeatedArms();
 	if (!bInnOpen && !bWantShift && IsInnHours() && ChatWith < 0)
 	{
 		SetCursor(PC, false);
@@ -1966,7 +1984,7 @@ void ASTBGameMode::UpdateInn(float DeltaSeconds, APlayerController* PC, ASTBWalk
 	}
 	else if (Target == 5)
 	{
-		Prompt = bInnOpen && RoundOrder >= 0 && Tray.Contains(RoundOrder) ? TEXT("E: Stammtisch bedienen") : TEXT("E: zum Stammtisch setzen und reden");
+		Prompt = bInnOpen && RoundOrder >= 0 && Tray.Contains(RoundOrder) ? TEXT("E: Stammtisch bedienen") : bInnOpen ? TEXT("E: zum Stammtisch setzen und reden") : TEXT("Der Stammtisch ist leer.");
 	}
 	else if (Target == 6)
 	{
