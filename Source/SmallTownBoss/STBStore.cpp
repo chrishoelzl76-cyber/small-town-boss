@@ -723,7 +723,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 	{
 		const TCHAR* MatHolz = TEXT("/Game/Umgebung/M_STBHolz.M_STBHolz");
 		const TCHAR* MatTile = TEXT("/Game/Umgebung/M_STBTilePool.M_STBTilePool");
-		const TCHAR* MatWat  = TEXT("/Game/Umgebung/M_STBWasser.M_STBWasser");
+		const TCHAR* MatWat  = TEXT("/Game/Umgebung/M_STBBecken.M_STBBecken");
 		// Warme Zedernholz-Deckenbalken, Holz-Wandvertäfelung & sanfte Spa-Säulen (Tavern-Legends-Alpen-Spa!)
 		for (const float BX : { -240.f, 0.f, 240.f })
 		{
