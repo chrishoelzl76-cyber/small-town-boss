@@ -306,3 +306,42 @@ void FSTBRaum::Spawn(ASTBGameMode* Mode) const
 		T.Shape.Spawn(Mode->GetWorld(), At, Mode->FarbMat(*T.Surface, T.Color, T.Rough, T.Glow));
 	}
 }
+
+TArray<FSTBRect> FSTBRaum::Blockers() const
+{
+	// alles zwischen Knöchel und Brust in ein Raster eintragen, Zeilen zu Rechtecken zusammenfassen
+	const float Cell = 20.f, Margin = 14.f;
+	TSet<FIntPoint> Taken;
+	for (const TPair<FString, FTeil>& Pair : Parts)
+	{
+		const FSTBShape& S = Pair.Value.Shape;
+		for (int32 i = 0; i + 2 < S.Tris.Num(); i += 3)
+		{
+			FBox Box(ForceInit);
+			for (int32 k = 0; k < 3; ++k) { Box += S.Verts[S.Tris[i + k]]; }
+			if (Box.Max.Z < 15.f || Box.Min.Z > 130.f)
+			{
+				continue;
+			}
+			for (int32 X = FMath::CeilToInt((Box.Min.X - Margin) / Cell); X * Cell <= Box.Max.X + Margin; ++X)
+			{
+				for (int32 Y = FMath::CeilToInt((Box.Min.Y - Margin) / Cell); Y * Cell <= Box.Max.Y + Margin; ++Y)
+				{
+					Taken.Add(FIntPoint(X, Y));
+				}
+			}
+		}
+	}
+	TArray<FSTBRect> Result;
+	TArray<FIntPoint> Sorted = Taken.Array();
+	Sorted.Sort([](const FIntPoint& A, const FIntPoint& B) { return A.X != B.X ? A.X < B.X : A.Y < B.Y; });
+	for (int32 i = 0; i < Sorted.Num();)
+	{
+		int32 j = i;
+		while (j + 1 < Sorted.Num() && Sorted[j + 1].X == Sorted[i].X && Sorted[j + 1].Y == Sorted[j].Y + 1) { ++j; }
+		const float X = At.X + Sorted[i].X * Cell;
+		Result.Add(FSTBRect{ X - Cell * 0.5f, static_cast<float>(At.Y) + Sorted[i].Y * Cell - Cell * 0.5f, X + Cell * 0.5f, static_cast<float>(At.Y) + Sorted[j].Y * Cell + Cell * 0.5f });
+		i = j + 1;
+	}
+	return Result;
+}

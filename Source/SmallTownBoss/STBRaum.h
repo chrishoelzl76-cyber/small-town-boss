@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "STBProps.h"
+#include "STBWalker.h"
 
 class ASTBGameMode;
 
@@ -47,4 +48,6 @@ struct FSTBRaum
 	void Table(float X, float Y, float Radius, float Height);
 
 	void Spawn(ASTBGameMode* Mode) const;
+	// wo Möbel stehen und man nicht durchgehen kann (Weltkoordinaten)
+	TArray<FSTBRect> Blockers() const;
 };

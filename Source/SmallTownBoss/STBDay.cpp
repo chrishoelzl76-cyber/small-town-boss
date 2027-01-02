@@ -2418,6 +2418,7 @@ void ASTBGameMode::BuildRoom()
 	Raum.Box(262.f, 270.f, 50.f, FVector(50, 44, 96), FLinearColor(0.20f, 0.085f, 0.028f));
 	Raum.In(TEXT("Putz"), FLinearColor(1.f, 0.65f, 0.28f), 0.4f, 2.5f).Lathe(FVector(262.f, 270.f, 100.f), { {0, 0}, {18, 0}, {11, 24}, {0, 25} }, 14);
 	Raum.Spawn(this);
+	RoomBlocks = Raum.Blockers();
 
 	SpawnPuppet(RoomAt + FVector(-520.f, -200.f, -3.f), 180.f, Monika, false);
 	SpawnPuppet(RoomAt + FVector(-690.f, 230.f, -3.f), 0.f, Josef, false);
@@ -2625,7 +2626,9 @@ void ASTBGameMode::EnterRoom(APlayerController* PC, ASTBBus* Bus, bool bGreet)
 		Rect(-870, 150, -690, 300),
 		Rect(-550, -235, -490, -165)
 	};
-	Walker->SetHome(Floor, Furniture);
+	TArray<FSTBRect> Alles = Furniture;
+	Alles.Append(RoomBlocks);
+	Walker->SetHome(Floor, Alles);
 	// Wer ausgezogen ist (Miet-Haus oder selbst gebautes Eigenheim), wacht morgens direkt im eigenen Haus auf!
 	if (!bGreet && (HomeSlot == 100 || (HomeSlot >= 0 && HomeSlot < PlotCount)))
 	{
@@ -3028,7 +3031,7 @@ void ASTBGameMode::UpdateRoom(float DeltaSeconds, APlayerController* PC, ASTBBus
 
 	const FVector Here = Walker->GetActorLocation() - RoomAt;
 	const FVector Forward = Walker->GetActorForwardVector();
-	const FVector2D Spots[] = { FVector2D(240.f, -20.f), FVector2D(-520.f, -200.f), FVector2D(-730.f, 230.f), FVector2D(110.f, 200.f), FVector2D(-890.f, 0.f) };
+	const FVector2D Spots[] = { FVector2D(240.f, -20.f), FVector2D(-520.f, -200.f), FVector2D(-690.f, 230.f), FVector2D(110.f, 200.f), FVector2D(-890.f, 0.f) };
 	const TCHAR* Prompts[] = { TEXT("E: an den PC (Route, Notizbuch & Dorf-Register)"), TEXT("E: mit Mama reden"), TEXT("E: mit Papa reden"), TEXT("E: ins Bett (nachdenken)"), TEXT("E: Haustür") };
 	int32 Target = INDEX_NONE;
 	float Best = 190.f;

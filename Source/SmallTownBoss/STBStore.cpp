@@ -723,6 +723,7 @@ void ASTBGameMode::BuildStore(int32 Which)
 	}
 
 	Raum.Spawn(this);
+	StoreBlocks.Add(Which, Raum.Blockers());
 
 	// Ansprechpartner-3D-Figur im Raum platzieren
 	const FVector KeeperPos = Which == 10 ? FVector(285.f, -220.f, 0.f) : Which == 17 ? FVector(325.f, 0.f, 0.f) : FVector(265.f, 0.f, 0.f);
@@ -766,8 +767,7 @@ void ASTBGameMode::EnterStore(int32 Which, APlayerController* PC, ASTBWalker* Wa
 	const float Ox = static_cast<float>(At.X);
 	const float Oy = static_cast<float>(At.Y);
 	const TArray<FSTBRect> Floor = { FSTBRect{ Ox - 405.f, Oy - 355.f, Ox + 395.f, Oy + 355.f } };
-	const TArray<FSTBRect> Furniture;
-	Walker->SetHome(Floor, Furniture);
+	Walker->SetHome(Floor, StoreBlocks.FindRef(Which));
 	Walker->WalkSpeed = bFit || SkillLevel[3] >= 2 ? 460.f : 380.f;
 	Walker->SetActorLocationAndRotation(At + FVector(-305.f, 0.f, 90.f), FRotator::ZeroRotator);
 	SetCursor(PC, false);

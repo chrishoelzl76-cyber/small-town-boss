@@ -846,6 +846,8 @@ private:
 	// Läden zum Hineingehen und Einkaufen
 	int32 Store = -1;                      // in welchem Laden du bist, -1 = keinem
 	TArray<bool> StoreBuilt;
+	TMap<int32, TArray<struct FSTBRect>> StoreBlocks;
+	TArray<struct FSTBRect> RoomBlocks;
 	int32 Goods = 0;                       // Anschaffungen: 1 Herd, 2 Sessel, 4 Kühlung
 	bool bFit = false;                     // gestärkt: heute schneller zu Fuß
 	TArray<int32> BoughtToday;             // was nur einmal am Tag wirkt
