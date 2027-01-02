@@ -8,8 +8,14 @@ namespace STBSongs
 	struct FSong { const TCHAR* Lines[16]; }; // Strophe 1, Refrain, Strophe 2, Strophe 3
 
 	constexpr float IntroSeconds = 8.f;  // Vorspiel ohne Text
-	constexpr float LineSeconds = 4.4f;
+	constexpr float OutroSeconds = 6.f;
 	constexpr int32 SungLines = 24;      // S1, R, S2, R, S3, R
+
+	// Zeit je Zeile, passend zur LÃ¤nge der Aufnahme (sie sind nicht alle gleich lang)
+	inline float Step(float Total)
+	{
+		return FMath::Clamp((Total - IntroSeconds - OutroSeconds) / SungLines, 3.5f, 5.f);
+	}
 
 	// die i-te gesungene Zeile eines Liedes
 	inline const TCHAR* Line(const FSong& Song, int32 i)

@@ -634,6 +634,7 @@ private:
 	int32 BusSongLine = -1, BusSongNo = 0;
 	int32 FestSongLine = -1, FestSongNo = 0;
 	float FestSongTime = 1.f;
+	float SongStep = 4.4f; // Sekunden je Liedzeile (ein Lied zur selben Zeit)
 	void UpdateFestSong(float DeltaSeconds, const FVector& Here);
 	void SingFranziInBus(int32 FranziIndex, ASTBBus* Bus);
 

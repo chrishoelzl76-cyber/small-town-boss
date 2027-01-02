@@ -505,14 +505,15 @@ void ASTBGameMode::UpdateInnTalk(float DeltaSeconds)
 		SongLine = 0;
 		InnSingTime = STBSongs::IntroSeconds;
 		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_w%02d"), No + 1), 0.4f); }
+		SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
 	}
 	else if (InnSingTime <= 0.f && SongLine >= 0 && SongLine < STBSongs::SungLines)
 	{
 		if (ChatWith < 0)
 		{
-			ShowSubtitle(Franzi, STBSongs::Line(STBSongs::Inn[No], SongLine), STBSongs::LineSeconds - 0.1f);
+			ShowSubtitle(Franzi, STBSongs::Line(STBSongs::Inn[No], SongLine), SongStep - 0.1f);
 		}
-		InnSingTime = STBSongs::LineSeconds;
+		InnSingTime = SongStep;
 		++SongLine;
 	}
 	else if (InnSingTime <= 0.f && SongLine >= STBSongs::SungLines) // Lied aus: Applaus, Spende, Pause

@@ -347,6 +347,7 @@ void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 		FestSongLine = 0;
 		FestSongTime = STBSongs::IntroSeconds;
 		if (Audio) { Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_d%02d"), No + 1), 0.45f); }
+		SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
 		return;
 	}
 	if (FestSongLine >= STBSongs::SungLines)
@@ -358,9 +359,9 @@ void ASTBGameMode::UpdateFestSong(float DeltaSeconds, const FVector& Here)
 	}
 	if (ChatWith < 0)
 	{
-		ShowSubtitle(STBLines::Franzi, STBSongs::Line(STBSongs::Fest[No], FestSongLine), STBSongs::LineSeconds - 0.1f);
+		ShowSubtitle(STBLines::Franzi, STBSongs::Line(STBSongs::Fest[No], FestSongLine), SongStep - 0.1f);
 	}
-	FestSongTime = STBSongs::LineSeconds;
+	FestSongTime = SongStep;
 	++FestSongLine;
 }
 

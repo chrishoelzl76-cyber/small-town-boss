@@ -3734,6 +3734,7 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 		{
 			Audio->Play(ASTBAudio::Song, FString::Printf(TEXT("lied_%s%02d"), BusSongNo < 12 ? TEXT("w") : TEXT("d"), BusSongNo % 12 + 1), 0.42f);
 		}
+		SongStep = STBSongs::Step(Audio ? Audio->Remaining(ASTBAudio::Song) : 120.f);
 	}
 	if (!bStart)
 	{
@@ -3744,11 +3745,11 @@ void ASTBGameMode::SingFranziInBus(int32 FranziIndex, ASTBBus* Bus)
 			return;
 		}
 		const STBSongs::FSong& Song = BusSongNo < 12 ? STBSongs::Inn[BusSongNo] : STBSongs::Fest[BusSongNo - 12];
-		ShowSubtitle(Franzi, STBSongs::Line(Song, BusSongLine), STBSongs::LineSeconds - 0.1f);
+		ShowSubtitle(Franzi, STBSongs::Line(Song, BusSongLine), SongStep - 0.1f);
 		++BusSongLine;
 	}
 	// bis zur nÃ¤chsten Zeile (am Anfang: Vorspiel)
-	Riders[FranziIndex].Chatter = bStart ? STBSongs::IntroSeconds : STBSongs::LineSeconds;
+	Riders[FranziIndex].Chatter = bStart ? STBSongs::IntroSeconds : SongStep;
 	Animate(FranziIndex, 1, 4.5f);
 	if (Bus)
 	{
