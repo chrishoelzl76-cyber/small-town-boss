@@ -42,7 +42,7 @@ void FSTBRaum::Cyl(float X, float Y, float Z, const FVector& Size, const FLinear
 		{ {0.f, -H}, {50.f - B, -H}, {50.f, -H + B}, {50.f, H - B}, {50.f - B, H}, {0.f, H} }, 20, FVector(Size.X / 100.f, Size.Y / 100.f, 1.f));
 }
 
-void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FLinearColor& Floor, const FLinearColor& Wall, bool bPlanks)
+void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FLinearColor& Floor, const FLinearColor& Wall, bool bPlanks, const FSTBStil& Stil)
 {
 	const float Len = MaxX - MinX, Mid = (MaxX + MinX) * 0.5f;
 	// ---- Boden: Dielen in drei Tönen oder Steinfliesen
@@ -58,7 +58,8 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 			const float From = FMath::Max(X, MinX), To = FMath::Min(X + StepX, MaxX);
 			const int32 Tone = bPlanks ? Rand.RandRange(0, 2) : (Row + static_cast<int32>((X - MinX) / StepX)) & 1;
 			const float F = bPlanks ? 0.82f + Tone * 0.2f : 0.85f + Tone * 0.25f;
-			In(bPlanks ? TEXT("Maserung") : TEXT("Stein"), Floor * F, bPlanks ? 0.45f : 0.35f).RoundBox(FVector((From + To) * 0.5f, Y + W * 0.5f, 1.f), FVector(To - From - 2.f, W - 2.f, 5.f), 1.5f);
+			const FLinearColor Platte = !bPlanks && Tone == 1 && Stil.Boden2.A > 0.f ? Stil.Boden2 : Floor * F;
+			In(bPlanks ? TEXT("Maserung") : TEXT("Stein"), Platte, bPlanks ? 0.45f : 0.35f).RoundBox(FVector((From + To) * 0.5f, Y + W * 0.5f, 1.f), FVector(To - From - 2.f, W - 2.f, 5.f), 1.5f);
 		}
 	}
 	// ---- Wände, Holzvertäfelung unten, Fachwerk, Deckenbalken
@@ -70,53 +71,123 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 		// warmer Kalkputz wie in der Wirtsstube
 		In(TEXT("Putz"), Wall * FLinearColor(0.92f, 0.78f, 0.56f), 0.9f).RoundBox(W[0], W[1], 1.f);
 	}
-// Holzdecke aus Brettern
-	int32 Board = 0;
-	for (float Y = -HalfY; Y < HalfY - 5.f; Y += 50.f, ++Board)
+	// Decke: Bretter oder heller Putz
+	if (Stil.bHolzdecke)
 	{
-		const float W = FMath::Min(50.f, HalfY - Y);
-		In(TEXT("Maserung"), Holz * (0.62f + (Board % 3) * 0.1f), 0.75f).RoundBox(FVector(Mid, Y + W * 0.5f, Height + 2.f), FVector(Len, W - 1.5f, 8), 1.5f);
-	}
-	// Rückwand aus Bruchsteinen über der Vertäfelung
-	FRandomStream Stein(static_cast<int32>(At.Y) + 7);
-	const FLinearColor Steine[3] = { { 0.23f, 0.18f, 0.12f }, { 0.30f, 0.24f, 0.16f }, { 0.17f, 0.14f, 0.10f } };
-	for (float Z = 114.f; Z < Height - 30.f; Z += 34.f)
-	{
-		const float H = FMath::Min(34.f, Height - 24.f - Z);
-		for (float Y = -HalfY + 12.f; Y < HalfY - 16.f;)
+		int32 Board = 0;
+		for (float Y = -HalfY; Y < HalfY - 5.f; Y += 50.f, ++Board)
 		{
-			const float W = FMath::Min(Stein.FRandRange(48.f, 104.f), HalfY - 12.f - Y);
-			In(TEXT("Stein"), Steine[Stein.RandRange(0, 2)], 0.9f).RoundBox(FVector(MaxX - 6.f, Y + W * 0.5f, Z + H * 0.5f), FVector(9, W - 4.f, H - 4.f), 4.f);
-			Y += W;
+			const float W = FMath::Min(50.f, HalfY - Y);
+			In(TEXT("Maserung"), Holz * (0.62f + (Board % 3) * 0.1f), 0.75f).RoundBox(FVector(Mid, Y + W * 0.5f, Height + 2.f), FVector(Len, W - 1.5f, 8), 1.5f);
 		}
 	}
-	// Leuchter wie in der Wirtsstube: eisernes Rad mit Kerzen an Ketten
-	const FVector Rad(20.f, 0.f, Height - 62.f);
-	TArray<FVector> Reif;
-	for (int32 i = 0; i <= 24; ++i)
+	else
 	{
-		const float A = i / 24.f * 2.f * PI;
-		Reif.Add(Rad + FVector(FMath::Cos(A) * 72.f, FMath::Sin(A) * 72.f, 0.f));
+		In(TEXT("Putz"), FLinearColor(0.55f, 0.52f, 0.46f), 0.95f).RoundBox(FVector(Mid, 0, Height + 2.f), FVector(Len, HalfY * 2.f, 8), 1.f);
 	}
-	In(TEXT("Putz"), Eisen, 0.35f).Tube(Reif, 4.f);
-	for (int32 i = 0; i < 8; ++i)
+	// Rückwand über der Vertäfelung
+	FRandomStream Stein(static_cast<int32>(At.Y) + 7);
+	const float Fuss = 114.f, Kopf = Height - 24.f;
+	auto Reihen = [&](const TCHAR* Surface, float ReiheH, float MinW, float MaxW, float Fuge, float Rund, float Rough, float Streuung)
 	{
-		const FVector Fuss = Reif[i * 3];
-		In(TEXT("Putz"), Leinen, 0.5f).Lathe(Fuss, { {0, 0}, {4, 0}, {4, 18}, {0, 18} }, 8);
-		In(TEXT("Putz"), FLinearColor(1.f, 0.55f, 0.16f), 0.4f, 4.f).Blob(Fuss + FVector(0.f, 0.f, 24.f), FVector(3.f, 3.f, 7.f));
-		if (i % 2 == 0)
+		int32 Reihe = 0;
+		for (float Z = Fuss; Z < Kopf - 6.f; Z += ReiheH, ++Reihe)
 		{
-			In(TEXT("Putz"), Eisen, 0.35f).Tube({ Fuss, Rad + FVector(0.f, 0.f, 58.f) }, 1.5f);
+			const float H = FMath::Min(ReiheH, Kopf - Z);
+			for (float Y = -HalfY + 12.f - (Reihe % 2) * MinW * 0.5f; Y < HalfY - 16.f;)
+			{
+				const float W = Stein.FRandRange(MinW, MaxW);
+				const float Von = FMath::Max(Y, -HalfY + 12.f), Bis = FMath::Min(Y + W, HalfY - 12.f);
+				Y += W;
+				if (Bis - Von > Fuge * 2.f)
+				{
+					// drei Farbtöne, damit wenige Bauteile entstehen
+					In(Surface, Stil.RueckFarbe * (1.f - Streuung + Stein.RandRange(0, 2) * Streuung), Rough).RoundBox(FVector(MaxX - 6.f, (Von + Bis) * 0.5f, Z + H * 0.5f), FVector(9, Bis - Von - Fuge, H - Fuge), Rund);
+				}
+			}
+		}
+	};
+	switch (Stil.Rueckwand)
+	{
+	case FSTBStil::Bruchstein: Reihen(TEXT("Stein"), 34.f, 48.f, 104.f, 4.f, 4.f, 0.9f, 0.28f); break;
+	case FSTBStil::Ziegel:     Reihen(TEXT("Stein"), 22.f, 52.f, 52.f, 3.f, 2.f, 0.9f, 0.22f); break;
+	case FSTBStil::Kacheln:    Reihen(TEXT("Putz"), 30.f, 30.f, 30.f, 2.f, 2.f, 0.18f, 0.04f); break;
+	case FSTBStil::Bretter:
+		for (float Y = -HalfY + 14.f; Y < HalfY - 20.f; Y += 30.f)
+		{
+			In(TEXT("Maserung"), Stil.RueckFarbe * (0.85f + Stein.RandRange(0, 2) * 0.16f), 0.8f).RoundBox(FVector(MaxX - 6.f, Y + 14.f, (Fuss + Kopf) * 0.5f), FVector(9, 27, Kopf - Fuss), 2.f);
+		}
+		break;
+	case FSTBStil::Kassetten:
+		In(TEXT("Maserung"), Stil.RueckFarbe, 0.4f).RoundBox(FVector(MaxX - 5.f, 0, (Fuss + Kopf) * 0.5f), FVector(7, HalfY * 2.f - 20.f, Kopf - Fuss), 2.f);
+		for (float Y = -HalfY + 80.f; Y < HalfY - 40.f; Y += 118.f)
+		{
+			In(TEXT("Maserung"), Stil.RueckFarbe * 1.5f, 0.35f).RoundBox(FVector(MaxX - 10.f, Y, (Fuss + Kopf) * 0.5f), FVector(6, 92, Kopf - Fuss - 30.f), 4.f);
+			In(TEXT("Maserung"), Stil.RueckFarbe, 0.4f).RoundBox(FVector(MaxX - 13.f, Y, (Fuss + Kopf) * 0.5f), FVector(5, 64, Kopf - Fuss - 62.f), 3.f);
+		}
+		break;
+	case FSTBStil::Streifen:
+		In(TEXT("Stoff"), Stil.RueckFarbe, 0.95f).RoundBox(FVector(MaxX - 5.f, 0, (Fuss + Kopf) * 0.5f), FVector(6, HalfY * 2.f - 20.f, Kopf - Fuss), 1.f);
+		for (float Y = -HalfY + 40.f; Y < HalfY - 20.f; Y += 56.f)
+		{
+			In(TEXT("Stoff"), Stil.RueckFarbe * 1.7f, 0.9f).RoundBox(FVector(MaxX - 8.5f, Y, (Fuss + Kopf) * 0.5f), FVector(2, 20, Kopf - Fuss), 0.5f);
+		}
+		break;
+	}
+	// Licht
+	if (Stil.Licht == FSTBStil::Kerzenrad)
+	{
+		const FVector Rad(20.f, 0.f, Height - 62.f);
+		TArray<FVector> Reif;
+		for (int32 i = 0; i <= 24; ++i)
+		{
+			const float A = i / 24.f * 2.f * PI;
+			Reif.Add(Rad + FVector(FMath::Cos(A) * 72.f, FMath::Sin(A) * 72.f, 0.f));
+		}
+		In(TEXT("Putz"), Eisen, 0.35f).Tube(Reif, 4.f);
+		for (int32 i = 0; i < 8; ++i)
+		{
+			const FVector Kerze = Reif[i * 3];
+			In(TEXT("Putz"), Leinen, 0.5f).Lathe(Kerze, { {0, 0}, {4, 0}, {4, 18}, {0, 18} }, 8);
+			In(TEXT("Putz"), FLinearColor(1.f, 0.55f, 0.16f), 0.4f, 4.f).Blob(Kerze + FVector(0.f, 0.f, 24.f), FVector(3.f, 3.f, 7.f));
+			if (i % 2 == 0)
+			{
+				In(TEXT("Putz"), Eisen, 0.35f).Tube({ Kerze, Rad + FVector(0.f, 0.f, 58.f) }, 1.5f);
+			}
+		}
+	}
+	else if (Stil.Licht == FSTBStil::Haengelampen)
+	{
+		for (const float Y : { -190.f, 0.f, 190.f })
+		{
+			const FVector Lampe(20.f, Y, Height - 72.f);
+			In(TEXT("Putz"), Eisen, 0.35f).Tube({ Lampe + FVector(0.f, 0.f, 26.f), Lampe + FVector(0.f, 0.f, 70.f) }, 2.f);
+			In(TEXT("Putz"), Stil.Schirm, 0.25f).Lathe(Lampe, { {34, 0}, {30, 12}, {18, 24}, {6, 28}, {0, 28} }, 20);
+			In(TEXT("Putz"), FLinearColor(1.f, 0.7f, 0.35f), 0.4f, 3.f).Blob(Lampe + FVector(0.f, 0.f, 2.f), FVector(13.f, 13.f, 9.f));
+		}
+	}
+	else
+	{
+		for (const float X : { -170.f, 170.f })
+		{
+			for (const float Y : { -160.f, 160.f })
+			{
+				In(TEXT("Putz"), FLinearColor(0.8f, 0.82f, 0.85f), 0.4f).RoundBox(FVector(X, Y, Height - 6.f), FVector(116, 66, 10), 3.f);
+				In(TEXT("Putz"), FLinearColor(1.f, 0.95f, 0.85f), 0.4f, 1.6f).RoundBox(FVector(X, Y, Height - 12.f), FVector(102, 52, 3), 1.f);
+			}
 		}
 	}
 	for (float X = MinX + 130.f; X < MaxX - 60.f; X += 230.f)
 	{
-		In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(X, 0, Height - 12.f), FVector(24, HalfY * 2.f, 24), 4.f);
+		if (Stil.bBalken)
+		{
+			In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(X, 0, Height - 12.f), FVector(24, HalfY * 2.f, 24), 4.f);
+		}
 	}
 	for (const float S : { -1.f, 1.f })
 	{
 		const float Y = S * (HalfY - 8.f);
-		for (float X = MinX + 8.f; X <= MaxX - 8.f; X += (Len - 16.f) / FMath::CeilToInt(Len / 260.f))
+		for (float X = MinX + 8.f; Stil.bBalken && X <= MaxX - 8.f; X += (Len - 16.f) / FMath::CeilToInt(Len / 260.f))
 		{
 			In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(X, Y, Height * 0.5f), FVector(16, 8, Height), 2.f);
 		}
@@ -124,12 +195,12 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 		In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(Mid, Y - S * 3.f, 108.f), FVector(Len, 12, 10), 2.f);
 		for (float X = MinX + 18.f; X < MaxX - 10.f; X += 38.f)
 		{
-			In(TEXT("Maserung"), Holz).RoundBox(FVector(X, Y - S * 1.f, 55.f), FVector(34, 8, 100), 3.f);
+			In(TEXT("Maserung"), Stil.Vertaefelung).RoundBox(FVector(X, Y - S * 1.f, 55.f), FVector(34, 8, 100), 3.f);
 		}
 	}
 	for (float Y = -HalfY + 20.f; Y < HalfY - 10.f; Y += 38.f)
 	{
-		In(TEXT("Maserung"), Holz).RoundBox(FVector(MaxX - 8.f, Y, 55.f), FVector(8, 34, 100), 3.f);
+		In(TEXT("Maserung"), Stil.Vertaefelung).RoundBox(FVector(MaxX - 8.f, Y, 55.f), FVector(8, 34, 100), 3.f);
 	}
 	In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(MaxX - 10.f, 0, 108), FVector(12, HalfY * 2.f, 10), 2.f);
 	// ---- Fenster mit Tageslicht, Sprossen, Vorhängen
@@ -147,12 +218,15 @@ void FSTBRaum::Shell(float MinX, float MaxX, float HalfY, float Height, const FL
 			{
 				In(TEXT("Maserung"), DunkelHolz).RoundBox(FVector(X, Y, 190 + E), FVector(152, 8, E == 0.f ? 6 : 12), 2.f);
 			}
-			In(TEXT("Stoff"), FLinearColor(0.30f, 0.02f, 0.015f), 0.9f).Tube({ { X - 92.f, Y - S * 12.f, 256.f }, { X + 92.f, Y - S * 12.f, 256.f } }, 3.f);
-			for (const float E : { -1.f, 1.f })
+			if (Stil.bVorhang)
 			{
-				for (int32 Fold = 0; Fold < 3; ++Fold)
+				In(TEXT("Stoff"), Stil.Vorhang, 0.9f).Tube({ { X - 92.f, Y - S * 12.f, 256.f }, { X + 92.f, Y - S * 12.f, 256.f } }, 3.f);
+				for (const float E : { -1.f, 1.f })
 				{
-					In(TEXT("Stoff"), FLinearColor(0.30f, 0.02f, 0.015f), 0.9f).Blob(FVector(X + E * (62.f + Fold * 11.f), Y - S * 12.f, 190.f), FVector(8, 6, 66));
+					for (int32 Fold = 0; Fold < 3; ++Fold)
+					{
+						In(TEXT("Stoff"), Stil.Vorhang, 0.9f).Blob(FVector(X + E * (62.f + Fold * 11.f), Y - S * 12.f, 190.f), FVector(8, 6, 66));
+					}
 				}
 			}
 		}

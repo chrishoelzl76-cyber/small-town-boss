@@ -6,6 +6,24 @@
 
 class ASTBGameMode;
 
+// Aussehen eines Raums; die Grundwerte ergeben die Wirtsstube
+struct FSTBStil
+{
+	enum ERueckwand { Bruchstein, Ziegel, Kacheln, Bretter, Kassetten, Streifen };
+	enum ELicht { Kerzenrad, Haengelampen, Deckenfelder };
+
+	ERueckwand Rueckwand = Bruchstein;
+	FLinearColor RueckFarbe = FLinearColor(0.24f, 0.19f, 0.13f);
+	bool bHolzdecke = true;   // sonst heller Putz
+	bool bBalken = true;      // Deckenbalken und Fachwerk
+	ELicht Licht = Kerzenrad;
+	FLinearColor Schirm = FLinearColor(0.45f, 0.27f, 0.06f);   // Lampenschirme
+	FLinearColor Vertaefelung = FLinearColor(0.28f, 0.125f, 0.04f);
+	bool bVorhang = true;
+	FLinearColor Vorhang = FLinearColor(0.30f, 0.02f, 0.015f);
+	FLinearColor Boden2 = FLinearColor(0.f, 0.f, 0.f, 0.f);    // zweite Fliesenfarbe (Schachbrett), Alpha 0 = nur Helligkeit
+};
+
 // Ein Innenraum im Stil der Wirtsstube: alle Teile mit derselben Oberfläche werden gesammelt
 // und am Ende auf einmal aufgestellt.
 struct FSTBRaum
@@ -31,7 +49,7 @@ struct FSTBRaum
 	void Cyl(float X, float Y, float Z, const FVector& Size, const FLinearColor& Color);
 
 	// Boden, Wände, Balken, Fenster, Vorhänge, Tür, Wandlampen
-	void Shell(float MinX, float MaxX, float HalfY, float Height, const FLinearColor& Floor, const FLinearColor& Wall, bool bPlanks);
+	void Shell(float MinX, float MaxX, float HalfY, float Height, const FLinearColor& Floor, const FLinearColor& Wall, bool bPlanks, const FSTBStil& Stil = FSTBStil());
 
 	// Wandregal mit Brettern; Yaw = Richtung, in die das Regal schaut
 	enum EWare { Glaeser, Brote, Flaschen, Schachteln, Buecher, Dosen, Vasen };

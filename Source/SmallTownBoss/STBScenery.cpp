@@ -890,6 +890,7 @@ void ASTBGameMode::STBFoto(const FString& What)
 	}
 	else if (What.StartsWith(TEXT("laden")) && Walker)
 	{
+		WorldClockHours = 10.f; // Prüffotos: zur Öffnungszeit
 		EnterStore(FCString::Atoi(*What.Mid(5)), PC, Walker); // laden0, laden1, ...
 	}
 	else if (What == TEXT("sitz") && Walker)

@@ -258,33 +258,99 @@ void ASTBGameMode::BuildStore(int32 Which)
 	const FLinearColor Glass(0.42f, 0.72f, 0.88f);
 	const FLinearColor Gold(0.88f, 0.68f, 0.14f);
 
-	// Individuelle Boden-, Wand- & Deckenfarben je Gebäude
-	FLinearColor FloorCol(0.32f, 0.24f, 0.16f);
-	FLinearColor WallCol(0.76f, 0.72f, 0.62f);
-	if (Which == 2 || Which == 10 || Which == 13)      { FloorCol = FLinearColor(0.74f, 0.75f, 0.77f); WallCol = FLinearColor(0.88f, 0.89f, 0.90f); } // Bank, Autohaus, Arzt
-	else if (Which == 4)                               { FloorCol = FLinearColor(0.72f, 0.62f, 0.66f); WallCol = FLinearColor(0.90f, 0.82f, 0.85f); } // Friseur
-	else if (Which == 11)                              { FloorCol = FLinearColor(0.45f, 0.42f, 0.38f); WallCol = FLinearColor(0.88f, 0.86f, 0.80f); } // Kirche
-	else if (Which == 15)                              { FloorCol = FLinearColor(0.32f, 0.14f, 0.12f); WallCol = FLinearColor(0.78f, 0.76f, 0.74f); } // Feuerwehr
-	else if (Which == 16)                              { FloorCol = FLinearColor(0.20f, 0.12f, 0.06f); WallCol = FLinearColor(0.36f, 0.26f, 0.16f); } // Pfandleihe
-	else if (Which == 17)                              { FloorCol = FLinearColor(0.68f, 0.76f, 0.78f); WallCol = FLinearColor(0.78f, 0.88f, 0.90f); } // Therme
-
-	// Raum wie die Wirtsstube: Dielen oder Fliesen, Vertäfelung, Balken, Fenster mit Vorhängen, Wandlampen
-	const bool bTiles = Which == 2 || Which == 10 || Which == 11 || Which == 13 || Which == 17;
-	Raum.Shell(-425.f, 425.f, 375.f, 340.f, bTiles ? FloorCol * 0.6f : FLinearColor(0.20f, 0.085f, 0.028f), WallCol * 0.82f, !bTiles);
-	// Warme helle Deckenbeleuchtung (echtes PointLight!)
-	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 305.f), FRotator::ZeroRotator))
+	// Jeder Raum hat eigenen Boden, eigene Wände, Rückwand, Decke, Licht und Vorhänge
+	typedef FSTBStil S;
+	FSTBStil Stil;
+	FLinearColor FloorCol(0.20f, 0.085f, 0.028f);
+	FLinearColor WallCol(0.62f, 0.52f, 0.36f);
+	FLinearColor Licht(1.f, 0.74f, 0.47f);
+	float Hell = 5200.f;
+	bool bPlanks = true;
+	auto Fliesen = [&](const FLinearColor& A, const FLinearColor& B) { bPlanks = false; FloorCol = A; Stil.Boden2 = B; };
+	switch (Which)
 	{
-		Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
-		Lamp->PointLightComponent->SetIntensity(5200.f);
-		Lamp->PointLightComponent->SetAttenuationRadius(1250.f);
-		Lamp->PointLightComponent->SetLightColor(Which == 17 ? FLinearColor(0.85f, 0.96f, 1.f) : FLinearColor(1.f, 0.74f, 0.47f));
-		Lamp->PointLightComponent->SetCastShadows(false);
+	case 0: // Bäckerei: Terrakotta, Ziegelwand, Messinglampen
+		Fliesen({ 0.30f, 0.10f, 0.045f }, { 0.42f, 0.19f, 0.08f }); WallCol = { 0.78f, 0.62f, 0.38f };
+		Stil.Rueckwand = S::Ziegel; Stil.RueckFarbe = { 0.36f, 0.11f, 0.05f }; Stil.Licht = S::Haengelampen;
+		Stil.Vorhang = { 0.62f, 0.36f, 0.04f }; break;
+	case 2: // Bank: Marmor, Mahagoni, dunkelgrüne Wände
+		Fliesen({ 0.55f, 0.53f, 0.48f }, { 0.05f, 0.09f, 0.07f }); WallCol = { 0.07f, 0.16f, 0.11f };
+		Stil.Rueckwand = S::Kassetten; Stil.RueckFarbe = { 0.11f, 0.028f, 0.012f }; Stil.Vertaefelung = { 0.13f, 0.035f, 0.014f };
+		Stil.bHolzdecke = false; Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.02f, 0.16f, 0.07f }; Stil.Vorhang = { 0.02f, 0.09f, 0.05f }; break;
+	case 3: // Trafik: dunkles Holz, Senfgelb
+		FloorCol = { 0.12f, 0.05f, 0.018f }; WallCol = { 0.55f, 0.36f, 0.09f };
+		Stil.Rueckwand = S::Bretter; Stil.RueckFarbe = { 0.09f, 0.04f, 0.016f }; Stil.Vertaefelung = { 0.10f, 0.045f, 0.018f };
+		Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.04f, 0.14f, 0.06f }; Stil.Vorhang = { 0.05f, 0.14f, 0.05f }; Hell = 4200.f; break;
+	case 4: // Salon: rosa Streifentapete, helle Fliesen, weiße Vertäfelung
+		Fliesen({ 0.70f, 0.66f, 0.64f }, { 0.55f, 0.18f, 0.28f }); WallCol = { 0.80f, 0.55f, 0.58f };
+		Stil.Rueckwand = S::Streifen; Stil.RueckFarbe = { 0.42f, 0.14f, 0.22f }; Stil.Vertaefelung = { 0.74f, 0.70f, 0.66f };
+		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.65f, 0.28f, 0.38f };
+		Stil.Vorhang = { 0.55f, 0.12f, 0.28f }; Licht = { 1.f, 0.85f, 0.8f }; break;
+	case 5: // Imbiss: weiße Kacheln, Schachbrettboden
+		Fliesen({ 0.70f, 0.68f, 0.62f }, { 0.35f, 0.02f, 0.015f }); WallCol = { 0.75f, 0.60f, 0.30f };
+		Stil.Rueckwand = S::Kacheln; Stil.RueckFarbe = { 0.70f, 0.70f, 0.66f }; Stil.Vertaefelung = { 0.38f, 0.025f, 0.015f };
+		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Deckenfelder; Stil.bVorhang = false; Licht = { 1.f, 0.9f, 0.75f }; break;
+	case 6: // Greißlerei: helle Eiche, Mintgrün
+		FloorCol = { 0.36f, 0.20f, 0.07f }; WallCol = { 0.36f, 0.56f, 0.38f };
+		Stil.Rueckwand = S::Bretter; Stil.RueckFarbe = { 0.40f, 0.24f, 0.09f }; Stil.Vertaefelung = { 0.40f, 0.24f, 0.09f };
+		Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.55f, 0.50f, 0.36f }; Stil.Vorhang = { 0.10f, 0.28f, 0.08f }; break;
+	case 7: // Baumarkt: Beton, rohe Bretter, Werkslampen
+		Fliesen({ 0.17f, 0.17f, 0.17f }, { 0.21f, 0.21f, 0.20f }); WallCol = { 0.42f, 0.42f, 0.40f };
+		Stil.Rueckwand = S::Bretter; Stil.RueckFarbe = { 0.34f, 0.18f, 0.06f }; Stil.Vertaefelung = { 0.55f, 0.20f, 0.012f };
+		Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.04f, 0.045f, 0.05f }; Stil.bVorhang = false; Licht = { 1.f, 0.86f, 0.66f }; break;
+	case 8: // Tankstelle: blau-weiß
+		Fliesen({ 0.62f, 0.62f, 0.60f }, { 0.04f, 0.05f, 0.07f }); WallCol = { 0.70f, 0.72f, 0.70f };
+		Stil.Rueckwand = S::Kacheln; Stil.RueckFarbe = { 0.05f, 0.16f, 0.45f }; Stil.Vertaefelung = { 0.04f, 0.12f, 0.35f };
+		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Deckenfelder; Stil.bVorhang = false; Licht = { 0.92f, 0.95f, 1.f }; break;
+	case 10: // Autohaus: dunkler Glanzboden, Nussholz
+		Fliesen({ 0.05f, 0.055f, 0.065f }, { 0.09f, 0.095f, 0.11f }); WallCol = { 0.72f, 0.72f, 0.72f };
+		Stil.Rueckwand = S::Kassetten; Stil.RueckFarbe = { 0.16f, 0.07f, 0.025f }; Stil.Vertaefelung = { 0.16f, 0.07f, 0.025f };
+		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Deckenfelder; Stil.bVorhang = false; Licht = { 1.f, 0.93f, 0.85f }; break;
+	case 11: // Kirche: Steinboden, Kalkweiß, Kerzen
+		Fliesen({ 0.26f, 0.23f, 0.19f }, { 0.32f, 0.29f, 0.24f }); WallCol = { 0.82f, 0.78f, 0.66f };
+		Stil.RueckFarbe = { 0.34f, 0.29f, 0.21f }; Stil.bHolzdecke = false; Stil.bVorhang = false; Hell = 4300.f; break;
+	case 12: // Gemeindeamt: Parkett, Salbeigrün, Holzkassetten
+		FloorCol = { 0.28f, 0.14f, 0.045f }; WallCol = { 0.38f, 0.46f, 0.32f };
+		Stil.Rueckwand = S::Kassetten; Stil.RueckFarbe = { 0.24f, 0.11f, 0.035f }; Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.62f, 0.55f, 0.40f }; break;
+	case 13: // Ordination: weiß und mint
+		Fliesen({ 0.62f, 0.68f, 0.66f }, { 0.34f, 0.52f, 0.48f }); WallCol = { 0.78f, 0.82f, 0.80f };
+		Stil.Rueckwand = S::Kacheln; Stil.RueckFarbe = { 0.42f, 0.66f, 0.60f }; Stil.Vertaefelung = { 0.70f, 0.72f, 0.70f };
+		Stil.bHolzdecke = false; Stil.bBalken = false; Stil.Licht = S::Deckenfelder; Stil.Vorhang = { 0.08f, 0.38f, 0.32f }; Licht = { 0.95f, 0.97f, 1.f }; break;
+	case 14: // Polizei: graublau, graue Ziegel
+		Fliesen({ 0.12f, 0.13f, 0.15f }, { 0.16f, 0.17f, 0.20f }); WallCol = { 0.30f, 0.38f, 0.50f };
+		Stil.Rueckwand = S::Ziegel; Stil.RueckFarbe = { 0.28f, 0.29f, 0.31f }; Stil.Vertaefelung = { 0.04f, 0.09f, 0.22f };
+		Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.03f, 0.07f, 0.18f }; Stil.bVorhang = false; Licht = { 0.96f, 0.92f, 0.85f }; break;
+	case 15: // Feuerwehr: Ziegel, rot
+		Fliesen({ 0.15f, 0.14f, 0.13f }, { 0.19f, 0.18f, 0.17f }); WallCol = { 0.72f, 0.68f, 0.60f };
+		Stil.Rueckwand = S::Ziegel; Stil.RueckFarbe = { 0.32f, 0.075f, 0.035f }; Stil.Vertaefelung = { 0.40f, 0.02f, 0.012f };
+		Stil.Licht = S::Haengelampen; Stil.Schirm = { 0.45f, 0.02f, 0.012f }; Stil.bVorhang = false; break;
+	case 16: // Pfandleihe: violette Tapete, schummrig
+		FloorCol = { 0.07f, 0.028f, 0.012f }; WallCol = { 0.20f, 0.09f, 0.13f };
+		Stil.Rueckwand = S::Streifen; Stil.RueckFarbe = { 0.09f, 0.022f, 0.07f }; Stil.Vertaefelung = { 0.08f, 0.032f, 0.012f };
+		Stil.Vorhang = { 0.12f, 0.02f, 0.14f }; Licht = { 1.f, 0.6f, 0.3f }; Hell = 3200.f; break;
+	case 17: // Therme
+		Fliesen({ 0.41f, 0.46f, 0.47f }, { 0.48f, 0.55f, 0.56f }); WallCol = { 0.64f, 0.72f, 0.74f };
+		Stil.Rueckwand = S::Kacheln; Stil.RueckFarbe = { 0.30f, 0.60f, 0.66f }; Stil.bHolzdecke = true; Stil.Licht = S::Deckenfelder; Licht = { 0.85f, 0.96f, 1.f }; break;
+	case 18: // Schule: sonnengelb, Dielen
+		FloorCol = { 0.30f, 0.17f, 0.06f }; WallCol = { 0.80f, 0.60f, 0.20f };
+		Stil.Rueckwand = S::Bretter; Stil.RueckFarbe = { 0.46f, 0.30f, 0.12f }; Stil.bHolzdecke = false; Stil.Licht = S::Haengelampen;
+		Stil.Schirm = { 0.75f, 0.72f, 0.62f }; Stil.Vorhang = { 0.05f, 0.20f, 0.45f }; Licht = { 1.f, 0.88f, 0.68f }; break;
 	}
 
+	Raum.Shell(-425.f, 425.f, 375.f, 340.f, FloorCol, WallCol, bPlanks, Stil);
+	// Deckenbeleuchtung (echtes PointLight!)
+	if (APointLight* Lamp = World->SpawnActor<APointLight>(At + FVector(20.f, 0.f, 240.f), FRotator::ZeroRotator))
+	{
+		Lamp->PointLightComponent->SetMobility(EComponentMobility::Movable);
+		Lamp->PointLightComponent->SetIntensity(Hell);
+		Lamp->PointLightComponent->SetAttenuationRadius(1250.f);
+		Lamp->PointLightComponent->SetLightColor(Licht);
+		Lamp->PointLightComponent->SetCastShadows(false);
+	}
 	// Gemeinsame Deko: Uhr, Bilder, Pflanzen, Teppich vor der Tür
 	if (Which != 17)
 	{
-		Raum.Clock(FVector(414.f, -150.f, 262.f), 180.f);
+		if (Which != 2) { Raum.Clock(FVector(414.f, -150.f, 262.f), 180.f); } // die Bank hat ihre eigene große Uhr
 		Raum.Picture(FVector(-414.f, -230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.30f, 0.52f, 0.72f));
 		Raum.Picture(FVector(-414.f, 230.f, 185.f), 0.f, 110.f, 80.f, FLinearColor(0.72f, 0.50f, 0.24f));
 		Raum.Plant(-375.f, -320.f);
@@ -731,6 +797,117 @@ void ASTBGameMode::BuildStore(int32 Which)
 		SpawnExtraCharacter(TEXT("Schulkind"), At + FVector(-140.f, -210.f, 0.f), 0.f, 135.f, TEXT("Sit"));
 		SpawnExtraCharacter(TEXT("Schulkindweiblich"), At + FVector(-140.f, 210.f, 0.f), 0.f, 132.f, TEXT("Sit"));
 		StationSign(350, 0, 265, 180.f, TEXT("SCHULTAFEL\nE: Verkehrs-Unterricht (+30 €, Ruf +3)"));
+	}
+
+	{
+		const FLinearColor Eisen(0.03f, 0.028f, 0.025f), Messing(0.55f, 0.36f, 0.08f), Papier(0.75f, 0.70f, 0.55f), Holz(0.28f, 0.125f, 0.04f);
+		auto Putz = [&Raum](const FLinearColor& C, float R) -> FSTBShape& { return Raum.In(TEXT("Putz"), C, R); };
+		auto Ring = [&](const FVector& C, float R, float Dick, const FLinearColor& Farbe)
+		{
+			TArray<FVector> Punkte; // Ring auf der Rückwand (Ebene Y/Z)
+			for (int32 k = 0; k <= 20; ++k) { Punkte.Add(C + FVector(0.f, FMath::Cos(k * PI / 10.f) * R, FMath::Sin(k * PI / 10.f) * R)); }
+			Putz(Farbe, 0.35f).Tube(Punkte, Dick);
+		};
+		// Girlande aus Hängeware unter einem Balken
+		auto Haengt = [&](float X, float Y, const FLinearColor& Farbe, const FVector& Form)
+		{
+			Putz(Eisen, 0.5f).Tube({ { X, Y, 316.f }, { X, Y, 280.f } }, 1.2f);
+			Putz(Farbe, 0.5f).Blob(FVector(X, Y, 280.f - Form.Z), Form);
+		};
+		switch (Which)
+		{
+		case 0: // Brezen und Ährenbüschel
+			for (const float Y : { -95.f, 0.f, 95.f })
+			{
+				Ring(FVector(408.f, Y - 14.f, 262.f), 17.f, 6.f, { 0.30f, 0.11f, 0.02f });
+				Ring(FVector(408.f, Y + 14.f, 262.f), 17.f, 6.f, { 0.30f, 0.11f, 0.02f });
+			}
+			for (int32 i = 0; i < 5; ++i) { Haengt(-165.f, -240.f + i * 120.f, { 0.55f, 0.38f, 0.08f }, FVector(9, 9, 22)); }
+			break;
+		case 2: // große Bahnhofsuhr, Banklampen auf dem Schalter
+			Ring(FVector(408.f, -20.f, 250.f), 46.f, 6.f, Messing);
+			Putz(Papier, 0.4f).Blob(FVector(412.f, -20.f, 250.f), FVector(4, 42, 42));
+			Putz(Eisen, 0.3f).Tube({ { 406.f, -20.f, 282.f }, { 406.f, -20.f, 250.f }, { 406.f, 2.f, 250.f } }, 2.5f);
+			for (const float Y : { -190.f, 190.f })
+			{
+				Putz(Messing, 0.25f).Tube({ { 122.f, Y, 106.f }, { 122.f, Y, 138.f } }, 2.5f);
+				Putz({ 0.02f, 0.20f, 0.08f }, 0.1f).RoundBox(FVector(122.f, Y, 142.f), FVector(22, 46, 13), 6.f);
+			}
+			break;
+		case 3: // Zeitungsleiste und Pfeifen
+			for (int32 i = 0; i < 6; ++i)
+			{
+				
+				Putz(i % 2 ? Papier : FLinearColor(0.55f, 0.08f, 0.04f), 0.8f).RoundBox(FVector(250.f + (i / 2) * 55.f, -362.f, 150.f + (i % 2) * 52.f), FVector(40, 4, 46), 1.f);
+			}
+			break;
+		case 4: // Blumenampeln
+			for (const float Y : { -280.f, 280.f })
+			{
+				Haengt(250.f, Y, { 0.30f, 0.09f, 0.04f }, FVector(22, 22, 16));
+				for (int32 k = 0; k < 7; ++k) { Putz(k % 2 ? FLinearColor(0.05f, 0.18f, 0.04f) : FLinearColor(0.75f, 0.25f, 0.40f), 0.6f).Blob(FVector(250.f + (k % 3 - 1) * 14.f, Y + (k / 3 - 1) * 14.f, 262.f + (k % 2) * 8.f), FVector(12, 12, 10)); }
+			}
+			break;
+		case 5: // Leuchtschild und Wimpel
+			Raum.In(TEXT("Putz"), { 1.f, 0.16f, 0.03f }, 0.4f, 2.5f).Tube({ { 406.f, -70.f, 286.f }, { 406.f, 70.f, 286.f }, { 406.f, 92.f, 300.f }, { 406.f, -92.f, 300.f }, { 406.f, -70.f, 286.f } }, 3.f);
+			for (int32 i = 0; i < 12; ++i) { Putz(i % 3 == 0 ? FLinearColor(0.6f, 0.03f, 0.02f) : i % 3 == 1 ? Papier : FLinearColor(0.03f, 0.22f, 0.07f), 0.7f).Lathe(FVector(-60.f, -330.f + i * 60.f, 284.f), { {0, 0}, {11, 24}, {0, 25} }, 3); }
+			break;
+		case 6: // Würste, Zwiebeln und Kräuter an der Decke
+			for (int32 i = 0; i < 9; ++i)
+			{
+				const float Y = -240.f + i * 60.f;
+				if (i % 3 == 0) { Haengt(95.f, Y, { 0.22f, 0.04f, 0.02f }, FVector(6, 6, 26)); }
+				else if (i % 3 == 1) { Haengt(95.f, Y, { 0.48f, 0.20f, 0.05f }, FVector(12, 12, 13)); }
+				else { Haengt(95.f, Y, { 0.07f, 0.16f, 0.04f }, FVector(13, 13, 20)); }
+			}
+			break;
+		case 7: // Sägeblätter, Seilrolle, Leiter an der Wand
+			for (const float Y : { -130.f, 130.f }) { Ring(FVector(352.f, Y, 270.f), 24.f, 5.f, { 0.45f, 0.47f, 0.50f }); }
+			Ring(FVector(405.f, 250.f, 270.f), 30.f, 7.f, { 0.50f, 0.34f, 0.10f });
+			for (const float X : { 260.f, 320.f }) { Putz({ 0.45f, 0.47f, 0.50f }, 0.3f).Tube({ { X, -364.f, 20.f }, { X, -364.f, 260.f } }, 4.f); }
+			for (int32 i = 0; i < 8; ++i) { Putz({ 0.45f, 0.47f, 0.50f }, 0.3f).Tube({ { 260.f, -364.f, 40.f + i * 28.f }, { 320.f, -364.f, 40.f + i * 28.f } }, 3.f); }
+			break;
+		case 8: // Preistafel
+			Raum.Box(408.f, 0.f, 286.f, FVector(8, 220, 50), { 0.02f, 0.025f, 0.03f });
+			for (int32 i = 0; i < 3; ++i) { Raum.In(TEXT("Putz"), { 1.f, 0.55f, 0.05f }, 0.4f, 2.f).RoundBox(FVector(402.f, -70.f + i * 70.f, 286.f), FVector(3, 48, 20), 2.f); }
+			break;
+		case 10: // Pokale und Wimpelkette
+			for (int32 i = 0; i < 3; ++i) { Putz(Messing, 0.15f).Lathe(FVector(255.f, -260.f + i * 40.f, 80.f), { {0, 0}, {12, 0}, {10, 4}, {3, 8}, {3, 20}, {13, 30}, {15, 44}, {0, 43} }, 14); }
+			for (int32 i = 0; i < 14; ++i) { Putz(i % 2 ? FLinearColor(0.04f, 0.12f, 0.45f) : FLinearColor(0.7f, 0.68f, 0.6f), 0.7f).Lathe(FVector(190.f, -350.f + i * 54.f, 292.f), { {0, 0}, {11, 24}, {0, 25} }, 3); }
+			break;
+		case 12: // Wappen über der Dorfkarte
+			Putz({ 0.40f, 0.02f, 0.012f }, 0.4f).RoundBox(FVector(405.f, 30.f, 296.f), FVector(8, 56, 46), 14.f);
+			Putz(Messing, 0.25f).Blob(FVector(400.f, 30.f, 298.f), FVector(4, 16, 14));
+			break;
+		case 13: // Sehtesttafel
+			Raum.Box(406.f, -68.f, 240.f, FVector(6, 80, 110), Papier);
+			for (int32 z = 0; z < 5; ++z) { for (int32 k = 0; k <= z; ++k) { Putz(Eisen, 0.6f).RoundBox(FVector(402.f, -68.f + (k - z * 0.5f) * 13.f, 280.f - z * 20.f), FVector(2, 9 - z, 12 - z), 0.5f); } }
+			break;
+		case 14: // Fahndungstafel und Schlüsselbrett
+			Raum.Box(406.f, 190.f, 215.f, FVector(8, 190, 120), { 0.30f, 0.16f, 0.06f });
+			for (int32 i = 0; i < 6; ++i) { Putz(Papier, 0.9f).RoundBox(FVector(400.f, 130.f + (i % 3) * 60.f, 245.f - (i / 3) * 58.f), FVector(2, 40, 48), 0.5f); Putz(Eisen, 0.8f).Blob(FVector(398.f, 130.f + (i % 3) * 60.f, 250.f - (i / 3) * 58.f), FVector(2, 10, 12)); }
+			break;
+		case 15: // Alarmglocke und Axt
+			Putz(Messing, 0.2f).Blob(FVector(402.f, -300.f, 272.f), FVector(16, 30, 30));
+			Raum.In(TEXT("Maserung"), Holz).Tube({ { 405.f, 270.f, 250.f }, { 405.f, 340.f, 300.f } }, 4.f);
+			Putz({ 0.45f, 0.02f, 0.012f }, 0.25f).RoundBox(FVector(405.f, 340.f, 296.f), FVector(8, 34, 22), 5.f);
+			break;
+		case 16: // Hirschgeweih, Gitarre, Standuhr
+			for (const float M : { -1.f, 1.f })
+			{
+				Putz({ 0.45f, 0.36f, 0.22f }, 0.6f).Tube({ { 402.f, M * 8.f, 262.f }, { 398.f, M * 42.f, 292.f }, { 400.f, M * 66.f, 320.f } }, 5.f);
+				Putz({ 0.45f, 0.36f, 0.22f }, 0.6f).Tube({ { 398.f, M * 42.f, 292.f }, { 398.f, M * 34.f, 322.f } }, 4.f);
+			}
+			Raum.In(TEXT("Maserung"), Holz).Blob(FVector(262.f, -362.f, 170.f), FVector(28, 7, 32));
+			Raum.In(TEXT("Maserung"), Holz).Blob(FVector(262.f, -362.f, 212.f), FVector(20, 7, 22));
+			Raum.In(TEXT("Maserung"), { 0.085f, 0.033f, 0.012f }).Tube({ { 262.f, -362.f, 225.f }, { 262.f, -362.f, 296.f } }, 5.f);
+			Raum.Box(330.f, 350.f, 110.f, FVector(48, 34, 220), { 0.085f, 0.033f, 0.012f });
+			Putz(Papier, 0.4f).Blob(FVector(330.f, 332.f, 190.f), FVector(18, 3, 18));
+			break;
+		case 18: // Alphabet-Fries und Wimpel
+			for (int32 i = 0; i < 16; ++i) { Putz(i % 4 == 0 ? FLinearColor(0.6f, 0.03f, 0.02f) : i % 4 == 1 ? FLinearColor(0.75f, 0.5f, 0.03f) : i % 4 == 2 ? FLinearColor(0.04f, 0.22f, 0.07f) : FLinearColor(0.04f, 0.12f, 0.45f), 0.8f).RoundBox(FVector(408.f, -262.f + i * 35.f, 284.f), FVector(4, 28, 34), 3.f); }
+			break;
+		}
 	}
 
 	Raum.Spawn(this);
